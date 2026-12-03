@@ -124,8 +124,8 @@ with sync_playwright() as p:
     fill('ws', 'general'); e = submit()
     if e: fails.append('import: ' + e[:200])
     check('imported', {'name': js("() => UI.shSheet().name"), 'ws': js("() => UI.shSheet().ws"), 'b2': cell('B2'), 'c3': cell('C3'), 'date': cell('A2'), 'frz': js("() => UI.shTab().freezeR"), 'bold': js("() => UI.shTab().cells.A1.fmt.b")}, name='sales', ws='general', b2='Café Uno, Makati', c3='=2*3', date='Nov 2, 2026', frz=1, bold=True)
-    pg.set_input_files('#shFile', files=[{'name': 'book.xlsx', 'mimeType': 'application/octet-stream', 'buffer': b'PK..'}]); pg.wait_for_timeout(80)
-    check('Excel files: honest message', {'t': 'Excel files aren’t supported yet' in js("() => document.getElementById('toasts').innerText")}, t=True)
+    pg.set_input_files('#shFile', files=[{'name': 'book.xlsx', 'mimeType': 'application/octet-stream', 'buffer': b'PK..'}]); pg.wait_for_timeout(200)
+    check('a broken Excel file: honest message', {'t': 'isn’t a valid .xlsx file' in js("() => document.getElementById('toasts').innerText")}, t=True)
     # A sheet never touches money records
     check('sheets never record money', {'tx': js("() => Store.state.transactions.length") - tx0, 'biz': js("(b) => Biz.of('bizSales', b).length + Biz.of('bizExpenses', b).length", bz)}, tx=0, biz=0)
     # Nothing runs as code

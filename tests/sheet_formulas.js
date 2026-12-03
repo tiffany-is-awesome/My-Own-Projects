@@ -34,6 +34,16 @@ run({A1:'=A2',A2:'=A1'},'=A1','#CYCLE!'); run({},'=Z99','#CYCLE!');
 run(D,'=Sheet2!A1*2',14,[tab({A1:'7'},'Sheet2')]); run(D,"='My tab'!A1",3,[tab({A1:'3'},'My tab')]); run(D,'=Nope!A1','#REF!');
 run(D,'=#REF!+1','#REF!'); run(D,'=1=1',true); run(D,'="a"<"B"',true); run(D,'=5%',0.05); run(D,'=SUM(1;2)',3);
 run(D,'=TODAY()>D1-1000',true); run(D,'=MEDIAN(A1:A3,40)',25); run(D,'=PRODUCT(A1:A2)',200); run(D,'=ROUNDUP(1.21,1)',1.3); run(D,'=ROUNDDOWN(-1.29,1)',-1.2);
+
+// Stage 5 functions
+const L = {A1:'Rice',B1:'50',C1:'kg',A2:'Eggs',B2:'8',C2:'pc',A3:'Milk',B3:'95',C3:'L',E1:'0',E2:'1000',E3:'5000',F1:'3%',F2:'5%',F3:'8%'};
+run(L,'=VLOOKUP("eggs",A1:C3,2,FALSE)',8); run(L,'=VLOOKUP("Tea",A1:C3,2,FALSE)','#N/A'); run(L,'=VLOOKUP(2500,E1:F3,2,TRUE)',0.05); run(L,'=VLOOKUP("Rice",A1:C3,4,FALSE)','#REF!');
+run(L,'=XLOOKUP("Milk",A1:A3,B1:B3)',95); run(L,'=XLOOKUP("Tea",A1:A3,B1:B3,"none")','none'); run(L,'=MATCH("Milk",A1:A3,0)',3); run(L,'=INDEX(A1:C3,2,3)','pc'); run(L,'=INDEX(B1:B3,MATCH("Milk",A1:A3,0))',95);
+run(L,'=SUMPRODUCT(B1:B3,B1:B3)',50*50+64+95*95); run(L,'=MAXIFS(B1:B3,C1:C3,"<>kg")',95); run(L,'=MINIFS(B1:B3,C1:C3,"<>kg")',8); run(L,'=AVERAGEIFS(B1:B3,C1:C3,"<>kg")',51.5);
+run(L,'=MOD(-7,3)',2); run(L,'=INT(-2.5)',-3); run(L,'=SQRT(16)',4); run(L,'=SQRT(-1)','#NUM!'); run(L,'=VALUE("1,234.5")',1234.5); run(L,'=ISBLANK(Z1)',true); run(L,'=ISNUMBER(B1)',true); run(L,'=ISTEXT(A1)',true); run(L,'=ISERROR(1/0)',true);
+run(L,'=WEEKDAY(DATE(2026,12,3))',5); run(L,'=WEEKDAY(DATE(2026,12,3),2)',4); run(L,'=DAYS(DATE(2026,12,25),DATE(2026,12,3))',22);
+run(L,'=EDATE(DATE(2026,1,31),1)=DATE(2026,2,28)',true); run(L,'=EOMONTH(DATE(2026,2,10),0)=DATE(2026,2,28)',true); run(L,'=EDATE(DATE(2026,3,15),-3)=DATE(2025,12,15)',true);
+run(L,'=ROUND(PMT(0.01,12,-10000),2)',888.49); run(L,'=PMT(0,10,-1000)',100); run(L,'=ROUND(FV(0.005,12,-1000),2)',12335.56); run(L,'=ROUND(NPER(0.01,-888.49,10000),2)',12);
 // remap
 const eq=(a,b,m)=>{ if(a===b) pass++; else {fail++; console.log('FAIL',m,'got',a,'want',b);} };
 eq(X.offset('=A1+$B$2+B$3+$C4', 1, 2), '=B3+$B$2+C$3+$C6', 'offset');
