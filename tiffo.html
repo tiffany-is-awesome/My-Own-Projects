@@ -3822,9 +3822,9 @@ const Biz = {
   /** Balance of a business account on a date: opening + money in − money out. */
   balance(acc, upTo = '9999-12-31') {
     let x = acc.openingDate && acc.openingDate > upTo ? 0 : acc.opening || 0;
-    for (const p of this.of('bizPayments', acc.bizId)) if (p.accountId === acc.id && p.date <= upTo) x += p.amount;
+    for (const p of this.of('bizPayments', acc.bizId)) if (p.accountId === acc.id && p.date <= upTo) x += p.cash ?? p.amount;
     for (const e of this.of('bizExpenses', acc.bizId)) if (e.accountId === acc.id && !e.unpaid && e.date <= upTo) x -= e.amount;
-    for (const p of this.of('bizSupplierPays', acc.bizId)) if (p.accountId === acc.id && p.date <= upTo) x -= p.amount;
+    for (const p of this.of('bizSupplierPays', acc.bizId)) if (p.accountId === acc.id && p.date <= upTo) x -= p.cash ?? p.amount;
     for (const r of this.of('bizReturns', acc.bizId)) if (r.accountId === acc.id && r.date <= upTo) x -= r.refund || 0;
     for (const l of this.of('bizLoans', acc.bizId)) if (l.accountId === acc.id && l.startDate <= upTo) x += l.principal;
     for (const p of this.of('bizLoanPays', acc.bizId)) if (p.accountId === acc.id && p.date <= upTo) x -= p.amount;
@@ -3881,7 +3881,26 @@ const Biz = {
   },
   nextNo(b, kind) { const n = (b.next ||= { invoice: 1, sale: 1 })[kind]++; return (kind === 'invoice' ? b.invPrefix || 'INV-' : b.salePrefix || 'S-') + String(n).padStart(4, '0'); },
   /** Record a sale or an invoice. paid: amount received now (0 = all on credit). Returns the sale. */
+  /** A sale or invoice in another currency: kept at the invoice date's rate in the business's currency (so every report works), with the original currency, rate and amounts kept on it. */
   recordSale(bizId, s) {
+    const fx = s.fx && s.fx.code && s.fx.code !== CURRENCY ? s.fx : null;
+    if (!fx) return this._recordSale(bizId, s);
+    if (!CURRENCY_CODES.includes(fx.code)) throw new Error('Pick a currency.');
+    const rate = +fx.rate; if (!(rate > 0) || !Number.isFinite(rate)) throw new Error(`Type the rate: how many ${CURRENCY} is 1 ${fx.code} on the sale date?`);
+    if (s.promoCode || +s.redeemPoints > 0) throw new Error('Promo codes and points work on sales in your own currency only.');
+    const b = this.get(bizId), tax = s.tax || b?.tax || { mode: 'none', rate: 0 }, oLines = (s.lines || []).filter((l) => +l.qty > 0);
+    const oT = this.totals(oLines.map((l) => ({ ...l, qty: +l.qty, price: round2(+l.price), discount: round2(+l.discount || 0) })), round2(+s.discount || 0), tax);
+    const lines = oLines.map((l) => ({ ...l, origPrice: round2(+l.price), price: round2(+l.price * rate), discount: round2((+l.discount || 0) * rate) }));
+    const bT = this.totals(lines, round2((+s.discount || 0) * rate), tax), paidO = round2(+s.paid || 0);
+    if (paidO > oT.total + 0.005) throw new Error(`The amount paid can’t be more than the total (${fmtIn(oT.total, fx.code)}).`);
+    const full = paidO > 0 && paidO >= oT.total - 0.005;
+    const sale = this._recordSale(bizId, { ...s, lines, discount: round2((+s.discount || 0) * rate), paid: full ? bT.total : round2(paidO * rate) });
+    sale.fx = { code: fx.code, rate: +rate.toFixed(6), source: fx.source || 'your rate', date: sale.date, total: oT.total, gross: oT.gross, discount: oT.discount, tax: oT.tax };
+    sale.lines.forEach((l, i) => { l.origPrice = round2(+oLines[i]?.price || 0); });
+    const p0 = this.col('bizPayments').find((p) => p.saleId === sale.id); if (p0) { p0.orig = paidO; p0.cash = p0.amount; p0.fxGain = 0; }
+    Store.save(); return sale;
+  },
+  _recordSale(bizId, s) {
     const b = this.get(bizId);
     if (!b) throw new Error('Pick a business first.');
     const planned = {};
@@ -3931,6 +3950,9 @@ const Biz = {
     return sale;
   },
   paidOn(sale) { return round2(this.col('bizPayments').filter((p) => p.saleId === sale.id).reduce((x, p) => x + p.amount, 0)); },
+  /** For a foreign-currency sale: paid and still owed in its own currency. */
+  paidOrig(sale) { return round2(this.col('bizPayments').filter((p) => p.saleId === sale.id).reduce((x, p) => x + (p.orig ?? (sale.fx ? p.amount / sale.fx.rate : p.amount)), 0)); },
+  dueOrig(sale) { return sale.fx ? (this.dueOn(sale) <= 0.004 ? 0 : Math.max(0, round2(sale.fx.total - (this.returnsValue?.(sale) || 0) / sale.fx.rate - this.paidOrig(sale)))) : this.dueOn(sale); },
   /** Still owed = total − returned value − (paid − refunded in cash). */
   dueOn(sale) { return sale.status === 'void' ? 0 : Math.max(0, round2(sale.total - (this.returnsValue?.(sale) || 0) - (this.paidOn(sale) - (this.refundedCash?.(sale) || 0)))); },
   payStatus(sale) {
@@ -3944,6 +3966,17 @@ const Biz = {
   receivePayment(saleId, p) {
     const sale = this.find('bizSales', saleId);
     if (!sale || sale.status === 'void') throw new Error('That sale isn’t open.');
+    if (sale.fx) {   // paid in the invoice's currency; what arrived may differ from the invoice-date value: that's a realized exchange gain or loss
+      const o = round2(+p.amount), dueO = this.dueOrig(sale);
+      if (!(o > 0)) throw new Error(`Type the amount received in ${sale.fx.code}.`);
+      if (o > dueO + 0.005) throw new Error(`Only ${fmtIn(dueO, sale.fx.code)} is still owed on ${sale.no}.`);
+      if (!this.find('bizAccounts', p.accountId)) throw new Error('Pick the account the money went into.');
+      const applied = o >= dueO - 0.005 ? this.dueOn(sale) : round2(o * sale.total / sale.fx.total);
+      if (p.received != null && p.received !== '' && !(+p.received > 0)) throw new Error('The amount that arrived must be above 0.');
+      const cash = +p.received > 0 ? round2(+p.received) : applied;
+      const pay = { id: uid(), bizId: sale.bizId, saleId, customerId: sale.customerId, date: p.date || this.today(), amount: applied, cash, orig: o, fxGain: round2(cash - applied), accountId: p.accountId, method: p.method || 'cash', createdAt: Date.now() };
+      this.col('bizPayments').push(pay); Store.save(); return pay;
+    }
     const amt = round2(+p.amount), due = this.dueOn(sale);
     if (!(amt > 0)) throw new Error('Type the amount received.');
     if (amt > due + 0.005) throw new Error(`Only ${fmt(due)} is still owed on ${sale.no}.`);
@@ -3975,6 +4008,7 @@ const Biz = {
       ...(v.unpaid ? { unpaid: true, supplierId: v.supplierId || null, dueDate: v.dueDate || null } : {}), campaignId: v.campaignId || null, projectId: v.projectId || null, ...(+v.vat > 0 ? { vat: round2(+v.vat) } : {}),
       ...(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v.receiptThumb || '') && v.receiptThumb.length < 120000 ? { receiptThumb: v.receiptThumb } : {}) };
     if (e.vat && e.vat >= amt) throw new Error('The VAT can’t be more than the amount.');
+    if (v.fx && v.fx.code && v.fx.code !== CURRENCY) { if (!CURRENCY_CODES.includes(v.fx.code) || !(+v.fx.amount > 0)) throw new Error('Type the amount in the other currency.'); e.fx = { code: v.fx.code, amount: round2(+v.fx.amount), rate: +(amt / +v.fx.amount).toFixed(6), source: v.fx.source || 'amount taken', date: e.date }; }
     this.col('bizExpenses').push(e); Store.save(); return e;
   },
   /** Owner puts money in (dir 'in') or takes it out ('out'). Optional linked personal entry: a transfer on the personal side, never income or spending. */
@@ -4033,14 +4067,15 @@ const Biz = {
     const remits = sum(this.of('bizRemits', bizId).filter((m) => inR(m.date)), (m) => m.amount), netPay = sum(runs, (r) => r.net);
     const allExp = round2(expenses + stockLoss + interest + wages + erShare - cashDiff);
     const netSales2 = round2(netSales - returns), cogs2 = round2(cogs - cogsBack);
-    const gross = round2(netSales2 - cogs2), net = round2(gross - allExp);
-    const supPays = sum(this.of('bizSupplierPays', bizId).filter((p) => inR(p.date)), (p) => p.amount), refunds = sum(rets, (r) => r.refund || 0);
+    const fxGain = round2(sum(pays, (p) => p.fxGain || 0) + sum(this.of('bizSupplierPays', bizId).filter((p) => inR(p.date)), (p) => p.fxGain || 0));
+    const gross = round2(netSales2 - cogs2), net = round2(gross - allExp + fxGain);
+    const supPays = sum(this.of('bizSupplierPays', bizId).filter((p) => inR(p.date)), (p) => p.cash ?? p.amount), refunds = sum(rets, (r) => r.refund || 0);
     const paidExp = sum(exps.filter((e) => !e.unpaid), (e) => e.amount);
     return {
-      from, to, count: sales.length, grossSales, discounts, returns, tax: round2(tax - retTax), netSales: netSales2, cogs: cogs2, grossProfit: gross, expenses: allExp, byCat, netProfit: net,
+      from, to, fxGain, count: sales.length, grossSales, discounts, returns, tax: round2(tax - retTax), netSales: netSales2, cogs: cogs2, grossProfit: gross, expenses: allExp, byCat, netProfit: net,
       cashOut: round2(paidExp + supPays + refunds + netPay + remits - cashDiff), supplierPaid: supPays, refunds, payroll: round2(netPay + remits), cashDiff, loanIn: sum(this.of('bizLoans', bizId).filter((l) => inR(l.startDate)), (l) => l.principal), loanOut: sum(loanPays, (p) => p.amount),
       grossMargin: netSales2 > 0 ? round2((gross / netSales2) * 100) : null, netMargin: netSales2 > 0 ? round2((net / netSales2) * 100) : null,
-      cashIn: sum(pays, (p) => p.amount), ownerIn: sum(owner.filter((o) => o.dir === 'in'), (o) => o.amount), ownerOut: sum(owner.filter((o) => o.dir === 'out'), (o) => o.amount),
+      cashIn: sum(pays, (p) => p.cash ?? p.amount), ownerIn: sum(owner.filter((o) => o.dir === 'in'), (o) => o.amount), ownerOut: sum(owner.filter((o) => o.dir === 'out'), (o) => o.amount),
       avgSale: sales.length ? round2(netSales2 / sales.length) : null, byItem: Object.values(byItem).sort((a, b) => b.sales - a.sales),
     };
   },
@@ -4208,13 +4243,22 @@ Object.assign(Biz, {
   /** Unpaid expense bills (expense.unpaid) count as owed to the supplier until paid. */
   billDue(e) { return e.unpaid ? Math.max(0, round2(e.amount - this.col('bizSupplierPays').filter((x) => x.expenseId === e.id).reduce((s, x) => s + x.amount, 0))) : 0; },
   paySupplier(bizId, v) {
-    const amt = round2(+v.amount), acc = this.find('bizAccounts', v.accountId);
-    if (!(amt > 0) || !this.money(amt)) throw new Error('Type the amount.');
+    const amt = round2(+v.amount), acc = this.find('bizAccounts', v.accountId), fxBill = v.expenseId && this.find('bizExpenses', v.expenseId)?.fx;
+    if (!fxBill && (!(amt > 0) || !this.money(amt))) throw new Error('Type the amount.');
     if (!acc) throw new Error('Pick the account it was paid from.');
     let due, supplierId;
     if (v.purchaseId) { const p = this.find('bizPurchases', v.purchaseId); due = this.purchaseDue(p); supplierId = p.supplierId; }
     else if (v.expenseId) { const e = this.find('bizExpenses', v.expenseId); due = this.billDue(e); supplierId = e.supplierId; }
     else throw new Error('Pick what you’re paying.');
+    const ex = v.expenseId && this.find('bizExpenses', v.expenseId);
+    if (ex?.fx) {   // a bill in another currency: paid in that currency; what left the account may differ from the bill-date value
+      const o = round2(+v.orig || 0), paidO = round2(this.col('bizSupplierPays').filter((x) => x.expenseId === ex.id).reduce((s2, x) => s2 + (x.orig || 0), 0)), dueO = round2(ex.fx.amount - paidO);
+      if (!(o > 0)) throw new Error(`Type the amount paid in ${ex.fx.code}.`);
+      if (o > dueO + 0.005) throw new Error(`Only ${fmtIn(dueO, ex.fx.code)} is owed on that.`);
+      const applied = o >= dueO - 0.005 ? due : round2(o * ex.amount / ex.fx.amount), cashOut = amt > 0 ? amt : applied;
+      const x2 = { id: uid(), bizId, supplierId, purchaseId: null, expenseId: ex.id, date: v.date || this.today(), amount: applied, cash: cashOut, orig: o, fxGain: round2(applied - cashOut), accountId: acc.id, createdAt: Date.now() };
+      this.col('bizSupplierPays').push(x2); Store.save(); return x2;
+    }
     if (amt > due + 0.005) throw new Error(`Only ${fmt(due)} is owed on that.`);
     const x = { id: uid(), bizId, supplierId, purchaseId: v.purchaseId || null, expenseId: v.expenseId || null, date: v.date || this.today(), amount: amt, accountId: acc.id, createdAt: Date.now() };
     this.col('bizSupplierPays').push(x); Store.save(); return x;
@@ -5245,6 +5289,7 @@ const Tell = {
   },
   /** Is a business draft complete and ordinary enough to save without asking? */
   sure(bizId, d) {
+    { const f = typeof FX !== 'undefined' && FX.detect(d.text || ''); if (f && f.code !== CURRENCY) return false; }
     if (d.unsure.length || d.notes.some((n) => /couldn’t find|didn’t recognise/i.test(n))) return false;
     if (d.kind === 'sale') {
       if (!d.lines.length || d.lines.some((l) => !(l.qty > 0) || !(l.price > 0))) return false;
@@ -6868,6 +6913,7 @@ const Gloss = {
     depreciation: ['How something loses value over time', 'Depreciation', 'The drop in value of things like phones, vehicles or equipment as they age.'],
     reconcile: ['Check that records match', 'Reconciliation', 'Comparing Tiffo with your bank or e-wallet statement so the balances agree.'],
     dividend: ['Money an investment pays you', 'Dividend', 'A payout from a company or fund you’ve invested in.'],
+    fxgain: ['Gain or loss from the exchange rate', 'Realized exchange gain or loss', 'A foreign invoice or bill is kept at its date’s rate. When it’s paid, the money that actually arrives or leaves can differ; that difference is shown here, not as sales or expenses.'],
   },
   /** “Plain words ⓘ” — the ⓘ shows the technical term and its meaning. */
   i(key) { const t = this.T[key]; return t ? `<button type="button" data-gloss="${key}" class="gloss-i" aria-label="What does ${escapeHTML(t[1])} mean?">ⓘ</button>` : ''; },
@@ -10747,6 +10793,9 @@ const UI = {
     return `<div class="flex gap-1 rounded-lg bg-stone-100 dark:bg-stone-800 p-1 w-fit text-sm">
         <button type="button" data-biz="kind-sale" class="px-3 py-1 rounded-md font-semibold ${d.kind === 'sale' ? 'bg-white dark:bg-stone-900 shadow' : ''}">Sale</button>
         <button type="button" data-biz="kind-invoice" class="px-3 py-1 rounded-md font-semibold ${d.kind === 'invoice' ? 'bg-white dark:bg-stone-900 shadow' : ''}">Invoice (pay later)</button></div>
+      <div class="mt-2 flex flex-wrap items-end gap-2 text-xs"><label class="font-semibold">Currency<select id="bz_cur" class="mt-1 block ${inp}">${CURRENCIES.map(([c, flag]) => `<option value="${c}" ${(d.cur || CURRENCY) === c ? 'selected' : ''}>${flag} ${c}</option>`).join('')}</select></label>
+        <label id="bz_rateWrap" class="font-semibold ${(d.cur || CURRENCY) === CURRENCY ? 'hidden' : ''}">1 <span id="bz_curName">${escapeHTML(d.cur || CURRENCY)}</span> = how many ${CURRENCY}?<input id="bz_rate" type="number" min="0" step="any" value="${d.rate || ''}" class="mt-1 block ${inp}" /></label>
+        <span id="bz_curNote" class="text-stone-500 ${(d.cur || CURRENCY) === CURRENCY ? 'hidden' : ''}">Prices are typed in that currency. The sale is kept at this rate in ${CURRENCY}; payments record what actually arrives.</span></div>
       <div class="mt-3 grid gap-2 sm:grid-cols-[1fr_5rem_7rem_auto] items-end">
         <label class="text-xs font-semibold">Item<select id="bz_item" class="mt-1 w-full ${inp}"><option value="">— Pick a product or service —</option>${items.map((i) => `<option value="${i.id}">${escapeHTML(i.name)} · ${fmt(i.price)}</option>`).join('')}<option value="__custom">Something else (type it)</option></select></label>
         <label class="text-xs font-semibold">Qty<input id="bz_qty" type="number" min="0" step="any" value="1" class="mt-1 w-full ${inp}" /></label>
@@ -10776,12 +10825,14 @@ const UI = {
   bizReadDraft() {
     const d = this.bizDraft; if (!d || !$('#bz_date')) return d;
     d.customerId = $('#bz_cust').value === '__new' ? d.customerId : $('#bz_cust').value; d.date = $('#bz_date').value || d.date; d.discount = +$('#bz_disc').value || 0;
+    d.cur = $('#bz_cur')?.value || d.cur || CURRENCY; d.rate = +$('#bz_rate')?.value || 0;
     d.pay = $('#bz_pay').value; d.paid = +$('#bz_paid')?.value || 0; d.accountId = $('#bz_acc')?.value || d.accountId; d.method = $('#bz_meth')?.value || d.method; d.notes = $('#bz_notes').value;
     if ($('#bz_due')) d.dueDate = $('#bz_due').value || d.dueDate;
     return d;
   },
-  bizSellUpdate() {
-    const d = this.bizReadDraft(), b = Biz.current(); if (!d) return;
+  bizSellUpdate() { const d0 = this.bizReadDraft(); if (!d0) return; const fx = (d0.cur || CURRENCY) !== CURRENCY; ['bz_rateWrap', 'bz_curNote'].forEach((x) => $('#' + x)?.classList.toggle('hidden', !fx)); if ($('#bz_curName')) $('#bz_curName').textContent = d0.cur || CURRENCY; return withCur(d0.cur, () => this._bizSellUpdate()); },
+  _bizSellUpdate() {
+    const d = this.bizDraft, b = Biz.current(); if (!d) return;
     $('#bz_lines').innerHTML = d.lines.map((l, i) => `<tr class="border-b border-stone-100 dark:border-stone-800"><td class="py-1.5">${escapeHTML(l.name)}</td><td class="py-1.5 text-right tabular">${l.qty} × ${fmt(l.price)}</td><td class="py-1.5 text-right tabular font-semibold">${fmt(l.qty * l.price)}</td><td class="py-1.5 text-right"><button type="button" data-biz="rm-line" data-i="${i}" class="text-stone-400 hover:text-rose-600 px-1" aria-label="Remove ${escapeHTML(l.name)}">✕</button></td></tr>`).join('');
     $('#bz_paidWrap').classList.toggle('hidden', d.pay !== 'part');
     $('#bz_accWrap').classList.toggle('hidden', d.pay === 'none'); $('#bz_methWrap').classList.toggle('hidden', d.pay === 'none');
@@ -10793,7 +10844,8 @@ const UI = {
       ${b.tax.mode !== 'none' ? `<div class="flex justify-between text-stone-500"><span>Tax (${b.tax.rate}%, ${b.tax.mode === 'inclusive' ? 'included in prices' : 'added'})</span><span class="tabular">${fmt(t.tax)}</span></div>` : ''}
       <div class="flex justify-between font-bold text-base"><span>Total</span><span class="tabular">${fmt(t.total)}</span></div>
       <div class="flex justify-between text-stone-500"><span>Paid now · still owed</span><span class="tabular">${fmt(paidNow)} · ${fmt(Math.max(0, t.total - paidNow))}</span></div>
-      ${t.cogs ? `<div class="flex justify-between text-stone-500"><span>Estimated profit on these items</span><span class="tabular">${fmt(t.revenue - t.cogs)}</span></div>` : ''}`;
+      ${(d.cur || CURRENCY) !== CURRENCY ? `<div class="flex justify-between text-stone-500"><span>Kept in ${CURRENCY}</span><span class="tabular">${d.rate > 0 ? escapeHTML(fmtIn(t.total * d.rate, CURRENCY)) : 'type the rate'}</span></div>` : ''}
+      ${t.cogs && (d.cur || CURRENCY) === CURRENCY ? `<div class="flex justify-between text-stone-500"><span>Estimated profit on these items</span><span class="tabular">${fmt(t.revenue - t.cogs)}</span></div>` : ''}`;
   },
   async bizSaveSale() {
     const d = this.bizReadDraft(), b = Biz.current();
@@ -10801,10 +10853,11 @@ const UI = {
     const t = d.lines.length ? Biz.totals(d.lines, d.discount, b.tax) : null;
     const paid = !t ? 0 : d.pay === 'full' ? t.total : d.pay === 'part' ? d.paid : 0;
     try {
-      const s = Biz.recordSale(b.id, { kind: d.kind, lines: d.lines, customerId: d.customerId, discount: d.discount, paid, accountId: d.accountId, method: d.method, date: d.date, dueDate: d.dueDate, notes: d.notes, allowBelowCost: d.allow, allowNoStock: this.bizDraft.allowNoStock });
+      if ((d.cur || CURRENCY) !== CURRENCY && !(d.rate > 0)) { $('#bz_err').textContent = `Type the rate: how many ${CURRENCY} is 1 ${d.cur}?`; return; }
+      const s = Biz.recordSale(b.id, { ...((d.cur || CURRENCY) !== CURRENCY ? { fx: { code: d.cur, rate: d.rate, source: d.rateSource || 'your rate' } } : {}), kind: d.kind, lines: d.lines, customerId: d.customerId, discount: d.discount, paid, accountId: d.accountId, method: d.method, date: d.date, dueDate: d.dueDate, notes: d.notes, allowBelowCost: d.allow, allowNoStock: this.bizDraft.allowNoStock });
       this.bizNewDraft(d.kind); this.bizDraft.bizId = b.id;
       this.renderBiz();
-      toast(`✓ ${s.kind === 'invoice' ? 'Invoice' : 'Sale'} ${escapeHTML(s.no)} saved: ${fmt(s.total)}${Biz.dueOn(s) ? `, ${fmt(Biz.dueOn(s))} still owed` : ', paid'}.`, { action: { label: s.kind === 'invoice' ? 'View' : 'Undo', fn: () => (s.kind === 'invoice' ? this.bizViewSale(s.id) : this.bizUndoSale(s.id)) } });
+      toast(`✓ ${s.kind === 'invoice' ? 'Invoice' : 'Sale'} ${escapeHTML(s.no)} saved: ${s.fx ? `${escapeHTML(fmtIn(s.fx.total, s.fx.code))} (${fmt(s.total)})` : fmt(s.total)}${Biz.dueOn(s) ? `, ${fmt(Biz.dueOn(s))} still owed` : ', paid'}.`, { action: { label: s.kind === 'invoice' ? 'View' : 'Undo', fn: () => (s.kind === 'invoice' ? this.bizViewSale(s.id) : this.bizUndoSale(s.id)) } });
     } catch (e) {
       if (e.belowCost && await askConfirm(`${e.message} Sell it anyway?`, 'Sell below cost')) { d.allow = true; return this.bizSaveSale(); }
       if (e.noStock && await askConfirm(`${e.message} Tiffo will show negative stock until you record what arrived. Sell anyway?`, 'Sell anyway')) { this.bizDraft.allowNoStock = true; return this.bizSaveSale(); }
@@ -10837,6 +10890,10 @@ const UI = {
   },
   bizPayForm(id) {
     const s = Biz.find('bizSales', id), accs = Biz.accounts(s.bizId);
+    if (s.fx) return this.form({ title: `Payment on ${s.no}`, save: 'Record payment', sub: `${fmtIn(Biz.dueOrig(s), s.fx.code)} still owed (kept in ${CURRENCY} at 1 ${s.fx.code} = ${s.fx.rate}). It isn’t a new sale.`,
+      fields: [{ id: 'amount', label: `Amount paid, in ${s.fx.code}`, type: 'number', value: Biz.dueOrig(s) }, { id: 'received', label: `Amount that arrived, in ${CURRENCY}`, type: 'number', value: '', hint: `From your bank. If it differs from the invoice-date value, the difference is a realized exchange gain or loss on its own line, not a sale. Leave empty to use the invoice rate.` },
+        { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }, { id: 'acc', label: 'Money went into', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'method', label: 'Paid by', type: 'select', value: 'bank', options: Object.entries(BIZ_METHODS) }],
+      onSave: (v) => { let pay; try { pay = Biz.receivePayment(id, { amount: v.amount, received: v.received, date: v.date, accountId: v.acc, method: v.method }); } catch (e) { return e.message; } this.renderBiz(); toast(`💵 Payment recorded.${pay.fxGain ? ` Exchange ${pay.fxGain > 0 ? 'gain' : 'loss'}: ${fmt(Math.abs(pay.fxGain))}.` : ''}${Biz.dueOrig(s) ? ` ${escapeHTML(fmtIn(Biz.dueOrig(s), s.fx.code))} still owed.` : ''}`); } });
     this.form({ title: `Payment on ${s.no}`, save: 'Record payment', sub: `${fmt(Biz.dueOn(s))} still owed. This adds to your cash and lowers what the customer owes. It isn’t a new sale.`,
       fields: [{ id: 'amount', label: 'Amount received', type: 'number', value: Biz.dueOn(s) }, { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) },
         { id: 'acc', label: 'Money went into', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'method', label: 'Paid by', type: 'select', value: 'cash', options: Object.entries(BIZ_METHODS) }],
@@ -10844,6 +10901,12 @@ const UI = {
   },
   /** Printable invoice/receipt (Print → Save as PDF in the browser). */
   bizDocHTML(s) {
+    if (!s.fx) return this._bizDocHTML(s);
+    const v = { ...s, lines: s.lines.map((l) => ({ ...l, price: l.origPrice ?? l.price / s.fx.rate, discount: round2((l.discount || 0) / s.fx.rate) })), discount: s.fx.discount, tax: { ...s.tax }, total: s.fx.total, _fx: s };
+    const taxAmt = s.fx.tax;
+    return withCur(s.fx.code, () => this._bizDocHTML(v, taxAmt)).replace('Prepared with Tiffo.', `Amounts in ${escapeHTML(s.fx.code)}. Prepared with Tiffo.`);
+  },
+  _bizDocHTML(s, taxAmt) {
     const b = Biz.get(s.bizId), c = Biz.find('bizCustomers', s.customerId), e = escapeHTML;
     return `<div style="font-family:system-ui,sans-serif;color:#1c1917;max-width:680px;margin:auto;padding:24px">
       <div style="display:flex;justify-content:space-between;gap:16px"><div><div style="font-size:20px;font-weight:700">${e(b.name)}</div><div style="font-size:12px;color:#57534e">${e(b.address || '')}${b.contact ? '<br>' + e(b.contact) : ''}${b.regNo ? '<br>TIN/Reg. no. ' + e(b.regNo) : ''}</div></div>
@@ -10852,15 +10915,15 @@ const UI = {
       <table style="width:100%;border-collapse:collapse;margin-top:16px;font-size:13px"><thead><tr style="border-bottom:2px solid #1c1917;text-align:left"><th style="padding:6px 0">Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Price</th><th style="text-align:right">Amount</th></tr></thead><tbody>
       ${s.lines.map((l) => `<tr style="border-bottom:1px solid #e7e5e4"><td style="padding:6px 0">${e(l.name)}</td><td style="text-align:right">${l.qty}</td><td style="text-align:right">${e(fmt(l.price))}</td><td style="text-align:right">${e(fmt(l.qty * l.price - (l.discount || 0)))}</td></tr>`).join('')}</tbody></table>
       <table style="margin-left:auto;margin-top:12px;font-size:13px">${s.discount ? `<tr><td>Discount</td><td style="text-align:right;padding-left:24px">−${e(fmt(s.discount))}</td></tr>` : ''}
-      ${s.tax.mode !== 'none' ? `<tr><td>Tax ${s.tax.rate}% ${s.tax.mode === 'inclusive' ? '(included)' : ''}</td><td style="text-align:right;padding-left:24px">${e(fmt(s.tax))}</td></tr>` : ''}
-      <tr style="font-weight:700;font-size:15px"><td>Total</td><td style="text-align:right;padding-left:24px">${e(fmt(s.total))}</td></tr>${Biz.returnsValue(s) ? `<tr><td>Returned</td><td style="text-align:right;padding-left:24px">−${e(fmt(Biz.returnsValue(s)))}</td></tr>` : ''}<tr><td>Paid</td><td style="text-align:right;padding-left:24px">${e(fmt(round2(Biz.paidOn(s) - Biz.refundedCash(s))))}</td></tr><tr style="font-weight:700"><td>Balance due</td><td style="text-align:right;padding-left:24px">${e(fmt(Biz.dueOn(s)))}</td></tr></table>
+      ${s.tax.mode !== 'none' ? `<tr><td>Tax ${s.tax.rate}% ${s.tax.mode === 'inclusive' ? '(included)' : ''}</td><td style="text-align:right;padding-left:24px">${e(fmt(taxAmt ?? s.tax))}</td></tr>` : ''}
+      <tr style="font-weight:700;font-size:15px"><td>Total</td><td style="text-align:right;padding-left:24px">${e(fmt(s.total))}</td></tr>${Biz.returnsValue(s) ? `<tr><td>Returned</td><td style="text-align:right;padding-left:24px">−${e(fmt(Biz.returnsValue(s)))}</td></tr>` : ''}<tr><td>Paid</td><td style="text-align:right;padding-left:24px">${e(fmt(s._fx ? Biz.paidOrig(s._fx) : round2(Biz.paidOn(s) - Biz.refundedCash(s))))}</td></tr><tr style="font-weight:700"><td>Balance due</td><td style="text-align:right;padding-left:24px">${e(fmt(s._fx ? Biz.dueOrig(s._fx) : Biz.dueOn(s)))}</td></tr></table>
       ${s.notes ? `<p style="margin-top:16px;font-size:12px">${e(s.notes)}</p>` : ''}
       <p style="margin-top:24px;font-size:10px;color:#a8a29e">Prepared with Tiffo. ${s.status === 'void' ? 'VOID. ' : ''}This document is not an official BIR receipt unless your business is registered to issue it this way.</p>${s.tax.mode !== 'none' && (s.exemptNet || s.zeroNet) ? `<p style="font-size:11px;color:#57534e;margin-top:8px">VATable ${e(fmt(s.vatableNet))} · VAT-exempt ${e(fmt(s.exemptNet))} · Zero-rated ${e(fmt(s.zeroNet))} · VAT ${e(fmt(s.tax))}</p>` : ''}
       <p style="font-size:10px;color:#a8a29e;margin-top:16px">Made with Tiffo. This is a record of the sale, not a BIR-registered invoice.</p></div>`;
   },
   bizViewSale(id) {
     const s = Biz.find('bizSales', id);
-    this.form({ title: `${s.kind === 'invoice' ? 'Invoice' : 'Sale'} ${s.no}`, save: '🖨 Print / save as PDF', sub: '',
+    this.form({ title: `${s.kind === 'invoice' ? 'Invoice' : 'Sale'} ${s.no}`, save: '🖨 Print / save as PDF', sub: s.fx ? `In ${s.fx.code}. Kept in your books at 1 ${s.fx.code} = ${s.fx.rate} ${CURRENCY} (${fmt(s.total)}); payments record what actually arrived.` : '',
       fields: [{ id: 'doc', type: 'note', label: '', html: `<div class="rounded-xl bg-white text-stone-900 border border-stone-200 overflow-auto max-h-[55vh]">${this.bizDocHTML(s)}</div>` }],
       onSave: () => { this.bizPrint(this.bizDocHTML(s)); } });
   },
@@ -10927,7 +10990,7 @@ const UI = {
   bizExpenseForm(pre = {}) {
     const b = Biz.current(), accs = Biz.accounts(b.id), chk = (k) => ((pre.unsure || []).includes(k) ? '⚠ Check this. ' : '');
     this.form({ title: pre.fromReceipt ? 'Expense from a receipt' : 'Business expense', save: 'Save', sub: pre.sub || 'Only for the business. Personal spending goes in your personal Tiffo.',
-      fields: [{ id: 'amount', label: 'Amount', type: 'number', value: pre.amount ?? '', hint: chk('amount') }, { id: 'category', label: 'Category', type: 'select', value: pre.category || 'Supplies', options: BIZ_EXPENSE_CATS.map((c) => [c, c]), hint: chk('category') },
+      fields: [{ id: 'amount', label: `Amount (${CURRENCY})`, type: 'number', value: pre.amount ?? '', hint: chk('amount') || 'If you paid in another currency, put what left your account here, and the original below.' }, { id: 'fxCode', label: 'Paid in another currency?', type: 'select', value: pre.fxCode || '', advanced: !pre.fxCode, options: [['', 'No'], ...CURRENCIES.filter(([c]) => c !== CURRENCY).map(([c, flag]) => [c, `${flag} ${c}`])] }, { id: 'fxAmt', label: 'Amount in that currency', type: 'number', value: pre.fxAmt ?? '', show: (v) => !!v.fxCode, advanced: !pre.fxCode }, { id: 'category', label: 'Category', type: 'select', value: pre.category || 'Supplies', options: BIZ_EXPENSE_CATS.map((c) => [c, c]), hint: chk('category') },
         { id: 'vendor', label: 'Paid to (vendor)', value: pre.vendor || '' }, { id: 'unpaid', type: 'checkbox', label: 'Not paid yet (a bill to pay later)', value: !!pre.unpaid },
         { id: 'acc', label: 'Paid from', type: 'select', value: pre.accountId || accs[0]?.id, options: accs.map((a) => [a.id, a.name]), show: (v) => !v.unpaid },
         { id: 'sup', label: 'Supplier', type: 'select', value: pre.supplierId || '', options: [['', '—'], ...Biz.suppliers(b.id).map((x) => [x.id, x.name])], show: (v) => v.unpaid }, { id: 'dueDate', label: 'Due by', type: 'date', value: '', show: (v) => v.unpaid },
@@ -10936,7 +10999,8 @@ const UI = {
         ...(Biz.on('marketing', b) && Biz.of('bizCampaigns', b.id).length ? [{ id: 'camp', label: 'For campaign', type: 'select', value: '', options: [['', '—'], ...Biz.of('bizCampaigns', b.id).map((c) => [c.id, c.name])], advanced: true }] : []),
         ...(Biz.on('projects', b) && Biz.of('bizProjects', b.id).length ? [{ id: 'proj', label: 'For project', type: 'select', value: '', options: [['', '—'], ...Biz.of('bizProjects', b.id).filter((p) => p.status !== 'done').map((p) => [p.id, p.name])], advanced: true }] : [])],
       onSave: (v) => { if (!v.date) return 'Type the date (from the receipt).'; if (!(v.amount > 0)) return 'Type the amount.';
-        try { const e = Biz.addExpense(b.id, { ...v, accountId: v.acc, supplierId: v.sup, campaignId: v.camp, projectId: v.proj, receiptThumb: pre.receiptThumb }); } catch (e) { return e.message; } this.renderBiz(); toast('💸 Expense saved.'); } });
+        if (v.fxCode && !(v.fxAmt > 0)) return `Type the amount in ${v.fxCode}.`;
+        try { const e = Biz.addExpense(b.id, { ...v, ...(v.fxCode ? { fx: { code: v.fxCode, amount: v.fxAmt } } : {}), accountId: v.acc, supplierId: v.sup, campaignId: v.camp, projectId: v.proj, receiptThumb: pre.receiptThumb }); } catch (e) { return e.message; } this.renderBiz(); toast('💸 Expense saved.'); } });
   },
   bizOwnerForm(pre = {}) {
     const b = Biz.current(), accs = Biz.accounts(b.id), mine = Accounts.cashList ? Accounts.cashList() : Accounts.list();
@@ -10962,6 +11026,7 @@ const UI = {
         ${row(`<b>Net sales</b>${Gloss.i('netsales')}`, `<b>${fmt(r.netSales)}</b>`, 'border-t border-stone-200 dark:border-stone-700')}${row(`What the sold items cost you${Gloss.i('cogs')}`, '−' + fmt(r.cogs), '', 'What the items you sold cost you (from each product’s cost when sold).')}
         ${row(`<b>Gross profit</b>${Gloss.i('grossprofit')}`, `<b>${fmt(r.grossProfit)}</b>${r.grossMargin != null ? ` <span class="text-xs text-stone-500">(${r.grossMargin}%)</span>` : ''}`, 'border-t border-stone-200 dark:border-stone-700')}
         ${Object.entries(r.byCat).map(([c, v]) => row(`<span class="pl-3">${escapeHTML(c)}</span>`, '−' + fmt(v), 'text-stone-600 dark:text-stone-400')).join('')}${row('Expenses', '−' + fmt(r.expenses))}
+        ${r.fxGain ? row(`Exchange ${r.fxGain > 0 ? 'gain' : 'loss'} on foreign payments${Gloss.i('fxgain')}`, `${r.fxGain > 0 ? '+' : '−'}${fmt(Math.abs(r.fxGain))}`) : ''}
         ${row(`<b>Net profit${r.netProfit < 0 ? ' (loss)' : ''}</b>`, `<b class="${r.netProfit < 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(r.netProfit)}</b>${r.netMargin != null ? ` <span class="text-xs text-stone-500">(${r.netMargin}%)</span>` : ''}`, 'border-t-2 border-stone-300 dark:border-stone-600')}</table>
       ${r.cogs === 0 && r.netSales > 0 ? '<p class="mt-1 text-xs text-amber-700 dark:text-amber-400">No product costs set, so gross profit may look higher than it really is. Add costs in Products & services.</p>' : ''}
       ${this.bizCashBlock(b, r)}
@@ -11705,6 +11770,12 @@ const UI = {
       onSave: (v) => { try { Biz.receive(id, { date: v.date, lines: p.lines.map((l, i) => ({ good: v[`g${i}`], damaged: v[`d${i}`], missing: v[`m${i}`], unitCost: v[`c${i}`], batchNo: (v[`b${i}`] || '').trim(), expiry: v[`x${i}`] })) }); } catch (e) { return e.message; } this.renderBiz(); toast('📦 Stock received.'); } });
   },
   bizPaySupplierForm(kind, id) {
+    const bill = kind !== 'po' && Biz.find('bizExpenses', id);
+    if (bill?.fx) { const b = Biz.current(), accs = Biz.accounts(b.id), paidO = round2(Biz.col('bizSupplierPays').filter((x) => x.expenseId === id).reduce((s2, x) => s2 + (x.orig || 0), 0)), dueO = round2(bill.fx.amount - paidO);
+      return this.form({ title: 'Pay supplier', save: 'Record payment', sub: `${fmtIn(dueO, bill.fx.code)} owed (kept in ${CURRENCY} at 1 ${bill.fx.code} = ${bill.fx.rate}).`,
+        fields: [{ id: 'orig', label: `Amount paid, in ${bill.fx.code}`, type: 'number', value: dueO }, { id: 'amount', label: `What left your account, in ${CURRENCY}`, type: 'number', value: '', hint: 'From your bank. A difference from the bill-date value is a realized exchange gain or loss, on its own line. Leave empty to use the bill’s rate.' },
+          { id: 'acc', label: 'Paid from', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }],
+        onSave: (v) => { let x; try { x = Biz.paySupplier(b.id, { orig: v.orig, amount: v.amount || 0, accountId: v.acc, date: v.date, expenseId: id }); } catch (e) { return e.message; } this.renderBiz(); toast(`✓ Supplier payment recorded.${x.fxGain ? ` Exchange ${x.fxGain > 0 ? 'gain' : 'loss'}: ${fmt(Math.abs(x.fxGain))}.` : ''}`); } }); }
     const b = Biz.current(), accs = Biz.accounts(b.id), due = kind === 'po' ? Biz.purchaseDue(Biz.find('bizPurchases', id)) : Biz.billDue(Biz.find('bizExpenses', id));
     this.form({ title: 'Pay supplier', save: 'Record payment', sub: `${fmt(due)} owed. Paying lowers what you owe; the cost was already counted when the goods arrived (or the bill was recorded).`,
       fields: [{ id: 'amount', label: 'Amount', type: 'number', value: due }, { id: 'acc', label: 'Paid from', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }],
@@ -11822,7 +11893,9 @@ const UI = {
       if (e.target.dataset.module) { const m = Biz.modules(b).filter((x) => x !== e.target.dataset.module); if (e.target.checked) m.push(e.target.dataset.module); b.modules = m; Biz.log(b.id, 'Tools changed', m.join(', ') || 'none'); Store.save(); return this.renderBiz(); }
       if (e.target.dataset.taskDone) { const t = Biz.find('bizTasks', e.target.dataset.taskDone); t.status = 'done'; Store.save(); toast(`✓ ${escapeHTML(t.title)} done.`); return this.renderBiz(); }
       if (e.target.dataset.orderStatus) { try { Biz.setOrderStatus(e.target.dataset.orderStatus, e.target.value); } catch (x) { toast(escapeHTML(x.message)); } return this.renderBiz(); }
-      if (id === 'bz_item') { const it = Biz.find('bizItems', e.target.value); $('#bz_name').classList.toggle('hidden', e.target.value !== '__custom'); if (it) $('#bz_price').value = it.price; return; }
+      if (id === 'bz_item') { const it = Biz.find('bizItems', e.target.value), d = this.bizReadDraft(); $('#bz_name').classList.toggle('hidden', e.target.value !== '__custom'); if (it) $('#bz_price').value = d && d.cur !== CURRENCY && d.rate > 0 ? round2(it.price / d.rate) : it.price; return; }
+      if (id === 'bz_cur') { const d = this.bizReadDraft(), r = d.cur !== CURRENCY ? Accounts.rateFor(d.cur) : null; if (r && !d.rate) { $('#bz_rate').value = +r.rate.toPrecision(6); this.bizDraft.rateSource = r.how; } else if (d.cur !== CURRENCY && !r) FX.rate(d.cur, CURRENCY).then((x) => { if (x?.rate && !$('#bz_rate')?.value) { $('#bz_rate').value = +x.rate.toPrecision(6); this.bizDraft.rateSource = x.source; this.bizSellUpdate(); } }); return this.bizSellUpdate(); }
+      if (id === 'bz_rate') { this.bizDraft.rateSource = 'your rate'; return this.bizSellUpdate(); }
       if (id === 'bz_cust' && e.target.value === '__new') { e.target.value = ''; return this.bizCustomerForm(null, (c) => { this.bizDraft.customerId = c.id; this.bizTab = 'sell'; this.renderBiz(); }); }
       if (id?.startsWith('bz_')) this.bizSellUpdate();
     });
