@@ -40,6 +40,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
 <style>
+  .gloss-i { display: inline-flex; align-items: center; justify-content: center; margin-left: 4px; width: 16px; height: 16px; border-radius: 9999px; font-size: 11px; line-height: 1; color: #0f766e; background: #ccfbf1; vertical-align: middle; } .dark .gloss-i { color: #99f6e4; background: #134e4a; }
   .sh-table { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; }
   .sh-table td.sh-c { height: inherit; padding: 0 6px; border-right: 1px solid #e7e5e4; border-bottom: 1px solid #e7e5e4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #fff; color: #1c1917; cursor: cell; user-select: none; }
   .dark .sh-table td.sh-c { background: #0c0a09; color: #e7e5e4; border-color: #292524; }
@@ -240,7 +241,7 @@
       </section>
 
       <!-- Net worth -->
-      <section data-tool="networth" data-tool-name="📊 Net worth" class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
+      <section data-tool="networth" data-tool-name="📊 What I own minus what I owe" class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="font-bold text-lg leading-tight">Net worth</h2>
@@ -426,7 +427,7 @@
       </section>
 
       <!-- Ledger -->
-      <section data-tool="ledger" data-tool-name="📒 Ledger" class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm">
+      <section data-tool="ledger" data-tool-name="📒 All entries" class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm">
         <div class="p-4 sm:p-5 border-b border-stone-200 dark:border-stone-800 flex flex-wrap gap-3 items-center justify-between">
           <div class="flex items-center gap-3">
             <span class="h-9 w-9 rounded-xl grid place-items-center text-lg bg-sky-100 dark:bg-sky-900/50" aria-hidden="true">📒</span>
@@ -6719,6 +6720,44 @@ const SheetsAdvUI = {
   },
 };
 
+/* =========================================================================
+   WORDS — familiar words first; the technical term and a short meaning are
+   one tap away (ⓘ). Meanings never change what a figure is.
+   ========================================================================= */
+const Gloss = {
+  T: {
+    networth: ['What I own minus what I owe', 'Net worth', 'Everything you own (cash, savings, investments, things of value) minus everything you owe (cards, loans).'],
+    assets: ['What I own', 'Assets', 'Things you own that have money value: cash, savings, investments, property, vehicles.'],
+    liabilities: ['What I owe', 'Liabilities', 'Money you have to pay back: credit cards, loans, money borrowed from people.'],
+    receivables: ['Money owed to me', 'Receivables (accounts receivable)', 'Money customers or others still have to pay you.'],
+    payables: ['Money I need to pay', 'Payables (accounts payable)', 'Bills and amounts you still have to pay suppliers and others.'],
+    cashflow: ['Money in and out', 'Cash flow', 'How much money actually came in and went out over a period, and what’s left.'],
+    netsales: ['Sales after discounts and returns', 'Net sales', 'What customers paid for, after discounts and returns, not counting tax you collected for the government.'],
+    cogs: ['What the sold items cost you', 'Cost of goods sold (COGS)', 'What you paid for the items or ingredients that went into what you sold.'],
+    grossprofit: ['Profit before other expenses', 'Gross profit', 'Net sales minus what the sold items cost you. Rent, wages and other expenses aren’t taken off yet.'],
+    grossmargin: ['Profit per ₱100 of sales', 'Gross margin', 'Gross profit as a percent of net sales. 30% means ₱30 of every ₱100 sold is left after the items’ cost.'],
+    bookvalue: ['What your records say it’s worth', 'Book value', 'Cash, money owed to you and stock at what it cost, minus what the business owes. It isn’t a selling price.'],
+    average: ['Average cost', 'Weighted average cost', 'Every unit counts at the average of what you paid for all the units in stock.'],
+    fifo: ['Oldest stock first', 'FIFO (first in, first out)', 'Items sold are counted at the cost of the oldest stock you still had.'],
+    unrealized: ['Gain or loss if sold today', 'Unrealized gain or loss', 'The change in value of something you haven’t sold yet. It can still go up or down.'],
+    realized: ['Gain or loss from selling', 'Realized gain or loss', 'What you actually gained or lost when you sold.'],
+    principal: ['The part that lowers your debt', 'Principal', 'The part of a loan payment that reduces what you owe. It isn’t spending; the interest part is.'],
+    interest: ['The cost of borrowing', 'Interest', 'What a lender charges you for borrowing. It counts as spending.'],
+    vatpayable: ['VAT to pay the government', 'VAT payable', 'VAT you collected on sales minus VAT you paid on purchases. An estimate from your records; check with BIR or your accountant.'],
+    outputvat: ['VAT on your sales', 'Output VAT', 'The VAT you charged customers.'],
+    inputvat: ['VAT on your purchases', 'Input VAT', 'The VAT you paid suppliers, which can reduce what you owe.'],
+    ledger: ['All entries', 'Ledger', 'The full list of every money entry, newest first.'],
+    depreciation: ['How something loses value over time', 'Depreciation', 'The drop in value of things like phones, vehicles or equipment as they age.'],
+    reconcile: ['Check that records match', 'Reconciliation', 'Comparing Tiffo with your bank or e-wallet statement so the balances agree.'],
+    dividend: ['Money an investment pays you', 'Dividend', 'A payout from a company or fund you’ve invested in.'],
+  },
+  /** “Plain words ⓘ” — the ⓘ shows the technical term and its meaning. */
+  i(key) { const t = this.T[key]; return t ? `<button type="button" data-gloss="${key}" class="gloss-i" aria-label="What does ${escapeHTML(t[1])} mean?">ⓘ</button>` : ''; },
+  show(key) { const t = this.T[key]; if (!t) return; toast(`<b>${escapeHTML(t[0])}</b> · technical term: <i>${escapeHTML(t[1])}</i><br>${escapeHTML(t[2])}`, { duration: 9000 }); },
+  page() { return `<dl class="text-sm space-y-2">${Object.values(this.T).map(([plain, tech, means]) => `<div><dt class="font-semibold">${escapeHTML(plain)} <span class="font-normal text-stone-500">· ${escapeHTML(tech)}</span></dt><dd class="text-stone-600 dark:text-stone-400">${escapeHTML(means)}</dd></div>`).join('')}</dl>`; },
+};
+document.addEventListener('click', (e) => { const g = e.target.closest?.('[data-gloss]'); if (g) { e.preventDefault(); e.stopPropagation(); Gloss.show(g.dataset.gloss); } }, true);
+
 const Search = {
   norm(s) { return String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); },
   /** Every word typed must appear somewhere in the record's text. */
@@ -6992,7 +7031,7 @@ const Insights = {
     if (lt.theyOwe) out.push({ p: 4, icon: '👥', page: 'money', text: `People owe you <b>${fmt0(lt.theyOwe)}</b>.` });
     if (lt.youOwe) out.push({ p: 4.5, icon: '👥', page: 'money', text: `You owe family &amp; friends <b>${fmt0(lt.youOwe)}</b>.` });
     const nwS = NetWorth.series(2), nw = nwS.at(-1), d = nwS.length > 1 ? round2(nw.net - nwS[0].net) : 0;
-    if (nw.own || nw.owe) out.push({ p: 5.5, icon: '📊', page: 'money', text: `Net worth <b>${fmt0(nw.net)}</b>${d ? ` (${d > 0 ? '▲' : '▼'} ${fmt0(Math.abs(d))} since last month)` : ''}.` });
+    if (nw.own || nw.owe) out.push({ p: 5.5, icon: '📊', page: 'money', text: `What you own minus what you owe (net worth) <b>${fmt0(nw.net)}</b>${d ? ` (${d > 0 ? '▲' : '▼'} ${fmt0(Math.abs(d))} since last month)` : ''}.` });
     const iv = Invest.totals();
     if (iv.value) out.push({ p: 3, icon: '📈', page: 'money', text: `Investments worth <b>${fmt0(iv.value)}</b> (${iv.gain >= 0 ? '+' : '−'}${fmt0(Math.abs(iv.gain))} overall${iv.estimated ? ', includes estimates' : ''}).` });
     return out.sort((a, b) => b.p - a.p);
@@ -10405,21 +10444,21 @@ const UI = {
     const root = $('#replinksRoot'); if (!root) return;
     const bizs = typeof Biz !== 'undefined' ? Biz.list() : [];
     root.innerHTML = `<h3 class="font-semibold">More reports</h3><div class="mt-2 grid gap-2 text-sm">
-      <button type="button" data-today-go="own" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5"><b>Net worth</b> <span class="text-stone-500">· what you own minus what you owe, and how it’s changed</span></button>
+      <button type="button" data-today-go="own" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5"><b>What I own minus what I owe</b> <span class="text-stone-500">· net worth, and how it’s changed</span></button>
       <button type="button" data-today-go="plan" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5"><b>Budgets & what’s coming up</b> <span class="text-stone-500">· this month’s budgets, bills and payments</span></button>
       <button type="button" data-today-go="more" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5"><b>Yearly records</b> <span class="text-stone-500">· income, spending and documents by year</span></button>
-      ${bizs.map((x) => `<button type="button" data-today-biz="${x.id}" data-biz-tab="reports" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5"><b>${escapeHTML(x.name)}</b> <span class="text-stone-500">· profit & loss, cash flow, forecast, tax summary</span></button>`).join('')}</div>`;
+      ${bizs.map((x) => `<button type="button" data-today-biz="${x.id}" data-biz-tab="reports" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5"><b>${escapeHTML(x.name)}</b> <span class="text-stone-500">· profit & loss, money in and out (cash flow), forecast, tax summary</span></button>`).join('')}</div>`;
   },
   renderMorelinks() {
     const root = $('#morelinksRoot'); if (!root) return;
     root.innerHTML = `<h3 class="font-semibold">Everything else</h3><div class="mt-2 grid grid-cols-2 gap-2 text-sm">
-      ${[['sheets', '▦ Sheets'], ['reports', '📊 Reports'], ['own', '🏦 What I own'], ['household', '👪 Household']].map(([k, l]) => `<button type="button" data-today-go="${k}" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">${l}</button>`).join('')}
+      ${[['sheets', '▦ Sheets'], ['words', '📖 Words Tiffo uses'], ['reports', '📊 Reports'], ['own', '🏦 What I own'], ['household', '👪 Household']].map(([k, l]) => `<button type="button" data-today-go="${k}" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">${l}</button>`).join('')}
       <button type="button" data-more-search class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">🔎 Search everything</button></div>
       <p class="mt-2 text-xs text-stone-500">Below: documents, yearly records, Scam check, settings, backup & restore, and the tour.</p>`;
   },
   bindToday() {
     document.addEventListener('click', (e) => {
-      const g = e.target.closest('[data-today-go]'); if (g) { Nav.go(g.dataset.todayGo); if (g.dataset.todayGo === 'tell') setTimeout(() => $('#tellInput')?.focus(), 50); return; }
+      const g = e.target.closest('[data-today-go]'); if (g && g.dataset.todayGo === 'words') return this.form({ title: 'Words Tiffo uses', sub: 'Tiffo shows the everyday words first. Tap ⓘ next to a figure to see its technical name and meaning.', fields: [{ id: 'w', type: 'note', html: Gloss.page() }], save: 'Close', onSave: () => {} }); if (g) { Nav.go(g.dataset.todayGo); if (g.dataset.todayGo === 'tell') setTimeout(() => $('#tellInput')?.focus(), 50); return; }
       if (e.target.closest('[data-biz-tell]')) { try { if (!Biz.staff()) LS.setItem('tiffo.tell.ws', Biz.current().id); } catch (x) {} Nav.go('tell'); return setTimeout(() => $('#tellInput')?.focus(), 50); }
       const b = e.target.closest('[data-today-biz]'); if (b) { Biz.setCurrent(b.dataset.todayBiz); if (b.dataset.bizTab) this.bizTab = b.dataset.bizTab; Nav.go('business'); return this.renderBiz(); }
       if (e.target.closest('[data-more-search]') || e.target.closest('#searchBtn')) return this.openSearch();
@@ -10554,7 +10593,7 @@ const UI = {
         ${tile('Cash received', this.bizMoney(m.cashIn), 'this month, from customers', 'Money actually received from customers this month.')}
         ${tile('Customers owe you', this.bizMoney(o.receivables), `${o.unpaid.length} unpaid`, 'Unpaid amounts on sales and invoices. Not cash yet.')}
         ${tile('Expenses', this.bizMoney(m.expenses), 'this month')}
-        ${tile('Gross profit', this.bizMoney(m.grossProfit), m.grossMargin != null ? `${m.grossMargin}% of sales` : 'no sales yet', 'Sales minus what the items cost you.')}
+        ${tile(`Gross profit${Gloss.i('grossprofit')}`, this.bizMoney(m.grossProfit), m.grossMargin != null ? `${m.grossMargin}% of sales` : 'no sales yet', 'Sales minus what the items cost you.')}
         ${tile('Net profit', this.bizMoney(m.netProfit), 'this month (estimate)', 'Gross profit minus expenses. Owner money in/out isn’t profit or expense.')}
         ${tile('Cash & bank', this.bizMoney(o.cash), o.accounts.map((x) => `${escapeHTML(x.a.name)} ${this.bizMoney(x.bal)}`).join(' · '))}
         ${o.position?.inventory ? tile('Stock value', this.bizMoney(o.position.inventory), 'at cost', 'What your stock cost you (average cost). Not what it will sell for.') : ''}
@@ -10789,8 +10828,8 @@ const UI = {
         <button type="button" data-biz="csv" data-from="${from}" data-to="${to}" class="ml-auto rounded-lg border border-stone-200 dark:border-stone-700 px-2.5 py-1.5 text-sm font-semibold">⬇ CSV for your accountant</button></div>
       <h4 class="mt-3 font-semibold">Profit & loss <span class="text-xs font-normal text-stone-500">${escapeHTML(prettyDate(from))} to ${escapeHTML(prettyDate(to))} · sales count on their date, paid or not</span></h4>
       <table class="mt-1 w-full text-sm">${row('Gross sales', fmt(r.grossSales))}${r.discounts ? row('Discounts', '−' + fmt(r.discounts)) : ''}${r.returns ? row('Returns', '−' + fmt(r.returns), '', 'Returned items, counted on the return date.') : ''}${r.tax ? row('Tax collected (owed to government, not income)', '−' + fmt(r.tax), 'text-stone-500') : ''}
-        ${row('<b>Net sales</b>', `<b>${fmt(r.netSales)}</b>`, 'border-t border-stone-200 dark:border-stone-700')}${row('Cost of goods sold', '−' + fmt(r.cogs), '', 'What the items you sold cost you (from each product’s cost when sold).')}
-        ${row('<b>Gross profit</b>', `<b>${fmt(r.grossProfit)}</b>${r.grossMargin != null ? ` <span class="text-xs text-stone-500">(${r.grossMargin}%)</span>` : ''}`, 'border-t border-stone-200 dark:border-stone-700')}
+        ${row(`<b>Net sales</b>${Gloss.i('netsales')}`, `<b>${fmt(r.netSales)}</b>`, 'border-t border-stone-200 dark:border-stone-700')}${row(`What the sold items cost you${Gloss.i('cogs')}`, '−' + fmt(r.cogs), '', 'What the items you sold cost you (from each product’s cost when sold).')}
+        ${row(`<b>Gross profit</b>${Gloss.i('grossprofit')}`, `<b>${fmt(r.grossProfit)}</b>${r.grossMargin != null ? ` <span class="text-xs text-stone-500">(${r.grossMargin}%)</span>` : ''}`, 'border-t border-stone-200 dark:border-stone-700')}
         ${Object.entries(r.byCat).map(([c, v]) => row(`<span class="pl-3">${escapeHTML(c)}</span>`, '−' + fmt(v), 'text-stone-600 dark:text-stone-400')).join('')}${row('Expenses', '−' + fmt(r.expenses))}
         ${row(`<b>Net profit${r.netProfit < 0 ? ' (loss)' : ''}</b>`, `<b class="${r.netProfit < 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(r.netProfit)}</b>${r.netMargin != null ? ` <span class="text-xs text-stone-500">(${r.netMargin}%)</span>` : ''}`, 'border-t-2 border-stone-300 dark:border-stone-600')}</table>
       ${r.cogs === 0 && r.netSales > 0 ? '<p class="mt-1 text-xs text-amber-700 dark:text-amber-400">No product costs set, so gross profit may look higher than it really is. Add costs in Products & services.</p>' : ''}
@@ -11243,7 +11282,7 @@ const UI = {
         <button type="button" data-biz4="tax-csv" data-from="${from}" data-to="${to}" class="ml-auto rounded-lg border border-stone-200 dark:border-stone-700 px-2.5 py-1.5 text-sm font-semibold">⬇ CSV for your accountant</button></div>
       <table class="mt-2 w-full text-sm">${row('Sales (net of returns, before VAT)', fmt(t.gross))}
         ${tp.reg === 'vat' ? `${row('<span class="pl-3">VATable</span>', fmt(t.vatable))}${row('<span class="pl-3">VAT-exempt</span>', fmt(t.exempt))}${row('<span class="pl-3">Zero-rated</span>', fmt(t.zero))}
-          ${row('Output VAT (on your sales)', fmt(t.outputVat))}${row('Input VAT (on purchases you recorded with VAT)', '−' + fmt(t.inputVat))}${row('<b>VAT payable (estimate)</b>', `<b>${fmt(t.vatPayable)}</b>`, 'border-t border-stone-200 dark:border-stone-700')}`
+          ${row('Output VAT (on your sales)', fmt(t.outputVat))}${row('Input VAT (on purchases you recorded with VAT)', '−' + fmt(t.inputVat))}${row(`<b>VAT payable (estimate)</b>${Gloss.i('vatpayable')}`, `<b>${fmt(t.vatPayable)}</b>`, 'border-t border-stone-200 dark:border-stone-700')}`
         : tp.reg === 'nonvat' ? (t.ptRate ? row(`<b>Percentage tax at ${t.ptRate}% (estimate)</b>`, `<b>${fmt(t.ptEstimate)}</b>`, 'border-t border-stone-200 dark:border-stone-700') : row('Percentage tax', '<span class="text-stone-500">set your rate first</span>'))
         : row('Tax', '<span class="text-stone-500">set how you’re registered first</span>')}</table>
       ${rows.length > 1 ? `<table class="mt-2 w-full text-xs"><tr class="text-stone-500"><td>Month</td><td class="text-right">Sales</td>${tp.reg === 'vat' ? '<td class="text-right">Output VAT</td><td class="text-right">Input VAT</td>' : ''}</tr>${rows.map((x) => `<tr><td>${x.month}</td><td class="text-right tabular">${fmt(x.gross)}</td>${tp.reg === 'vat' ? `<td class="text-right tabular">${fmt(x.outputVat)}</td><td class="text-right tabular">${fmt(x.inputVat)}</td>` : ''}</tr>`).join('')}</table>` : ''}
@@ -11269,7 +11308,7 @@ const UI = {
   bizSettings4(b) {
     const rules = Biz.feeRules(b);
     return `<div class="mt-3 grid gap-3 sm:grid-cols-2">
-      ${this.bizCard('Stock costing', `<p class="mt-1 text-sm">${b.costing === 'fifo' ? `<b>FIFO</b> (first in, first out) since ${escapeHTML(prettyDate(b.costingFrom))}` : '<b>Weighted average</b>'}</p><p class="text-[11px] text-stone-500">Average: every unit costs the average of what you paid. FIFO: the oldest stock is sold first, at what it cost. Ask your accountant which to use, and keep it the same.</p>
+      ${this.bizCard('Stock costing', `<p class="mt-1 text-sm">${b.costing === 'fifo' ? `<b>FIFO</b>${Gloss.i('fifo')} (first in, first out) since ${escapeHTML(prettyDate(b.costingFrom))}` : `<b>Weighted average</b>${Gloss.i('average')}`}</p><p class="text-[11px] text-stone-500">Average: every unit costs the average of what you paid. FIFO: the oldest stock is sold first, at what it cost. Ask your accountant which to use, and keep it the same.</p>
         <div class="mt-2">${this.bizSmallBtn('data-biz4="costing"', 'Change')}</div>`)}
       ${this.bizCard('Platform & payment fees', `<p class="text-[11px] text-stone-500">Your own fee rules per channel, from your platform’s statement. Tiffo suggests them when you record a fee; it has no built-in platform rates.</p>
         <ul class="mt-1 text-sm">${rules.map((r) => `<li>${escapeHTML(r.channel)} · ${escapeHTML(r.name)}: ${r.pct ? r.pct + '%' : ''}${r.pct && r.fixed ? ' + ' : ''}${r.fixed ? fmt(r.fixed) : ''}</li>`).join('') || '<li class="text-stone-500">None.</li>'}</ul><div class="mt-2">${this.bizSmallBtn('data-biz4="fees"', 'Edit rules')}</div>`)}
@@ -11298,7 +11337,7 @@ const UI = {
         b.feeRules = rules; Biz.log(b.id, 'Fee rules changed', `${rules.length} rules`); Store.save(); this.renderBiz(); } });
     if (act === 'expirydays') return this.form({ title: 'Expiry warnings', save: 'Save', fields: [{ id: 'd', label: 'Warn this many days before', type: 'number', value: b.expiryDays ?? 14 }], onSave: (v) => { b.expiryDays = Math.max(0, Math.min(365, +v.d || 0)); Store.save(); this.renderBiz(); } });
     if (act === 'writeoff') { const [itemId, batchNo] = [el.dataset.item, el.dataset.batch], bt = Biz.batchesOf(itemId).find((x) => x.batchNo === batchNo);
-      if (!(await askConfirm(`Write off ${bt.qty} of batch ${batchNo} as expired (${fmt(bt.value)})?`, 'Write off'))) return;
+      if (!(await askConfirm(`Remove ${bt.qty} of batch ${batchNo} from stock as expired (${fmt(bt.value)} lost; accountants call this a write-off)?`, 'Write off'))) return;
       try { Biz.adjustStock(b.id, itemId, { type: 'expired', qty: bt.qty, reason: `Batch ${batchNo} expired`, batchNo }); this.renderBiz(); toast('✓ Written off.'); } catch (x) { toast(escapeHTML(x.message)); } return; }
     if (act === 'recall') { const items = Biz.items(b.id, true).filter((i) => i.batches);
       return this.form({ title: 'Batch recall', save: 'Find sales', sub: 'Tiffo lists who bought from the batch (from your sales records) and how much is still in stock.',
@@ -11469,7 +11508,7 @@ const UI = {
           <div class="text-[11px] text-stone-500">On hand ${st.qty} · held for orders ${res} · available ${avail}${inc ? ` · coming ${inc}` : ''} · avg cost ${fmt(st.avg)}${i.reorder ? ` · reorder at ${i.reorder}` : ''}${sug ? ` · suggested order: ${sug} (from the last 60 days of sales)` : ''}</div></div>
           <div class="tabular text-sm">${fmt(st.value)}</div></div>
           ${Biz.multiLoc(b.id) ? `<div class="text-[11px] text-stone-500">${Biz.locations(b.id).map((l) => `${escapeHTML(l.name)} ${Biz.stockAt(i.id, l.id)}`).join(' · ')}</div>` : ''}
-          ${i.batches ? `<div class="text-[11px] text-stone-500">${Biz.batchesOf(i.id).map((x) => { const exp = x.expiry && x.expiry < toISODate(new Date()); return `<span class="${exp ? 'text-rose-600' : ''}">${x.batchNo ? 'Batch ' + escapeHTML(x.batchNo) : 'No batch'}: ${x.qty}${x.expiry ? ` (${exp ? 'expired' : 'exp.'} ${escapeHTML(prettyDate(x.expiry))})` : ''}</span>${exp && x.batchNo ? ` <button type="button" data-biz4="writeoff" data-item="${i.id}" data-batch="${escapeHTML(x.batchNo)}" class="underline">write off</button>` : ''}`; }).join(' · ') || 'No batches in stock.'}</div>` : ''}
+          ${i.batches ? `<div class="text-[11px] text-stone-500">${Biz.batchesOf(i.id).map((x) => { const exp = x.expiry && x.expiry < toISODate(new Date()); return `<span class="${exp ? 'text-rose-600' : ''}">${x.batchNo ? 'Batch ' + escapeHTML(x.batchNo) : 'No batch'}: ${x.qty}${x.expiry ? ` (${exp ? 'expired' : 'exp.'} ${escapeHTML(prettyDate(x.expiry))})` : ''}</span>${exp && x.batchNo ? ` <button type="button" data-biz4="writeoff" data-item="${i.id}" data-batch="${escapeHTML(x.batchNo)}" class="underline">remove as expired</button>` : ''}`; }).join(' · ') || 'No batches in stock.'}</div>` : ''}
           <div class="mt-1 flex gap-2 text-xs">${Biz.multiLoc(b.id) ? `<button type="button" data-biz3="transfer-stock" data-id="${i.id}" class="rounded-lg border border-stone-200 dark:border-stone-700 px-2.5 py-1 font-semibold">Move</button>` : ''}<button type="button" data-biz="adjust" data-id="${i.id}" class="rounded-lg border border-stone-200 dark:border-stone-700 px-2.5 py-1 font-semibold">Adjust stock</button><button type="button" data-biz="moves" data-id="${i.id}" class="rounded-lg border border-stone-200 dark:border-stone-700 px-2.5 py-1 font-semibold">History</button></div></li>`;
       }).join('') || '<li class="py-3 text-sm text-stone-500">No stock items yet. Turn on “Track stock” on a product to count it here.</li>'}</ul>`;
   },
@@ -11608,7 +11647,7 @@ const UI = {
         ${pj.lateIn ? row(`If overdue customers also pay (${fmt(pj.lateIn)})`, fmt(pj.withLate), 'text-stone-500') : ''}</table>
       ${pj.end < 0 ? '<p class="mt-1 text-xs text-rose-600">⚠️ At this rate the business could run short. Chase payments or move a due date.</p>' : ''}
       <h4 class="mt-4 font-semibold">Business position <span class="text-xs font-normal text-stone-500">today, at book values</span></h4>
-      <table class="mt-1 w-full text-sm">${row('Cash and bank', fmt(pos.cash))}${row('Customers owe you', fmt(pos.receivables))}${row('Stock (at cost)', fmt(pos.inventory))}${row('You owe suppliers', '−' + fmt(pos.payables))}${pos.payroll ? row('Payroll deductions to remit', '−' + fmt(pos.payroll)) : ''}${row('Loans', '−' + fmt(pos.loans))}${row('<b>Business is worth (book value)</b>', `<b>${fmt(pos.net)}</b>`, 'border-t-2 border-stone-300 dark:border-stone-600')}</table>`;
+      <table class="mt-1 w-full text-sm">${row('Cash and bank', fmt(pos.cash))}${row(`Customers owe you${Gloss.i('receivables')}`, fmt(pos.receivables))}${row('Stock (at cost)', fmt(pos.inventory))}${row(`You owe suppliers${Gloss.i('payables')}`, '−' + fmt(pos.payables))}${pos.payroll ? row('Payroll deductions you still have to pay over', '−' + fmt(pos.payroll)) : ''}${row('Loans', '−' + fmt(pos.loans))}${row(`<b>Business is worth (book value)</b>${Gloss.i('bookvalue')}`, `<b>${fmt(pos.net)}</b>`, 'border-t-2 border-stone-300 dark:border-stone-600')}</table>`;
   },
   bizProfileForm(b = null) {
     const t = b?.tax || { mode: 'none', rate: 0 };
@@ -12674,7 +12713,7 @@ const UI = {
           <span>You put in</span><span class="text-right tabular">${fmt(c.invested)}</span>
           ${c.withdrawn ? `<span>Taken out</span><span class="text-right tabular">${fmt(c.withdrawn)}</span>` : ''}
           <span>Still invested (cost)</span><span class="text-right tabular">${fmt(c.cost)}</span>
-          <span>Not sold yet: gain/loss</span><span class="text-right tabular">${c.unrealized >= 0 ? '+' : '−'}${fmt(Math.abs(c.unrealized))}</span>
+          <span>Not sold yet: gain/loss${Gloss.i('unrealized')}</span><span class="text-right tabular">${c.unrealized >= 0 ? '+' : '−'}${fmt(Math.abs(c.unrealized))}</span>
           ${c.realized ? `<span>From sales: gain/loss</span><span class="text-right tabular">${c.realized >= 0 ? '+' : '−'}${fmt(Math.abs(c.realized))}</span>` : ''}
           ${c.dividends ? `<span>Dividends</span><span class="text-right tabular">${fmt(c.dividends)}</span>` : ''}
           <span class="font-semibold">Overall</span><b class="text-right tabular">${c.gain >= 0 ? '+' : '−'}${fmt(Math.abs(c.gain))} (${pct(c.pct)})</b>
