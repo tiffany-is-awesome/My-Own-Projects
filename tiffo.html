@@ -5530,6 +5530,8 @@ const SheetFx = {
     F.UPPER = (args, ev) => { need(args, 1); return S(ev, args[0]).toUpperCase(); };
     F.LOWER = (args, ev) => { need(args, 1); return S(ev, args[0]).toLowerCase(); };
     F.TRIM = (args, ev) => { need(args, 1); return S(ev, args[0]).trim().replace(/\s+/g, ' '); };
+    // TIFFO("spent", "Food", "2026-11"): a live figure from your records (read-only). The app supplies opts.tiffo.
+    F.TIFFO = (args, ev) => { need(args, 1, 3); if (!ev.opts?.tiffo) throw X.err('#NAME?', 'TIFFO() only works inside Tiffo Sheets.'); const vals = args.map((a) => { const v = ev.val(a); if (X.isErr(v)) throw v; return v; }); return ev.opts.tiffo(vals, ev.tab); };
     return F;
   },
   /** A sum range sized like the criteria range (as spreadsheets do). */
@@ -5544,9 +5546,10 @@ const SheetFx = {
     const B = {
       value(tab, c, r) {
         const id = tab.id + '!' + c + ',' + r; if (memo.has(id)) return memo.get(id);
+        const ov = opts.overlay?.(tab)?.get(X.key(c, r));
+        if (ov) { memo.set(id, ov.v ?? null); return ov.v ?? null; }   // linked Tiffo data: a value, never a formula
         const cell = tab.cells[X.key(c, r)]; let v;
-        if (cell?.link && opts.linked) v = opts.linked(cell, tab);
-        else if (typeof cell?.v === 'string' && cell.v[0] === '=' && cell.v.length > 1) {
+        if (typeof cell?.v === 'string' && cell.v[0] === '=' && cell.v.length > 1) {
           if (busy.has(id)) return X.err('#CYCLE!', X.WHY['#CYCLE!']);
           busy.add(id); try { v = B.formula(tab, cell.v.slice(1)); } finally { busy.delete(id); }
         } else v = X.literal(cell?.v).v;
@@ -5561,6 +5564,7 @@ const SheetFx = {
     };
     const ev = (tab) => {
       const E = {
+        opts, tab,
         rangeTab(n) { const t = tabOf(n.sheet, tab); if (!t) throw X.err('#REF!', `There’s no sheet called “${n.sheet}”.`); return t; },
         grid(n) { const t = E.rangeTab(n), r2 = n.r2 === null ? Math.max(lastRow(t), 0) : n.r2; if ((r2 - n.r1 + 1) * (n.c2 - n.c1 + 1) > 200000) throw X.err('#NUM!', 'That range is too big.'); const g = []; for (let r = n.r1; r <= r2; r++) { const row = []; for (let c = n.c1; c <= n.c2; c++) row.push(B.value(t, c, r)); g.push(row); } return g; },
         cells(n) { return E.grid(n).flat(); },
@@ -5691,14 +5695,14 @@ const Sheets = {
   restore(r) { if (!r) return; this.list().splice(Math.min(r.i, this.list().length), 0, r.x); this.save(); },
   duplicate(s) { const c = JSON.parse(JSON.stringify(s)); Object.assign(c, { id: uid(), name: (s.name + ' (copy)').slice(0, 80), pinned: false, createdAt: Date.now(), updatedAt: Date.now() }); c.tabs.forEach((t) => (t.id = uid())); this.list().push(c); this.save(); return c; },
   /** The used area of a tab: { c2, r2 } (−1 when empty). */
-  used(tab) { let c2 = -1, r2 = -1; for (const [k, cell] of Object.entries(tab.cells)) { if ((cell.v ?? '') === '' && !cell.link) continue; const p = SheetFx.parseKey(k); if (!p) continue; if (p.c > c2) c2 = p.c; if (p.r > r2) r2 = p.r; } return { c2, r2 }; },
+  used(tab, ov = null) { let c2 = -1, r2 = -1; for (const k of ov ? ov.keys() : []) { const p = SheetFx.parseKey(k); if (p.c > c2) c2 = p.c; if (p.r > r2) r2 = p.r; } for (const [k, cell] of Object.entries(tab.cells)) { if ((cell.v ?? '') === '' && !cell.link) continue; const p = SheetFx.parseKey(k); if (!p) continue; if (p.c > c2) c2 = p.c; if (p.r > r2) r2 = p.r; } return { c2, r2 }; },
   /** Plain values of a tab for CSV (numbers stay numbers, dates as YYYY-MM-DD). */
-  toCSV(sheet, tab, book) {
-    const u = this.used(tab), out = [];
+  toCSV(sheet, tab, book, ov = null) {
+    const u = this.used(tab, ov), out = [];
     for (let r = 0; r <= u.r2; r++) {
       const row = [];
       for (let c = 0; c <= u.c2; c++) {
-        const v = book.value(tab, c, r), f = tab.cells[SheetFx.key(c, r)]?.fmt || {};
+        const v = book.value(tab, c, r), f = (ov?.get(SheetFx.key(c, r)) || tab.cells[SheetFx.key(c, r)])?.fmt || {};
         let s = v === null ? '' : SheetFx.isErr(v) ? v.err : typeof v === 'number' ? (f.n === 'date' ? (() => { const d = SheetFx.fromSerial(v); return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`; })() : String(+v.toPrecision(15))) : SheetFx.str(v);
         row.push(SheetFx.csvCell(s));
       }
@@ -5716,8 +5720,8 @@ const SheetsUI = {
   shTab() { const s = this.shSheet(); return s ? s.tabs[Math.min(s.active || 0, s.tabs.length - 1)] : null; },
   shMobile() { return matchMedia('(max-width: 639px)').matches; },
   shMoney(v, d) { try { return new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CURRENCY, minimumFractionDigits: d, maximumFractionDigits: d }).format(v); } catch (e) { return fmt(v); } },
-  shBook() { const s = this.shSheet(); if (!s) return null; if (!this._shBook || this._shBookFor !== s) { this._shBook = SheetFx.book(s.tabs, { linked: (cell, tab) => this.shLinked?.(cell, tab, s) ?? null }); this._shBookFor = s; } return this._shBook; },
-  shDirty() { this._shBook?.clear(); },
+  shBook() { const s = this.shSheet(); if (!s) return null; if (!this._shBook || this._shBookFor !== s) { this._shBook = SheetFx.book(s.tabs, { overlay: (tab) => this.shOverlay(tab), tiffo: (vals) => SheetLinks.figure(s, vals) }); this._shBookFor = s; this._shOv = null; } return this._shBook; },
+  shDirty() { this._shBook?.clear(); this._shOv = null; },
 
   renderSheets() {
     const root = $('#sheetsRoot'); if (!root) return;
@@ -5781,7 +5785,7 @@ const SheetsUI = {
     root.innerHTML = `<div class="flex flex-wrap items-center gap-2"><button type="button" data-sh-back class="rounded-lg px-2 py-1 text-sm font-semibold hover:bg-stone-100 dark:hover:bg-stone-800">← Sheets</button>
         <button type="button" data-sh-details class="min-w-0 text-left font-bold text-lg truncate max-w-[60vw]">${escapeHTML(s.name)}</button><span class="text-[11px] rounded-full px-2 py-0.5 bg-stone-100 dark:bg-stone-800">${escapeHTML(Sheets.wsName(s.ws))}</span>
         <span id="shStatus" role="status" class="ml-auto text-xs text-stone-500">Saved on this device</span>
-        ${sel('shFileMenu', 'File', [['csvtab', 'Import CSV as a new tab'], ['csv', 'Download this tab as CSV'], ['print', 'Print or save as PDF'], ['dup', 'Duplicate this sheet'], ['help', 'Supported formulas']])}</div>
+        ${sel('shFileMenu', 'File', [['link', 'Show Tiffo records here…'], ['csvtab', 'Import CSV as a new tab'], ['csv', 'Download this tab as CSV'], ['print', 'Print or save as PDF'], ['dup', 'Duplicate this sheet'], ['help', 'Supported formulas']])}</div>
       <div class="mt-2 flex gap-0.5 overflow-x-auto pb-1 items-center border-y border-stone-100 dark:border-stone-800 py-1" role="toolbar" aria-label="Formatting">
         ${btn('data-sh-cmd="undo"', '↶', 'Undo (Ctrl+Z)')}${btn('data-sh-cmd="redo"', '↷', 'Redo (Ctrl+Y)')}<span class="w-px h-5 bg-stone-200 dark:bg-stone-700 mx-1"></span>
         ${btn('data-sh-cmd="b"', '<b>B</b>', 'Bold (Ctrl+B)')}${btn('data-sh-cmd="i"', '<i>I</i>', 'Italic (Ctrl+I)')}${btn('data-sh-cmd="u"', '<u>U</u>', 'Underline (Ctrl+U)')}
@@ -5796,7 +5800,7 @@ const SheetsUI = {
         ${sel('shDel', 'Delete', [['rows', 'Selected rows'], ['cols', 'Selected columns']])}
         ${sel('shSortSel', 'Sort', [['asc', 'Sort selection A→Z / 1→9'], ['desc', 'Sort selection Z→A / 9→1']])}
         ${sel('shFreeze', 'Freeze', [['none', 'Nothing frozen'], ['row', 'Top row'], ['col', 'First column'], ['both', 'Top row and first column']])}
-        ${btn('data-sh-cmd="find"', '🔍', 'Find')}${btn('data-sh-cmd="replace"', '⇄', 'Find and replace')}</div>
+        ${btn('data-sh-cmd="link"', '🔗 Tiffo data', 'Show your Tiffo records here (read-only)')}${btn('data-sh-cmd="find"', '🔍', 'Find')}${btn('data-sh-cmd="replace"', '⇄', 'Find and replace')}</div>
       <div id="shBar" class="${mob ? 'border-t shadow-lg px-2 py-2' : 'mt-2'} flex items-center gap-2 bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700" style="display:flex;${mob ? 'position:fixed;left:0;right:0;bottom:4rem;z-index:30' : ''}">
         <span id="shName" class="w-14 shrink-0 text-center text-xs font-semibold rounded-md bg-stone-100 dark:bg-stone-800 py-1.5">A1</span><span class="text-stone-400 text-sm italic">ƒx</span>
         <input id="shInput" autocomplete="off" spellcheck="false" aria-label="Cell contents" class="flex-1 min-w-0 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-950 px-2 py-1.5 font-mono text-sm">
@@ -5804,6 +5808,7 @@ const SheetsUI = {
       <p id="shErr" class="hidden mt-1 text-xs text-rose-600"></p>
       <div id="shGrid" tabindex="0" role="grid" aria-label="${escapeHTML(s.name)}" class="sh-grid mt-2 rounded-lg border border-stone-200 dark:border-stone-700 outline-none focus:ring-2 focus:ring-teal-500/40" style="position:relative;overflow:auto;height:${mob ? '52vh' : '62vh'};max-width:100%"></div>
       <div id="shTabs" class="mt-2 flex gap-1 overflow-x-auto items-center"></div>
+      <p id="shNote" class="hidden mt-1 text-xs text-amber-800 dark:text-amber-300"></p>
       <p class="mt-2 text-[11px] text-stone-500 ${mob ? 'mb-24' : ''}">Typed values are plain · <span class="sh-leg-f px-1">formula cells</span> calculate · <span class="sh-leg-l px-1">linked cells</span> show Tiffo records and are read-only. Start with = for a formula, like =SUM(B2:B10).</p>
       <input id="shFile" type="file" accept=".csv,text/csv,text/plain,.tsv" class="hidden">`;
     this.shDrawGrid(); this.shDrawTabs(); this.shSyncBar();
@@ -5833,8 +5838,8 @@ const SheetsUI = {
     const padBot = Math.max(0, this.shRowTop(tab, tab.rows) - this.shRowTop(tab, last + 1));
     const lefts = []; let x = RW; for (let c = 0; c < tab.cols; c++) { lefts.push(x); x += this.shColW(tab, c); }
     const cell = (c, r, frozenTop) => {
-      const k = SheetFx.key(c, r), raw = tab.cells[k], v = book.value(tab, c, r), f = raw?.fmt || {};
-      const isF = typeof raw?.v === 'string' && raw.v[0] === '=', cls = ['sh-c']; if (isF) cls.push('sh-f'); if (raw?.link) cls.push('sh-l'); if (SheetFx.isErr(v)) cls.push('sh-e');
+      const k = SheetFx.key(c, r), raw = this.shCellAt(tab, k), v = book.value(tab, c, r), f = raw?.fmt || {};
+      const isF = !raw?.link && typeof raw?.v === 'string' && raw.v[0] === '=', cls = ['sh-c']; if (isF) cls.push('sh-f'); if (raw?.link) cls.push('sh-l'); if (SheetFx.isErr(v)) cls.push('sh-e');
       const inSel = c >= c1 && c <= c2 && r >= r1 && r <= r2; if (inSel) cls.push('sh-sel'); if (c === sel.c && r === sel.r) cls.push('sh-act');
       let style = this.shCellStyle(f, v); if (c < tab.freezeC) style += `;position:sticky;left:${lefts[c]}px;z-index:${frozenTop ? 3 : 2}`; if (frozenTop !== undefined) style += `;position:sticky;top:${frozenTop}px;z-index:${c < tab.freezeC ? 4 : 2}`;
       const title = SheetFx.isErr(v) ? ` title="${escapeHTML(v.why || SheetFx.WHY[v.err] || '')}"` : raw?.link ? ' title="From your Tiffo records (read-only)"' : '';
@@ -5849,6 +5854,7 @@ const SheetsUI = {
       <tbody>${padTop ? `<tr style="height:${padTop}px"><td colspan="${tab.cols + 1}"></td></tr>` : ''}${body}${padBot ? `<tr style="height:${padBot}px"><td colspan="${tab.cols + 1}"></td></tr>` : ''}</tbody></table>
       ${last >= tab.rows - 1 && tab.rows < SheetFx.MAX_ROWS ? `<div class="p-2"><button type="button" data-sh-cmd="more" class="text-xs font-semibold underline">+ 100 more rows</button></div>` : ''}`;
     this._shRange = [first, last];
+    const cov = this.shOverlay(tab)?.covered || [], note = $('#shNote'); if (note) { note.classList.toggle('hidden', !cov.length); note.textContent = cov.length ? `A linked table has grown over ${cov.length} typed cell${cov.length === 1 ? '' : 's'} (${cov.slice(0, 3).join(', ')}${cov.length > 3 ? '…' : ''}). They’re kept, just hidden; move the table or those cells to see them.` : ''; }
     if (this.sh.edit && !this.shMobile()) this.shPlaceEditor();
   },
   shDrawTabs() {
@@ -5859,12 +5865,12 @@ const SheetsUI = {
   },
   /** Show the active cell in the formula bar. */
   shSyncBar() {
-    const tab = this.shTab(); if (!tab) return; const { c, r } = this.sh.sel, k = SheetFx.key(c, r), raw = tab.cells[k];
+    const tab = this.shTab(); if (!tab) return; const { c, r } = this.sh.sel, k = SheetFx.key(c, r), raw = this.shCellAt(tab, k);
     $('#shName').textContent = Math.min(this.sh.sel.c, this.sh.sel.c2) !== Math.max(this.sh.sel.c, this.sh.sel.c2) || this.sh.sel.r !== this.sh.sel.r2 ? `${SheetFx.key(Math.min(c, this.sh.sel.c2), Math.min(r, this.sh.sel.r2))}:${SheetFx.key(Math.max(c, this.sh.sel.c2), Math.max(r, this.sh.sel.r2))}`.slice(0, 11) : k;
-    const inp = $('#shInput'); if (inp && document.activeElement !== inp) inp.value = raw?.link ? this.shLinkLabel?.(raw) || '' : raw?.v ?? '';
+    const inp = $('#shInput'); if (inp && document.activeElement !== inp) inp.value = raw?.link ? SheetFx.display(this.shBook().value(tab, c, r), raw.fmt || {}, (n, d) => this.shMoney(n, d)) : raw?.v ?? '';
     if (inp) inp.readOnly = !!raw?.link;
     const v = this.shBook().value(tab, c, r), e = $('#shErr');
-    if (e) { if (SheetFx.isErr(v)) { e.textContent = `${v.err} — ${v.why || SheetFx.WHY[v.err] || ''}`; e.classList.remove('hidden'); } else if (raw?.link) { e.innerHTML = `This cell shows a Tiffo record and can’t be changed here. <button type="button" data-sh-cmd="openlink" class="underline font-semibold">Open original</button>`; e.classList.remove('hidden'); e.classList.replace('text-rose-600', 'text-sky-700'); } else { e.classList.add('hidden'); e.classList.replace('text-sky-700', 'text-rose-600'); } }
+    if (e) { if (SheetFx.isErr(v)) { e.textContent = `${v.err} — ${v.why || SheetFx.WHY[v.err] || ''}`; e.classList.remove('hidden'); } else if (raw?.link) { const l = this.shLinkOf(tab, raw); e.innerHTML = `From your Tiffo records: ${escapeHTML(SheetLinks.SOURCES[l?.src]?.label || '')}${SheetLinks.SOURCES[l?.src]?.dated ? ' · ' + escapeHTML(SheetLinks.periodLabel(l)) : ''}. Read-only; it updates by itself. ${raw.link.id ? '<button type="button" data-sh-cmd="openlink" class="underline font-semibold">Open original</button> · ' : ''}<button type="button" data-sh-cmd="editlink" class="underline">Change or remove table</button>`; e.classList.remove('hidden'); e.classList.replace('text-rose-600', 'text-sky-700'); } else { e.classList.add('hidden'); e.classList.replace('text-sky-700', 'text-rose-600'); } }
   },
   shStatus(how) {
     const el = $('#shStatus'); if (!el) return;
@@ -5892,7 +5898,7 @@ const SheetsUI = {
   /** Store what someone typed. Linked cells are never changed. */
   shSet(tab, c, r, raw) {
     const k = SheetFx.key(c, r), cell = tab.cells[k];
-    if (cell?.link) return 'linked';
+    if (this.shOverlay(tab)?.has(k)) return 'linked';
     raw = String(raw ?? '').slice(0, 5000);
     if (raw === '' && !cell?.fmt) { delete tab.cells[k]; return; }
     const lit = raw[0] === '=' ? {} : SheetFx.literal(raw), fmt = { ...(cell?.fmt || {}) };
@@ -5905,7 +5911,7 @@ const SheetsUI = {
   shEachSel(fn) { const { c1, c2, r1, r2 } = this.shSelRange(); for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) fn(c, r); },
   shFormat(patch) {
     const tab = this.shTab(); let linked = 0;
-    this.shDo(() => this.shEachSel((c, r) => { const k = SheetFx.key(c, r), cell = tab.cells[k] || { v: '' }; const f = typeof patch === 'function' ? patch({ ...(cell.fmt || {}) }) : { ...(cell.fmt || {}), ...patch };
+    const ov = this.shOverlay(tab); this.shDo(() => this.shEachSel((c, r) => { const k = SheetFx.key(c, r), cell = tab.cells[k] || { v: '' }; if (ov?.has(k)) return; const f = typeof patch === 'function' ? patch({ ...(cell.fmt || {}) }) : { ...(cell.fmt || {}), ...patch };
       for (const x of Object.keys(f)) if (f[x] === undefined || f[x] === null || f[x] === false) delete f[x];
       if (cell.link) linked++; tab.cells[k] = { ...cell, fmt: f }; if (!Object.keys(f).length) delete tab.cells[k].fmt; if (!tab.cells[k].fmt && (tab.cells[k].v ?? '') === '' && !tab.cells[k].link) delete tab.cells[k]; }));
   },
@@ -5938,7 +5944,7 @@ const SheetsUI = {
   /* In-cell editor (desktop). On phones the bar at the bottom is the editor. */
   shStartEdit(initial = null) {
     const tab = this.shTab(), { c, r } = this.sh.sel, cell = tab.cells[SheetFx.key(c, r)];
-    if (cell?.link) { this.shSyncBar(); return toast('That cell shows a Tiffo record and is read-only.'); }
+    if (this.shOverlay(tab)?.has(SheetFx.key(c, r))) { this.shSyncBar(); return toast('That cell shows a Tiffo record and is read-only. Use “Open original” to change the record.'); }
     const text = initial !== null ? initial : cell?.v ?? '';
     this.sh.edit = { c, r };
     if (this.shMobile()) { const i = $('#shInput'); i.value = text; i.focus(); return; }
@@ -5969,13 +5975,14 @@ const SheetsUI = {
     const s = this.shSheet(), tab = this.shTab(), k = axis === 'r' ? 'r' : 'c';
     const limit = axis === 'r' ? SheetFx.MAX_ROWS : SheetFx.MAX_COLS;
     if (n > 0 && (axis === 'r' ? Sheets.used(tab).r2 : Sheets.used(tab).c2) + n >= limit) return toast(`A tab can have up to ${limit.toLocaleString()} ${axis === 'r' ? 'rows' : 'columns'}.`);
-    const linkedHit = n < 0 && Object.entries(tab.cells).some(([key, cell]) => { const p = SheetFx.parseKey(key); return cell.link && p[k] >= at && p[k] < at - n; });
-    if (linkedHit) return toast('Those rows hold linked Tiffo data. Remove the linked table first (select it and press Delete).');
+    const linkedHit = n < 0 && [...(this.shOverlay(tab)?.keys() || [])].some((key) => { const p = SheetFx.parseKey(key); return p[k] >= at && p[k] < at - n; });
+    if (linkedHit) return toast(`Those ${axis === 'r' ? 'rows' : 'columns'} hold a linked Tiffo table. Remove or move the table first (click it, then “Change or remove table”).`);
     this.shDo(() => {
       for (const t of s.tabs) for (const cell of Object.values(t.cells)) if (typeof cell.v === 'string' && cell.v[0] === '=') cell.v = SheetFx.shift(cell.v, { axis, at, n, tabName: tab.name, sameTab: t === tab });
       const out = {};
       for (const [key, cell] of Object.entries(tab.cells)) { const p = SheetFx.parseKey(key); if (n < 0 && p[k] >= at && p[k] < at - n) continue; if (p[k] >= at) p[k] += n; out[SheetFx.key(p.c, p.r)] = cell; }
       tab.cells = out;
+      for (const l of tab.links || []) if (l[k] >= at) l[k] += n;
       const sizes = axis === 'r' ? (tab.rowH ||= {}) : (tab.colW ||= {}), moved = {};
       for (const [i, w] of Object.entries(sizes)) { const j = +i; if (n < 0 && j >= at && j < at - n) continue; moved[j >= at ? j + n : j] = w; }
       if (axis === 'r') tab.rowH = moved; else tab.colW = moved;
@@ -5985,7 +5992,7 @@ const SheetsUI = {
   shSort(desc) {
     const tab = this.shTab(), { c1, c2, r1, r2 } = this.shSelRange(), key = this.sh.sel.c;
     if (r2 <= r1) return toast('Select the rows to sort first (drag over them, including every column that belongs together).');
-    for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (tab.cells[SheetFx.key(c, r)]?.link) return toast('Linked Tiffo data can’t be sorted here; it keeps the order of your records.');
+    const ov = this.shOverlay(tab); for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (ov?.has(SheetFx.key(c, r))) return toast('Linked Tiffo data can’t be sorted here; it keeps the order of your records.');
     const book = this.shBook(), rows = [];
     for (let r = r1; r <= r2; r++) { const cells = []; for (let c = c1; c <= c2; c++) cells.push(tab.cells[SheetFx.key(c, r)]); rows.push({ r, v: book.value(tab, key, r), cells }); }
     rows.sort((a, b) => { if (a.v === null && b.v !== null) return 1; if (b.v === null && a.v !== null) return -1; const x = SheetFx.compare(SheetFx.isErr(a.v) ? null : a.v, SheetFx.isErr(b.v) ? null : b.v); return desc ? -x : x; });
@@ -6034,19 +6041,19 @@ const SheetsUI = {
   /* ---------------- copy and paste (tab-separated, like other spreadsheets) ---------------- */
   shCopy(e, cut) {
     const tab = this.shTab(), book = this.shBook(), { c1, c2, r1, r2 } = this.shSelRange(), lines = [], raw = [];
-    for (let r = r1; r <= r2; r++) { const L = [], R = []; for (let c = c1; c <= c2; c++) { const cell = tab.cells[SheetFx.key(c, r)]; L.push(SheetFx.display(book.value(tab, c, r), cell?.fmt || {}, (n, d) => this.shMoney(n, d)).replace(/[\t\n]/g, ' ')); R.push(cell && !cell.link ? JSON.parse(JSON.stringify(cell)) : cell?.link ? { v: SheetFx.str(book.value(tab, c, r)) } : null); } lines.push(L.join('\t')); raw.push(R); }
+    for (let r = r1; r <= r2; r++) { const L = [], R = []; for (let c = c1; c <= c2; c++) { const cell = this.shCellAt(tab, SheetFx.key(c, r)); L.push(SheetFx.display(book.value(tab, c, r), cell?.fmt || {}, (n, d) => this.shMoney(n, d)).replace(/[\t\n]/g, ' ')); R.push(cell && !cell.link ? JSON.parse(JSON.stringify(cell)) : cell?.link ? { v: SheetFx.str(book.value(tab, c, r)), ...(cell.fmt ? { fmt: { ...cell.fmt } } : {}) } : null); } lines.push(L.join('\t')); raw.push(R); }
     const text = lines.join('\n'); this._shClip = { text, raw, c: c1, r: r1 };
     e.clipboardData.setData('text/plain', text); e.preventDefault();
-    if (cut) { let linked = 0; this.shDo(() => this.shEachSel((c, r) => { const k = SheetFx.key(c, r); if (tab.cells[k]?.link) linked++; else delete tab.cells[k]; })); if (linked) toast('Linked Tiffo cells were copied but not cut.'); }
+    if (cut) { let linked = 0; const ov = this.shOverlay(tab); this.shDo(() => this.shEachSel((c, r) => { const k = SheetFx.key(c, r); if (ov?.has(k)) linked++; else delete tab.cells[k]; })); if (linked) toast('Linked Tiffo cells were copied but not cut.'); }
   },
   shPaste(e) {
     const text = e.clipboardData.getData('text/plain'); if (!text) return; e.preventDefault();
     const tab = this.shTab(), { c, r } = this.sh.sel, clip = this._shClip && this._shClip.text === text ? this._shClip : null;
     const rows = clip ? clip.raw : text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map((l) => l.split('\t').map((v) => ({ v })));
     if (r + rows.length > SheetFx.MAX_ROWS || c + Math.max(...rows.map((x) => x.length)) > SheetFx.MAX_COLS) return toast('That paste goes past the edge of the sheet.');
-    let linked = 0;
+    let linked = 0; const ov = this.shOverlay(tab);
     this.shDo(() => rows.forEach((row, i) => row.forEach((cell, j) => {
-      const cc = c + j, rr = r + i, k = SheetFx.key(cc, rr); if (tab.cells[k]?.link) { linked++; return; }
+      const cc = c + j, rr = r + i, k = SheetFx.key(cc, rr); if (ov?.has(k)) { linked++; return; }
       if (!cell) { delete tab.cells[k]; return; }
       const v = clip && typeof cell.v === 'string' && cell.v[0] === '=' ? SheetFx.offset(cell.v, cc - (clip.c + j), rr - (clip.r + i)) : cell.v;
       if (clip) { tab.cells[k] = { ...cell, v }; if (rr >= tab.rows) tab.rows = Math.min(SheetFx.MAX_ROWS, rr + 50); if (cc >= tab.cols) tab.cols = Math.min(SheetFx.MAX_COLS, cc + 5); } else this.shSet(tab, cc, rr, v);
@@ -6091,14 +6098,14 @@ const SheetsUI = {
     rd.readAsText(file);
   },
   shDownloadCSV() {
-    const s = this.shSheet(), tab = this.shTab(), csv = Sheets.toCSV(s, tab, this.shBook());
+    const s = this.shSheet(), tab = this.shTab(), csv = Sheets.toCSV(s, tab, this.shBook(), this.shOverlay(tab));
     try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = `${(s.name + '-' + tab.name).replace(/[^\w-]+/g, '-')}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('✓ CSV downloaded (values, not formulas).'); }
     catch (e) { toast('Couldn’t download the file here.'); }
   },
   shPrint() {
-    const s = this.shSheet(), tab = this.shTab(), book = this.shBook(), u = Sheets.used(tab); if (u.r2 < 0) return toast('This tab is empty.');
+    const s = this.shSheet(), tab = this.shTab(), book = this.shBook(), u = Sheets.used(tab, this.shOverlay(tab)); if (u.r2 < 0) return toast('This tab is empty.');
     let html = `<h1 style="font:600 16px system-ui;margin:0 0 8px">${escapeHTML(s.name)} — ${escapeHTML(tab.name)}</h1><table style="border-collapse:collapse;font:12px system-ui">`;
-    for (let r = 0; r <= u.r2; r++) { html += '<tr>'; for (let c = 0; c <= u.c2; c++) { const cell = tab.cells[SheetFx.key(c, r)], v = book.value(tab, c, r); html += `<td style="border:1px solid #ccc;padding:2px 6px;${this.shCellStyle(cell?.fmt, v)}">${escapeHTML(SheetFx.display(v, cell?.fmt || {}, (n, d) => this.shMoney(n, d)))}</td>`; } html += '</tr>'; }
+    for (let r = 0; r <= u.r2; r++) { html += '<tr>'; for (let c = 0; c <= u.c2; c++) { const cell = this.shCellAt(tab, SheetFx.key(c, r)), v = book.value(tab, c, r); html += `<td style="border:1px solid #ccc;padding:2px 6px;${this.shCellStyle(cell?.fmt, v)}">${escapeHTML(SheetFx.display(v, cell?.fmt || {}, (n, d) => this.shMoney(n, d)))}</td>`; } html += '</tr>'; }
     let p = $('#shPrint'); if (!p) { p = document.createElement('div'); p.id = 'shPrint'; document.body.appendChild(p); }
     p.innerHTML = html + '</table>'; document.body.classList.add('sh-printing');
     const done = () => { document.body.classList.remove('sh-printing'); window.removeEventListener('afterprint', done); }; window.addEventListener('afterprint', done);
@@ -6107,7 +6114,8 @@ const SheetsUI = {
   shHelp() {
     const names = Object.keys(SheetFx.FUNCS ||= SheetFx.makeFuncs()).sort();
     this.form({ title: 'Supported formulas', save: 'Close', fields: [{ id: 'h', type: 'note', html: `<div class="text-sm space-y-2"><p>Start with <b>=</b>. Use + − * / ^ for maths, &amp; to join text, and = &lt;&gt; &lt; &gt; &lt;= &gt;= to compare. Point at cells like <b>B2</b>, ranges like <b>B2:B20</b>, whole columns like <b>B:B</b>, and other tabs like <b>Sheet2!A1</b>. Put $ before a letter or number (<b>$B$2</b>) to keep it fixed when copying.</p>
-        <p><b>Functions:</b> ${names.join(', ')}.</p><p>These are the only functions Tiffo Sheets understands; it doesn’t support every Excel function. Anything else shows <b>#NAME?</b> rather than a wrong answer.</p>
+        <p><b>Functions:</b> ${names.join(', ')}.</p>
+        <p><b>Live figures from your records</b> (read-only): =TIFFO("spent", "Food"), =TIFFO("earned"), =TIFFO("balance", "GCash"), =TIFFO("budget", "Food"), =TIFFO("left", "Food"). Add a month like "2026-11" as the last value for another month. In a business sheet: =TIFFO("sales"), =TIFFO("expenses", "Rent"), =TIFFO("cash"), =TIFFO("owed").</p><p>These are the only functions Tiffo Sheets understands; it doesn’t support every Excel function. Anything else shows <b>#NAME?</b> rather than a wrong answer.</p>
         <p><b>Errors:</b> ${Object.entries(SheetFx.WHY).map(([k, w]) => `<b>${k}</b> ${escapeHTML(w)}`).join(' ')}</p></div>` }], onSave: () => {} });
   },
 
@@ -6139,7 +6147,7 @@ const SheetsUI = {
         if (v === 'delete') { if (!(await askConfirm(`Delete “${s.name}” and all its tabs? Your money records aren’t affected.`, 'Delete sheet'))) return; const r = Sheets.remove(s.id); this.renderSheets(); toast('Sheet deleted.', { duration: 8000, action: { label: 'Undo', fn: () => { Sheets.restore(r); this.renderSheets(); } } }); return; }
       }
       if (!this.sh) return;
-      if (t.id === 'shFileMenu') { t.value = ''; if (v === 'csvtab') { this._shImportInto = true; return $('#shFile').click(); } if (v === 'csv') return this.shDownloadCSV(); if (v === 'print') return this.shPrint(); if (v === 'dup') { const c = Sheets.duplicate(this.shSheet()); toast('✓ Copy made.'); return this.shOpen(c.id); } if (v === 'help') return this.shHelp(); }
+      if (t.id === 'shFileMenu') { t.value = ''; if (v === 'link') return this.shLinkForm(); if (v === 'csvtab') { this._shImportInto = true; return $('#shFile').click(); } if (v === 'csv') return this.shDownloadCSV(); if (v === 'print') return this.shPrint(); if (v === 'dup') { const c = Sheets.duplicate(this.shSheet()); toast('✓ Copy made.'); return this.shOpen(c.id); } if (v === 'help') return this.shHelp(); }
       if (t.id === 'shFmt') { t.value = ''; return this.shFormat((f) => ({ ...f, n: v === 'auto' ? undefined : v })); }
       if (t.id === 'shAlign') { t.value = ''; return this.shFormat(['top', 'middle', 'bottom'].includes(v) ? { valign: v } : { align: v }); }
       if (t.id === 'shColor') return this.shFormat({ color: v });
@@ -6175,7 +6183,7 @@ const SheetsUI = {
       if (arrows[k]) { e.preventDefault(); return this.shMove(...arrows[k], e.shiftKey); }
       if (k === 'Tab') { e.preventDefault(); return this.shMove(e.shiftKey ? -1 : 1, 0); }
       if (k === 'Enter' || k === 'F2') { e.preventDefault(); return this.shStartEdit(); }
-      if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); const tab = this.shTab(); let linked = 0; this.shDo(() => this.shEachSel((c, r) => { const key = SheetFx.key(c, r), cell = tab.cells[key]; if (!cell) return; if (cell.link) { linked++; if (cell.linkHead) this.shUnlinkTable?.(tab, cell); return; } if (cell.fmt) tab.cells[key] = { fmt: cell.fmt, v: '' }; else delete tab.cells[key]; })); if (linked && !this.shUnlinkTable) toast('Linked Tiffo cells are read-only.'); return; }
+      if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); const tab = this.shTab(), ov = this.shOverlay(tab); let linked = 0; this.shDo(() => this.shEachSel((c, r) => { const key = SheetFx.key(c, r), cell = tab.cells[key]; if (ov?.has(key)) { linked++; return; } if (!cell) return; if (cell.fmt) tab.cells[key] = { fmt: cell.fmt, v: '' }; else delete tab.cells[key]; })); if (linked) toast('Linked Tiffo cells are read-only. To remove the table, click it and choose “Change or remove table”.'); return; }
       if (k.length === 1 && !mod && !e.altKey) { e.preventDefault(); return this.shStartEdit(k); }
     });
     // Mouse: select, drag to extend, double-click to edit; click while typing a formula adds the cell to it.
@@ -6216,7 +6224,150 @@ const SheetsUI = {
     if (cmd === 'addtab') return this.shAddTab(); if (cmd === 'tabmenu') return this.shTabMenu();
     if (cmd === 'more') { this.shDo(() => { tab.rows = Math.min(SheetFx.MAX_ROWS, tab.rows + 100); }); return; }
     if (cmd === 'commit') { const i = $('#shInput'); return this.shCommitEdit(i.value, 'down'); }
-    if (cmd === 'openlink') return this.shOpenLink?.();
+    if (cmd === 'openlink') return this.shOpenLink();
+    if (cmd === 'link') return this.shLinkForm();
+    if (cmd === 'editlink') { const tab2 = this.shTab(), cell = this.shCellAt(tab2, SheetFx.key(this.sh.sel.c, this.sh.sel.r)), l = this.shLinkOf(tab2, cell); return l ? this.shLinkForm(l) : null; }
+  },
+};
+
+/* =========================================================================
+   SHEETS — linked Tiffo data. A linked table is only a definition stored on
+   the tab ({ src, c, r, period… }); its cells are worked out from your
+   records each time the sheet is drawn, so they're always current and can
+   never be typed over or saved back. Personal and General sheets can show
+   personal records; a business sheet can show only its own business.
+   ========================================================================= */
+const SheetLinks = {
+  PERIODS: [['month', 'This month'], ['last', 'Last month'], ['year', 'This year'], ['all', 'Everything'], ['custom', 'Between two dates']],
+  range(l) {
+    const t = new Date(), y = t.getFullYear(), m = t.getMonth(), iso = (d) => toISODate(d);
+    if (l.period === 'month') return [iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0))];
+    if (l.period === 'last') return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))];
+    if (l.period === 'year') return [`${y}-01-01`, `${y}-12-31`];
+    if (l.period === 'custom') return [l.from || '0000-01-01', l.to || '9999-12-31'];
+    return ['0000-01-01', '9999-12-31'];
+  },
+  inRange(l, d) { const [a, b] = this.range(l); return d >= a && d <= b; },
+  D(iso) { return iso ? SheetFx.readDate(iso) : null; },
+  periodLabel(l) { return l.period === 'custom' ? `${l.from || '…'} to ${l.to || '…'}` : (this.PERIODS.find(([k]) => k === l.period) || [, ''])[1]; },
+  // Each source: label, scope ('personal' | 'business'), dated?, columns [heading, format], rows(link, bizId) → [{ id, vals }], open(id, bizId).
+  SOURCES: {
+    transactions: { label: 'Transactions', scope: 'personal', dated: true, cols: [['Date', 'date'], ['Description'], ['Category'], ['Type'], ['Account'], ['Amount', 'currency']],
+      rows(l) { const cat = String(l.cat || '').trim().toLowerCase();
+        return Store.state.transactions.filter((t) => SheetLinks.inRange(l, t.date) && (l.kind === 'spend' ? Money.spend(t) !== 0 : l.kind === 'earn' ? Money.earn(t) !== 0 : true) && (!cat || String(t.category || '').toLowerCase() === cat))
+          .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0))
+          .map((t) => ({ id: t.id, vals: [SheetLinks.D(t.date), t.description || '', t.category || '', KINDS[Money.kind(t)]?.label || '', Accounts.get(Accounts.idOf(t))?.name || '', round2((KINDS[Money.kind(t)]?.dir || 0) < 0 ? -t.amount : t.amount)] })); },
+      open(id) { if (!Store.state.transactions.some((t) => t.id === id)) return toast('That record no longer exists.'); Nav.go('activity'); UI.editEntry(id); } },
+    accounts: { label: 'Accounts, cards and loans', scope: 'personal', cols: [['Account'], ['Type'], ['Balance', 'currency'], ['Money I have or owe']],
+      rows() { return Accounts.list().map((a) => ({ id: a.id, vals: [a.name, (ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.other).label || a.type, Accounts.balance(a), Accounts.owes(a) ? 'Owe' : a.notMine ? 'Not mine' : 'Have'] })); },
+      open(id) { const a = Accounts.get(id); if (!a) return toast('That account no longer exists.'); Nav.go('accounts'); UI.accountForm(a); } },
+    budgets: { label: 'Budgets (this month)', scope: 'personal', cols: [['Category'], ['Limit', 'currency'], ['Spent', 'currency'], ['Left', 'currency']],
+      rows() { const mon = Budgets.month(); return (Store.state.budgets || []).map((b) => { const s = Budgets.stats(b, mon); return { id: b.id, vals: [b.category, s.limit, s.spent, s.left] }; }); },
+      open() { Nav.go('plan'); } },
+    pockets: { label: 'Savings pockets', scope: 'personal', cols: [['Pocket'], ['Saved', 'currency'], ['Goal', 'currency']],
+      rows() { return Pockets.list().filter((p) => !p.archived).map((p) => ({ id: p.id, vals: [p.name, Pockets.balance(p), p.goal ?? p.target ?? null] })); },
+      open() { Nav.go('accounts'); } },
+    bills: { label: 'Bills', scope: 'personal', cols: [['Bill'], ['Amount', 'currency'], ['Next due', 'date'], ['How often']],
+      rows() { return Bills.active().map((b) => ({ id: b.id, vals: [b.name, b.amount ?? null, SheetLinks.D(b.nextDue), b.freq || b.every || ''] })); },
+      open(id) { const b = Bills.list().find((x) => x.id === id); if (!b) return toast('That bill no longer exists.'); Nav.go('plan'); UI.billForm(b); } },
+    investments: { label: 'Investments', scope: 'personal', cols: [['Investment'], ['Invested', 'currency'], ['Value now', 'currency'], ['Gain', 'currency']],
+      rows() { return Invest.active().map((h) => { const c = Invest.calc(h); return { id: h.id, vals: [h.name, c.invested, round2(c.value), round2(c.gain)] }; }); },
+      open() { Nav.go('own'); } },
+    assets: { label: 'Things I own', scope: 'personal', cols: [['Asset'], ['Value', 'currency']],
+      rows() { return Assets.active().map((a) => ({ id: a.id, vals: [a.name, Assets.value(a)] })); },
+      open() { Nav.go('own'); } },
+    sales: { label: 'Sales and invoices', scope: 'business', dated: true, cols: [['Date', 'date'], ['No.'], ['Customer'], ['Total', 'currency'], ['Paid', 'currency'], ['Still owed', 'currency'], ['Status']],
+      rows(l, biz) { return Biz.of('bizSales', biz).filter((s) => s.status !== 'void' && SheetLinks.inRange(l, s.date) && (l.kind !== 'unpaid' || Biz.dueOn(s) > 0)).sort((a, b) => a.date.localeCompare(b.date)).map((s) => ({ id: s.id, vals: [SheetLinks.D(s.date), s.no, Biz.find('bizCustomers', s.customerId)?.name || 'Walk-in', s.total, Biz.paidOn(s), Biz.dueOn(s), Biz.dueOn(s) > 0 ? 'Unpaid' : 'Paid'] })); },
+      open(id, biz) { SheetLinks.goBiz(biz, 'invoices', () => UI.bizViewSale?.(id)); } },
+    expenses: { label: 'Business expenses', scope: 'business', dated: true, cols: [['Date', 'date'], ['Category'], ['Paid to'], ['Amount', 'currency']],
+      rows(l, biz) { const cat = String(l.cat || '').trim().toLowerCase(); return Biz.of('bizExpenses', biz).filter((e) => SheetLinks.inRange(l, e.date) && (!cat || String(e.category || '').toLowerCase() === cat)).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ id: e.id, vals: [SheetLinks.D(e.date), e.category || '', e.vendor || '', e.amount] })); },
+      open(id, biz) { SheetLinks.goBiz(biz, 'expenses'); } },
+    products: { label: 'Products and stock', scope: 'business', cols: [['Product'], ['Price', 'currency'], ['Cost', 'currency'], ['In stock', 'number0'], ['Stock value', 'currency']],
+      rows(l, biz) { return Biz.of('bizItems', biz).filter((i) => !i.archived).map((i) => { const st = Biz.stockOf(i.id); return { id: i.id, vals: [i.name, i.price ?? null, st.avg || i.cost || null, st.qty, round2(st.value)] }; }); },
+      open(id, biz) { SheetLinks.goBiz(biz, 'products', () => { const x = Biz.find('bizItems', id); if (x) UI.bizItemForm?.(x); }); } },
+    customers: { label: 'Customers', scope: 'business', cols: [['Customer'], ['Phone'], ['Still owes', 'currency']],
+      rows(l, biz) { const sales = Biz.of('bizSales', biz); return Biz.of('bizCustomers', biz).map((c) => ({ id: c.id, vals: [c.name, c.phone || '', round2(sales.filter((s) => s.customerId === c.id).reduce((a, s) => a + Biz.dueOn(s), 0))] })); },
+      open(id, biz) { SheetLinks.goBiz(biz, 'customers', () => { const x = Biz.find('bizCustomers', id); if (x) UI.bizCustomerForm?.(x); }); } },
+  },
+  goBiz(biz, tab, then) { if (!Biz.get(biz)) return toast('That business no longer exists.'); Biz.setCurrent(biz); UI.bizTab = tab; Nav.go('business'); UI.renderBiz(); then?.(); },
+  /** Which sources a sheet may use. */
+  allowed(sheet) {
+    if (sheet.ws === 'personal' || sheet.ws === 'general') return Sheets.staff() ? [] : Object.keys(this.SOURCES).filter((k) => this.SOURCES[k].scope === 'personal');
+    if (!Biz.get(sheet.ws)) return [];
+    const st = Sheets.staff(); if (st && (st.bizId !== sheet.ws || !Biz.can('reports'))) return [];
+    return Object.keys(this.SOURCES).filter((k) => this.SOURCES[k].scope === 'business');
+  },
+  /** Cells for one linked table: Map key → { v, fmt, link }. */
+  build(sheet, tab, l) {
+    const src = this.SOURCES[l.src], out = new Map(); if (!src) return out;
+    const ok = this.allowed(sheet).includes(l.src), rows = ok ? src.rows(l, sheet.ws) : [];
+    const fmtOf = (f) => (f === 'number0' ? { n: 'number', d: 0 } : f ? { n: f } : undefined);
+    src.cols.forEach(([h], j) => out.set(SheetFx.key(l.c + j, l.r), { v: h, fmt: { b: true, bg: '#e0f2fe' }, link: { t: l.id, head: true } }));
+    if (!ok) { out.set(SheetFx.key(l.c, l.r + 1), { v: 'This sheet can’t show that data here.', link: { t: l.id } }); return out; }
+    rows.forEach((row, i) => row.vals.forEach((v, j) => out.set(SheetFx.key(l.c + j, l.r + 1 + i), { v: v === '' ? null : v, fmt: fmtOf(src.cols[j][1]), link: { t: l.id, id: row.id } })));
+    if (!rows.length) out.set(SheetFx.key(l.c, l.r + 1), { v: 'Nothing yet', fmt: { i: true, color: '#78716c' }, link: { t: l.id } });
+    return out;
+  },
+  /** Every linked cell on a tab, plus the typed cells a table now covers (it can grow as records are added). */
+  overlay(sheet, tab) {
+    const m = new Map(), covered = [];
+    for (const l of tab.links || []) for (const [k, cell] of this.build(sheet, tab, l)) { if (m.has(k)) continue; m.set(k, cell); if ((tab.cells[k]?.v ?? '') !== '') covered.push(k); }
+    m.covered = covered; return m;
+  },
+  /** TIFFO("spent", "Food", "2026-11") and friends. */
+  figure(sheet, args) {
+    const [what0, a, b] = args, what = String(what0 || '').toLowerCase().trim(), X = SheetFx;
+    const month = (v) => { if (v === undefined || v === null || v === '') return toISODate(new Date()).slice(0, 7); if (typeof v === 'number') { const d = X.fromSerial(v); return `${d.y}-${String(d.m).padStart(2, '0')}`; } const m = /^(\d{4})-(\d{1,2})/.exec(String(v)); if (!m) throw X.err('#VALUE!', 'Give the month like "2026-11".'); return `${m[1]}-${m[2].padStart(2, '0')}`; };
+    const biz = sheet.ws !== 'personal' && sheet.ws !== 'general' ? sheet.ws : null;
+    const PERSONAL = ['spent', 'earned', 'balance', 'budget', 'left'], BUSINESS = ['sales', 'expenses', 'cash', 'owed'];
+    if (!PERSONAL.includes(what) && !BUSINESS.includes(what)) throw X.err('#VALUE!', `TIFFO() knows: ${[...PERSONAL, ...BUSINESS].join(', ')}.`);
+    if (biz && PERSONAL.includes(what)) throw X.err('#REF!', 'This is a business sheet; it can only use business figures (sales, expenses, cash, owed).');
+    if (!biz && BUSINESS.includes(what)) throw X.err('#REF!', 'Business figures only work in a sheet that belongs to that business.');
+    if (biz) { const st = Sheets.staff(); if (st && (st.bizId !== biz || !Biz.can('reports'))) throw X.err('#REF!', 'Your role can’t see the business’s figures.'); }
+    else if (Sheets.staff()) throw X.err('#REF!', 'Staff mode can’t see personal figures.');
+    const cat = (v) => String(v ?? '').trim().toLowerCase();
+    if (what === 'spent' || what === 'earned') { const ym = month(b), c = cat(a); return round2(Store.state.transactions.filter((t) => t.date.startsWith(ym) && (!c || cat(t.category) === c)).reduce((x, t) => x + (what === 'spent' ? Money.spend(t) : Money.earn(t)), 0)); }
+    if (what === 'balance') { if (a === undefined || a === null || a === '') return Accounts.total(); const acc = Accounts.list().find((x) => cat(x.name) === cat(a)); if (!acc) throw X.err('#N/A', `There’s no account called “${a}”.`); return Accounts.balance(acc); }
+    if (what === 'budget' || what === 'left') { const bd = (Store.state.budgets || []).find((x) => cat(x.category) === cat(a)); if (!bd) throw X.err('#N/A', `There’s no budget for “${a ?? ''}”.`); const s = Budgets.stats(bd); return what === 'budget' ? s.limit : s.left; }
+    if (what === 'sales') { const ym = month(a); return round2(Biz.of('bizSales', biz).filter((s) => s.status !== 'void' && s.date.startsWith(ym)).reduce((x, s) => x + s.total, 0)); }
+    if (what === 'expenses') { const ym = month(b), c = cat(a); return round2(Biz.of('bizExpenses', biz).filter((e) => e.date.startsWith(ym) && (!c || cat(e.category) === c)).reduce((x, e) => x + e.amount, 0)); }
+    if (what === 'cash') return round2(Biz.accounts(biz).reduce((x, acc) => x + Biz.balance(acc), 0));
+    if (what === 'owed') return round2(Biz.of('bizSales', biz).reduce((x, s) => x + Biz.dueOn(s), 0));
+  },
+};
+
+const SheetLinksUI = {
+  shOverlay(tab) { const s = this.shSheet(); if (!s) return null; (this._shOv ||= new Map()); if (!this._shOv.has(tab.id)) this._shOv.set(tab.id, SheetLinks.overlay(s, tab)); return this._shOv.get(tab.id); },
+  /** What's in a cell, linked data first. */
+  shCellAt(tab, k) { return this.shOverlay(tab)?.get(k) || tab.cells[k]; },
+  shLinkOf(tab, cell) { return cell?.link ? (tab.links || []).find((l) => l.id === cell.link.t) : null; },
+  shLinkForm(l = null) {
+    const s = this.shSheet(), tab = this.shTab(), ok = SheetLinks.allowed(s);
+    if (!ok.length) return toast(Sheets.staff() ? 'Your role can’t show Tiffo records in a sheet.' : 'This sheet’s business no longer exists.');
+    const at = l ? { c: l.c, r: l.r } : { c: Math.min(this.sh.sel.c, this.sh.sel.c2), r: Math.min(this.sh.sel.r, this.sh.sel.r2) };
+    this.form({ title: l ? 'Linked Tiffo data' : 'Show Tiffo records here', sub: `A read-only table at ${SheetFx.key(at.c, at.r)} that updates when your records change. Editing the sheet never changes a record.`, fields: [
+      { id: 'src', label: 'Show', type: 'select', value: l?.src || ok[0], options: ok.map((k) => [k, SheetLinks.SOURCES[k].label]) },
+      { id: 'period', label: 'Dates (for transactions, sales and expenses)', type: 'select', value: l?.period || 'month', options: SheetLinks.PERIODS },
+      { id: 'from', label: 'From', type: 'date', value: l?.from || '', advanced: true }, { id: 'to', label: 'To', type: 'date', value: l?.to || '', advanced: true },
+      { id: 'kind', label: 'Only', type: 'select', value: l?.kind || '', options: [['', 'Everything'], ['spend', 'Spending (transactions)'], ['earn', 'Income (transactions)'], ['unpaid', 'Unpaid (sales)']], advanced: true },
+      { id: 'cat', label: 'Only this category', value: l?.cat || '', placeholder: 'e.g. Food', advanced: true }],
+      save: l ? 'Save' : 'Insert',
+      danger: l ? { label: 'Remove this table', fn: () => { this.shDo(() => { tab.links = tab.links.filter((x) => x.id !== l.id); }); this._shOv = null; this.shDirty(); this.shDrawGrid(); this.shSyncBar(); toast('Linked table removed. Your records are untouched.', { action: { label: 'Undo', fn: () => this.shUndo() } }); } } : undefined,
+      onSave: (v) => {
+        if (!ok.includes(v.src)) return 'Pick something to show.';
+        if (v.period === 'custom' && v.from && v.to && v.from > v.to) return '“From” is after “To”.';
+        const def = { id: l?.id || uid(), src: v.src, c: at.c, r: at.r, period: v.period, from: v.from || '', to: v.to || '', kind: v.kind || '', cat: String(v.cat || '').trim().slice(0, 40) };
+        const cells = SheetLinks.build(s, tab, def), others = new Map(); for (const x of tab.links || []) if (x.id !== def.id) for (const [k] of SheetLinks.build(s, tab, x)) others.set(k, 1);
+        const typed = [...cells.keys()].filter((k) => (tab.cells[k]?.v ?? '') !== ''), clash = [...cells.keys()].some((k) => others.has(k));
+        if (clash) return 'That would overlap another linked table. Pick an empty spot.';
+        if (typed.length) return `There are typed cells in the way (${typed.slice(0, 3).join(', ')}${typed.length > 3 ? '…' : ''}). Pick an empty spot, or move them first.`;
+        this.shDo(() => { tab.links = [...(tab.links || []).filter((x) => x.id !== def.id), def]; const w = SheetLinks.SOURCES[def.src].cols.length; if (def.c + w >= tab.cols) tab.cols = Math.min(SheetFx.MAX_COLS, def.c + w + 2); });
+        this._shOv = null; this.shDirty(); this.shDrawGrid(); this.shSyncBar();
+      } });
+  },
+  shOpenLink() {
+    const tab = this.shTab(), { c, r } = this.sh.sel, cell = this.shCellAt(tab, SheetFx.key(c, r)), l = this.shLinkOf(tab, cell);
+    if (!l || !cell.link.id) return; SheetLinks.SOURCES[l.src]?.open(cell.link.id, this.shSheet().ws);
   },
 };
 
@@ -13779,7 +13930,7 @@ const UI = {
   },
 };
 
-Object.assign(UI, SheetsUI);
+Object.assign(UI, SheetsUI, SheetLinksUI);
 document.addEventListener('DOMContentLoaded', () => UI.init());
 </script>
 </body>
