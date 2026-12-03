@@ -1199,6 +1199,10 @@ function setCurrency(code) {
 }
 setCurrency(detectCurrency());
 const fmt = (n) => moneyFmt.format(n || 0);
+/** How many decimals a currency uses (JPY 0, PHP 2, KWD 3), and rounding to them. */
+const CUR_DIGITS = {};
+function curDigits(code) { if (!(code in CUR_DIGITS)) { try { CUR_DIGITS[code] = new Intl.NumberFormat('en', { style: 'currency', currency: code }).resolvedOptions().maximumFractionDigits; } catch (e) { CUR_DIGITS[code] = 2; } } return CUR_DIGITS[code]; }
+function roundIn(code, n) { const d = curDigits(code), p = 10 ** d; return Math.round((+n + Number.EPSILON * Math.sign(+n || 0)) * p) / p; }
 /** Run fn with money shown in another currency (for one account's own screens), then switch back. */
 function withCur(code, fn) {   // only how money is shown changes; CURRENCY (what records are kept in) never does
   if (!code || code === CURRENCY) return fn();
@@ -1671,7 +1675,7 @@ const Accounts = {
       if (this.idOf(t) !== a.id) continue;
       const d = Money.cash(t); if (d && t.fx?.code === code) b += Math.sign(d) * t.fx.amount;
     }
-    return round2(b);
+    return f ? roundIn(code, b) : round2(b);
   },
   /** Rate for 1 unit of `code` in the record currency: today's reference rate if Tiffo has it, else the last rate you used. → { rate, how } or null */
   rateFor(code) {
@@ -3281,7 +3285,7 @@ const Invest = {
     let rate = Accounts.rateFor(code)?.rate, source = Accounts.rateFor(code)?.how || 'reference rate';
     if (ac === CURRENCY && homeTyped > 0) { rate = homeTyped / native; source = 'amount taken'; }
     if (!(rate > 0)) return `Tiffo needs a ${code} rate. Type the amount in ${CURRENCY} too, or look up a rate under Settings → Also show totals in.`;
-    return { amount: round2(ac === CURRENCY && homeTyped > 0 ? homeTyped : native * rate), fx: { code, amount: round2(native), rate: +rate.toFixed(6), source, date: toISODate(new Date()) } };
+    return { amount: roundIn(CURRENCY, ac === CURRENCY && homeTyped > 0 ? homeTyped : native * rate), fx: { code, amount: roundIn(code, native), rate: +rate.toFixed(6), source, date: toISODate(new Date()) } };
   },
   /** A holding's own currency (older holdings are in the record currency). */
   cur(h) { return h?.currency && CURRENCY_CODES.includes(h.currency) ? h.currency : CURRENCY; },
@@ -3890,7 +3894,7 @@ const Biz = {
     if (s.promoCode || +s.redeemPoints > 0) throw new Error('Promo codes and points work on sales in your own currency only.');
     const b = this.get(bizId), tax = s.tax || b?.tax || { mode: 'none', rate: 0 }, oLines = (s.lines || []).filter((l) => +l.qty > 0);
     const oT = this.totals(oLines.map((l) => ({ ...l, qty: +l.qty, price: round2(+l.price), discount: round2(+l.discount || 0) })), round2(+s.discount || 0), tax);
-    const lines = oLines.map((l) => ({ ...l, origPrice: round2(+l.price), price: round2(+l.price * rate), discount: round2((+l.discount || 0) * rate) }));
+    const lines = oLines.map((l) => ({ ...l, origPrice: roundIn(fx.code, +l.price), price: roundIn(CURRENCY, +l.price * rate), discount: round2((+l.discount || 0) * rate) }));
     const bT = this.totals(lines, round2((+s.discount || 0) * rate), tax), paidO = round2(+s.paid || 0);
     if (paidO > oT.total + 0.005) throw new Error(`The amount paid can’t be more than the total (${fmtIn(oT.total, fx.code)}).`);
     const full = paidO > 0 && paidO >= oT.total - 0.005;
@@ -3967,7 +3971,7 @@ const Biz = {
     const sale = this.find('bizSales', saleId);
     if (!sale || sale.status === 'void') throw new Error('That sale isn’t open.');
     if (sale.fx) {   // paid in the invoice's currency; what arrived may differ from the invoice-date value: that's a realized exchange gain or loss
-      const o = round2(+p.amount), dueO = this.dueOrig(sale);
+      const o = roundIn(sale.fx.code, +p.amount), dueO = this.dueOrig(sale);
       if (!(o > 0)) throw new Error(`Type the amount received in ${sale.fx.code}.`);
       if (o > dueO + 0.005) throw new Error(`Only ${fmtIn(dueO, sale.fx.code)} is still owed on ${sale.no}.`);
       if (!this.find('bizAccounts', p.accountId)) throw new Error('Pick the account the money went into.');
@@ -4008,7 +4012,7 @@ const Biz = {
       ...(v.unpaid ? { unpaid: true, supplierId: v.supplierId || null, dueDate: v.dueDate || null } : {}), campaignId: v.campaignId || null, projectId: v.projectId || null, ...(+v.vat > 0 ? { vat: round2(+v.vat) } : {}),
       ...(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v.receiptThumb || '') && v.receiptThumb.length < 120000 ? { receiptThumb: v.receiptThumb } : {}) };
     if (e.vat && e.vat >= amt) throw new Error('The VAT can’t be more than the amount.');
-    if (v.fx && v.fx.code && v.fx.code !== CURRENCY) { if (!CURRENCY_CODES.includes(v.fx.code) || !(+v.fx.amount > 0)) throw new Error('Type the amount in the other currency.'); e.fx = { code: v.fx.code, amount: round2(+v.fx.amount), rate: +(amt / +v.fx.amount).toFixed(6), source: v.fx.source || 'amount taken', date: e.date }; }
+    if (v.fx && v.fx.code && v.fx.code !== CURRENCY) { if (!CURRENCY_CODES.includes(v.fx.code) || !(+v.fx.amount > 0)) throw new Error('Type the amount in the other currency.'); e.fx = { code: v.fx.code, amount: roundIn(v.fx.code, +v.fx.amount), rate: +(amt / +v.fx.amount).toFixed(6), source: v.fx.source || 'amount taken', date: e.date }; }
     this.col('bizExpenses').push(e); Store.save(); return e;
   },
   /** Owner puts money in (dir 'in') or takes it out ('out'). Optional linked personal entry: a transfer on the personal side, never income or spending. */
@@ -4252,7 +4256,7 @@ Object.assign(Biz, {
     else throw new Error('Pick what you’re paying.');
     const ex = v.expenseId && this.find('bizExpenses', v.expenseId);
     if (ex?.fx) {   // a bill in another currency: paid in that currency; what left the account may differ from the bill-date value
-      const o = round2(+v.orig || 0), paidO = round2(this.col('bizSupplierPays').filter((x) => x.expenseId === ex.id).reduce((s2, x) => s2 + (x.orig || 0), 0)), dueO = round2(ex.fx.amount - paidO);
+      const o = roundIn(ex.fx.code, +v.orig || 0), paidO = round2(this.col('bizSupplierPays').filter((x) => x.expenseId === ex.id).reduce((s2, x) => s2 + (x.orig || 0), 0)), dueO = round2(ex.fx.amount - paidO);
       if (!(o > 0)) throw new Error(`Type the amount paid in ${ex.fx.code}.`);
       if (o > dueO + 0.005) throw new Error(`Only ${fmtIn(dueO, ex.fx.code)} is owed on that.`);
       const applied = o >= dueO - 0.005 ? due : round2(o * ex.amount / ex.fx.amount), cashOut = amt > 0 ? amt : applied;
@@ -9898,15 +9902,15 @@ const UI = {
         if (!(v.orig > 0)) return `Type the amount in ${fx.code}.`;
         if (v.ffee != null && v.ffee < 0) return 'The fee can’t be negative.';
         let amount, rt, source;
-        if (v.actual > 0) { amount = round2(v.actual); rt = amount / v.orig; source = 'amount charged'; }
+        if (v.actual > 0) { amount = roundIn(CURRENCY, v.actual); rt = amount / v.orig; source = 'amount charged'; }
         else {
           if (!(v.rate > 0)) return `Type the rate, or the amount charged in ${CURRENCY}.`;
-          rt = v.rate; amount = round2(v.orig * v.rate);
+          rt = v.rate; amount = roundIn(CURRENCY, v.orig * v.rate);
           source = r && Math.abs(rt - r.rate) < 1e-9 ? `${r.source}, ${r.date}` : 'your rate';
         }
         if (source === 'your rate' || source === 'amount charged') FX.saveManual(fx.code, CURRENCY, +rt.toFixed(6));
         const own = !it.account?.id && !it.accountId && Accounts.cashList().filter((a) => Accounts.cur(a) === fx.code); if (own?.length === 1) it = { ...it, account: { id: own[0].id, name: own[0].name } };
-        const item = { ...it, amount, ...(v.ffee > 0 ? { fxFee: round2(v.ffee) } : {}), fx: { code: fx.code, amount: round2(v.orig), rate: +rt.toFixed(6), source, date: r?.date || date }, needs: ['fx', ...(it.needs || []).filter((n) => n !== 'amount')] };
+        const item = { ...it, amount, ...(v.ffee > 0 ? { fxFee: round2(v.ffee) } : {}), fx: { code: fx.code, amount: roundIn(fx.code, v.orig), rate: +rt.toFixed(6), source, date: r?.date || date }, needs: ['fx', ...(it.needs || []).filter((n) => n !== 'amount')] };
         if (item.kind === 'expense' && Insights.isUnusual(amount, item.category)) item.needs.push('unusual');
         setTimeout(() => this.reviewEntries([item], text), 0);
       },
@@ -13442,7 +13446,8 @@ const UI = {
   /** Money moved between accounts in different currencies: one record with both real amounts. Never income or spending. */
   recordExchange(from, to, sent, got, date, fee = 0) {
     const A = Accounts.get(from), B = Accounts.get(to), ca = Accounts.cur(A), cb = Accounts.cur(B), d = date || toISODate(new Date());
-    sent = round2(sent); got = round2(got);
+    sent = roundIn(ca, sent); got = roundIn(cb, got);
+    if (!(sent > 0) || !(got > 0) || !Number.isFinite(sent) || !Number.isFinite(got)) return 'Both amounts must be above 0.';
     if (Store.state.transactions.some((t) => t.ex && t.fromAccountId === from && t.toAccountId === to && t.ex.from.amount === sent && t.ex.to.amount === got && t.date === d && Date.now() - (t.createdAt || 0) < 120e3)) return 'You just saved this same exchange. If it was a double tap, close this; otherwise change something.';
     const homePer = (code) => (code === CURRENCY ? 1 : Accounts.rateFor(code)?.rate || (code === ca && cb === CURRENCY ? got / sent : code === cb && ca === CURRENCY ? sent / got : null));
     const home = ca === CURRENCY ? sent : cb === CURRENCY ? got : homePer(ca) ? round2(sent * homePer(ca)) : 0;
