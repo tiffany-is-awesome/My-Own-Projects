@@ -3262,15 +3262,39 @@ const Invest = {
     if (/\b(my )?investments?\b/.test(t) && act.length === 1) return act[0];
     return null;
   },
+  /** Money for a buy, sale or dividend in a foreign holding: the record-currency amount plus the original. Returns an error string if it can't be worked out. */
+  moneyFor(code, native, accId, homeTyped) {
+    if (code === CURRENCY) return { amount: round2(native) };
+    const acc = Accounts.get(accId || Accounts.DEFAULT), ac = Accounts.cur(acc);
+    if (ac !== code && ac !== CURRENCY) return `Use a ${code} or ${CURRENCY} account for this.`;
+    let rate = Accounts.rateFor(code)?.rate, source = Accounts.rateFor(code)?.how || 'reference rate';
+    if (ac === CURRENCY && homeTyped > 0) { rate = homeTyped / native; source = 'amount taken'; }
+    if (!(rate > 0)) return `Tiffo needs a ${code} rate. Type the amount in ${CURRENCY} too, or look up a rate under Settings → Also show totals in.`;
+    return { amount: round2(ac === CURRENCY && homeTyped > 0 ? homeTyped : native * rate), fx: { code, amount: round2(native), rate: +rate.toFixed(6), source, date: toISODate(new Date()) } };
+  },
+  /** A holding's own currency (older holdings are in the record currency). */
+  cur(h) { return h?.currency && CURRENCY_CODES.includes(h.currency) ? h.currency : CURRENCY; },
+  foreign(h) { return this.cur(h) !== CURRENCY; },
+  fmt(h, v) { return fmtIn(v, this.cur(h)); },
+  /** Average rate the money went in at (record currency per unit), from the buys' original amounts. */
+  avgRate(h) { let home = 0, nat = 0; for (const t of Store.state.transactions) if (t.holdingId === h.id && Money.kind(t) === 'invest' && t.fx?.code === this.cur(h)) { home += t.amount; nat += t.fx.amount; } return nat ? home / nat : null; },
+  rateNow(h) { return this.foreign(h) ? Accounts.rateFor(this.cur(h))?.rate || this.avgRate(h) : 1; },
+  /** calc() in the record currency, for totals. The investment's own gain is converted at today's rate; the effect of exchange-rate changes is kept apart (fxPart). */
+  calcHome(h, iso) {
+    const c = this.calc(h, iso); if (!this.foreign(h)) return { ...c, fxPart: 0 };
+    const r = this.rateNow(h) || 0, avg = this.avgRate(h) ?? r, out = { ...c };
+    for (const k of ['value', 'invested', 'withdrawn', 'cost', 'realized', 'unrealized', 'dividends', 'gain']) if (typeof c[k] === 'number') out[k] = round2(c[k] * r);
+    out.fxPart = round2((c.cost || 0) * (r - avg)); return out;
+  },
   events(h, iso = '9999-12-31') {
-    const ev = [];
+    const ev = [], own = (t) => (this.foreign(h) && t.fx?.code === this.cur(h) ? t.fx.amount : t.amount);
     if (h.opening && h.opening.date <= iso) ev.push({ date: h.opening.date, type: 'open', amount: h.opening.cost, units: h.opening.units || 0, at: 0 });
     for (const t of Store.state.transactions) {
       if (t.holdingId !== h.id || t.date > iso) continue;
       const k = Money.kind(t);
-      if (k === 'invest') ev.push({ date: t.date, type: 'buy', amount: t.amount, units: t.units || 0, fees: t.fees || 0, t, at: t.createdAt || 0 });
-      else if (k === 'invest_out') ev.push({ date: t.date, type: 'sell', amount: t.amount, units: t.units || 0, fees: t.fees || 0, all: !!t.all, t, at: t.createdAt || 0 });
-      else if (k === 'income') ev.push({ date: t.date, type: 'div', amount: t.amount, t, at: t.createdAt || 0 });
+      if (k === 'invest') ev.push({ date: t.date, type: 'buy', amount: own(t), units: t.units || 0, fees: t.fees || 0, t, at: t.createdAt || 0 });
+      else if (k === 'invest_out') ev.push({ date: t.date, type: 'sell', amount: own(t), units: t.units || 0, fees: t.fees || 0, all: !!t.all, t, at: t.createdAt || 0 });
+      else if (k === 'income') ev.push({ date: t.date, type: 'div', amount: own(t), t, at: t.createdAt || 0 });
     }
     return ev.sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at);
   },
@@ -3315,9 +3339,9 @@ const Invest = {
     return { cost, units: Math.round(units * 1e6) / 1e6, invested: round2(invested), withdrawn: round2(withdrawn), realized: round2(realized), dividends: round2(dividends), fees: round2(fees),
       value, how, asOf, unrealized, gain, pct: invested ? gain / invested : 0, closed };
   },
-  valueAt(iso) { return round2(this.list().reduce((x, h) => x + this.calc(h, iso).value, 0)); },
+  valueAt(iso) { return round2(this.list().reduce((x, h) => x + this.calcHome(h, iso).value, 0)); },
   totals() {
-    const cs = this.list().map((h) => ({ h, c: this.calc(h) }));
+    const cs = this.list().map((h) => ({ h, c: this.calcHome(h) }));
     const sum = (f) => round2(cs.reduce((x, { c }) => x + c[f], 0));
     const byType = {};
     for (const { h, c } of cs) if (c.value > 0) byType[h.type] = round2((byType[h.type] || 0) + c.value);
@@ -6401,7 +6425,7 @@ const SheetLinks = {
       rows() { return Bills.active().map((b) => ({ id: b.id, vals: [b.name, b.amount ?? null, SheetLinks.D(b.nextDue), b.freq || b.every || ''] })); },
       open(id) { const b = Bills.list().find((x) => x.id === id); if (!b) return toast('That bill no longer exists.'); Nav.go('plan'); UI.billForm(b); } },
     investments: { label: 'Investments', scope: 'personal', cols: [['Investment'], ['Invested', 'currency'], ['Value now', 'currency'], ['Gain', 'currency']],
-      rows() { return Invest.active().map((h) => { const c = Invest.calc(h); return { id: h.id, vals: [h.name, c.invested, round2(c.value), round2(c.gain)] }; }); },
+      rows() { return Invest.active().map((h) => { const c = Invest.calcHome(h); return { id: h.id, vals: [h.name, c.invested, round2(c.value), round2(c.gain)] }; }); },
       open() { Nav.go('own'); } },
     assets: { label: 'Things I own', scope: 'personal', cols: [['Asset'], ['Value', 'currency']],
       rows() { return Assets.active().map((a) => ({ id: a.id, vals: [a.name, Assets.value(a)] })); },
@@ -9811,9 +9835,11 @@ const UI = {
         { id: 'orig', label: `Amount in ${fx.code}`, type: 'number', value: fx.value },
         { id: 'rate', label: `1 ${fx.code} = how many ${CURRENCY}?`, type: 'number', value: rate },
         { id: 'actual', label: `Or the exact amount charged in ${CURRENCY} (optional)`, type: 'number', value: '', hint: 'From your bank app or card statement. If you type it, Tiffo works out the real rate.' },
+        { id: 'ffee', label: `Foreign transaction fee in ${CURRENCY} (optional)`, type: 'number', value: '', advanced: true, hint: 'Some cards add a separate fee line for purchases in another currency. If your statement shows one, type it; Tiffo records it as its own expense.' },
       ],
       onSave: (v) => {
         if (!(v.orig > 0)) return `Type the amount in ${fx.code}.`;
+        if (v.ffee != null && v.ffee < 0) return 'The fee can’t be negative.';
         let amount, rt, source;
         if (v.actual > 0) { amount = round2(v.actual); rt = amount / v.orig; source = 'amount charged'; }
         else {
@@ -9823,7 +9849,7 @@ const UI = {
         }
         if (source === 'your rate' || source === 'amount charged') FX.saveManual(fx.code, CURRENCY, +rt.toFixed(6));
         const own = !it.account?.id && !it.accountId && Accounts.cashList().filter((a) => Accounts.cur(a) === fx.code); if (own?.length === 1) it = { ...it, account: { id: own[0].id, name: own[0].name } };
-        const item = { ...it, amount, fx: { code: fx.code, amount: round2(v.orig), rate: +rt.toFixed(6), source, date: r?.date || date }, needs: ['fx', ...(it.needs || []).filter((n) => n !== 'amount')] };
+        const item = { ...it, amount, ...(v.ffee > 0 ? { fxFee: round2(v.ffee) } : {}), fx: { code: fx.code, amount: round2(v.orig), rate: +rt.toFixed(6), source, date: r?.date || date }, needs: ['fx', ...(it.needs || []).filter((n) => n !== 'amount')] };
         if (item.kind === 'expense' && Insights.isUnusual(amount, item.category)) item.needs.push('unusual');
         setTimeout(() => this.reviewEntries([item], text), 0);
       },
@@ -9848,6 +9874,10 @@ const UI = {
       ...(it.fx ? { fx: { ...it.fx, rate: +(round2(it.amount) / it.fx.amount).toFixed(6) } } : {}),
     });
     if (t.fx && !String(t.description || '').includes(fmtIn(t.fx.amount, t.fx.code))) t.description = `${t.description || 'Entry'} (${FX.label(t.fx)})`;
+    if (it.fxFee > 0 && kind === 'expense') {   // a card's foreign transaction fee: its own expense line, like on the statement
+      const acc = Accounts.get(accountId), fee = round2(it.fxFee), foreign = acc && Accounts.foreign(acc), per = t.fx?.rate || 0;
+      if (!foreign || per > 0) { const f = Store.addTransaction({ kind: 'expense', amount: fee, category: 'Bank & Transfer Fees', date: t.date, description: `Foreign transaction fee (${t.description})`, accountId, ...(foreign ? { fx: { code: Accounts.cur(acc), amount: round2(fee / per), rate: per, source: 'fee', date: t.date } } : {}) }); t.feeId = f.id; Store.save(); }
+    }
     t.fresh = true;
     this.linkObligations(t);
     return t;
@@ -12658,7 +12688,7 @@ const UI = {
       if (v != null && !isNaN(v)) { Retire.save({ [k]: v }); this.renderRetire(); }
     });
     $('#rtUseInv').addEventListener('click', () => {
-      const ret = Invest.list().filter((h) => h.type === 'retirement').reduce((x, h) => x + Invest.calc(h).value, 0);
+      const ret = Invest.list().filter((h) => h.type === 'retirement').reduce((x, h) => x + Invest.calcHome(h).value, 0);
       const all = Invest.totals().value, v = round2(ret || all);
       if (!v) { toast('Add your investments first (Money → Investments).'); return; }
       Retire.save({ savings: v }); this.renderRetire();
@@ -12683,14 +12713,15 @@ const UI = {
     const COL = ['#0f766e', '#0891b2', '#7c3aed', '#c2410c', '#be123c', '#4d7c0f', '#a16207', '#475569', '#db2777'];
     $('#invAlloc').innerHTML = types.length ? `<div class="flex h-3 rounded-full overflow-hidden bg-stone-100 dark:bg-stone-800" role="img" aria-label="Where your investments are">${types.map(([k, v], i) => `<div style="width:${(v / tot) * 100}%;background:${COL[i % COL.length]}" title="${escapeHTML(INVEST_TYPES[k].label)} ${Math.round((v / tot) * 100)}%"></div>`).join('')}</div>
       <div class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-stone-600 dark:text-stone-300">${types.map(([k, v], i) => `<span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full" style="background:${COL[i % COL.length]}"></span>${escapeHTML(INVEST_TYPES[k].label)} ${Math.round((v / tot) * 100)}%</span>`).join('')}</div>` : '';
-    $('#invList').innerHTML = hs.slice().sort((a, b) => Invest.calc(b).value - Invest.calc(a).value).map((h) => {
-      const c = Invest.calc(h);
+    $('#invList').innerHTML = hs.slice().sort((a, b) => Invest.calcHome(b).value - Invest.calcHome(a).value).map((h) => {
+      const c = Invest.calc(h), ch = Invest.foreign(h) ? Invest.calcHome(h) : null, F = (v) => Invest.fmt(h, v);
       return `<li data-hold="${h.id}" class="py-2.5"><button type="button" class="w-full flex items-center gap-3 text-left ${c.closed ? 'opacity-60' : ''}">
         <span class="h-9 w-9 rounded-xl grid place-items-center bg-cyan-50 dark:bg-cyan-950/40 text-lg" aria-hidden="true">${Invest.icon(h)}</span>
         <span class="flex-1 min-w-0"><span class="block font-semibold truncate">${escapeHTML(h.name)}</span>
           <span class="block text-[11px] text-stone-500 dark:text-stone-400 truncate">${escapeHTML((INVEST_TYPES[h.type] || INVEST_TYPES.other).label)}${h.platform ? ' · ' + escapeHTML(h.platform) : ''} · ${escapeHTML(Invest.howLabel(c))}</span></span>
-        <span class="text-right"><span class="block tabular font-bold">${c.closed ? 'Sold' : fmt(c.value)}</span>
-          <span class="block text-[11px] tabular ${c.gain >= 0 ? 'text-teal-700 dark:text-teal-400' : 'text-rose-600'}">${c.invested ? `${c.gain >= 0 ? '+' : '−'}${fmt0(Math.abs(c.gain))} (${pctTxt(c.pct)})` : ''}</span></span>
+        <span class="text-right"><span class="block tabular font-bold">${c.closed ? 'Sold' : F(c.value)}</span>
+          <span class="block text-[11px] tabular ${c.gain >= 0 ? 'text-teal-700 dark:text-teal-400' : 'text-rose-600'}">${c.invested ? `${c.gain >= 0 ? '+' : '−'}${F(Math.abs(c.gain))} (${pctTxt(c.pct)})` : ''}</span>
+          ${ch && !c.closed ? `<span class="block text-[11px] tabular text-stone-500">≈ ${fmt(ch.value)}${Math.abs(ch.fxPart) >= 1 ? ` · ${ch.fxPart > 0 ? '+' : '−'}${fmt0(Math.abs(ch.fxPart))} from exchange rates` : ''}</span>` : ''}</span>
       </button></li>`;
     }).join('');
   },
@@ -12707,7 +12738,9 @@ const UI = {
         { id: 'type', label: 'Type', type: 'select', value: h?.type || pre.type || 'etf', options: types },
         { id: 'platform', label: 'Where (broker, bank or app, optional)', value: h?.platform || '', placeholder: 'e.g. COL Financial, GInvest, BDO' },
         { id: 'how', label: 'Is this…', type: 'select', value: pre.how || 'buy', options: [['buy', 'Something I’m buying now (money comes from my account)'], ['have', 'Something I already had before using Tiffo']], show: () => !h },
-        { id: 'amount', label: 'Amount (including fees)', type: 'number', value: pre.amount ?? '', show: () => !h },
+        { id: 'currency', label: 'Currency it’s priced in', type: 'select', value: h ? Invest.cur(h) : CURRENCY, options: CURRENCIES.map(([c, flag, name]) => [c, `${flag} ${c} · ${name}`]), show: () => !h, advanced: true, hint: 'For investments priced in another currency, like US shares. Their value and gain stay in that currency; your totals convert them.' },
+        { id: 'amount', label: 'Amount (including fees), in its currency', type: 'number', value: pre.amount ?? '', show: () => !h },
+        { id: 'homeAmt', label: `Taken from the account, in ${CURRENCY} (optional)`, type: 'number', value: '', show: (v) => !h && v.how === 'buy' && v.currency && v.currency !== CURRENCY && !Accounts.foreign(Accounts.get(v.from || Accounts.DEFAULT)), hint: 'From your bank or broker. If you leave it empty, Tiffo converts at its rate.' },
         { id: 'from', label: 'Paid from', type: 'select', value: Accounts.DEFAULT, options: cashOpts, show: (v) => !h && v.how === 'buy' && cashOpts.length > 1 },
         { id: 'value', label: 'What it’s worth now (optional)', type: 'number', value: '', show: (v) => !h && v.how === 'have', hint: 'From your app or statement. Leave empty to use what you put in.' },
         { id: 'units', label: 'Units or shares (optional)', type: 'number', value: '', show: () => !h, advanced: true, hint: 'Helps work out gains when you sell part of it.' },
@@ -12729,7 +12762,9 @@ const UI = {
         if (Invest.list().some((x) => x !== h && same(x.name) && !Invest.calc(x).closed)) return `You already have ${v.name.trim()} in Investments. Use “Add to” on it instead.`;
         if (!h && (!v.amount || v.amount <= 0)) return 'Type the amount.';
         if (!h && v.fees && v.fees >= v.amount) return 'Fees should be less than the amount.';
-        const x = h || { id: uid(), createdAt: Date.now() };
+        const code = !h && v.currency && CURRENCY_CODES.includes(v.currency) ? v.currency : null;
+        const m = !h && v.how === 'buy' ? Invest.moneyFor(code || CURRENCY, v.amount, v.from, v.homeAmt) : null; if (typeof m === 'string') return m;
+        const x = h || { id: uid(), createdAt: Date.now(), ...(code && code !== CURRENCY ? { currency: code } : {}) };
         x.name = v.name.slice(0, 40); x.type = v.type; if (v.platform) x.platform = v.platform.slice(0, 40); else delete x.platform;
         if (v.rate) x.rate = round2(v.rate); else delete x.rate; if (v.note) x.note = v.note.slice(0, 500); else delete x.note;
         if (!h) {
@@ -12737,7 +12772,7 @@ const UI = {
           if (v.how === 'have') {
             x.opening = { date: v.date || toISODate(new Date()), cost: round2(v.amount), units: v.units || 0 };
             if (v.value != null) x.valuations = [{ date: v.date || toISODate(new Date()), value: round2(v.value), how: 'manual', at: Date.now() }];
-          } else Store.addTransaction({ kind: 'invest', amount: round2(v.amount), units: v.units || undefined, fees: v.fees || undefined, category: 'Investments', date: v.date || toISODate(new Date()), accountId: v.from || Accounts.DEFAULT, holdingId: x.id, description: `Invested in ${x.name}`, source: 'invest' });
+          } else Store.addTransaction({ kind: 'invest', amount: m.amount, ...(m.fx ? { fx: m.fx } : {}), units: v.units || undefined, fees: v.fees || undefined, category: 'Investments', date: v.date || toISODate(new Date()), accountId: v.from || Accounts.DEFAULT, holdingId: x.id, description: `Invested in ${x.name}`, source: 'invest' });
         }
         Store.save(); this.renderAll();
         toast(h ? 'Saved.' : `${Invest.icon(x)} ${escapeHTML(x.name)} added${v.how === 'buy' ? ` · ${fmt(v.amount)} moved from your account (not spending)` : ''}.`);
@@ -12755,7 +12790,8 @@ const UI = {
     this.form({
       title: titles[mode], sub: subs[mode], save: 'Save',
       fields: [
-        { id: 'amount', label: { buy: 'Amount (including fees)', sell: 'Amount you received', div: 'Amount received', value: 'Worth now' }[mode], type: 'number', value: pre.amount ?? '' },
+        { id: 'amount', label: { buy: 'Amount (including fees)', sell: 'Amount you received', div: 'Amount received', value: 'Worth now' }[mode] + (Invest.foreign(h) ? ` (in ${Invest.cur(h)})` : ''), type: 'number', value: pre.amount ?? '' },
+        { id: 'homeAmt', label: `Amount in ${CURRENCY} (optional)`, type: 'number', value: '', show: (v) => Invest.foreign(h) && mode !== 'value' && !Accounts.foreign(Accounts.get(v.acc || Accounts.DEFAULT)), hint: 'What actually left or arrived in your account. If you leave it empty, Tiffo converts at its rate.' },
         { id: 'all', type: 'checkbox', label: 'I sold or withdrew all of it', value: false, show: () => mode === 'sell' },
         { id: 'units', label: 'Units or shares (optional)', type: 'number', value: '', show: (v) => ['buy', 'sell'].includes(mode) && !v.all, hint: mode === 'sell' && c.units ? `You have ${c.units}.` : '' },
         { id: 'fees', label: 'Fees (optional)', type: 'number', value: '', show: () => ['buy', 'sell'].includes(mode), advanced: true, hint: mode === 'sell' ? 'Already taken out of the amount you received.' : 'Included in the amount.' },
@@ -12764,6 +12800,8 @@ const UI = {
         { id: 'date', label: 'Date', type: 'date', value: pre.date || toISODate(new Date()), advanced: mode !== 'value' },
       ],
       onSave: (v) => {
+        const fxm = mode !== 'value' && Invest.foreign(h) && v.amount > 0 ? Invest.moneyFor(Invest.cur(h), v.amount, v.acc, v.homeAmt) : null; if (typeof fxm === 'string') return fxm;
+        const AMT = () => (fxm ? { amount: fxm.amount, fx: fxm.fx } : { amount: round2(v.amount) });
         if (v.amount == null || v.amount < 0 || (mode !== 'value' && v.amount === 0)) return 'Type the amount.';
         if (mode === 'sell' && v.units && c.units && v.units > c.units + 1e-9) return `You only have ${c.units} units.`;
         const date = v.date || toISODate(new Date()), acc = v.acc || Accounts.DEFAULT, made = [];
@@ -12774,11 +12812,11 @@ const UI = {
           toast(`${Invest.icon(h)} ${escapeHTML(h.name)} is worth ${fmt(v.amount)} · ${c2.gain >= 0 ? '+' : '−'}${fmt(Math.abs(c2.gain))} overall`);
           return;
         }
-        if (mode === 'buy') made.push(Store.addTransaction({ kind: 'invest', amount: round2(v.amount), units: v.units || undefined, fees: v.fees || undefined, category: 'Investments', date, accountId: acc, holdingId: h.id, description: `Invested in ${h.name}`, source: 'invest' }));
-        if (mode === 'sell') made.push(Store.addTransaction({ kind: 'invest_out', amount: round2(v.amount), units: v.all ? undefined : v.units || undefined, all: v.all || undefined, fees: v.fees || undefined, category: 'Investments', date, accountId: acc, holdingId: h.id, description: `${v.all ? 'Sold all of' : 'Sold part of'} ${h.name}`, source: 'invest' }));
+        if (mode === 'buy') made.push(Store.addTransaction({ kind: 'invest', ...AMT(), units: v.units || undefined, fees: v.fees || undefined, category: 'Investments', date, accountId: acc, holdingId: h.id, description: `Invested in ${h.name}`, source: 'invest' }));
+        if (mode === 'sell') made.push(Store.addTransaction({ kind: 'invest_out', ...AMT(), units: v.all ? undefined : v.units || undefined, all: v.all || undefined, fees: v.fees || undefined, category: 'Investments', date, accountId: acc, holdingId: h.id, description: `${v.all ? 'Sold all of' : 'Sold part of'} ${h.name}`, source: 'invest' }));
         if (mode === 'div') {
-          made.push(Store.addTransaction({ kind: 'income', amount: round2(v.amount), category: 'Dividends', date, accountId: acc, holdingId: h.id, description: `Dividend · ${h.name}`, source: 'invest' }));
-          if (v.reinvest) made.push(Store.addTransaction({ kind: 'invest', amount: round2(v.amount), category: 'Investments', date, accountId: acc, holdingId: h.id, description: `Reinvested dividend · ${h.name}`, source: 'invest' }));
+          made.push(Store.addTransaction({ kind: 'income', ...AMT(), category: 'Dividends', date, accountId: acc, holdingId: h.id, description: `Dividend · ${h.name}`, source: 'invest' }));
+          if (v.reinvest) made.push(Store.addTransaction({ kind: 'invest', ...AMT(), category: 'Investments', date, accountId: acc, holdingId: h.id, description: `Reinvested dividend · ${h.name}`, source: 'invest' }));
         }
         Store.save(); this.renderAll();
         const c2 = Invest.calc(h);
@@ -13301,7 +13339,7 @@ const UI = {
         if (v.fee != null && v.fee < 0) return 'The fee can’t be negative.';
         const A = Accounts.get(v.from), B = Accounts.get(v.to), ca = Accounts.cur(A), cb = Accounts.cur(B);
         if (ca !== cb || Accounts.foreign(A) || Accounts.foreign(B)) {
-          if ((Accounts.owes(A) || Accounts.owes(B)) && (ca !== CURRENCY || cb !== CURRENCY)) return 'Paying a card or loan from another currency comes with foreign cards and loans (next update).';
+          if ((Accounts.owes(A) && Accounts.foreign(A)) || (Accounts.owes(B) && Accounts.foreign(B))) return 'Cards and loans kept in another currency come in the next update.';
           const got = ca === cb ? v.amount : v.got;
           if (!got || got <= 0) return `Type how much arrived in ${cb}.`;
           const r = this.recordExchange(v.from, v.to, v.amount, got, v.date, v.fee); if (typeof r === 'string') return r;
