@@ -96,8 +96,12 @@ with sync_playwright() as p:
     tell('I put in ₱5,000')
     check('owner money understood', {'d': val('dir'), 'a': val('amount')}, d='in', a='5000')
     js("() => UI.closeForm()")
+    nN = js("() => Notes.list().length"); sb = js("() => Biz.col('bizSales').length + Biz.col('bizExpenses').length")
     tell('hello there')
-    check('unknown sentences get help, not a guess', {'k': 'didn’t understand' in (answer() or {}).get('text', '')}, k=True)
+    check('words with no amount become a business note, never a guess', {'n': js("() => Notes.list().length") - nN, 'ws': js("() => Notes.list().at(-1).ws === Biz.current().id"), 'money': js("() => Biz.col('bizSales').length + Biz.col('bizExpenses').length") - sb}, n=1, ws=True, money=0)
+    tell('the new supplier wants ₱3,000 something')
+    check('an amount Tiffo can’t read gets help, not a guess', {'k': 'didn’t understand' in (answer() or {}).get('text', '') or js("() => !document.getElementById('formModal').classList.contains('hidden')")}, k=True)
+    js("() => UI.closeForm()")
 
     # 6. Ask about the business (from the records)
     tell('Who owes me?')
