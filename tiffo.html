@@ -3819,13 +3819,34 @@ const Biz = {
     return b;
   },
   addAccount(bizId, a) {
-    const acc = { id: uid(), bizId, name: String(a.name).trim().slice(0, 60), type: a.type || 'cash', opening: round2(+a.opening || 0), openingDate: a.openingDate || this.today(), createdAt: Date.now() };
+    const cur = a.currency && a.currency !== CURRENCY ? a.currency : null;
+    if (cur && !CURRENCY_CODES.includes(cur)) throw new Error('Pick a currency.');
+    if (cur && +a.opening > 0 && !(+a.openRate > 0)) throw new Error(`Type the rate: how many ${CURRENCY} is 1 ${cur}?`);
+    const acc = { id: uid(), bizId, name: String(a.name).trim().slice(0, 60), type: a.type || 'cash', opening: cur ? roundIn(cur, +a.opening || 0) : round2(+a.opening || 0), openingDate: a.openingDate || this.today(), createdAt: Date.now(),
+      ...(cur ? { currency: cur, openRate: +(+a.openRate || 0).toFixed(6) } : {}) };
     this.col('bizAccounts').push(acc); Store.save(); return acc;
   },
+  /** A business account kept in another currency (e.g. a USD bank account). Its Biz.balance() is the peso book value; native() is what the bank shows. */
+  accCur(acc) { return acc?.currency || CURRENCY; },
+  /** Money in another currency can only touch an account in that currency (or one in your own currency). */
+  okAcc(accId, code) { const a = this.find('bizAccounts', accId); if (a && a.currency && a.currency !== (code || CURRENCY)) throw new Error(`${a.name} is kept in ${a.currency}. Use it for ${a.currency} invoices, bills and refunds, or move money in and out of it.`); },
+  accountsFor(bizId, code) { return this.accounts(bizId).filter((a) => !a.currency || a.currency === code); },
+  native(acc, upTo = '9999-12-31') {
+    if (!acc.currency) return this.balance(acc, upTo);
+    let x = acc.openingDate && acc.openingDate > upTo ? 0 : acc.opening || 0;
+    for (const p of this.of('bizPayments', acc.bizId)) if (p.accountId === acc.id && p.date <= upTo) x += p.orig || 0;
+    for (const e of this.of('bizExpenses', acc.bizId)) if (e.accountId === acc.id && !e.unpaid && e.date <= upTo) x -= e.fx?.amount || 0;
+    for (const p of this.of('bizSupplierPays', acc.bizId)) if (p.accountId === acc.id && p.date <= upTo) x -= p.orig || 0;
+    for (const r of this.of('bizReturns', acc.bizId)) if (r.accountId === acc.id && r.date <= upTo) x -= r.refundOrig || 0;
+    for (const t of this.of('bizTransfers', acc.bizId)) if (t.date <= upTo) { if (t.from === acc.id) x -= t.fromAmt ?? t.amount; if (t.to === acc.id) x += t.toAmt ?? t.amount; }
+    return roundIn(acc.currency, x);
+  },
+  /** Pesos per unit at book value (average of what went in). */
+  avgRate(acc) { const n = this.native(acc), b = this.balance(acc); return n > 0.004 && b > 0 ? b / n : acc.openRate || Accounts.rateFor(acc.currency)?.rate || 0; },
   accounts(bizId) { return this.of('bizAccounts', bizId).filter((a) => !a.archived); },
   /** Balance of a business account on a date: opening + money in − money out. */
   balance(acc, upTo = '9999-12-31') {
-    let x = acc.openingDate && acc.openingDate > upTo ? 0 : acc.opening || 0;
+    let x = acc.openingDate && acc.openingDate > upTo ? 0 : acc.currency ? round2((acc.opening || 0) * (acc.openRate || 0)) : acc.opening || 0;
     for (const p of this.of('bizPayments', acc.bizId)) if (p.accountId === acc.id && p.date <= upTo) x += p.cash ?? p.amount;
     for (const e of this.of('bizExpenses', acc.bizId)) if (e.accountId === acc.id && !e.unpaid && e.date <= upTo) x -= e.amount;
     for (const p of this.of('bizSupplierPays', acc.bizId)) if (p.accountId === acc.id && p.date <= upTo) x -= p.cash ?? p.amount;
@@ -3836,7 +3857,7 @@ const Biz = {
     for (const m of this.of('bizRemits', acc.bizId)) if (m.accountId === acc.id && m.date <= upTo) x -= m.amount;
     for (const c of this.of('bizCashCounts', acc.bizId)) if (c.accountId === acc.id && c.date <= upTo) x += c.diff;
     for (const o of this.of('bizOwner', acc.bizId)) if (o.accountId === acc.id && o.date <= upTo) x += o.dir === 'in' ? o.amount : -o.amount;
-    for (const t of this.of('bizTransfers', acc.bizId)) if (t.date <= upTo) { if (t.from === acc.id) x -= t.amount; if (t.to === acc.id) x += t.amount; }
+    for (const t of this.of('bizTransfers', acc.bizId)) if (t.date <= upTo) { if (t.from === acc.id) x -= t.amount; if (t.to === acc.id) x += t.amount + (t.fxGain || 0); }
     return round2(x);
   },
   cash(bizId, upTo) { return round2(this.accounts(bizId).reduce((x, a) => x + this.balance(a, upTo), 0)); },
@@ -3898,7 +3919,7 @@ const Biz = {
     const bT = this.totals(lines, round2((+s.discount || 0) * rate), tax), paidO = round2(+s.paid || 0);
     if (paidO > oT.total + 0.005) throw new Error(`The amount paid can’t be more than the total (${fmtIn(oT.total, fx.code)}).`);
     const full = paidO > 0 && paidO >= oT.total - 0.005;
-    const sale = this._recordSale(bizId, { ...s, lines, discount: round2((+s.discount || 0) * rate), paid: full ? bT.total : round2(paidO * rate) });
+    const sale = this._recordSale(bizId, { ...s, fxCode: fx.code, lines, discount: round2((+s.discount || 0) * rate), paid: full ? bT.total : round2(paidO * rate) });
     sale.fx = { code: fx.code, rate: +rate.toFixed(6), source: fx.source || 'your rate', date: sale.date, total: oT.total, gross: oT.gross, discount: oT.discount, tax: oT.tax };
     sale.lines.forEach((l, i) => { l.origPrice = round2(+oLines[i]?.price || 0); });
     const p0 = this.col('bizPayments').find((p) => p.saleId === sale.id); if (p0) { p0.orig = paidO; p0.cash = p0.amount; p0.fxGain = 0; }
@@ -3938,6 +3959,7 @@ const Biz = {
     const paid = round2(+s.paid || 0);
     if (paid < 0 || paid > t.total + 0.005) throw new Error(`The amount paid can’t be more than the total (${fmt(t.total)}).`);
     if (paid > 0 && !this.find('bizAccounts', s.accountId)) throw new Error('Pick the account the money went into.');
+    if (paid > 0) this.okAcc(s.accountId, s.fxCode);
     if (s.customerId && !this.find('bizCustomers', s.customerId)) throw new Error('That customer isn’t in this business.');
     const kind = s.kind === 'invoice' ? 'invoice' : 'sale';
     const sale = { id: uid(), bizId, kind, no: this.nextNo(b, kind), date: s.date || this.today(), dueDate: kind === 'invoice' ? s.dueDate || null : null,
@@ -3976,7 +3998,9 @@ const Biz = {
       if (!(o > 0)) throw new Error(`Type the amount received in ${sale.fx.code}.`);
       if (o > dueO + 0.005) throw new Error(`Only ${fmtIn(dueO, sale.fx.code)} is still owed on ${sale.no}.`);
       if (!this.find('bizAccounts', p.accountId)) throw new Error('Pick the account the money went into.');
+      this.okAcc(p.accountId, sale.fx.code);
       const applied = o >= dueO - 0.005 ? this.dueOn(sale) : round2(o * sale.total / sale.fx.total);
+      if (this.find('bizAccounts', p.accountId).currency) p = { ...p, received: '' };   // kept in dollars: nothing converted yet
       if (p.received != null && p.received !== '' && !(+p.received > 0)) throw new Error('The amount that arrived must be above 0.');
       const cash = +p.received > 0 ? round2(+p.received) : applied;
       const pay = { id: uid(), bizId: sale.bizId, saleId, customerId: sale.customerId, date: p.date || this.today(), amount: applied, cash, orig: o, fxGain: round2(cash - applied), accountId: p.accountId, method: p.method || 'cash', createdAt: Date.now() };
@@ -3986,6 +4010,7 @@ const Biz = {
     if (!(amt > 0)) throw new Error('Type the amount received.');
     if (amt > due + 0.005) throw new Error(`Only ${fmt(due)} is still owed on ${sale.no}.`);
     if (!this.find('bizAccounts', p.accountId)) throw new Error('Pick the account the money went into.');
+    this.okAcc(p.accountId);
     const pay = { id: uid(), bizId: sale.bizId, saleId, customerId: sale.customerId, date: p.date || this.today(), amount: amt, accountId: p.accountId, method: p.method || 'cash', createdAt: Date.now() };
     this.col('bizPayments').push(pay); Store.save(); return pay;
   },
@@ -4013,6 +4038,7 @@ const Biz = {
       ...(v.unpaid ? { unpaid: true, supplierId: v.supplierId || null, dueDate: v.dueDate || null } : {}), campaignId: v.campaignId || null, projectId: v.projectId || null, ...(+v.vat > 0 ? { vat: round2(+v.vat) } : {}),
       ...(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v.receiptThumb || '') && v.receiptThumb.length < 120000 ? { receiptThumb: v.receiptThumb } : {}) };
     if (e.vat && e.vat >= amt) throw new Error('The VAT can’t be more than the amount.');
+    if (!v.unpaid) this.okAcc(v.accountId, v.fx?.code);
     if (v.fx && v.fx.code && v.fx.code !== CURRENCY) { if (!CURRENCY_CODES.includes(v.fx.code) || !(+v.fx.amount > 0)) throw new Error('Type the amount in the other currency.'); e.fx = { code: v.fx.code, amount: roundIn(v.fx.code, +v.fx.amount), rate: +(amt / +v.fx.amount).toFixed(6), source: v.fx.source || 'amount taken', date: e.date }; }
     this.col('bizExpenses').push(e); Store.save(); return e;
   },
@@ -4021,6 +4047,7 @@ const Biz = {
     const amt = round2(+v.amount);
     if (!(amt > 0) || !this.money(amt)) throw new Error('Type the amount.');
     if (!this.find('bizAccounts', v.accountId)) throw new Error('Pick the business account.');
+    this.okAcc(v.accountId);
     if (v.dir === 'out' && this.balance(this.find('bizAccounts', v.accountId), v.date || this.today()) < amt - 0.005) throw new Error('That account doesn’t have that much.');
     const o = { id: uid(), bizId, dir: v.dir === 'out' ? 'out' : 'in', date: v.date || this.today(), amount: amt, accountId: v.accountId, notes: (v.notes || '').slice(0, 300), createdAt: Date.now() };
     if (v.personal) {
@@ -4032,8 +4059,18 @@ const Biz = {
     this.col('bizOwner').push(o); Store.save(); return o;
   },
   transfer(bizId, v) {
+    const A = this.find('bizAccounts', v.from), B = this.find('bizAccounts', v.to);
+    if (!(+v.amount > 0) || v.from === v.to || !A || !B) throw new Error('Pick two different accounts and an amount.');
+    if (A.currency || B.currency) {   // the amount is in the from-account's currency; what arrived is in the to-account's
+      const ca = this.accCur(A), cb = this.accCur(B), sent = roundIn(ca, +v.amount), got = ca === cb ? sent : roundIn(cb, +v.got || 0);
+      if (A.currency && sent > this.native(A, v.date || this.today()) + 0.005) throw new Error(`${A.name} only has ${fmtIn(this.native(A, v.date || this.today()), ca)}.`);
+      if (!(got > 0)) throw new Error(`Type how much arrived in ${B.name}, in ${cb}.`);
+      const out = A.currency ? round2(sent * this.avgRate(A)) : sent;   // book value leaving
+      const arrive = B.currency ? (A.currency ? out : sent) : got;         // pesos value arriving
+      const t = { id: uid(), bizId, date: v.date || this.today(), amount: out, fromAmt: sent, toAmt: got, from: v.from, to: v.to, fxGain: round2(arrive - out), createdAt: Date.now() };
+      this.col('bizTransfers').push(t); Store.save(); return t;
+    }
     const amt = round2(+v.amount);
-    if (!(amt > 0) || v.from === v.to || !this.find('bizAccounts', v.from) || !this.find('bizAccounts', v.to)) throw new Error('Pick two different accounts and an amount.');
     const t = { id: uid(), bizId, date: v.date || this.today(), amount: amt, from: v.from, to: v.to, createdAt: Date.now() };
     this.col('bizTransfers').push(t); Store.save(); return t;
   },
@@ -4072,7 +4109,7 @@ const Biz = {
     const remits = sum(this.of('bizRemits', bizId).filter((m) => inR(m.date)), (m) => m.amount), netPay = sum(runs, (r) => r.net);
     const allExp = round2(expenses + stockLoss + interest + wages + erShare - cashDiff);
     const netSales2 = round2(netSales - returns), cogs2 = round2(cogs - cogsBack);
-    const fxGain = round2(sum(pays, (p) => p.fxGain || 0) + sum(this.of('bizSupplierPays', bizId).filter((p) => inR(p.date)), (p) => p.fxGain || 0) + sum(this.of('bizReturns', bizId).filter((r) => inR(r.date)), (r) => r.fxGain || 0));
+    const fxGain = round2(sum(pays, (p) => p.fxGain || 0) + sum(this.of('bizSupplierPays', bizId).filter((p) => inR(p.date)), (p) => p.fxGain || 0) + sum(this.of('bizReturns', bizId).filter((r) => inR(r.date)), (r) => r.fxGain || 0) + sum(this.of('bizTransfers', bizId).filter((t) => inR(t.date)), (t) => t.fxGain || 0));
     const gross = round2(netSales2 - cogs2), net = round2(gross - allExp + fxGain);
     const supPays = sum(this.of('bizSupplierPays', bizId).filter((p) => inR(p.date)), (p) => p.cash ?? p.amount), refunds = sum(rets, (r) => r.cash ?? (r.refund || 0));
     const paidExp = sum(exps.filter((e) => !e.unpaid), (e) => e.amount);
@@ -4264,7 +4301,8 @@ Object.assign(Biz, {
       const o = roundIn(po.fx.code, +v.orig || 0), dueO = this.purchaseDueOrig(po);
       if (!(o > 0)) throw new Error(`Type the amount paid in ${po.fx.code}.`);
       if (o > dueO + 0.005) throw new Error(`Only ${fmtIn(dueO, po.fx.code)} is owed on that.`);
-      const applied = o >= dueO - 0.005 ? due : round2(o * po.fx.rate), cashOut = amt > 0 ? amt : applied;
+      this.okAcc(acc.id, po.fx.code);
+      const applied = o >= dueO - 0.005 ? due : round2(o * po.fx.rate), cashOut = acc.currency ? round2(o * this.avgRate(acc)) : amt > 0 ? amt : applied;
       const x3 = { id: uid(), bizId, supplierId, purchaseId: po.id, expenseId: null, date: v.date || this.today(), amount: applied, cash: cashOut, orig: o, fxGain: round2(applied - cashOut), accountId: acc.id, createdAt: Date.now() };
       this.col('bizSupplierPays').push(x3); Store.save(); return x3;
     }
@@ -4273,11 +4311,13 @@ Object.assign(Biz, {
       const o = roundIn(ex.fx.code, +v.orig || 0), paidO = round2(this.col('bizSupplierPays').filter((x) => x.expenseId === ex.id).reduce((s2, x) => s2 + (x.orig || 0), 0)), dueO = round2(ex.fx.amount - paidO);
       if (!(o > 0)) throw new Error(`Type the amount paid in ${ex.fx.code}.`);
       if (o > dueO + 0.005) throw new Error(`Only ${fmtIn(dueO, ex.fx.code)} is owed on that.`);
-      const applied = o >= dueO - 0.005 ? due : round2(o * ex.amount / ex.fx.amount), cashOut = amt > 0 ? amt : applied;
+      this.okAcc(acc.id, ex.fx.code);
+      const applied = o >= dueO - 0.005 ? due : round2(o * ex.amount / ex.fx.amount), cashOut = acc.currency ? round2(o * this.avgRate(acc)) : amt > 0 ? amt : applied;
       const x2 = { id: uid(), bizId, supplierId, purchaseId: null, expenseId: ex.id, date: v.date || this.today(), amount: applied, cash: cashOut, orig: o, fxGain: round2(applied - cashOut), accountId: acc.id, createdAt: Date.now() };
       this.col('bizSupplierPays').push(x2); Store.save(); return x2;
     }
     if (amt > due + 0.005) throw new Error(`Only ${fmt(due)} is owed on that.`);
+    this.okAcc(acc.id);
     const x = { id: uid(), bizId, supplierId, purchaseId: v.purchaseId || null, expenseId: v.expenseId || null, date: v.date || this.today(), amount: amt, accountId: acc.id, createdAt: Date.now() };
     this.col('bizSupplierPays').push(x); Store.save(); return x;
   },
@@ -4340,6 +4380,7 @@ Object.assign(Biz, {
     if (refund > paidNet + 0.005) throw new Error(`Only ${fmt(paidNet)} was paid on this sale.`);
     if (value - refund > due + 0.005) throw new Error(`The customer only owes ${fmt(due)}: refund at least ${fmt(round2(value - due))} in cash.`);
     if (refund > 0 && !this.find('bizAccounts', v.accountId)) throw new Error('Pick the account the refund came from.');
+    if (refund > 0) { this.okAcc(v.accountId, s.fx?.code); const ra = this.find('bizAccounts', v.accountId); if (ra.currency) refundCash = round2(refundOrig * this.avgRate(ra)); }
     const ret = { id: uid(), bizId: s.bizId, saleId, date: v.date || this.today(), ...(refundOrig != null ? { refundOrig, cash: refundCash ?? refund, fxGain: round2(refund - (refundCash ?? refund)) } : {}), lines, value, revenue: round2(revenue), tax: round2(tax), cogsBack: round2(cogsBack), loss: round2(loss), refund, accountId: refund > 0 ? v.accountId : null, reason: (v.reason || '').slice(0, 200), createdAt: Date.now() };
     for (const r of lines) { const l = s.lines[r.i]; if (r.restock && l.itemId && this.tracked(this.find('bizItems', l.itemId))) this.move(s.bizId, { itemId: l.itemId, type: 'return', qty: r.qty, unitCost: l.unitCost, date: ret.date, refType: 'return', refId: ret.id, reason: ret.reason || s.no, locationId: s.locationId || null }); }
     const earned = this.col('bizPoints').filter((x) => x.saleId === s.id && x.type === 'earn').reduce((a, x) => a + x.pts, 0);
@@ -5329,7 +5370,7 @@ const Tell = {
   },
   /** Save a sure business draft. Returns { refs, summary } or null if it needs the form after all. */
   saveBiz(bizId, d) {
-    const accs = Biz.accounts(bizId), cash = accs.find((a) => a.type === 'cash')?.id || accs[0]?.id, other = accs.find((a) => a.type !== 'cash')?.id || cash;
+    const accs = Biz.accountsFor(bizId, CURRENCY), cash = accs.find((a) => a.type === 'cash')?.id || accs[0]?.id, other = accs.find((a) => a.type !== 'cash')?.id || cash;
     const acc = d.method && d.method !== 'cash' ? other : cash;
     try {
       if (d.kind === 'sale') {
@@ -10793,7 +10834,7 @@ const UI = {
         ${tile('Expenses', this.bizMoney(m.expenses), 'this month')}
         ${tile(`Gross profit${Gloss.i('grossprofit')}`, this.bizMoney(m.grossProfit), m.grossMargin != null ? `${m.grossMargin}% of sales` : 'no sales yet', 'Sales minus what the items cost you.')}
         ${tile('Net profit', this.bizMoney(m.netProfit), 'this month (estimate)', 'Gross profit minus expenses. Owner money in/out isn’t profit or expense.')}
-        ${tile('Cash & bank', this.bizMoney(o.cash), o.accounts.map((x) => `${escapeHTML(x.a.name)} ${this.bizMoney(x.bal)}`).join(' · '))}
+        ${tile('Cash & bank', this.bizMoney(o.cash), o.accounts.map((x) => `${escapeHTML(x.a.name)} ${x.a.currency ? `${fmtIn(Biz.native(x.a), x.a.currency)} (≈ ${this.bizMoney(x.bal)})` : this.bizMoney(x.bal)}`).join(' · '))}
         ${o.position?.inventory ? tile('Stock value', this.bizMoney(o.position.inventory), 'at cost', 'What your stock cost you (average cost). Not what it will sell for.') : ''}
         ${o.payables ? tile('You owe suppliers', this.bizMoney(o.payables), 'unpaid purchases and bills') : ''}
         ${o.position?.loans ? tile('Business loans', this.bizMoney(o.position.loans), 'still owed') : ''}
@@ -10806,10 +10847,10 @@ const UI = {
       }).join('') || '<li class="py-2 text-stone-500">Nothing yet. Record your first sale.</li>'}</ul>`;
   },
   /* Sell: one editor for quick sales and invoices. */
-  bizNewDraft(kind = 'sale') { const b = Biz.current(); this.bizDraft = { kind, lines: [], customerId: '', discount: 0, pay: kind === 'invoice' ? 'none' : 'full', paid: 0, accountId: Biz.accounts(b.id)[0]?.id || '', method: 'cash', date: toISODate(new Date()), dueDate: toISODate(new Date(Date.now() + 14 * 864e5)), notes: '', allow: false }; },
+  bizNewDraft(kind = 'sale') { const b = Biz.current(); this.bizDraft = { kind, lines: [], customerId: '', discount: 0, pay: kind === 'invoice' ? 'none' : 'full', paid: 0, accountId: Biz.accountsFor(b.id, CURRENCY)[0]?.id || '', method: 'cash', date: toISODate(new Date()), dueDate: toISODate(new Date(Date.now() + 14 * 864e5)), notes: '', allow: false }; },
   bizSell(b) {
     if (!this.bizDraft || this.bizDraft.bizId !== b.id) { this.bizNewDraft(this.bizDraft?.kind); this.bizDraft.bizId = b.id; }
-    const d = this.bizDraft, items = Biz.items(b.id).filter((i) => i.forSale !== false), custs = Biz.customers(b.id), accs = Biz.accounts(b.id);
+    const d = this.bizDraft, items = Biz.items(b.id).filter((i) => i.forSale !== false), custs = Biz.customers(b.id), accs = Biz.accountsFor(b.id, d.cur || CURRENCY);
     const inp = 'rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 px-2.5 py-2 text-sm';
     return `<div class="flex gap-1 rounded-lg bg-stone-100 dark:bg-stone-800 p-1 w-fit text-sm">
         <button type="button" data-biz="kind-sale" class="px-3 py-1 rounded-md font-semibold ${d.kind === 'sale' ? 'bg-white dark:bg-stone-900 shadow' : ''}">Sale</button>
@@ -10910,9 +10951,9 @@ const UI = {
       }).join('') || '<li class="py-3 text-sm text-stone-500">No sales here yet.</li>'}</ul>`;
   },
   bizPayForm(id) {
-    const s = Biz.find('bizSales', id), accs = Biz.accounts(s.bizId);
+    const s = Biz.find('bizSales', id), accs = Biz.accountsFor(s.bizId, s.fx?.code || CURRENCY);
     if (s.fx) return this.form({ title: `Payment on ${s.no}`, save: 'Record payment', sub: `${fmtIn(Biz.dueOrig(s), s.fx.code)} still owed (kept in ${CURRENCY} at 1 ${s.fx.code} = ${s.fx.rate}). It isn’t a new sale.`,
-      fields: [{ id: 'amount', label: `Amount paid, in ${s.fx.code}`, type: 'number', value: Biz.dueOrig(s) }, { id: 'received', label: `Amount that arrived, in ${CURRENCY}`, type: 'number', value: '', hint: `From your bank. If it differs from the invoice-date value, the difference is a realized exchange gain or loss on its own line, not a sale. Leave empty to use the invoice rate.` },
+      fields: [{ id: 'amount', label: `Amount paid, in ${s.fx.code}`, type: 'number', value: Biz.dueOrig(s) }, { id: 'received', label: `Amount that arrived, in ${CURRENCY}`, type: 'number', value: '', show: (v) => !Biz.find('bizAccounts', v.acc)?.currency, hint: `From your bank. If it differs from the invoice-date value, the difference is a realized exchange gain or loss on its own line, not a sale. Leave empty to use the invoice rate.` },
         { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }, { id: 'acc', label: 'Money went into', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'method', label: 'Paid by', type: 'select', value: 'bank', options: Object.entries(BIZ_METHODS) }],
       onSave: (v) => { let pay; try { pay = Biz.receivePayment(id, { amount: v.amount, received: v.received, date: v.date, accountId: v.acc, method: v.method }); } catch (e) { return e.message; } this.renderBiz(); toast(`💵 Payment recorded.${pay.fxGain ? ` Exchange ${pay.fxGain > 0 ? 'gain' : 'loss'}: ${fmt(Math.abs(pay.fxGain))}.` : ''}${Biz.dueOrig(s) ? ` ${escapeHTML(fmtIn(Biz.dueOrig(s), s.fx.code))} still owed.` : ''}`); } });
     this.form({ title: `Payment on ${s.no}`, save: 'Record payment', sub: `${fmt(Biz.dueOn(s))} still owed. This adds to your cash and lowers what the customer owes. It isn’t a new sale.`,
@@ -11013,7 +11054,7 @@ const UI = {
     this.form({ title: pre.fromReceipt ? 'Expense from a receipt' : 'Business expense', save: 'Save', sub: pre.sub || 'Only for the business. Personal spending goes in your personal Tiffo.',
       fields: [{ id: 'amount', label: `Amount (${CURRENCY})`, type: 'number', value: pre.amount ?? '', hint: chk('amount') || 'If you paid in another currency, put what left your account here, and the original below.' }, { id: 'fxCode', label: 'Paid in another currency?', type: 'select', value: pre.fxCode || '', advanced: !pre.fxCode, options: [['', 'No'], ...CURRENCIES.filter(([c]) => c !== CURRENCY).map(([c, flag]) => [c, `${flag} ${c}`])] }, { id: 'fxAmt', label: 'Amount in that currency', type: 'number', value: pre.fxAmt ?? '', show: (v) => !!v.fxCode, advanced: !pre.fxCode }, { id: 'category', label: 'Category', type: 'select', value: pre.category || 'Supplies', options: BIZ_EXPENSE_CATS.map((c) => [c, c]), hint: chk('category') },
         { id: 'vendor', label: 'Paid to (vendor)', value: pre.vendor || '' }, { id: 'unpaid', type: 'checkbox', label: 'Not paid yet (a bill to pay later)', value: !!pre.unpaid },
-        { id: 'acc', label: 'Paid from', type: 'select', value: pre.accountId || accs[0]?.id, options: accs.map((a) => [a.id, a.name]), show: (v) => !v.unpaid },
+        { id: 'acc', label: 'Paid from', type: 'select', value: pre.accountId || accs.find((a) => !a.currency)?.id, options: accs.map((a) => [a.id, a.name + (a.currency ? ` (${a.currency}: only for ${a.currency} expenses)` : '')]), show: (v) => !v.unpaid },
         { id: 'sup', label: 'Supplier', type: 'select', value: pre.supplierId || '', options: [['', '—'], ...Biz.suppliers(b.id).map((x) => [x.id, x.name])], show: (v) => v.unpaid }, { id: 'dueDate', label: 'Due by', type: 'date', value: '', show: (v) => v.unpaid },
         { id: 'date', label: 'Date', type: 'date', value: pre.fromReceipt ? pre.date || '' : pre.date || toISODate(new Date()), hint: chk('date') }, { id: 'notes', label: 'Notes', value: '', advanced: true },
         ...(Biz.taxProfile(b).reg === 'vat' ? [{ id: 'vat', label: 'VAT shown on the supplier’s invoice', type: 'number', value: pre.vat ?? '', hint: 'Input VAT, for your tax summary. Leave empty if none.', advanced: !pre.vat }] : []),
@@ -11024,7 +11065,7 @@ const UI = {
         try { const e = Biz.addExpense(b.id, { ...v, ...(v.fxCode ? { fx: { code: v.fxCode, amount: v.fxAmt } } : {}), accountId: v.acc, supplierId: v.sup, campaignId: v.camp, projectId: v.proj, receiptThumb: pre.receiptThumb }); } catch (e) { return e.message; } this.renderBiz(); toast('💸 Expense saved.'); } });
   },
   bizOwnerForm(pre = {}) {
-    const b = Biz.current(), accs = Biz.accounts(b.id), mine = Accounts.cashList ? Accounts.cashList() : Accounts.list();
+    const b = Biz.current(), accs = Biz.accountsFor(b.id, CURRENCY), mine = Accounts.cashList ? Accounts.cashList() : Accounts.list();
     this.form({ title: 'Owner money', save: 'Save', sub: (pre.sub ? pre.sub + ' ' : '') + 'Money you put into the business or take out for yourself. It’s not a sale, income or expense for the business, and Tiffo records the other side in your personal money as a transfer, so nothing is counted twice.',
       fields: [{ id: 'dir', label: 'What happened', type: 'select', value: pre.dir || 'in', options: [['in', `I put money into ${b.name}`], ['out', `I took money out of ${b.name} for myself`]] },
         { id: 'amount', label: 'Amount', type: 'number', value: pre.amount ?? '', hint: (pre.unsure || []).includes('amount') ? '⚠ Check this.' : '' }, { id: 'acc', label: 'Business account', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) },
@@ -11067,7 +11108,7 @@ const UI = {
         <div class="mt-1 text-xs">Tax: ${b.tax.mode === 'none' ? 'not set (no tax added to sales)' : `${b.tax.rate}% ${b.tax.mode === 'inclusive' ? 'included in prices' : 'added on top'}`}</div>
         <button type="button" data-biz="profile" class="mt-2 rounded-lg border border-stone-200 dark:border-stone-700 px-2.5 py-1 text-sm font-semibold">Edit details & tax</button></div>
       <div class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><div class="font-semibold">Business accounts</div>
-        <ul class="mt-1 text-sm">${accs.map((a) => `<li class="flex justify-between"><span>${escapeHTML(a.name)}</span><span class="tabular">${fmt(Biz.balance(a))}</span></li>`).join('')}</ul>
+        <ul class="mt-1 text-sm">${accs.map((a) => `<li class="flex justify-between"><span>${escapeHTML(a.name)}</span><span class="tabular">${a.currency ? `${fmtIn(Biz.native(a), a.currency)} <span class="text-xs text-slate-500">≈ ${fmt(Biz.balance(a))}</span>` : fmt(Biz.balance(a))}</span></li>`).join('')}</ul>
         <div class="mt-2 flex flex-wrap gap-2"><button type="button" data-biz="add-acc" class="rounded-lg border border-stone-200 dark:border-stone-700 px-2.5 py-1 text-sm font-semibold">+ Account</button><button type="button" data-biz="move" class="rounded-lg border border-stone-200 dark:border-stone-700 px-2.5 py-1 text-sm font-semibold">Move between accounts</button><button type="button" data-biz="qa-owner" class="rounded-lg border border-stone-200 dark:border-stone-700 px-2.5 py-1 text-sm font-semibold">Owner money</button></div></div></div>
       ${this.bizLoansBlock(b)}
       ${this.bizSettings3(b)}
@@ -11139,7 +11180,7 @@ const UI = {
   async posCharge(allow = {}) {
     const b = Biz.current(), c = this.posCart, t = this.posTotals(b), sh = Biz.openShiftFor(b.id);
     if (t.err) return toast(escapeHTML(t.err));
-    const acc = c.method === 'cash' ? (sh ? sh.accountId : Biz.accounts(b.id).find((a) => a.type === 'cash')?.id) : Biz.accounts(b.id).find((a) => a.type !== 'cash')?.id || Biz.accounts(b.id)[0]?.id;
+    const acc = c.method === 'cash' ? (sh ? sh.accountId : Biz.accountsFor(b.id, CURRENCY).find((a) => a.type === 'cash')?.id) : Biz.accountsFor(b.id, CURRENCY).find((a) => a.type !== 'cash')?.id || Biz.accountsFor(b.id, CURRENCY)[0]?.id;
     if (c.method === 'cash' && c.tendered && +c.tendered < t.total) return toast('The cash received is less than the total.');
     try {
       const s = Biz.recordSale(b.id, { lines: c.lines, customerId: c.customerId || null, paid: t.total, accountId: acc, method: c.method, promoCode: c.promo || null, redeemPoints: c.points || 0, locationId: c.locationId || null, shiftId: sh?.id || null, channel: 'store', ...allow });
@@ -11221,7 +11262,7 @@ const UI = {
       onSave: (v) => { try { Biz.addAttendance(b.id, { ...v, empId: v.emp }); } catch (x) { return x.message; } this.renderBiz(); toast('✓ Saved.'); } });
   },
   bizPayrollForm() {
-    const b = Biz.current(), emps = Biz.employees(b.id), accs = Biz.accounts(b.id);
+    const b = Biz.current(), emps = Biz.employees(b.id), accs = Biz.accountsFor(b.id, CURRENCY);
     const d = new Date(), from = toISODate(new Date()).slice(0, 8) + '01', to = toISODate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
     const per = emps.flatMap((e) => [{ id: `on_${e.id}`, type: 'checkbox', label: `${e.name} (${e.payType === 'monthly' ? fmt(e.payFreq === 'semi' ? e.rate / 2 : e.rate) : e.payType === 'daily' ? fmt(e.rate) + '/day' : fmt(e.rate) + '/hour'})`, value: true },
       ...(e.payType === 'daily' ? [{ id: `days_${e.id}`, label: 'Days worked', type: 'number', value: Biz.daysIn(e.id, from, to) || '', show: (v) => v[`on_${e.id}`], hint: 'Filled in from recorded hours and paid leave.' }] : []),
@@ -11346,7 +11387,7 @@ const UI = {
       onSave: (v) => { try { Biz.transferStock(b.id, { itemId, from: v.from || null, to: v.to || null, qty: v.qty, reason: v.reason }); } catch (x) { return x.message; } this.renderBiz(); toast('✓ Stock moved.'); } });
   },
   bizShipForm(id) {
-    const o = Biz.find('bizOrders', id), b = Biz.current(), accs = Biz.accounts(b.id), s = o.shipping;
+    const o = Biz.find('bizOrders', id), b = Biz.current(), accs = Biz.accountsFor(b.id, CURRENCY), s = o.shipping;
     this.form({ title: `Delivery for ${o.no}`, save: 'Save', fields: [{ id: 'method', label: 'How it gets to the customer', type: 'select', value: s.method || 'courier', options: [['courier', 'Courier'], ['pickup', 'Customer picks up'], ['self', 'We deliver']] },
       { id: 'courier', label: 'Courier', value: s.courier || '', placeholder: 'e.g. Lalamove, J&T', show: (v) => v.method === 'courier' }, { id: 'tracking', label: 'Tracking no.', value: s.tracking || '', show: (v) => v.method === 'courier' },
       { id: 'address', label: 'Address', value: s.address || '', show: (v) => v.method !== 'pickup' }, { id: 'dispatch', label: 'Sent / ready on', type: 'date', value: s.dispatch || '' }, { id: 'expected', label: 'Expected delivery', type: 'date', value: s.expected || '', show: (v) => v.method !== 'pickup' },
@@ -11364,7 +11405,7 @@ const UI = {
     if (act === 'clear') { this.posCart.lines = []; this.posCart.promo = ''; this.posCart.points = 0; return this.renderBiz(); }
     if (act === 'charge') return this.posCharge();
     if (act === 'scan') return this.posScan();
-    if (act === 'open-shift') { const accs = Biz.accounts(b.id).filter((a) => a.type === 'cash'); if (!accs.length) return toast('Add a cash account first (Settings).');
+    if (act === 'open-shift') { const accs = Biz.accountsFor(b.id, CURRENCY).filter((a) => a.type === 'cash'); if (!accs.length) return toast('Add a cash account first (Settings).');
       return this.form({ title: 'Open the cash drawer', save: 'Open', fields: [{ id: 'acc', label: 'Drawer', type: 'select', value: accs[0].id, options: accs.map((a) => [a.id, a.name]) }, { id: 'float', label: 'Cash in the drawer now', type: 'number', value: '' }],
         onSave: (v) => { try { Biz.openShift(b.id, { accountId: v.acc, float: v.float, locationId: this.posCart?.locationId }); } catch (x) { return x.message; } this.renderBiz(); } }); }
     if (act === 'close-shift') { const sh = Biz.find('bizShifts', id), ex = Biz.shiftExpected(sh);
@@ -11375,7 +11416,7 @@ const UI = {
     if (act === 'attend') return this.bizAttendForm();
     if (act === 'clock') { const e = Biz.find('bizEmployees', id), inNow = Biz.col('bizAttend').some((a) => a.empId === id && a.kind === 'work' && !a.out); try { Biz.clock(id, inNow ? 'out' : 'in'); Biz.log(b.id, inNow ? 'Clocked out' : 'Clocked in', e.name); Store.save(); toast(`✓ ${escapeHTML(e.name)} clocked ${inNow ? 'out' : 'in'}.`); } catch (x) { toast(escapeHTML(x.message)); } return this.renderBiz(); }
     if (act === 'payroll') return this.bizPayrollForm();
-    if (act === 'remit') { const accs = Biz.accounts(b.id), owed = Biz.payrollOwed(b.id)[id];
+    if (act === 'remit') { const accs = Biz.accountsFor(b.id, CURRENCY), owed = Biz.payrollOwed(b.id)[id];
       return this.form({ title: `Pay ${id}`, save: 'Record payment', sub: `${fmt(owed)} held from payroll.`, fields: [{ id: 'amount', label: 'Amount paid', type: 'number', value: owed }, { id: 'acc', label: 'Paid from', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'ref', label: 'Reference no.', value: '', advanced: true }, { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }],
         onSave: (v) => { try { Biz.remit(b.id, { name: id, amount: v.amount, accountId: v.acc, ref: v.ref, date: v.date }); } catch (x) { return x.message; } this.renderBiz(); } }); }
     if (act === 'staff-mode') { const emps = Biz.employees(b.id); if (!emps.length) return toast('Add staff first.');
@@ -11461,7 +11502,7 @@ const UI = {
       } });
   },
   bizFeeForm(saleId) {
-    const s = Biz.find('bizSales', saleId), b = Biz.current(), sug = Biz.suggestFees(b.id, s.channel, s.total), accs = Biz.accounts(b.id);
+    const s = Biz.find('bizSales', saleId), b = Biz.current(), sug = Biz.suggestFees(b.id, s.channel, s.total), accs = Biz.accountsFor(b.id, CURRENCY);
     this.form({ title: `Fees on ${s.no}`, save: 'Record fee', sub: `Paid ${fmt(Biz.paidOn(s))}; fees so far ${fmt(Biz.saleFees(s))}; you actually got ${fmt(Biz.netReceived(s))}. A fee the platform kept is an expense linked to this sale.`,
       fields: [{ id: 'name', label: 'Fee', value: sug[0]?.name || 'Platform commission' }, { id: 'amount', label: 'Amount', type: 'number', value: sug[0]?.amount || '', hint: sug.length ? 'From your fee rules for this channel. Check it against the payout.' : '' },
         { id: 'acc', label: 'Deducted from the payout into', type: 'select', value: Biz.col('bizPayments').filter((p) => p.saleId === s.id).at(-1)?.accountId || accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }],
@@ -11591,7 +11632,7 @@ const UI = {
   },
   /** Show what Tiffo understood as a normal form. Nothing is saved until Save is pressed. */
   bizPreview(d) {
-    const b = Biz.current(), accs = Biz.accounts(b.id), chk = (k) => (d.unsure.includes(k) ? '⚠ Check this. ' : ''), sub = `You typed: “${d.text}”.${d.notes.length ? ' ' + d.notes.join(' ') : ''} Nothing is saved until you press Save.`;
+    const b = Biz.current(), accs = Biz.accountsFor(b.id, CURRENCY), chk = (k) => (d.unsure.includes(k) ? '⚠ Check this. ' : ''), sub = `You typed: “${d.text}”.${d.notes.length ? ' ' + d.notes.join(' ') : ''} Nothing is saved until you press Save.`;
     const cashAcc = accs.find((a) => a.type === 'cash')?.id || accs[0]?.id, nonCash = accs.find((a) => a.type !== 'cash')?.id || accs[0]?.id;
     if (d.kind === 'expense') return this.bizExpenseForm({ amount: d.amount, category: d.category, vendor: d.vendor, unpaid: d.unpaid, supplierId: d.supplierId, accountId: d.method && d.method !== 'cash' ? nonCash : cashAcc, date: d.date, unsure: d.unsure, sub });
     if (d.kind === 'owner') return this.bizOwnerForm({ dir: d.dir, amount: d.amount, sub, unsure: d.unsure });
@@ -11797,24 +11838,24 @@ const UI = {
   },
   bizPaySupplierForm(kind, id) {
     const po = kind === 'po' && Biz.find('bizPurchases', id);
-    if (po?.fx) { const b = Biz.current(), accs = Biz.accounts(b.id), dueO = Biz.purchaseDueOrig(po);
+    if (po?.fx) { const b = Biz.current(), accs = Biz.accountsFor(b.id, po.fx.code), dueO = Biz.purchaseDueOrig(po);
       return this.form({ title: 'Pay supplier', save: 'Record payment', sub: `${fmtIn(dueO, po.fx.code)} owed on ${po.no} (stock valued at 1 ${po.fx.code} = ${po.fx.rate} ${CURRENCY}).`,
         fields: [{ id: 'orig', label: `Amount paid, in ${po.fx.code}`, type: 'number', value: dueO }, { id: 'amount', label: `What left your account, in ${CURRENCY}`, type: 'number', value: '', hint: 'From your bank. A difference from the order’s rate is a realized exchange gain or loss, on its own line. Leave empty to use the order’s rate.' },
           { id: 'acc', label: 'Paid from', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }],
         onSave: (v) => { let x; try { x = Biz.paySupplier(b.id, { orig: v.orig, amount: v.amount || 0, accountId: v.acc, date: v.date, purchaseId: id }); } catch (e) { return e.message; } this.renderBiz(); toast(`✓ Supplier payment recorded.${x.fxGain ? ` Exchange ${x.fxGain > 0 ? 'gain' : 'loss'}: ${fmt(Math.abs(x.fxGain))}.` : ''}`); } }); }
     const bill = kind !== 'po' && Biz.find('bizExpenses', id);
-    if (bill?.fx) { const b = Biz.current(), accs = Biz.accounts(b.id), paidO = round2(Biz.col('bizSupplierPays').filter((x) => x.expenseId === id).reduce((s2, x) => s2 + (x.orig || 0), 0)), dueO = round2(bill.fx.amount - paidO);
+    if (bill?.fx) { const b = Biz.current(), accs = Biz.accountsFor(b.id, bill.fx.code), paidO = round2(Biz.col('bizSupplierPays').filter((x) => x.expenseId === id).reduce((s2, x) => s2 + (x.orig || 0), 0)), dueO = round2(bill.fx.amount - paidO);
       return this.form({ title: 'Pay supplier', save: 'Record payment', sub: `${fmtIn(dueO, bill.fx.code)} owed (kept in ${CURRENCY} at 1 ${bill.fx.code} = ${bill.fx.rate}).`,
         fields: [{ id: 'orig', label: `Amount paid, in ${bill.fx.code}`, type: 'number', value: dueO }, { id: 'amount', label: `What left your account, in ${CURRENCY}`, type: 'number', value: '', hint: 'From your bank. A difference from the bill-date value is a realized exchange gain or loss, on its own line. Leave empty to use the bill’s rate.' },
           { id: 'acc', label: 'Paid from', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }],
         onSave: (v) => { let x; try { x = Biz.paySupplier(b.id, { orig: v.orig, amount: v.amount || 0, accountId: v.acc, date: v.date, expenseId: id }); } catch (e) { return e.message; } this.renderBiz(); toast(`✓ Supplier payment recorded.${x.fxGain ? ` Exchange ${x.fxGain > 0 ? 'gain' : 'loss'}: ${fmt(Math.abs(x.fxGain))}.` : ''}`); } }); }
-    const b = Biz.current(), accs = Biz.accounts(b.id), due = kind === 'po' ? Biz.purchaseDue(Biz.find('bizPurchases', id)) : Biz.billDue(Biz.find('bizExpenses', id));
+    const b = Biz.current(), accs = Biz.accountsFor(b.id, CURRENCY), due = kind === 'po' ? Biz.purchaseDue(Biz.find('bizPurchases', id)) : Biz.billDue(Biz.find('bizExpenses', id));
     this.form({ title: 'Pay supplier', save: 'Record payment', sub: `${fmt(due)} owed. Paying lowers what you owe; the cost was already counted when the goods arrived (or the bill was recorded).`,
       fields: [{ id: 'amount', label: 'Amount', type: 'number', value: due }, { id: 'acc', label: 'Paid from', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }],
       onSave: (v) => { try { Biz.paySupplier(b.id, { amount: v.amount, accountId: v.acc, date: v.date, [kind === 'po' ? 'purchaseId' : 'expenseId']: id }); } catch (e) { return e.message; } this.renderBiz(); toast('✓ Supplier payment recorded.'); } });
   },
   bizReturnForm(saleId) {
-    const s = Biz.find('bizSales', saleId), b = Biz.current(), accs = Biz.accounts(b.id), paidNet = round2(Biz.paidOn(s) - Biz.refundedCash(s));
+    const s = Biz.find('bizSales', saleId), b = Biz.current(), accs = Biz.accountsFor(b.id, s.fx?.code || CURRENCY), paidNet = round2(Biz.paidOn(s) - Biz.refundedCash(s));
     const fields = s.lines.flatMap((l, i) => { const left = l.qty - Biz.returnedQty(s, i); return left > 0 ? [{ id: `q${i}`, label: `${l.name}: how many came back (of ${left})`, type: 'number', value: '' }, ...(l.itemId && Biz.tracked(Biz.find('bizItems', l.itemId)) ? [{ id: `r${i}`, type: 'checkbox', label: 'Put back into stock (uncheck if damaged)', value: true, show: (v) => v[`q${i}`] > 0 }] : [])] : []; });
     if (!fields.length) return toast('Everything on this sale was already returned.');
     this.form({ title: `Return on ${s.no}`, save: 'Record return', sub: `Returns lower your sales on the return date. Paid so far: ${fmt(paidNet)}; still owed: ${fmt(Biz.dueOn(s))}. What you don’t refund in cash lowers what the customer owes.`,
@@ -11835,7 +11876,7 @@ const UI = {
         try { const o = Biz.createOrder(b.id, { customerId: v.cust, lines, channel: v.channel, fee: v.fee, address: v.address, status: v.status }); this.renderBiz(); toast(`📋 ${escapeHTML(o.no)} saved.`); } catch (e) { return e.message; } } });
   },
   bizCompleteForm(id, allow = {}) {
-    const o = Biz.find('bizOrders', id), b = Biz.current(), accs = Biz.accounts(b.id);
+    const o = Biz.find('bizOrders', id), b = Biz.current(), accs = Biz.accountsFor(b.id, CURRENCY);
     this.form({ title: `Complete ${o.no}`, save: 'Record the sale', sub: `Total ${fmt(o.total)}. This records the sale: stock leaves, and it counts as revenue today.`,
       fields: [{ id: 'paid', label: 'Paid now', type: 'number', value: o.total }, { id: 'acc', label: 'Money went into', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) },
         { id: 'due', label: 'If not fully paid, due by', type: 'date', value: toISODate(new Date(Date.now() + 14 * 864e5)), advanced: true },
@@ -11854,14 +11895,14 @@ const UI = {
       <ul class="mt-1 text-sm">${ls.map((l) => `<li class="py-1.5 flex flex-wrap justify-between gap-2"><span>${escapeHTML(l.lender)} · ${l.rate}%/yr${l.term ? ` · ${l.term} payments` : ''}${Biz.loanPayment(l) ? ` of ~${fmt(Biz.loanPayment(l))}` : ''}</span><span><span class="tabular">${fmt(Biz.loanOwed(l))} left</span>${Biz.loanOwed(l) > 0 ? ` <button type="button" data-biz="payloan" data-id="${l.id}" class="ml-2 rounded-lg border border-stone-200 dark:border-stone-700 px-2 py-0.5 text-xs font-semibold">Pay</button>` : ''}</span></li>`).join('') || '<li class="text-stone-500">None. Borrowed money isn’t revenue; only the interest is an expense.</li>'}</ul></div>`;
   },
   bizLoanForm() {
-    const b = Biz.current(), accs = Biz.accounts(b.id);
+    const b = Biz.current(), accs = Biz.accountsFor(b.id, CURRENCY);
     this.form({ title: 'Business loan', save: 'Add loan', sub: 'The money borrowed goes into a business account. It isn’t revenue.',
       fields: [{ id: 'lender', label: 'Lender', value: '', placeholder: 'e.g. bank, cooperative' }, { id: 'principal', label: 'Amount borrowed', type: 'number', value: '' }, { id: 'rate', label: 'Interest rate per year (%)', type: 'number', value: '' },
         { id: 'term', label: 'Number of monthly payments', type: 'number', value: '' }, { id: 'acc', label: 'Money went into', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'date', label: 'Date received', type: 'date', value: toISODate(new Date()) }],
       onSave: (v) => { try { Biz.addLoan(b.id, { ...v, accountId: v.acc }); } catch (e) { return e.message; } this.renderBiz(); toast('🏦 Loan added.'); } });
   },
   bizPayLoanForm(id) {
-    const l = Biz.find('bizLoans', id), b = Biz.current(), accs = Biz.accounts(b.id), pay = Math.min(Biz.loanOwed(l) + round2(Biz.loanOwed(l) * Debts.periodRate(l)), Biz.loanPayment(l) || Biz.loanOwed(l));
+    const l = Biz.find('bizLoans', id), b = Biz.current(), accs = Biz.accountsFor(b.id, CURRENCY), pay = Math.min(Biz.loanOwed(l) + round2(Biz.loanOwed(l) * Debts.periodRate(l)), Biz.loanPayment(l) || Biz.loanOwed(l));
     this.form({ title: `Pay ${l.lender}`, save: 'Record payment', sub: `${fmt(Biz.loanOwed(l))} left. Tiffo splits the payment like your personal loans: interest (an expense) first, the rest pays down the loan (not an expense).`,
       fields: [{ id: 'amount', label: 'Amount paid', type: 'number', value: round2(pay) }, { id: 'interest', label: 'Interest in this payment (leave empty to let Tiffo work it out)', type: 'number', value: '', advanced: true },
         { id: 'acc', label: 'Paid from', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }],
@@ -11994,9 +12035,13 @@ const UI = {
       if (act === 'item') return this.bizItemForm(Biz.find('bizItems', id));
       if (act === 'del-exp') { if (!(await askConfirm('Delete this business expense?', 'Delete'))) return; const ex = Biz.find('bizExpenses', id); Store.state.bizExpenses = Biz.col('bizExpenses').filter((x) => x.id !== id); Store.save(); this.renderBiz(); return toast('Deleted.', { action: { label: 'Undo', fn: () => { Biz.col('bizExpenses').push(ex); Store.save(); this.renderBiz(); } } }); }
       if (act === 'profile') return this.bizProfileForm(b);
-      if (act === 'add-acc') return this.form({ title: 'Business account', save: 'Add', fields: [{ id: 'name', label: 'Name', value: '', placeholder: 'e.g. GCash (business)' }, { id: 'type', label: 'Type', type: 'select', value: 'bank', options: [['cash', 'Cash'], ['bank', 'Bank'], ['ewallet', 'E-wallet'], ['processor', 'Payment processor'], ['petty', 'Petty cash']] }, { id: 'opening', label: 'Balance now', type: 'number', value: '' }],
-        onSave: (v) => { if (!v.name?.trim()) return 'Name it.'; Biz.addAccount(b.id, v); this.renderBiz(); } });
-      if (act === 'move') { const accs = Biz.accounts(b.id); return this.form({ title: 'Move money between business accounts', save: 'Move', sub: 'Not income or an expense.', fields: [{ id: 'amount', label: 'Amount', type: 'number', value: '' }, { id: 'from', label: 'From', type: 'select', value: accs[0]?.id, options: accs.map((x) => [x.id, x.name]) }, { id: 'to', label: 'To', type: 'select', value: accs[1]?.id || accs[0]?.id, options: accs.map((x) => [x.id, x.name]) }, { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }],
+      if (act === 'add-acc') return this.form({ title: 'Business account', save: 'Add', fields: [{ id: 'name', label: 'Name', value: '', placeholder: 'e.g. GCash (business)' }, { id: 'type', label: 'Type', type: 'select', value: 'bank', options: [['cash', 'Cash'], ['bank', 'Bank'], ['ewallet', 'E-wallet'], ['processor', 'Payment processor'], ['petty', 'Petty cash']] },
+        { id: 'currency', label: 'Currency of this account', type: 'select', value: CURRENCY, advanced: true, options: CURRENCIES.map(([c, flag]) => [c, `${flag} ${c}`]), hint: 'For a USD bank account or a PayPal balance in dollars. It’s used for invoices, bills and refunds in that currency, and for moving money in and out. Totals show its value in your currency.' },
+        { id: 'opening', label: 'Balance now', type: 'number', value: '', hint: 'In the account’s own currency.' },
+        { id: 'openRate', label: `Rate: how many ${CURRENCY} is 1 of that currency?`, type: 'number', value: '', show: (v) => v.currency && v.currency !== CURRENCY && v.opening > 0, hint: 'Values the starting balance in your currency.' }],
+        onSave: (v) => { if (!v.name?.trim()) return 'Name it.'; try { Biz.addAccount(b.id, v); } catch (x) { return x.message; } this.renderBiz(); } });
+      if (act === 'move') { const accs = Biz.accounts(b.id), C = (id) => Biz.accCur(Biz.find('bizAccounts', id)); return this.form({ title: 'Move money between business accounts', save: 'Move', sub: 'Not income or an expense. Between currencies, type what left and what arrived; the difference from the book value is an exchange gain or loss.', fields: [{ id: 'amount', label: 'Amount (in the From account’s currency)', type: 'number', value: '' },
+          { id: 'got', label: 'How much arrived (in the To account’s currency)?', type: 'number', value: '', show: (v) => C(v.from) !== C(v.to) }, { id: 'from', label: 'From', type: 'select', value: accs[0]?.id, options: accs.map((x) => [x.id, x.name + (x.currency ? ` (${x.currency})` : '')]) }, { id: 'to', label: 'To', type: 'select', value: accs[1]?.id || accs[0]?.id, options: accs.map((x) => [x.id, x.name + (x.currency ? ` (${x.currency})` : '')]) }, { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }],
         onSave: (v) => { try { Biz.transfer(b.id, v); } catch (x) { return x.message; } this.renderBiz(); } }); }
       if (act === 'csv') { const csv = Biz.csvReport(b.id, a.dataset.from, a.dataset.to); try { const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); l.download = `${b.name.replace(/[^\w-]+/g, '-')}-${a.dataset.from}-to-${a.dataset.to}.csv`; document.body.appendChild(l); l.click(); l.remove(); toast('⬇ Report downloaded.'); } catch (x) { toast('Couldn’t download here.'); } return; }
       if (act === 'delete') {
