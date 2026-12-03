@@ -51,7 +51,7 @@ with sync_playwright() as p:
     err = js("(id) => { try { Store.addTransaction({ kind: 'expense', amount: 100, category: 'Food', description: 'x', date: '2026-12-03', accountId: id }); return 'saved'; } catch (e) { return e.message; } }", usd)
     check('pesos can’t be put in the USD account', {'e': 'kept in USD' in err, 'n': js("() => Store.state.transactions.length")}, e=True, n=1)
     err = js("(id) => { try { Store.addTransaction({ kind: 'transfer', amount: 100, fromAccountId: Accounts.DEFAULT, toAccountId: id, date: '2026-12-03', description: 't', category: 'Transfer' }); return 'saved'; } catch (e) { return e.message; } }", usd)
-    check('moving money between currencies waits for exchanges', {'e': 'between currencies' in err}, e=True)
+    check('a plain transfer into a USD account points to exchanges', {'e': 'Move money between accounts' in err}, e=True)
     tid = js("() => Store.state.transactions.at(-1).id")
     err = js("([tid, id]) => { try { Store.updateTransaction(tid, { accountId: Accounts.DEFAULT, fx: undefined }); Store.updateTransaction(tid, { accountId: id }); return 'saved'; } catch (e) { return e.message; } }", tid, usd)
     check('editing can’t move a peso entry into the USD account', {'e': 'kept in USD' in err}, e=True)

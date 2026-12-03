@@ -1646,6 +1646,7 @@ const Accounts = {
   /** Effect of one record on one account. */
   delta(t, accId) {
     if (Money.kind(t) === 'transfer' && t.fromAccountId) {
+      if (t.ex) return (t.toAccountId === accId && t.ex.to.code === CURRENCY ? t.ex.to.amount : 0) - (t.fromAccountId === accId && t.ex.from.code === CURRENCY ? t.ex.from.amount : 0);
       return (t.toAccountId === accId ? t.amount : 0) - (t.fromAccountId === accId ? t.amount : 0);
     }
     return this.idOf(t) === accId ? Money.cash(t) : 0;
@@ -1659,7 +1660,8 @@ const Accounts = {
     const f = this.foreign(a), code = this.cur(a);
     for (const t of Store.state.transactions) if (!upTo || t.date < upTo) {
       if (!f) { b += this.delta(t, a.id); continue; }
-      if (this.idOf(t) !== a.id || Money.kind(t) === 'transfer') continue;
+      if (Money.kind(t) === 'transfer') { if (t.ex) { if (t.fromAccountId === a.id && t.ex.from.code === code) b -= t.ex.from.amount; if (t.toAccountId === a.id && t.ex.to.code === code) b += t.ex.to.amount; } continue; }
+      if (this.idOf(t) !== a.id) continue;
       const d = Money.cash(t); if (d && t.fx?.code === code) b += Math.sign(d) * t.fx.amount;
     }
     return round2(b);
@@ -1680,9 +1682,14 @@ const Accounts = {
   fmtBal(a, v = this.balance(a)) { return fmtIn(v, this.cur(a)); },
   /** Keeps currencies from mixing: an entry in a foreign account must carry its amount in that currency. */
   check(t) {
+    if (t.ex) for (const [id, side] of [[t.fromAccountId, t.ex.from], [t.toAccountId, t.ex.to]]) { const a = this.get(id); if (!a || this.cur(a) !== side?.code || !(side.amount > 0)) throw new Error('That exchange doesn’t match the accounts’ currencies.'); }
     for (const id of [t.accountId, t.fromAccountId, t.toAccountId].filter(Boolean)) {
       const a = this.get(id); if (!a || !this.foreign(a)) continue; const code = this.cur(a);
-      if (Money.kind(t) === 'transfer' || t.fromAccountId || t.toAccountId) throw new Error(`${a.name} is kept in ${code}. Moving money between currencies (an exchange, with its fee) is coming next; for now, record it as spending in one account and income in the other.`);
+      if (Money.kind(t) === 'transfer' || t.fromAccountId || t.toAccountId) {
+        const side = t.fromAccountId === id ? t.ex?.from : t.ex?.to;
+        if (side?.code === code) continue;
+        throw new Error(`${a.name} is kept in ${code}. Use “Move money between accounts”: it asks how much left one account and how much arrived in the other.`);
+      }
       if (t.fx?.code !== code) throw new Error(`${a.name} is kept in ${code}. Say the amount in ${code}, for example “Spent ${code} 25 on lunch from ${a.name}”, so Tiffo keeps it in ${code} and converts it for your totals.`);
     }
   },
@@ -10276,6 +10283,11 @@ const UI = {
   editEntry(id) {
     const t = Store.state.transactions.find((x) => x.id === id);
     if (!t) return;
+    if (t.ex) {   // an exchange keeps both real amounts; change it by deleting and recording it again
+      const A = Accounts.get(t.fromAccountId), B = Accounts.get(t.toAccountId);
+      return this.form({ title: 'Exchange', sub: `${prettyDate(t.date)} · not income or spending`, fields: [{ id: 'x', type: 'note', html: `<b>${escapeHTML(fmtIn(t.ex.from.amount, t.ex.from.code))}</b> left ${escapeHTML(A?.name || 'an account')}<br><b>${escapeHTML(fmtIn(t.ex.to.amount, t.ex.to.code))}</b> arrived in ${escapeHTML(B?.name || 'an account')}${t.ex.from.code !== t.ex.to.code ? `<br>Real rate: 1 ${t.ex.from.code} = ${+t.ex.rate.toPrecision(6)} ${t.ex.to.code}` : ''}${t.feeId ? '<br>The fee is its own entry.' : ''}<br><span class="text-xs">To change it, delete it and record it again.</span>` }], save: 'Close', onSave: () => {},
+        danger: { label: 'Delete this exchange', fn: async () => { if (!(await askConfirm('Delete this exchange (and its fee, if any)? You can restore it from Recently deleted.', 'Delete'))) return; Store.removeTransaction(t.id); if (t.feeId) Store.removeTransaction(t.feeId); this.closeForm(); this.renderAll(); toast('Exchange deleted.'); } } });
+    }
     const k = Money.kind(t);
     const loanKinds = ['lend', 'borrow', 'repay_in', 'repay_out', 'forgive'];
     const accOpts = Accounts.list().map((a) => [a.id, `${Accounts.icon(a)} ${a.name}`]);
@@ -13265,18 +13277,44 @@ const UI = {
       fields: [
         { id: 'from', label: 'From', type: 'select', value: prefill.from || Accounts.list()[0].id, options: opts },
         { id: 'to', label: 'To', type: 'select', value: prefill.to || (Accounts.list()[1] || Accounts.list()[0]).id, options: opts },
-        { id: 'amount', label: 'Amount', type: 'number', value: prefill.amount ?? '' },
-        { id: 'fee', label: 'Fee (optional)', type: 'number', value: '', advanced: true, hint: 'Counted as a small expense, e.g. a ₱15 cash-in fee.' },
+        { id: 'amount', label: 'Amount sent (in the “From” account’s currency)', type: 'number', value: prefill.amount ?? '' },
+        { id: 'got', label: 'Amount that arrived (in the “To” account’s currency)', type: 'number', value: prefill.got ?? '', show: (v) => Accounts.cur(Accounts.get(v.from)) !== Accounts.cur(Accounts.get(v.to)), hint: 'Type what actually arrived, after the provider’s rate. Tiffo works out the real rate from the two amounts.' },
+        { id: 'fee', label: 'Fee (optional, in the “From” account’s currency)', type: 'number', value: '', advanced: true, hint: 'Taken from the “From” account on top of the amount sent, and counted as a small expense.' },
         { id: 'date', label: 'Date', type: 'date', value: prefill.date || toISODate(new Date()), advanced: true },
       ],
       save: 'Move',
       onSave: (v) => {
         if (v.from === v.to) return 'Pick two different accounts.';
         if (!v.amount || v.amount <= 0) return 'Enter an amount.';
+        if (v.fee != null && v.fee < 0) return 'The fee can’t be negative.';
+        const A = Accounts.get(v.from), B = Accounts.get(v.to), ca = Accounts.cur(A), cb = Accounts.cur(B);
+        if (ca !== cb || Accounts.foreign(A) || Accounts.foreign(B)) {
+          if ((Accounts.owes(A) || Accounts.owes(B)) && (ca !== CURRENCY || cb !== CURRENCY)) return 'Paying a card or loan from another currency comes with foreign cards and loans (next update).';
+          const got = ca === cb ? v.amount : v.got;
+          if (!got || got <= 0) return `Type how much arrived in ${cb}.`;
+          const r = this.recordExchange(v.from, v.to, v.amount, got, v.date, v.fee); if (typeof r === 'string') return r;
+          toast(`⇄ ${escapeHTML(fmtIn(v.amount, ca))} → ${escapeHTML(fmtIn(got, cb))}${ca !== cb ? ` · 1 ${ca} = ${+(got / v.amount).toPrecision(6)} ${cb}` : ''}. Not income or spending.`, { duration: 8000, action: { label: 'Undo', fn: () => { Store.removeTransaction(r.id, true); if (r.feeId) Store.removeTransaction(r.feeId, true); this.renderAll(); } } });
+          return;
+        }
         const t = this.recordTransfer(v.from, v.to, v.amount, v.date, '', v.fee);
         toast(`⇄ Moved ${fmt(v.amount)}: ${escapeHTML(Accounts.get(v.from).name)} → ${escapeHTML(Accounts.get(v.to).name)}`, { action: { label: 'Undo', fn: () => { Store.removeTransaction(t.id, true); if (t.feeId) Store.removeTransaction(t.feeId, true); UI.renderAll(); } } });
       },
     });
+  },
+  /** Money moved between accounts in different currencies: one record with both real amounts. Never income or spending. */
+  recordExchange(from, to, sent, got, date, fee = 0) {
+    const A = Accounts.get(from), B = Accounts.get(to), ca = Accounts.cur(A), cb = Accounts.cur(B), d = date || toISODate(new Date());
+    sent = round2(sent); got = round2(got);
+    if (Store.state.transactions.some((t) => t.ex && t.fromAccountId === from && t.toAccountId === to && t.ex.from.amount === sent && t.ex.to.amount === got && t.date === d && Date.now() - (t.createdAt || 0) < 120e3)) return 'You just saved this same exchange. If it was a double tap, close this; otherwise change something.';
+    const homePer = (code) => (code === CURRENCY ? 1 : Accounts.rateFor(code)?.rate || (code === ca && cb === CURRENCY ? got / sent : code === cb && ca === CURRENCY ? sent / got : null));
+    const home = ca === CURRENCY ? sent : cb === CURRENCY ? got : homePer(ca) ? round2(sent * homePer(ca)) : 0;
+    const t = Store.addTransaction({ kind: 'transfer', amount: home, fromAccountId: from, toAccountId: to, accountId: from, date: d, category: 'Transfer', description: ca === cb ? `${A.name} → ${B.name}` : `Exchange ${A.name} → ${B.name}`, ex: { from: { code: ca, amount: sent }, to: { code: cb, amount: got }, rate: +(got / sent).toFixed(8) } });
+    if (fee > 0) {
+      const per = homePer(ca); if (ca !== CURRENCY && !per) { Store.removeTransaction(t.id, true); return `Tiffo needs a ${ca} rate to count the fee. Look one up under Settings → Also show totals in, or type the fee in a ${CURRENCY} account.`; }
+      const f = Store.addTransaction({ kind: 'expense', amount: round2(fee * per), category: 'Bank & Transfer Fees', accountId: from, date: d, description: `Exchange fee (${A.name} → ${B.name})`, ...(ca !== CURRENCY ? { fx: { code: ca, amount: round2(fee), rate: +per.toFixed(6), source: 'exchange', date: d } } : {}) });
+      t.feeId = f.id; Store.save();
+    }
+    t.fresh = true; this.renderAll(); return t;
   },
   recordTransfer(from, to, amount, date, note = '', fee = 0) {
     const a = Accounts.get(from), b = Accounts.get(to);
