@@ -1646,7 +1646,7 @@ const Accounts = {
   /** Effect of one record on one account. */
   delta(t, accId) {
     if (Money.kind(t) === 'transfer' && t.fromAccountId) {
-      if (t.ex) return (t.toAccountId === accId && t.ex.to.code === CURRENCY ? t.ex.to.amount : 0) - (t.fromAccountId === accId && t.ex.from.code === CURRENCY ? t.ex.from.amount : 0);
+      if (t.ex) return (t.toAccountId === accId ? (t.ex.to.code === CURRENCY ? t.ex.to.amount : t.amount) : 0) - (t.fromAccountId === accId ? (t.ex.from.code === CURRENCY ? t.ex.from.amount : t.amount) : 0);
       return (t.toAccountId === accId ? t.amount : 0) - (t.fromAccountId === accId ? t.amount : 0);
     }
     return this.idOf(t) === accId ? Money.cash(t) : 0;
@@ -1659,7 +1659,7 @@ const Accounts = {
     let b = this.opening(a);
     const f = this.foreign(a), code = this.cur(a);
     for (const t of Store.state.transactions) if (!upTo || t.date < upTo) {
-      if (!f) { b += this.delta(t, a.id); continue; }
+      if (!f) { b += t.ex ? (t.toAccountId === a.id && t.ex.to.code === code ? t.ex.to.amount : 0) - (t.fromAccountId === a.id && t.ex.from.code === code ? t.ex.from.amount : 0) : this.delta(t, a.id); continue; }
       if (Money.kind(t) === 'transfer') { if (t.ex) { if (t.fromAccountId === a.id && t.ex.from.code === code) b -= t.ex.from.amount; if (t.toAccountId === a.id && t.ex.to.code === code) b += t.ex.to.amount; } continue; }
       if (this.idOf(t) !== a.id) continue;
       const d = Money.cash(t); if (d && t.fx?.code === code) b += Math.sign(d) * t.fx.amount;
@@ -1678,6 +1678,14 @@ const Accounts = {
   /** The balance in the record currency (converted for foreign accounts; null if there's no rate yet). */
   home(a, upTo = null) { const b = this.balance(a, upTo); if (!this.foreign(a)) return b; const r = this.rateFor(this.cur(a)); if (!r) { this._needRate?.(this.cur(a)); return null; } return round2(b * r.rate); },
   _needRate(code) { if (this._asked?.has(code)) return; (this._asked ||= new Set()).add(code); FX.rate(code, CURRENCY).then((r) => { if (r) UI.renderAll?.(); }); },
+  /** How much of a foreign account's value comes from exchange-rate changes: value today minus what the money was worth when it came in. */
+  fxEffect(a) {
+    if (!this.foreign(a)) return 0; const now = this.home(a); if (now === null) return 0;
+    const first = Store.state.transactions.find((t) => (t.fx?.code === this.cur(a) && this.idOf(t) === a.id) || (t.ex && (t.toAccountId === a.id || t.fromAccountId === a.id)));
+    const openRate = first?.fx?.rate || (first?.ex ? (first.ex.to.code === this.cur(a) ? first.amount / first.ex.to.amount : first.amount / first.ex.from.amount) : null) || this.rateFor(this.cur(a))?.rate || 0;
+    let book = this.opening(a) * openRate; for (const t of Store.state.transactions) book += this.delta(t, a.id);
+    return round2(now - book);
+  },
   /** Shown amount in the account's own currency. */
   fmtBal(a, v = this.balance(a)) { return fmtIn(v, this.cur(a)); },
   /** Keeps currencies from mixing: an entry in a foreign account must carry its amount in that currency. */
@@ -6374,11 +6382,11 @@ const SheetLinks = {
   periodLabel(l) { return l.period === 'custom' ? `${l.from || '…'} to ${l.to || '…'}` : (this.PERIODS.find(([k]) => k === l.period) || [, ''])[1]; },
   // Each source: label, scope ('personal' | 'business'), dated?, columns [heading, format], rows(link, bizId) → [{ id, vals }], open(id, bizId).
   SOURCES: {
-    transactions: { label: 'Transactions', scope: 'personal', dated: true, cols: [['Date', 'date'], ['Description'], ['Category'], ['Type'], ['Account'], ['Amount', 'currency']],
+    transactions: { label: 'Transactions', scope: 'personal', dated: true, cols: [['Date', 'date'], ['Description'], ['Category'], ['Type'], ['Account'], ['Amount', 'currency']], extra: [['Original amount', 'number'], ['Original currency']],
       rows(l) { const cat = String(l.cat || '').trim().toLowerCase();
         return Store.state.transactions.filter((t) => SheetLinks.inRange(l, t.date) && (l.kind === 'spend' ? Money.spend(t) !== 0 : l.kind === 'earn' ? Money.earn(t) !== 0 : true) && (!cat || String(t.category || '').toLowerCase() === cat))
           .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0))
-          .map((t) => ({ id: t.id, vals: [SheetLinks.D(t.date), t.description || '', t.category || '', KINDS[Money.kind(t)]?.label || '', Accounts.get(Accounts.idOf(t))?.name || '', round2((KINDS[Money.kind(t)]?.dir || 0) < 0 ? -t.amount : t.amount)] })); },
+          .map((t) => ({ id: t.id, vals: [SheetLinks.D(t.date), t.description || '', t.category || '', KINDS[Money.kind(t)]?.label || '', Accounts.get(Accounts.idOf(t))?.name || '', round2((KINDS[Money.kind(t)]?.dir || 0) < 0 ? -t.amount : t.amount), ...(l.orig ? [t.fx ? ((KINDS[Money.kind(t)]?.dir || 0) < 0 ? -t.fx.amount : t.fx.amount) : null, t.fx?.code || ''] : [])] })); },
       open(id) { if (!Store.state.transactions.some((t) => t.id === id)) return toast('That record no longer exists.'); Nav.go('activity'); UI.editEntry(id); } },
     accounts: { label: 'Accounts, cards and loans', scope: 'personal', cols: [['Account'], ['Type'], ['Balance in its currency', 'number'], ['Currency'], ['In record currency', 'currency'], ['Money I have or owe']],
       rows() { return Accounts.list().map((a) => ({ id: a.id, vals: [a.name, (ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.other).label || a.type, Accounts.balance(a), Accounts.cur(a), Accounts.owes(a) ? Accounts.balance(a) : Accounts.home(a), Accounts.owes(a) ? 'Owe' : a.notMine ? 'Not mine' : 'Have'] })); },
@@ -6411,6 +6419,7 @@ const SheetLinks = {
       rows(l, biz) { const sales = Biz.of('bizSales', biz); return Biz.of('bizCustomers', biz).map((c) => ({ id: c.id, vals: [c.name, c.phone || '', round2(sales.filter((s) => s.customerId === c.id).reduce((a, s) => a + Biz.dueOn(s), 0))] })); },
       open(id, biz) { SheetLinks.goBiz(biz, 'customers', () => { const x = Biz.find('bizCustomers', id); if (x) UI.bizCustomerForm?.(x); }); } },
   },
+  colsOf(l) { const src = this.SOURCES[l.src]; return src ? [...src.cols, ...(l.orig && src.extra ? src.extra : [])] : []; },
   goBiz(biz, tab, then) { if (!Biz.get(biz)) return toast('That business no longer exists.'); Biz.setCurrent(biz); UI.bizTab = tab; Nav.go('business'); UI.renderBiz(); then?.(); },
   /** Which sources a sheet may use. */
   allowed(sheet) {
@@ -6424,9 +6433,10 @@ const SheetLinks = {
     const src = this.SOURCES[l.src], out = new Map(); if (!src) return out;
     const ok = this.allowed(sheet).includes(l.src), rows = ok ? src.rows(l, sheet.ws) : [];
     const fmtOf = (f) => (f === 'number0' ? { n: 'number', d: 0 } : f ? { n: f } : undefined);
-    src.cols.forEach(([h], j) => out.set(SheetFx.key(l.c + j, l.r), { v: h, fmt: { b: true, bg: '#e0f2fe' }, link: { t: l.id, head: true } }));
+    const cols = this.colsOf(l);
+    cols.forEach(([h], j) => out.set(SheetFx.key(l.c + j, l.r), { v: h, fmt: { b: true, bg: '#e0f2fe' }, link: { t: l.id, head: true } }));
     if (!ok) { out.set(SheetFx.key(l.c, l.r + 1), { v: 'This sheet can’t show that data here.', link: { t: l.id } }); return out; }
-    rows.forEach((row, i) => row.vals.forEach((v, j) => out.set(SheetFx.key(l.c + j, l.r + 1 + i), { v: v === '' ? null : v, fmt: fmtOf(src.cols[j][1]), link: { t: l.id, id: row.id } })));
+    rows.forEach((row, i) => row.vals.forEach((v, j) => out.set(SheetFx.key(l.c + j, l.r + 1 + i), { v: v === '' ? null : v, fmt: fmtOf(cols[j]?.[1]), link: { t: l.id, id: row.id } })));
     if (!rows.length) out.set(SheetFx.key(l.c, l.r + 1), { v: 'Nothing yet', fmt: { i: true, color: '#78716c' }, link: { t: l.id } });
     return out;
   },
@@ -6478,12 +6488,12 @@ const SheetLinksUI = {
       onSave: (v) => {
         if (!ok.includes(v.src)) return 'Pick something to show.';
         if (v.period === 'custom' && v.from && v.to && v.from > v.to) return '“From” is after “To”.';
-        const def = { id: l?.id || uid(), src: v.src, c: at.c, r: at.r, period: v.period, from: v.from || '', to: v.to || '', kind: v.kind || '', cat: String(v.cat || '').trim().slice(0, 40) };
+        const def = { id: l?.id || uid(), src: v.src, c: at.c, r: at.r, ...((l ? l.orig : Store.state.transactions.some((t) => t.fx)) ? { orig: true } : {}), period: v.period, from: v.from || '', to: v.to || '', kind: v.kind || '', cat: String(v.cat || '').trim().slice(0, 40) };
         const cells = SheetLinks.build(s, tab, def), others = new Map(); for (const x of tab.links || []) if (x.id !== def.id) for (const [k] of SheetLinks.build(s, tab, x)) others.set(k, 1);
         const typed = [...cells.keys()].filter((k) => (tab.cells[k]?.v ?? '') !== ''), clash = [...cells.keys()].some((k) => others.has(k));
         if (clash) return 'That would overlap another linked table. Pick an empty spot.';
         if (typed.length) return `There are typed cells in the way (${typed.slice(0, 3).join(', ')}${typed.length > 3 ? '…' : ''}). Pick an empty spot, or move them first.`;
-        this.shDo(() => { tab.links = [...(tab.links || []).filter((x) => x.id !== def.id), def]; const w = SheetLinks.SOURCES[def.src].cols.length; if (def.c + w >= tab.cols) tab.cols = Math.min(SheetFx.MAX_COLS, def.c + w + 2); });
+        this.shDo(() => { tab.links = [...(tab.links || []).filter((x) => x.id !== def.id), def]; const w = SheetLinks.colsOf(def).length; if (def.c + w >= tab.cols) tab.cols = Math.min(SheetFx.MAX_COLS, def.c + w + 2); });
         this._shOv = null; this.shDirty(); this.shDrawGrid(); this.shSyncBar();
       } });
   },
@@ -9084,13 +9094,13 @@ const Exporter = {
 
     push('TIFFO EXPORT'); push('Generated', new Date().toLocaleString()); push('Currency', CURRENCY);
     push('Starting cash (cash, e-wallets, banks)', bal.toFixed(2)); push('');
-    push('Date', 'Description', 'Kind', 'Category', 'Amount', 'Money in/out', 'Running total', 'Account', 'Pocket', 'Person', ...(us ? ['US Schedule C line (hint)'] : []));
+    push('Date', 'Description', 'Kind', 'Category', 'Amount', 'Money in/out', 'Running total', 'Account', 'Pocket', 'Person', 'Original amount', 'Original currency', ...(us ? ['US Schedule C line (hint)'] : []));
     for (const t of txs) {
       const k = Money.kind(t), signed = Accounts.cashDelta(t);
       bal = round2(bal + signed);
       const acct = k === 'transfer' && t.fromAccountId ? `${accName(t.fromAccountId)} → ${accName(t.toAccountId)}` : accName(Accounts.idOf(t));
       push(t.date, t.description, KINDS[k].label, t.category || '', t.amount.toFixed(2), signed.toFixed(2), bal.toFixed(2), acct,
-        (t.pocketId && Pockets.get(t.pocketId)?.name) || '', t.person || '', ...(us ? [Money.isIncome(t) || Money.isExpense(t) ? CATEGORIES[t.category]?.schedC || '' : ''] : []));
+        (t.pocketId && Pockets.get(t.pocketId)?.name) || '', t.person || '', t.fx ? t.fx.amount.toFixed(2) : t.ex ? `${t.ex.from.amount} → ${t.ex.to.amount}` : '', t.fx ? t.fx.code : t.ex ? `${t.ex.from.code} → ${t.ex.to.code}` : '', ...(us ? [Money.isIncome(t) || Money.isExpense(t) ? CATEGORIES[t.category]?.schedC || '' : ''] : []));
     }
 
     // ---- Yearly summary: only true income and spending (transfers, loans and repayments excluded) ----
@@ -12811,7 +12821,9 @@ const UI = {
   renderNetWorth() {
     const now = NetWorth.at(), ser = NetWorth.series(12);
     $('#nwTotal').textContent = fmt(now.net);
-    { let cv = $('#nwConv'); if (!cv) { cv = document.createElement('div'); cv.id = 'nwConv'; cv.className = 'text-xs text-stone-500 tabular'; $('#nwTotal').after(cv); } cv.innerHTML = Display.line(now.net); }
+    { let cv = $('#nwConv'); if (!cv) { cv = document.createElement('div'); cv.id = 'nwConv'; cv.className = 'text-xs text-stone-500 tabular'; $('#nwTotal').after(cv); }
+      const fx = round2(Accounts.cashList().reduce((x, a) => x + Accounts.fxEffect(a), 0)), foreign = Accounts.cashList().filter((a) => Accounts.foreign(a));
+      cv.innerHTML = [Display.line(now.net), foreign.length && Math.abs(fx) >= 1 ? `Includes ${fx > 0 ? '+' : '−'}${escapeHTML(fmt(Math.abs(fx)))} from exchange-rate changes on money in ${escapeHTML([...new Set(foreign.map((a) => Accounts.cur(a)))].join(', '))}. That isn’t income or spending.` : ''].filter(Boolean).join('<br>'); }
     $('#nwTotal').classList.toggle('text-rose-600', now.net < 0);
     const prev = ser.at(-2) || ser.at(-1), first = ser.find((x) => x.own || x.owe) || ser[0];
     const ch = (a, b, label) => { const d = round2(a - b); return d ? `<span class="${d > 0 ? 'text-teal-700 dark:text-teal-400' : 'text-rose-600'}">${d > 0 ? '▲' : '▼'} ${fmt0(Math.abs(d))}</span> <span class="font-normal text-stone-500">${label}</span>` : ''; };
