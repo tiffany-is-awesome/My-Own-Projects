@@ -5233,7 +5233,7 @@ const Notes = {
   remove(id) { const n = this.get(id); if (!n) return null; Store.state.notes = this.list().filter((x) => x.id !== id); Store.save(); return n; },
   restore(n) { if (n && !this.get(n.id)) { this.list().push(n); Store.save(); } },
   /** Tick or untick the n-th checklist line ("[ ]" / "[x]"). */
-  toggle(id, line) { const n = this.get(id); if (!n) return; const L = n.body.split('\n'); if (!/^\s*\[( |x|X)\]/.test(L[line] || '')) return; L[line] = L[line].replace(/\[( |x|X)\]/, (m) => (m === '[ ]' ? '[x]' : '[ ]')); n.body = L.join('\n'); n.updatedAt = Date.now(); Store.save(); },
+  toggle(id, line) { const n = this.get(id); if (!n) return; const L = n.body.split('\n'); if (!/^\s*(?:[-•*]\s+)?\[( |x|X)\]/.test(L[line] || '')) return; L[line] = L[line].replace(/\[( |x|X)\]/, (m) => (m === '[ ]' ? '[x]' : '[ ]')); n.body = L.join('\n'); n.updatedAt = Date.now(); Store.save(); },
   linked(type, id) { return this.visible().filter((n) => n.links?.some((l) => l.type === type && l.id === id)); },
   /** The older notes fields on business records, shown in Notes (read-only here; edit them on the record). */
   fieldNotes() {
@@ -5256,7 +5256,7 @@ const Notes = {
     let list = null, out = '';
     const close = () => { if (list) { out += `</${list}>`; list = null; } };
     n.body.split('\n').forEach((raw, i) => {
-      const line = escapeHTML(raw), ck = raw.match(/^\s*\[( |x|X)\]\s?(.*)$/), bu = raw.match(/^\s*[-•*]\s+(.*)$/), nu = raw.match(/^\s*\d+[.)]\s+(.*)$/);
+      const line = escapeHTML(raw), ck = raw.match(/^\s*(?:[-•*]\s+)?\[( |x|X)\]\s?(.*)$/), bu = raw.match(/^\s*[-•*]\s+(.*)$/), nu = raw.match(/^\s*\d+[.)]\s+(.*)$/);
       if (ck) { close(); out += `<label class="flex items-start gap-2"><input type="checkbox" ${ck[1] !== ' ' ? 'checked' : ''} ${clickable && !n.field ? `data-note-check="${n.id}" data-line="${i}"` : 'disabled'} class="mt-1"><span class="${ck[1] !== ' ' ? 'line-through text-stone-400' : ''}">${escapeHTML(ck[2])}</span></label>`; }
       else if (bu) { if (list !== 'ul') { close(); out += '<ul class="list-disc pl-5">'; list = 'ul'; } out += `<li>${escapeHTML(bu[1])}</li>`; }
       else if (nu) { if (list !== 'ol') { close(); out += '<ol class="list-decimal pl-5">'; list = 'ol'; } out += `<li>${escapeHTML(nu[1])}</li>`; }

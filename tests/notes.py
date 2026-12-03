@@ -82,6 +82,8 @@ with sync_playwright() as p:
     check('staff can open Notes and see only business notes', {'p': js("() => (UI.notesF = null, Nav.page)"), 'personal': js("() => document.getElementById('notesRoot').textContent.includes('Paid supplier')")}, p='notes', personal=False)
     js("() => Biz.exitStaff()")
     js("() => { Store.state.notes.push({ id: 'zz', ws: 'personal', title: 'Fresh pasted note', body: '', tags: [], links: [], createdAt: 1, updatedAt: 1 }); Nav.go('notes'); }")
+    js("() => { Store.state.notes.push({ id: 'dash', ws: 'personal', title: 'Dash list', body: '- [ ] rice', tags: [], links: [], createdAt: 2, updatedAt: 2 }); Notes.toggle('dash', 0); }")
+    check('"- [ ] item" is a checklist too', {'b': js("() => Notes.get('dash').body"), 'box': js("() => Notes.render(Notes.get('dash')).includes('checkbox')")}, b='- [x] rice', box=True)
     check('opening Notes redraws it', {'t': js("() => document.getElementById('notesRoot').textContent.includes('Fresh pasted note')")}, t=True)
     check('backups keep notes', {'a': js("() => Backup.ARRAYS.includes('notes')")}, a=True)
     # Nothing in a note runs as code
