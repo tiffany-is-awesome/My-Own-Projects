@@ -1653,6 +1653,9 @@ const Accounts = {
   idOf(t) { return t.accountId && this.get(t.accountId) ? t.accountId : this.def().id; },
   opening(a) { return a.id === this.DEFAULT ? (Store.state.initialBalance || 0) : (a.opening || 0); },
   setOpening(a, v) { if (a.id === this.DEFAULT) Store.state.initialBalance = round2(v); else a.opening = round2(v); },
+  /** The date the starting balance was true on. Entries before it are history (already inside that balance); entries from it on change it. No date = counted from the beginning (older accounts). */
+  openingDate(a) { return (a.id === this.DEFAULT ? Store.state.initialBalanceDate : a.openingDate) || null; },
+  setOpeningDate(a, iso) { const v = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso : null; if (a.id === this.DEFAULT) { if (v) Store.state.initialBalanceDate = v; else delete Store.state.initialBalanceDate; } else if (v) a.openingDate = v; else delete a.openingDate; },
   icon(a) { return a.icon || (ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.other).icon; },
   /** Effect of one record on one account. */
   delta(t, accId) {
@@ -1668,12 +1671,16 @@ const Accounts = {
   /** The balance in the account's own currency. A foreign account counts the original amounts kept with its entries. */
   balance(a, upTo = null) {
     let b = this.opening(a);
-    const f = this.foreign(a), code = this.cur(a);
-    for (const t of Store.state.transactions) if (!upTo || t.date < upTo) {
-      if (!f) { b += t.ex ? (t.toAccountId === a.id && t.ex.to.code === code ? t.ex.to.amount : 0) - (t.fromAccountId === a.id && t.ex.from.code === code ? t.ex.from.amount : 0) : this.delta(t, a.id); continue; }
-      if (Money.kind(t) === 'transfer') { if (t.ex) { if (t.fromAccountId === a.id && t.ex.from.code === code) b -= t.ex.from.amount; if (t.toAccountId === a.id && t.ex.to.code === code) b += t.ex.to.amount; } continue; }
-      if (this.idOf(t) !== a.id) continue;
-      const d = Money.cash(t); if (d && t.fx?.code === code) b += Math.sign(d) * t.fx.amount;
+    const f = this.foreign(a), code = this.cur(a), od = this.openingDate(a);
+    const deltaOf = (t) => {
+      if (!f) return t.ex ? (t.toAccountId === a.id && t.ex.to.code === code ? t.ex.to.amount : 0) - (t.fromAccountId === a.id && t.ex.from.code === code ? t.ex.from.amount : 0) : this.delta(t, a.id);
+      if (Money.kind(t) === 'transfer') return t.ex ? (t.toAccountId === a.id && t.ex.to.code === code ? t.ex.to.amount : 0) - (t.fromAccountId === a.id && t.ex.from.code === code ? t.ex.from.amount : 0) : 0;
+      if (this.idOf(t) !== a.id) return 0;
+      const d = Money.cash(t); return d && t.fx?.code === code ? Math.sign(d) * t.fx.amount : 0;
+    };
+    for (const t of Store.state.transactions) {
+      if (!od || t.date >= od) { if (!upTo || t.date < upTo) b += deltaOf(t); }
+      else if (upTo && t.date >= upTo) b -= deltaOf(t);   // before the starting-balance date: already inside it; only used to look back further
     }
     return f ? roundIn(code, b) : round2(b);
   },
@@ -3408,11 +3415,29 @@ const Bills = {
   afterPaid(b, t) {
     const before = b.nextDue;
     let next = b.nextDue || t.date, k = 0;
-    while (next <= t.date && k < 400) next = this.step(next, b.freq, 1, b.day), k++;
+    if (b.nextDue && b.nextDue <= t.date) {
+      // Paid late: one payment settles the oldest missed cycle (more if it's a multiple of a fixed amount), never past the cycle after the payment.
+      let cover = !b.variable && b.amount > 0 ? Math.max(1, Math.floor((t.amount + 0.5) / b.amount)) : 1;
+      while (cover > 0 && next <= t.date && k < 400) { next = this.step(next, b.freq, 1, b.day); cover--; k++; }
+    } else while (next <= t.date && k < 400) next = this.step(next, b.freq, 1, b.day), k++;
     if (k === 0 && b.nextDue && b.nextDue > t.date) next = this.step(b.nextDue, b.freq, 1, b.day);   // paid early: skip this cycle
     t.prevDue = before; b.nextDue = next; b.lastPaid = t.date;
     this.syncReminder(b);
     Store.save();
+  },
+  /** Cycles that came due and weren't paid (oldest first), up to `today`. Fixed bills give a total; variable ones an estimate. */
+  missed(b, today = toISODate(new Date())) {
+    const dates = []; let d = b.nextDue, k = 0;
+    if (b.stopped || !d) return { dates, count: 0, amount: 0 };
+    while (d < today && k < 120) { dates.push(d); d = this.step(d, b.freq, 1, b.day); k++; }
+    return { dates, count: dates.length, amount: round2(dates.length * (b.amount || 0)), estimate: !!b.variable };
+  },
+  /** "I don't owe those": jump to the next due date without recording payments. Kept on the bill so it can be seen. */
+  skipMissed(b, today = toISODate(new Date())) {
+    const m = this.missed(b, today); if (!m.count) return 0;
+    (b.skipped ||= []).push({ at: Date.now(), from: b.nextDue, dates: m.dates });
+    let d = b.nextDue; while (d < today) d = this.step(d, b.freq, 1, b.day);
+    b.nextDue = d; this.syncReminder(b); Store.save(); return m.count;
   },
   /** Undo helper: put the due date back. */
   unpay(b, t) { if (t.prevDue) { b.nextDue = t.prevDue; this.syncReminder(b); Store.save(); } },
@@ -3519,7 +3544,7 @@ const Policies = {
 const Timeline = {
   items(days = 45) {
     const today = toISODate(new Date()), end = toISODate(new Date(Date.now() + days * 864e5)), out = [];
-    for (const b of Bills.active()) if (b.nextDue && b.nextDue <= end) out.push({ date: b.nextDue, title: b.name, amount: b.amount, variable: b.variable, icon: (BILL_KINDS[b.kind] || BILL_KINDS.other).icon, type: 'bill', ref: b, overdue: b.nextDue < today });
+    for (const b of Bills.active()) if (b.nextDue && b.nextDue <= end) { const m = Bills.missed(b, today); out.push({ date: b.nextDue, title: m.count > 1 ? `${b.name} (${m.count} missed)` : b.name, amount: m.count > 1 ? m.amount : b.amount, missed: m.count, variable: b.variable, icon: (BILL_KINDS[b.kind] || BILL_KINDS.other).icon, type: 'bill', ref: b, overdue: b.nextDue < today }); }
     for (const u of Debts.upcoming(days)) out.push({ date: u.date, title: u.title, amount: u.amount, icon: u.plan ? '🧾' : Accounts.icon(u.acc), type: u.plan ? 'plan' : 'debt', ref: u.acc, overdue: u.overdue || u.date < today });
     for (const p of Policies.active()) {
       if (p.nextDue && p.nextDue <= end) out.push({ date: p.nextDue, title: `${p.name || p.provider || POLICY_TYPES[p.type]?.label} premium`, amount: p.premium, icon: POLICY_TYPES[p.type]?.icon || '🛡️', type: 'premium', ref: p, overdue: p.nextDue < today });
@@ -3854,6 +3879,7 @@ const Biz = {
     for (const l of this.of('bizLoans', acc.bizId)) if (l.accountId === acc.id && l.startDate <= upTo) x += l.principal;
     for (const p of this.of('bizLoanPays', acc.bizId)) if (p.accountId === acc.id && p.date <= upTo) x -= p.amount;
     for (const r of this.of('bizPayruns', acc.bizId)) if (r.accountId === acc.id && r.date <= upTo) x -= r.net;
+    for (const a of this.of('bizAdvances', acc.bizId)) if (!a.forgive && a.accountId === acc.id && a.date <= upTo) x -= a.amount;
     for (const m of this.of('bizRemits', acc.bizId)) if (m.accountId === acc.id && m.date <= upTo) x -= m.amount;
     for (const c of this.of('bizCashCounts', acc.bizId)) if (c.accountId === acc.id && c.date <= upTo) x += c.diff;
     for (const o of this.of('bizOwner', acc.bizId)) if (o.accountId === acc.id && o.date <= upTo) x += o.dir === 'in' ? o.amount : -o.amount;
@@ -4101,7 +4127,8 @@ const Biz = {
     if (stockLoss) { byCat['Stock losses'] = round2((byCat['Stock losses'] || 0) + stockLoss); }
     const loanPays = this.of('bizLoanPays', bizId).filter((p) => inR(p.date)), interest = sum(loanPays, (p) => p.interest);
     if (interest) byCat['Loan interest'] = round2((byCat['Loan interest'] || 0) + interest);
-    const runs = this.of('bizPayruns', bizId).filter((r) => inR(r.date)), wages = sum(runs, (r) => r.gross), erShare = sum(runs, (r) => r.erTotal);
+    const advs = this.of('bizAdvances', bizId).filter((a) => inR(a.date)), advGiven = sum(advs.filter((a) => !a.forgive), (a) => a.amount), advForgiven = sum(advs.filter((a) => a.forgive), (a) => a.amount);
+    const runs = this.of('bizPayruns', bizId).filter((r) => inR(r.date)), wages = round2(sum(runs, (r) => r.gross) + advForgiven), erShare = sum(runs, (r) => r.erTotal);
     if (wages) byCat['Salaries & wages'] = round2((byCat['Salaries & wages'] || 0) + wages);
     if (erShare) byCat['Employer contributions'] = round2((byCat['Employer contributions'] || 0) + erShare);
     const cashDiff = sum(this.of('bizCashCounts', bizId).filter((c) => inR(c.date)), (c) => c.diff);
@@ -4115,7 +4142,7 @@ const Biz = {
     const paidExp = sum(exps.filter((e) => !e.unpaid), (e) => e.amount);
     return {
       from, to, fxGain, count: sales.length, grossSales, discounts, returns, tax: round2(tax - retTax), netSales: netSales2, cogs: cogs2, grossProfit: gross, expenses: allExp, byCat, netProfit: net,
-      cashOut: round2(paidExp + supPays + refunds + netPay + remits - cashDiff), supplierPaid: supPays, refunds, payroll: round2(netPay + remits), cashDiff, loanIn: sum(this.of('bizLoans', bizId).filter((l) => inR(l.startDate)), (l) => l.principal), loanOut: sum(loanPays, (p) => p.amount),
+      cashOut: round2(paidExp + supPays + refunds + netPay + remits + advGiven - cashDiff), supplierPaid: supPays, refunds, payroll: round2(netPay + remits + advGiven), advances: advGiven, cashDiff, loanIn: sum(this.of('bizLoans', bizId).filter((l) => inR(l.startDate)), (l) => l.principal), loanOut: sum(loanPays, (p) => p.amount),
       grossMargin: netSales2 > 0 ? round2((gross / netSales2) * 100) : null, netMargin: netSales2 > 0 ? round2((net / netSales2) * 100) : null,
       cashIn: sum(pays, (p) => p.cash ?? p.amount), ownerIn: sum(owner.filter((o) => o.dir === 'in'), (o) => o.amount), ownerOut: sum(owner.filter((o) => o.dir === 'out'), (o) => o.amount),
       avgSale: sales.length ? round2(netSales2 / sales.length) : null, byItem: Object.values(byItem).sort((a, b) => b.sales - a.sales),
@@ -4449,7 +4476,7 @@ Object.assign(Biz, {
      owner's PIN or vault password.
    • Promotions, points and campaign results only count sales tagged to them.
    ========================================================================= */
-BIZ_ARRAYS.push('bizShifts', 'bizCashCounts', 'bizEmployees', 'bizAttend', 'bizPayruns', 'bizRemits', 'bizProjects', 'bizTasks', 'bizTime',
+BIZ_ARRAYS.push('bizAdvances', 'bizShifts', 'bizCashCounts', 'bizEmployees', 'bizAttend', 'bizPayruns', 'bizRemits', 'bizProjects', 'bizTasks', 'bizTime',
   'bizPromos', 'bizCampaigns', 'bizPoints', 'bizLocations', 'bizLog');
 for (const c of ['Employer contributions', 'Cash short / over']) if (!BIZ_EXPENSE_CATS.includes(c)) BIZ_EXPENSE_CATS.splice(BIZ_EXPENSE_CATS.length - 1, 0, c);
 const BIZ_MODULES = { pos: 'Point of sale (POS) & cash drawer', team: 'Team: staff, attendance & payroll', projects: 'Projects, tasks & time', marketing: 'Promotions, campaigns & loyalty', locations: 'Several locations' };
@@ -4633,9 +4660,13 @@ Object.assign(Biz, {
     if ([base, ot, allowances, bonus].some((x) => x < 0)) throw new Error('Amounts can’t be negative.');
     const gross = round2(base + ot + allowances + bonus);
     const ded = (e.deductions || []).map((d) => ({ name: d.name, ee: round2(d.mode === 'percent' ? gross * d.ee / 100 : d.ee), er: round2(d.mode === 'percent' ? gross * d.er / 100 : d.er) }));
-    const eeTotal = round2(ded.reduce((a, d) => a + d.ee, 0)), erTotal = round2(ded.reduce((a, d) => a + d.er, 0)), net = round2(gross - eeTotal);
-    if (net < 0) throw new Error(`${e.name}’s deductions are more than their pay.`);
-    return { empId, name: e.name, payType: e.payType, days: +v.days || 0, hours: +v.hours || 0, otHours: otH, base, ot, allowances, bonus, gross, ded, eeTotal, erTotal, net };
+    const eeTotal = round2(ded.reduce((a, d) => a + d.ee, 0)), erTotal = round2(ded.reduce((a, d) => a + d.er, 0));
+    const advance = round2(+v.advance || 0), advOwed = this.advanceOwed(empId);
+    if (advance < 0) throw new Error('Amounts can’t be negative.');
+    if (advance > advOwed + 0.005) throw new Error(`${e.name} only has ${fmt(advOwed)} in cash advances to take back.`);
+    const net = round2(gross - eeTotal - advance);
+    if (net < 0) throw new Error(advance ? `${e.name}’s deductions and advance are more than their pay.` : `${e.name}’s deductions are more than their pay.`);
+    return { empId, name: e.name, payType: e.payType, days: +v.days || 0, hours: +v.hours || 0, otHours: otH, base, ot, allowances, bonus, gross, ded, eeTotal, erTotal, ...(advance ? { advance } : {}), net };
   },
   runPayroll(bizId, v) {
     if (!this.find('bizAccounts', v.accountId)) throw new Error('Pick the account the pay comes from.');
@@ -4645,6 +4676,30 @@ Object.assign(Biz, {
     const sum = (k) => round2(lines.reduce((a, l) => a + l[k], 0));
     const r = { id: uid(), bizId, date: v.date || this.today(), from: v.from, to: v.to, accountId: v.accountId, lines, gross: sum('gross'), eeTotal: sum('eeTotal'), erTotal: sum('erTotal'), net: sum('net'), createdAt: Date.now() };
     this.col('bizPayruns').push(r); Store.save(); return r;
+  },
+  /** Cash advance: money handed to staff before payday. Not an expense (their pay is, when payroll runs); taken back from a later payroll. */
+  giveAdvance(bizId, v) {
+    const e = this.find('bizEmployees', v.empId); if (!e) throw new Error('Pick the staff member.');
+    const amt = round2(+v.amount); if (!(amt > 0) || !this.money(amt)) throw new Error('Type the amount.');
+    if (!this.find('bizAccounts', v.accountId)) throw new Error('Pick the account it came from.');
+    this.okAcc(v.accountId);
+    const a = { id: uid(), bizId, empId: e.id, amount: amt, accountId: v.accountId, date: v.date || this.today(), note: (v.note || '').slice(0, 200), createdAt: Date.now() };
+    this.col('bizAdvances').push(a); Store.save(); return a;
+  },
+  /** What a staff member still owes from advances (given − taken back in payroll − forgiven). */
+  advanceOwed(empId, upTo = '9999-12-31') {
+    const given = this.col('bizAdvances').filter((a) => a.empId === empId && a.date <= upTo).reduce((x, a) => x + (a.forgive ? -a.amount : a.amount), 0);
+    const back = this.col('bizPayruns').filter((r) => r.date <= upTo).reduce((x, r) => x + r.lines.filter((l) => l.empId === empId).reduce((y, l) => y + (l.advance || 0), 0), 0);
+    return Math.max(0, round2(given - back));
+  },
+  advancesOwed(bizId) { return round2(this.of('bizEmployees', bizId).reduce((x, e) => x + this.advanceOwed(e.id), 0)); },
+  /** Decide not to take an advance back: it becomes part of their pay (Salaries & wages) on that date. */
+  forgiveAdvance(bizId, v) {
+    const e = this.find('bizEmployees', v.empId), owed = e ? this.advanceOwed(e.id) : 0, amt = round2(+v.amount || owed);
+    if (!e || !(owed > 0)) throw new Error('Nothing to forgive.');
+    if (amt > owed + 0.005) throw new Error(`${e.name} only owes ${fmt(owed)}.`);
+    const a = { id: uid(), bizId, empId: e.id, amount: amt, forgive: true, accountId: null, date: v.date || this.today(), createdAt: Date.now() };
+    this.col('bizAdvances').push(a); Store.save(); return a;
   },
   /** Deductions and employer shares held back, by item, minus what was already paid to the agencies. */
   payrollOwed(bizId, upTo = '9999-12-31') {
@@ -7859,7 +7914,7 @@ const Backup = {
   ARRAYS: ['transactions', 'accounts', 'documents', 'reminders', 'budgets', 'customCategories', 'pockets', 'pocketMoves', 'loans', 'trash', 'plans', 'assets', 'holdings', 'bills', 'policies',
     'tellLog', 'notes', 'sheets', 'sheetVersions', 'businesses', 'bizAccounts', 'bizItems', 'bizCustomers', 'bizSales', 'bizPayments', 'bizExpenses', 'bizOwner', 'bizTransfers',
     'bizStock', 'bizOrders', 'bizSuppliers', 'bizPurchases', 'bizSupplierPays', 'bizReturns', 'bizLoans', 'bizLoanPays',
-    'bizShifts', 'bizCashCounts', 'bizEmployees', 'bizAttend', 'bizPayruns', 'bizRemits', 'bizProjects', 'bizTasks', 'bizTime', 'bizPromos', 'bizCampaigns', 'bizPoints', 'bizLocations', 'bizLog', 'bizProduction', 'bizRecalls', 'bizRecurring'],
+    'bizShifts', 'bizCashCounts', 'bizEmployees', 'bizAttend', 'bizPayruns', 'bizAdvances', 'bizRemits', 'bizProjects', 'bizTasks', 'bizTime', 'bizPromos', 'bizCampaigns', 'bizPoints', 'bizLocations', 'bizLog', 'bizProduction', 'bizRecalls', 'bizRecurring'],
   lastAt() { return Store.state.settings?.lastBackupAt || 0; },
 
   build() {
@@ -8024,6 +8079,13 @@ const Loans = {
         l.payments.push({ tx: t, amount: round2(use), forgiven: k === 'forgive' });
         rest = round2(rest - use);
       }
+      if (rest > 0.004 && k !== 'forgive') {   // giving back an earlier overpayment from the other side settles it first
+        for (const l of loans.filter((x) => x.pkey === pk && x.side !== side && (x.extra || 0) > 0.004)) {
+          if (rest <= 0.004) break;
+          const use = Math.min(l.extra, rest); l.extra = round2(l.extra - use); l.returned = round2((l.returned || 0) + use);
+          l.payments.push({ tx: t, amount: round2(use), returned: true }); rest = round2(rest - use);
+        }
+      }
       if (rest > 0.004) {   // paid before the loan was logged, or more than owed: keep it visible
         const l = targets[0] || loans.filter((x) => x.pkey === pk && x.side === side).at(-1);
         if (l) { l.extra = round2((l.extra || 0) + rest); l.payments.push({ tx: t, amount: rest, extra: true, forgiven: k === 'forgive' }); if (k !== 'forgive') l.repaid = round2(l.repaid + rest); }
@@ -8041,17 +8103,24 @@ const Loans = {
       const p = map[l.pkey] ||= { key: l.pkey, name: l.person, theyOwe: 0, youOwe: 0, loans: [], last: l.date };
       p.loans.push(l); p.last = l.date > p.last ? l.date : p.last; p.name = l.person;
       if (l.side === 'theirs') p.theyOwe = round2(p.theyOwe + l.left); else p.youOwe = round2(p.youOwe + l.left);
+      // Overpaid: they paid you back more than they owed (you owe them that), or you paid them more (they owe you).
+      if ((l.extra || 0) > 0.004) { if (l.side === 'theirs') p.backToThem = round2((p.backToThem || 0) + l.extra); else p.backToYou = round2((p.backToYou || 0) + l.extra); }
     }
     for (const t of Store.state.transactions) { const p = t.person && map[this.key(t.person)]; if (p && t.date > p.last) p.last = t.date; }
     return Object.values(map).sort((a, b) => ((b.theyOwe + b.youOwe > 0) - (a.theyOwe + a.youOwe > 0)) || b.last.localeCompare(a.last));
   },
   owedBy(name) { const k = this.key(name); return round2(this.list().filter((l) => l.pkey === k && l.side === 'theirs').reduce((a, l) => a + l.left, 0)); },
   oweTo(name) { const k = this.key(name); return round2(this.list().filter((l) => l.pkey === k && l.side === 'mine').reduce((a, l) => a + l.left, 0)); },
-  totals() { const ls = this.list(); return { theyOwe: round2(ls.filter((l) => l.side === 'theirs').reduce((a, l) => a + l.left, 0)), youOwe: round2(ls.filter((l) => l.side === 'mine').reduce((a, l) => a + l.left, 0)) }; },
+  totals() { const ls = this.list(), ex = (side) => ls.filter((l) => l.side === side).reduce((a, l) => a + (l.extra || 0), 0);
+    return { theyOwe: round2(ls.filter((l) => l.side === 'theirs').reduce((a, l) => a + l.left, 0) + ex('mine')), youOwe: round2(ls.filter((l) => l.side === 'mine').reduce((a, l) => a + l.left, 0) + ex('theirs')), overpaid: round2(ex('mine') + ex('theirs')) }; },
+  /** Overpayments with one person: { backToThem, backToYou }. */
+  extras(name) { const k = this.key(name), p = this.people().find((x) => x.key === k); return { backToThem: p?.backToThem || 0, backToYou: p?.backToYou || 0 }; },
 
   /** Friendly one-liner after saving: " · Maria still owes you ₱1,500". */
   toastLine(name) {
-    const a = this.owedBy(name), b = this.oweTo(name);
+    const a = this.owedBy(name), b = this.oweTo(name), x = this.extras(name);
+    if (x.backToThem > 0 && !a) return ` · ${escapeHTML(name)} paid you ${fmt(x.backToThem)} more than owed: you may owe that back`;
+    if (x.backToYou > 0 && !b) return ` · you paid ${escapeHTML(name)} ${fmt(x.backToYou)} more than you owed: they may owe that back`;
     if (a > 0) return ` · ${escapeHTML(name)} still owes you ${fmt(a)}`;
     if (b > 0) return ` · you still owe ${escapeHTML(name)} ${fmt(b)}`;
     return ` · all settled with ${escapeHTML(name)} 💛`;
@@ -10313,8 +10382,10 @@ const UI = {
     $('#loanEmpty').innerHTML = `Lent money to family or a friend, or borrowed some? Type it like you’d say it: <b>“I lent Maria ${fmt0(2000)}”</b>, <b>“Mom lent me ${fmt0(5000)}”</b> or <b>“John paid back ${fmt0(500)}”</b>.`;
     $('#loanList').innerHTML = people.map((p) => {
       const open = p.loans.filter((l) => l.left > 0);
-      const status = p.theyOwe > 0 && p.youOwe > 0 ? `owes you ${fmt(p.theyOwe)} · you owe ${fmt(p.youOwe)}`
-        : p.theyOwe > 0 ? `owes you ${fmt(p.theyOwe)}` : p.youOwe > 0 ? `you owe ${fmt(p.youOwe)}` : 'all settled 💛';
+      const extra = [p.backToThem ? `paid you ${fmt(p.backToThem)} too much` : '', p.backToYou ? `you paid ${fmt(p.backToYou)} too much` : ''].filter(Boolean).join(' · ');
+      const status0 = p.theyOwe > 0 && p.youOwe > 0 ? `owes you ${fmt(p.theyOwe)} · you owe ${fmt(p.youOwe)}`
+        : p.theyOwe > 0 ? `owes you ${fmt(p.theyOwe)}` : p.youOwe > 0 ? `you owe ${fmt(p.youOwe)}` : extra ? '' : 'all settled 💛';
+      const status = [status0, extra].filter(Boolean).join(' · ');
       const due = open.map((l) => l.expect).filter(Boolean).sort()[0];
       const sub = `${open.length ? `${open.length} open` : `${p.loans.length} past`} · last activity ${prettyDate(p.last).toLowerCase()}${due ? ` · hoped back by ${prettyDate(due)}` : ''}`;
       const tone = p.theyOwe > 0 ? 'text-teal-700 dark:text-teal-400' : p.youOwe > 0 ? 'text-orange-700 dark:text-orange-400' : 'text-stone-500';
@@ -10322,7 +10393,7 @@ const UI = {
         <span class="h-9 w-9 rounded-full grid place-items-center bg-amber-100 dark:bg-amber-900/40 font-bold text-amber-900 dark:text-amber-200" aria-hidden="true">${escapeHTML(p.name.slice(0, 1).toUpperCase())}</span>
         <div class="flex-1 min-w-0"><div class="font-semibold truncate">${escapeHTML(p.name)} <span class="font-normal text-sm ${tone}">${status}</span></div>
           <div class="text-[11px] text-stone-500 dark:text-stone-400 truncate">${sub}</div></div>
-        <button type="button" class="loan-open rounded-lg border border-stone-200 dark:border-stone-700 text-xs font-semibold px-2.5 py-1.5 hover:bg-stone-50 dark:hover:bg-stone-800">${p.theyOwe + p.youOwe > 0 ? 'Record payment' : 'History'}</button>
+        <button type="button" class="loan-open rounded-lg border border-stone-200 dark:border-stone-700 text-xs font-semibold px-2.5 py-1.5 hover:bg-stone-50 dark:hover:bg-stone-800">${p.theyOwe + p.youOwe + (p.backToThem || 0) + (p.backToYou || 0) > 0 ? 'Record payment' : 'History'}</button>
       </li>`;
     }).join('');
   },
@@ -10371,7 +10442,7 @@ const UI = {
     if (!p) return;
     const row = (l) => {
       const head = l.side === 'theirs' ? `🤝 You lent ${fmt(l.amount)}` : `🤝 You borrowed ${fmt(l.amount)}`;
-      const pays = l.payments.map((x) => `<div class="pl-5 text-[12px]">${x.forgiven ? '🕊️' : '✅'} ${fmt(x.amount)} ${x.forgiven ? 'forgiven' : l.side === 'theirs' ? 'paid back to you' : 'you paid back'} · ${escapeHTML(prettyDate(x.tx.date))}${x.extra ? ' <span class="opacity-70">(more than this loan)</span>' : ''}</div>`).join('');
+      const pays = l.payments.map((x) => `<div class="pl-5 text-[12px]">${x.forgiven ? '🕊️' : '✅'} ${fmt(x.amount)} ${x.forgiven ? 'forgiven' : l.side === 'theirs' ? 'paid back to you' : 'you paid back'} · ${escapeHTML(prettyDate(x.tx.date))}${x.extra ? ' <span class="opacity-70">(more than this loan)</span>' : ''}${x.returned ? ' <span class="opacity-70">(the extra, given back)</span>' : ''}</div>`).join('') + (l.extra > 0.004 ? `<div class="pl-5 text-[12px] font-semibold">${fmt(l.extra)} more than owed: ${l.side === 'theirs' ? 'you may owe that back' : 'they may owe you that'}</div>` : '');
       const left = l.left > 0 ? `<b>${fmt(l.left)} left</b>` : l.status === 'forgiven' ? 'forgiven' : 'paid in full ✓';
       return `<div class="py-1.5 border-b border-amber-200/60 dark:border-amber-900/40 last:border-0"><div>${head} · ${escapeHTML(prettyDate(l.date))} — ${left}</div>
         ${l.expect ? `<div class="pl-5 text-[12px] opacity-80">Hoped back by ${escapeHTML(prettyDate(l.expect))}</div>` : ''}${l.note ? `<div class="pl-5 text-[12px] opacity-80">🔒 ${escapeHTML(l.note)}</div>` : ''}${pays}</div>`;
@@ -10381,6 +10452,8 @@ const UI = {
     if (p.youOwe > 0) opts.push(['repay_out', `I paid ${p.name} back`]);
     if (p.theyOwe > 0) opts.push(['forgive', `Forgive part of what ${p.name} owes`]);
     if (p.youOwe > 0) opts.push(['forgive_mine', `${p.name} said I don’t need to pay part of it`]);
+    if (p.backToThem > 0 && !(p.youOwe > 0)) opts.unshift(['repay_out', `I gave ${p.name} back the extra (${fmt(p.backToThem)})`]);
+    if (p.backToYou > 0 && !(p.theyOwe > 0)) opts.unshift(['repay_in', `${p.name} gave back the extra I paid (${fmt(p.backToYou)})`]);
     opts.push(['lend', `I lent ${p.name} more`], ['borrow', `I borrowed more from ${p.name}`]);
     this.form({
       title: p.name, save: 'Save',
@@ -11210,7 +11283,7 @@ const UI = {
     const clockedIn = (e) => Biz.col('bizAttend').some((a) => a.empId === e.id && a.kind === 'work' && !a.out);
     const list = (full ? emps : emps.filter((e) => e.id === me?.id)).map((e) => `<li class="py-2.5 flex flex-wrap justify-between gap-2"><div><b>${escapeHTML(e.name)}</b>${e.status === 'inactive' ? ' <span class="text-[11px] text-stone-400">(inactive)</span>' : ''}
         <div class="text-[11px] text-stone-500">${escapeHTML([e.title, (BIZ_ROLES[e.role] || ['Staff'])[0]].filter((x, n, a) => x && a.indexOf(x) === n).join(' · '))}${full ? ` · ${e.payType === 'monthly' ? `${fmt(e.rate)}/month${e.payFreq === 'semi' ? ' (paid twice a month)' : ''}` : e.payType === 'daily' ? `${fmt(e.rate)}/day` : `${fmt(e.rate)}/hour`}` : ''} · ${Biz.hoursIn(e.id, toISODate(new Date()).slice(0, 8) + '01', toISODate(new Date()))} h this month</div></div>
-        <div class="flex flex-wrap gap-1.5 items-center">${e.status !== 'inactive' ? this.bizSmallBtn(`data-biz3="clock" data-id="${e.id}"`, clockedIn(e) ? 'Clock out' : 'Clock in', !clockedIn(e)) : ''}${full ? this.bizSmallBtn(`data-biz3="emp" data-id="${e.id}"`, 'Edit') : ''}</div></li>`).join('');
+        <div class="flex flex-wrap gap-1.5 items-center">${e.status !== 'inactive' ? this.bizSmallBtn(`data-biz3="clock" data-id="${e.id}"`, clockedIn(e) ? 'Clock out' : 'Clock in', !clockedIn(e)) : ''}${full && Biz.can('payroll') ? this.bizSmallBtn(`data-biz3="advance" data-id="${e.id}"`, Biz.advanceOwed(e.id) > 0 ? `Advance (owes ${fmt0(Biz.advanceOwed(e.id))})` : 'Cash advance') : ''}${full ? this.bizSmallBtn(`data-biz3="emp" data-id="${e.id}"`, 'Edit') : ''}</div></li>`).join('');
     const owed = Biz.payrollOwed(b.id), runs = Biz.of('bizPayruns', b.id).sort((a, x) => x.date.localeCompare(a.date)).slice(0, 6);
     const lock = Sec.on() || Vault.unlocked();
     return `<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-sm">${emps.filter((e) => e.status !== 'inactive').length} staff</span>
@@ -11261,6 +11334,15 @@ const UI = {
       { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }, { id: 'note', label: 'Note', value: '', advanced: true }],
       onSave: (v) => { try { Biz.addAttendance(b.id, { ...v, empId: v.emp }); } catch (x) { return x.message; } this.renderBiz(); toast('✓ Saved.'); } });
   },
+  bizAdvanceForm(empId) {
+    const b = Biz.current(), e = Biz.find('bizEmployees', empId), accs = Biz.accountsFor(b.id, CURRENCY), owed = Biz.advanceOwed(empId);
+    this.form({ title: `Cash advance · ${e.name}`, save: 'Save', sub: `Money given before payday. It isn’t an expense: it comes off a later payroll (their pay is the expense then).${owed ? ` ${e.name} owes ${fmt(owed)} from earlier advances.` : ''}`,
+      fields: [{ id: 'what', label: 'What happened', type: 'select', value: 'give', options: [['give', `I gave ${e.name} a cash advance`], ...(owed ? [['forgive', `I won’t take back part of it (it becomes pay)`]] : [])] },
+        { id: 'amount', label: 'Amount', type: 'number', value: '' }, { id: 'acc', label: 'Paid from', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]), show: (v) => v.what === 'give' },
+        { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }, { id: 'note', label: 'Note (optional)', value: '', advanced: true, show: (v) => v.what === 'give' }],
+      onSave: (v) => { try { if (v.what === 'forgive') Biz.forgiveAdvance(b.id, { empId, amount: v.amount, date: v.date }); else Biz.giveAdvance(b.id, { empId, amount: v.amount, accountId: v.acc, date: v.date, note: v.note }); } catch (x) { return x.message; }
+        this.renderBiz(); toast(`✓ Saved. ${escapeHTML(e.name)} owes ${fmt(Biz.advanceOwed(empId))} in advances.`); } });
+  },
   bizPayrollForm() {
     const b = Biz.current(), emps = Biz.employees(b.id), accs = Biz.accountsFor(b.id, CURRENCY);
     const d = new Date(), from = toISODate(new Date()).slice(0, 8) + '01', to = toISODate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
@@ -11268,16 +11350,17 @@ const UI = {
       ...(e.payType === 'daily' ? [{ id: `days_${e.id}`, label: 'Days worked', type: 'number', value: Biz.daysIn(e.id, from, to) || '', show: (v) => v[`on_${e.id}`], hint: 'Filled in from recorded hours and paid leave.' }] : []),
       ...(e.payType === 'hourly' ? [{ id: `hours_${e.id}`, label: 'Hours worked', type: 'number', value: Biz.hoursIn(e.id, from, to) || '', show: (v) => v[`on_${e.id}`], hint: 'Filled in from recorded hours.' }] : []),
       { id: `ot_${e.id}`, label: 'Overtime hours', type: 'number', value: '', show: (v) => v[`on_${e.id}`], advanced: true }, { id: `al_${e.id}`, label: 'Allowances', type: 'number', value: '', show: (v) => v[`on_${e.id}`], advanced: true },
-      { id: `bo_${e.id}`, label: 'Bonus', type: 'number', value: '', show: (v) => v[`on_${e.id}`], advanced: true }]);
+      { id: `bo_${e.id}`, label: 'Bonus', type: 'number', value: '', show: (v) => v[`on_${e.id}`], advanced: true },
+      ...(Biz.advanceOwed(e.id) > 0 ? [{ id: `adv_${e.id}`, label: `Take back from cash advance (owes ${fmt(Biz.advanceOwed(e.id))})`, type: 'number', value: Biz.advanceOwed(e.id), show: (v) => v[`on_${e.id}`], hint: 'Comes off their take-home pay. Type less to take it back over several paydays.' }] : [])]);
     this.form({ title: 'Run payroll', save: 'Pay', sub: 'Gross pay is a business expense. Staff get the net; deductions are held until you pay the agencies.',
       fields: [{ id: 'from', label: 'Period from', type: 'date', value: from }, { id: 'to', label: 'to', type: 'date', value: to }, ...per,
         { id: 'acc', label: 'Paid from', type: 'select', value: accs.find((a) => a.type !== 'cash')?.id || accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'date', label: 'Pay date', type: 'date', value: toISODate(new Date()) }],
       onSave: async (v) => {
-        const lines = emps.filter((e) => v[`on_${e.id}`]).map((e) => ({ empId: e.id, days: v[`days_${e.id}`], hours: v[`hours_${e.id}`], otHours: v[`ot_${e.id}`], allowances: v[`al_${e.id}`], bonus: v[`bo_${e.id}`] }));
+        const lines = emps.filter((e) => v[`on_${e.id}`]).map((e) => ({ empId: e.id, days: v[`days_${e.id}`], hours: v[`hours_${e.id}`], otHours: v[`ot_${e.id}`], allowances: v[`al_${e.id}`], bonus: v[`bo_${e.id}`], advance: v[`adv_${e.id}`] || 0 }));
         let pv; try { pv = lines.map((l) => Biz.payFor(l.empId, l)); } catch (x) { return x.message; }
         const sum = (k) => round2(pv.reduce((a, l) => a + l[k], 0));
         setTimeout(async () => {
-          const msg = `${pv.map((l) => `${l.name}: gross ${fmt(l.gross)}${l.eeTotal ? `, deductions ${fmt(l.eeTotal)}` : ''}, net ${fmt(l.net)}`).join(' · ')}. Total net ${fmt(sum('net'))}${sum('erTotal') ? `; the business also owes ${fmt(sum('erTotal'))} in employer shares` : ''}. Record this payroll?`;
+          const msg = `${pv.map((l) => `${l.name}: gross ${fmt(l.gross)}${l.eeTotal ? `, deductions ${fmt(l.eeTotal)}` : ''}${l.advance ? `, advance taken back ${fmt(l.advance)}` : ''}, net ${fmt(l.net)}`).join(' · ')}. Total net ${fmt(sum('net'))}${sum('erTotal') ? `; the business also owes ${fmt(sum('erTotal'))} in employer shares` : ''}. Record this payroll?`;
           if (!(await askConfirm(msg, 'Record payroll'))) return;
           try { Biz.runPayroll(b.id, { from: v.from, to: v.to, date: v.date, accountId: v.acc, lines }); this.renderBiz(); toast('✓ Payroll recorded.'); } catch (x) { toast(escapeHTML(x.message)); }
         }, 0);
@@ -11416,6 +11499,7 @@ const UI = {
     if (act === 'attend') return this.bizAttendForm();
     if (act === 'clock') { const e = Biz.find('bizEmployees', id), inNow = Biz.col('bizAttend').some((a) => a.empId === id && a.kind === 'work' && !a.out); try { Biz.clock(id, inNow ? 'out' : 'in'); Biz.log(b.id, inNow ? 'Clocked out' : 'Clocked in', e.name); Store.save(); toast(`✓ ${escapeHTML(e.name)} clocked ${inNow ? 'out' : 'in'}.`); } catch (x) { toast(escapeHTML(x.message)); } return this.renderBiz(); }
     if (act === 'payroll') return this.bizPayrollForm();
+    if (act === 'advance') return this.bizAdvanceForm(id);
     if (act === 'remit') { const accs = Biz.accountsFor(b.id, CURRENCY), owed = Biz.payrollOwed(b.id)[id];
       return this.form({ title: `Pay ${id}`, save: 'Record payment', sub: `${fmt(owed)} held from payroll.`, fields: [{ id: 'amount', label: 'Amount paid', type: 'number', value: owed }, { id: 'acc', label: 'Paid from', type: 'select', value: accs[0]?.id, options: accs.map((a) => [a.id, a.name]) }, { id: 'ref', label: 'Reference no.', value: '', advanced: true }, { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) }],
         onSave: (v) => { try { Biz.remit(b.id, { name: id, amount: v.amount, accountId: v.acc, ref: v.ref, date: v.date }); } catch (x) { return x.message; } this.renderBiz(); } }); }
@@ -12633,8 +12717,9 @@ const UI = {
     const today = toISODate(new Date());
     $('#billList').innerHTML = bs.map((b) => `<li data-bill="${b.id}" class="flex items-center gap-3 py-2.5 ${b.stopped ? 'opacity-50' : ''}">
       <span class="h-9 w-9 rounded-xl grid place-items-center bg-violet-50 dark:bg-violet-950/40 text-lg" aria-hidden="true">${(BILL_KINDS[b.kind] || BILL_KINDS.other).icon}</span>
-      <button type="button" class="bill-open flex-1 min-w-0 text-left"><span class="block font-semibold truncate">${escapeHTML(b.name)}</span>
+      <div class="flex-1 min-w-0"><button type="button" class="bill-open w-full min-w-0 text-left"><span class="block font-semibold truncate">${escapeHTML(b.name)}</span>
         <span class="block text-[11px] text-stone-500 dark:text-stone-400 truncate">${FREQS[b.freq] || ''}${b.stopped ? ' · stopped' : b.nextDue ? ` · <span class="${b.nextDue < today ? 'text-rose-600 font-semibold' : ''}">${b.nextDue < today ? 'was due' : 'next'} ${escapeHTML(prettyDate(b.nextDue))}</span>` : ''}${b.autopay ? ' · auto-debit' : ''}${b.lastPaid ? ` · paid ${escapeHTML(prettyDate(b.lastPaid).toLowerCase())}` : ''}</span></button>
+      ${((m) => m.count > 1 ? `<span class="block text-[11px] text-rose-600 font-semibold">${m.count} payments missed · ${m.estimate ? '≈ ' : ''}${fmt0(m.amount)} behind <button type="button" class="bill-skip underline font-normal text-stone-500">I don’t owe these</button></span>` : '')(Bills.missed(b, today))}</div>
       <span class="text-right"><span class="block tabular font-bold">${b.amount ? (b.variable ? '≈ ' : '') + fmt0(b.amount) : '—'}</span>${b.stopped ? '' : '<button type="button" class="bill-pay text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline">Paid</button>'}</span>
     </li>`).join('');
     // Suggestions (ask first) and duplicates
@@ -13424,6 +13509,8 @@ const UI = {
         { id: 'currency', label: 'Currency of this account', type: 'select', value: a ? Accounts.cur(a) : CURRENCY, options: CURRENCIES.map(([c, flag, name]) => [c, `${flag} ${c} · ${name}`]), show: (v) => (!a || !Store.state.transactions.some((t) => t.accountId === a.id || t.fromAccountId === a.id || t.toAccountId === a.id)) && a?.id !== Accounts.DEFAULT, advanced: !a || !Accounts.foreign(a), hint: 'For an account, card or loan kept in another currency, like a USD savings account or a USD card. Its balance stays in that currency; totals convert it.' },
         { id: 'bal', label: a ? 'Balance right now' : 'How much is in it now?', type: 'number', value: a && !Accounts.owes(a) ? Accounts.balance(a) : '', show: (v) => !isOwe(v),
           hint: a ? 'If this doesn’t match your app or bank, type the real amount and Tiffo will adjust.' : 'Leave empty for ₱0.' },
+        { id: 'asOf', label: 'True since (optional)', type: 'date', value: a ? Accounts.openingDate(a) || '' : toISODate(new Date()), advanced: true, show: (v) => !isOwe(v) && a?.id !== Accounts.DEFAULT,
+          hint: 'The day this balance was true. Entries dated before it are treated as already inside it, so they don’t change it. A past date means the amount above is what you had at the start of that day.' },
         { id: 'owed', label: a ? 'How much you owe right now' : 'How much do you owe on it now?', type: 'number', value: a && Accounts.owes(a) ? Accounts.owedOn(a) : (pre.owed ?? ''), show: isOwe,
           hint: 'Check your app or latest statement. Leave empty for ₱0.' },
         { id: 'notMine', type: 'checkbox', label: 'This is someone else’s money I keep track of (don’t count it as mine)', value: !!a?.notMine, show: (v) => !isOwe(v), advanced: true },
@@ -13472,7 +13559,13 @@ const UI = {
           const hadDue = acc.dueDay;
           if (v.dueDay) acc.dueDay = v.dueDay; else delete acc.dueDay;
           if (v.dueDay && v.dueDay !== hadDue) this.dueReminder(acc);
-        } else if (v.bal != null) Accounts.setOpening(acc, Accounts.opening(acc) + (v.bal - Accounts.balance(acc)));
+        } else if (v.bal != null || (v.asOf || null) !== Accounts.openingDate(acc)) {
+          const today = toISODate(new Date()), asOf = acc.id !== Accounts.DEFAULT && v.asOf && v.asOf <= today ? v.asOf : (acc.id === Accounts.DEFAULT ? Accounts.openingDate(acc) : null);
+          const want = v.bal != null ? v.bal : Accounts.balance(acc);
+          if (acc.id !== Accounts.DEFAULT) Accounts.setOpeningDate(acc, asOf);
+          if (asOf && asOf < today && v.bal != null) Accounts.setOpening(acc, v.bal);   // what you had at the start of that day
+          else Accounts.setOpening(acc, Accounts.opening(acc) + (want - Accounts.balance(acc)));
+        }
         if (!isOwe(v)) { if (v.notMine) { acc.notMine = true; acc.owner = (v.owner || '').slice(0, 30) || undefined; } else { delete acc.notMine; delete acc.owner; } }
         Store.save(); this.renderAll(); toast(a ? 'Account updated.' : `${Accounts.icon(acc)} Added ${escapeHTML(acc.name)}.`);
       },
@@ -14378,7 +14471,7 @@ const UI = {
     $('#tlList').addEventListener('click', (e) => { const li = e.target.closest('[data-tl]'); const it = li && this._tl?.[+li.dataset.tl]; if (!it) return;
       if (e.target.closest('.tl-pay')) this.payTimelineItem(it);
       else if (it.type === 'bill') this.billForm(it.ref); else if (it.type === 'premium' || it.type === 'renewal') this.policyView(it.ref); else if (it.type === 'debt' || it.type === 'plan') this.debtView(it.ref); });
-    $('#billList').addEventListener('click', (e) => { const li = e.target.closest('[data-bill]'); const b = li && Bills.get(li.dataset.bill); if (!b) return; e.target.closest('.bill-pay') ? this.billPayForm(b) : this.billForm(b); });
+    $('#billList').addEventListener('click', (e) => { const li = e.target.closest('[data-bill]'); const b = li && Bills.get(li.dataset.bill); if (!b) return; if (e.target.closest('.bill-skip')) { const n = Bills.skipMissed(b); this.renderAll(); return toast(`${escapeHTML(b.name)}: ${n} missed payment${n > 1 ? 's' : ''} cleared. Nothing was recorded as paid.`); } e.target.closest('.bill-pay') ? this.billPayForm(b) : this.billForm(b); });
     $('#billAlerts').addEventListener('click', (e) => {
       const yes = e.target.closest('.bill-sug-yes'), no = e.target.closest('.bill-sug-no'), del = e.target.closest('.bill-dup-del'), ok = e.target.closest('.bill-dup-ok');
       if (yes) { const x = this._billSug[+yes.dataset.sug]; this.billForm(null, { name: x.name, amount: x.amount, category: x.category, freq: x.freq, nextDue: x.next, variable: x.variable, kind: x.category === 'Entertainment' ? 'subscription' : x.category === 'Rent' ? 'rent' : 'bill' }); }
