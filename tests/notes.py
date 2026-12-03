@@ -78,7 +78,11 @@ with sync_playwright() as p:
     js("() => { Sec.on = () => true; }"); emp = js("(id) => Biz.saveEmployee(id, { name: 'Ana', role: 'cashier', payType: 'monthly', rate: 1 }).id", bz)
     js("(e) => Biz.enterStaff(e)", emp)
     check('staff: only their business', {'n': js("() => Notes.visible().length"), 'ws': js("(b) => Notes.visible().every(n => n.ws === b)", bz)}, n=1, ws=True)
+    js("() => { UI.notesF = null; Nav.go('notes'); }")
+    check('staff can open Notes and see only business notes', {'p': js("() => (UI.notesF = null, Nav.page)"), 'personal': js("() => document.getElementById('notesRoot').textContent.includes('Paid supplier')")}, p='notes', personal=False)
     js("() => Biz.exitStaff()")
+    js("() => { Store.state.notes.push({ id: 'zz', ws: 'personal', title: 'Fresh pasted note', body: '', tags: [], links: [], createdAt: 1, updatedAt: 1 }); Nav.go('notes'); }")
+    check('opening Notes redraws it', {'t': js("() => document.getElementById('notesRoot').textContent.includes('Fresh pasted note')")}, t=True)
     check('backups keep notes', {'a': js("() => Backup.ARRAYS.includes('notes')")}, a=True)
     # Nothing in a note runs as code
     X = '<img src=x onerror="window.__x=1">'

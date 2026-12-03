@@ -7616,9 +7616,10 @@ const Nav = {
     if (page === 'personal') page = this.lastPersonal();
     if (!this.PAGES[page]) page = 'home';
     if (this.isPersonal(page)) try { LS.setItem('tiffo.personal.sub', page); } catch (e) {}
-    if (typeof Biz !== 'undefined' && Biz.staff()) page = page === 'tell' ? 'tell' : 'business';
+    if (typeof Biz !== 'undefined' && Biz.staff()) page = (page === 'tell' || page === 'notes') ? page : 'business';
     this.page = page;
     if (page === 'tell') UI.renderTell?.();
+    if (page === 'notes') UI.renderNotes?.();
     if (!/solo=/.test(location.hash)) history.replaceState(null, '', page === 'home' ? location.pathname + location.search : '#' + page);
     Layout.apply();
     if (scroll) window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
