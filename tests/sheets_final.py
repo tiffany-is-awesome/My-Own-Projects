@@ -69,7 +69,10 @@ with sync_playwright() as p:
     # ---------- Malformed files ----------
     def imp(name, data, mime='text/csv'):
         js("() => { UI.closeForm?.(); document.getElementById('toasts').innerHTML = ''; }")
-        pg.set_input_files('#shFile', files=[{'name': name, 'mimeType': mime, 'buffer': data}]); pg.wait_for_timeout(250)
+        pg.set_input_files('#shFile', files=[{'name': name, 'mimeType': mime, 'buffer': data}])
+        try: pg.wait_for_function("() => document.getElementById('toasts').innerText.trim() || !document.getElementById('formModal').classList.contains('hidden')", timeout=3000)
+        except Exception: pass
+        pg.wait_for_timeout(50)
         return {'toast': toasts(), 'form': js("() => !document.getElementById('formModal').classList.contains('hidden') ? document.getElementById('formModal').innerText : ''")}
     js("() => { UI.sh = null; UI.renderSheets(); }")
     r = imp('empty.csv', b'')
