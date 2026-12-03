@@ -2448,6 +2448,35 @@ const SyncMerge = {
       else if (k === 'settings' && val && typeof val === 'object') for (const [sk, sv] of Object.entries(val)) out.s[sk] = this.hash(sv);
       else out.v[k] = this.hash(val);
     }
+    // Spreadsheets: a hash per cell too, so two devices editing different cells of one sheet both keep their work.
+    if (Array.isArray(st?.sheets)) { out.c = {}; for (const sh of st.sheets) { const m = (out.c[sh.id] = {}); for (const t of sh.tabs || []) { const { cells, ...meta } = t; m[t.id] = { '#meta': this.hash(meta) }; for (const [ck, cv] of Object.entries(cells || {})) m[t.id][ck] = this.hash(cv); } } }
+    return out;
+  },
+  /** Three-way merge of one spreadsheet, cell by cell. Same cell changed on both: the newer device wins, and the other device's copy is kept in version history. */
+  mergeSheet(l, r, bc, conflicts) {
+    const newerR = (r.updatedAt || 0) > (l.updatedAt || 0), N = newerR ? r : l, O = newerR ? l : r, out = { ...O, ...N, tabs: [] };
+    const lt = new Map((l.tabs || []).map((t) => [t.id, t])), rt = new Map((r.tabs || []).map((t) => [t.id, t])), order = [...(N.tabs || []).map((t) => t.id), ...(O.tabs || []).map((t) => t.id).filter((id) => !(N.tabs || []).some((t) => t.id === id))];
+    let clash = 0;
+    for (const id of order) {
+      const L = lt.get(id), R = rt.get(id), bt = bc[id];
+      if (!L || !R) {   // only on one side: added there, or deleted on the other
+        const x = L || R; if (!bt) { out.tabs.push(x); continue; }
+        const unchanged = Object.entries(x.cells || {}).every(([k, v]) => bt[k] === this.hash(v)) && Object.keys(bt).filter((k) => k !== '#meta').every((k) => k in (x.cells || {}));
+        if (!unchanged) out.tabs.push(x); continue;
+      }
+      const meta = (t) => { const { cells, ...m } = t; return m; }, lm = this.hash(meta(L)), rm = this.hash(meta(R));
+      const m = lm === rm ? meta(L) : bt && lm === bt['#meta'] ? meta(R) : bt && rm === bt['#meta'] ? meta(L) : meta(newerR ? R : L);
+      const cells = {};
+      for (const k of new Set([...Object.keys(L.cells || {}), ...Object.keys(R.cells || {})])) {
+        const a = L.cells?.[k], b = R.cells?.[k], ha = a === undefined ? null : this.hash(a), hb = b === undefined ? null : this.hash(b), base = bt?.[k] ?? null;
+        let v;
+        if (ha === hb) v = a; else if (ha === base) v = b; else if (hb === base) v = a; else { v = newerR ? b : a; clash++; }
+        if (v !== undefined) cells[k] = v;
+      }
+      out.tabs.push({ ...m, cells });
+    }
+    out.active = Math.min(out.active || 0, Math.max(0, out.tabs.length - 1));
+    if (clash) conflicts.push({ id: uid(), sheetId: N.id, at: Date.now(), tabs: JSON.stringify(O.tabs || []), label: `Other device’s copy (${clash} cell${clash === 1 ? '' : 's'} edited on both)` });
     return out;
   },
   /** One value changed on one side only → take it; changed on both → take the newer side. */
@@ -2461,6 +2490,7 @@ const SyncMerge = {
   },
   /** Three-way merge of two whole states. Without a base (first sync), nothing is deleted: everything from both sides is kept. */
   merge(local, remote, base) {
+    this._sheetClash = null;
     const newer = (remote.savedAt || 0) > (local.savedAt || 0) ? 'remote' : 'local';
     const out = { ...remote, ...local };
     const keys = new Set([...Object.keys(local), ...Object.keys(remote)]);
@@ -2473,6 +2503,7 @@ const SyncMerge = {
         const res = [];
         for (const id of new Set([...lm.keys(), ...rm.keys()])) {
           const inL = lm.has(id), inR = rm.has(id), bh = b?.[id];
+          if (k === 'sheets' && inL && inR && base?.c?.[id] && this.hash(lm.get(id)) !== this.hash(rm.get(id)) && this.hash(lm.get(id)) !== bh && this.hash(rm.get(id)) !== bh) { res.push(this.mergeSheet(lm.get(id), rm.get(id), base.c[id], (this._sheetClash ||= []))); continue; }
           if (inL && inR) { res.push(this.pick(lm.get(id), rm.get(id), bh, (lm.get(id)?.history?.at(-1)?.at || 0) > (rm.get(id)?.history?.at(-1)?.at || 0) ? 'local' : (rm.get(id)?.history?.at(-1)?.at || 0) > (lm.get(id)?.history?.at(-1)?.at || 0) ? 'remote' : newer)); continue; }
           const x = inL ? lm.get(id) : rm.get(id);
           if (bh == null) { res.push(x); continue; }                 // added on one side
@@ -2490,6 +2521,7 @@ const SyncMerge = {
         out.settings = so;
       } else out[k] = k in local && k in remote ? this.pick(L, R, base?.v?.[k], newer) : (k in local ? L : R);
     }
+    if (this._sheetClash?.length) { out.sheetVersions = [...(out.sheetVersions || []), ...this._sheetClash]; this._sheetClash = null; }
     out.v = Math.max(local.v || 1, remote.v || 1);
     out.savedAt = Math.max(local.savedAt || 0, remote.savedAt || 0);
     return out;
