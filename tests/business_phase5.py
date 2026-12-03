@@ -128,7 +128,7 @@ with sync_playwright() as p:
     js("() => UI.bizAskAI()"); pg.wait_for_timeout(100)
     a = answer(); check('AI answer labelled', {'src': a.get('source'), 't': a.get('text')}, src='ai', t='Notebooks are your only product.')
     check('what was sent has no customer names', {'c': 'Dela Cruz' in (js("() => window.__sent") or 'x')}, c=False)
-    check('shows what was shared', {'s': 'What was shared with the AI' in pg.inner_text('#bizAnswer')}, s=True)
+    check('shows what was shared', {'s': 'What was shared with the AI' in pg.inner_text('#tellAnswer')}, s=True)
 
     # 8. Receipts: read, never guess, review before saving
     r = js("(t) => BizReceipt.fromText(t)", "METRO PAPER SUPPLY\nDate: 11/18/2026\nBond paper 5 reams 1,250.00\nPacking tape 2x 90.00\nVATable Sales 1,196.43\nVAT 12% 143.57\nTOTAL 1,340.00")
