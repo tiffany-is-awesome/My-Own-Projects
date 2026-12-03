@@ -183,7 +183,7 @@ with sync_playwright() as p:
     js("() => { window.__secOn = Sec.on; Sec.on = () => true; UI.requirePin = async () => true; }")
     js("(id) => UI.bizAct3('staff-mode')"); fill('emp', ana); e = submit()
     if e: fails.append('staff mode: ' + e)
-    tabs = js("() => [...document.querySelectorAll('[data-biztab]')].map(x => x.dataset.biztab).join(',')")
+    tabs = js("() => UI.bizTabsShown.join(',')")
     check('cashier sees only their tabs', {'t': tabs}, t='pos,sell,invoices,orders,customers,team,projects')
     check('staff mode locks the device to Business', {'page': js("() => { Nav.go('money'); return Nav.page; }"), 'cls': js("() => document.documentElement.classList.contains('staff-mode')"), 'pick': js("() => document.querySelectorAll('#bizPick option').length")}, page='business', cls=True, pick=1)
     check('cashier can’t run payroll', {'e': err("() => Biz.runPayroll(Biz.current().id, { from: '2026-11-01', to: '2026-11-30', accountId: 'x', lines: [] })")[:9]}, e='Your role')

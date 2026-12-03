@@ -86,22 +86,25 @@ with sync_playwright() as p:
     tell('Bought ₱500 paper from Metro Paper', 'personal')
     check('chosen Personal gets it even with a supplier name', {'ws': last()['ws'] if last()['text'].startswith('Bought ₱500') else 'none'}, ws='personal')
 
-    # The Home box and the Business box use the same router
+    # Typing happens only on Tell Tiffo; Home and Business point there
     js("([b, e]) => Biz.recordSale(b, { kind: 'invoice', customerId: Biz.customers(b)[0].id, lines: [{ itemId: e, qty: 2, price: 45 }], paid: 0 })", bake, ens)
     js("() => { LS.setItem('tiffo.tell.ws', 'auto'); Nav.go('home'); }")
-    pg.fill('#noteInput', 'Café Uno paid ₱90 cash'); pg.click('#logBtn'); pg.wait_for_timeout(150)
-    check('Home box → business when it’s business', {'k': last()['kind'], 'ws': last()['ws'] == bake, 'owed': js("(b) => Biz.receivables(b)", bake)}, k='payment', ws=True, owed=0)
-    js("() => UI.closeForm && UI.closeForm()")
-    pg.fill('#noteInput', 'Spent ₱120 on lunch'); pg.click('#logBtn'); pg.wait_for_timeout(150)
-    check('Home box → personal', {'ws': last()['ws']}, ws='personal')
-    js("(id) => { Biz.setCurrent(id); Nav.go('business'); UI.bizTab = 'overview'; UI.renderBiz(); }", bake)
-    pg.fill('#bizTell', 'Sold 2 ensaymada for ₱90 cash'); pg.click('#bizTellForm button[type=submit]'); pg.wait_for_timeout(150)
-    check('Business box saves into its own business', {'ws': last()['ws'] == bake, 'k': last()['kind']}, ws=True, k='sale')
-
-    # Questions from the Home box are answered on the Tell page
-    js("() => Nav.go('home')")
-    pg.fill('#noteInput', 'Who owes me?'); pg.click('#logBtn'); pg.wait_for_timeout(150)
-    check('question answered on the Tell page', {'p': js("() => Nav.page"), 'a': 'owe' in js("() => document.getElementById('tellAnswer').innerText").lower()}, p='tell', a=True)
+    check('no typing box on Home', {'v': js("() => document.getElementById('dropzone').offsetParent === null"), 'btn': js("() => !!document.querySelector('#todayRoot [data-today-go=\"tell\"]')")}, v=True, btn=True)
+    pg.click('#todayRoot [data-today-go="tell"]'); pg.wait_for_timeout(100)
+    check('Home button opens Tell Tiffo', {'p': js("() => Nav.page"), 'f': js("() => document.activeElement?.id")}, p='tell', f='tellInput')
+    tell('Café Uno paid ₱90 cash')
+    check('Auto → the bakery for its customer', {'k': last()['kind'], 'ws': last()['ws'] == bake, 'owed': js("(b) => Biz.receivables(b)", bake)}, k='payment', ws=True, owed=0)
+    tell('Spent ₱120 on lunch')
+    check('Auto → personal', {'ws': last()['ws']}, ws='personal')
+    js("(id) => { Biz.setCurrent(id); Nav.go('business'); UI.bizTab = 'overview'; UI.renderBiz(); }", shop)
+    check('no typing box on the Business overview', {'f': js("() => !!document.getElementById('bizTell')"), 'btn': js("() => !!document.querySelector('[data-biz-tell]')")}, f=False, btn=True)
+    pg.click('[data-biz-tell]'); pg.wait_for_timeout(100)
+    check('Business button opens Tell set to that business', {'p': js("() => Nav.page"), 'ws': js("() => LS.getItem('tiffo.tell.ws')") == shop, 'on': js("(id) => document.querySelector(`[data-tell-ws=\"${id}\"]`).getAttribute('aria-checked')", shop)}, p='tell', ws=True, on='true')
+    pg.fill('#tellInput', 'Sold 1 notebook for ₱120 cash'); pg.click('#tellForm button[type=submit]'); pg.wait_for_timeout(150)
+    check('saved into that business', {'ws': last()['ws'] == shop, 'k': last()['kind']}, ws=True, k='sale')
+    tell('Who owes me?', 'auto')
+    check('questions answered on Tell Tiffo', {'p': js("() => Nav.page"), 'a': 'owe' in js("() => document.getElementById('tellAnswer').innerText").lower()}, p='tell', a=True)
+    check('no example buttons, short guidance', {'ex': js("() => document.querySelectorAll('[data-tell-ex]').length"), 'g': 'text a friend' in js("() => document.getElementById('tellRoot').innerText"), 'rows': js("() => document.getElementById('tellInput').rows")}, ex=0, g=True, rows=7)
 
     # Staff mode stays inside its business
     js("() => { Sec.on = () => true; }")
