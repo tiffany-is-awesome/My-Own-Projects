@@ -1650,17 +1650,48 @@ const Accounts = {
     }
     return this.idOf(t) === accId ? Money.cash(t) : 0;
   },
+  /** An account's own currency (accounts made before currencies existed are in the record currency). */
+  cur(a) { return a?.currency && CURRENCY_CODES.includes(a.currency) ? a.currency : CURRENCY; },
+  foreign(a) { return this.cur(a) !== CURRENCY; },
+  /** The balance in the account's own currency. A foreign account counts the original amounts kept with its entries. */
   balance(a, upTo = null) {
     let b = this.opening(a);
-    for (const t of Store.state.transactions) if (!upTo || t.date < upTo) b += this.delta(t, a.id);
+    const f = this.foreign(a), code = this.cur(a);
+    for (const t of Store.state.transactions) if (!upTo || t.date < upTo) {
+      if (!f) { b += this.delta(t, a.id); continue; }
+      if (this.idOf(t) !== a.id || Money.kind(t) === 'transfer') continue;
+      const d = Money.cash(t); if (d && t.fx?.code === code) b += Math.sign(d) * t.fx.amount;
+    }
     return round2(b);
+  },
+  /** Rate for 1 unit of `code` in the record currency: today's reference rate if Tiffo has it, else the last rate you used. → { rate, how } or null */
+  rateFor(code) {
+    if (code === CURRENCY) return { rate: 1, how: '' };
+    const c = Store.state.settings?.fx || {}, k = Object.keys(c).filter((x) => x.startsWith(`${code}>${CURRENCY}@`)).sort((x, y) => (c[y].at || 0) - (c[x].at || 0))[0];
+    if (k) return { rate: c[k].rate, how: `${c[k].source || 'reference rate'}, ${c[k].date}` };
+    const m = FX.lastManual(code, CURRENCY); if (m) return { rate: m.rate, how: `your rate, ${m.date}` };
+    const t = [...Store.state.transactions].reverse().find((x) => x.fx?.code === code && x.fx.rate > 0); if (t) return { rate: t.fx.rate, how: `rate from ${t.date}` };
+    return null;
+  },
+  /** The balance in the record currency (converted for foreign accounts; null if there's no rate yet). */
+  home(a, upTo = null) { const b = this.balance(a, upTo); if (!this.foreign(a)) return b; const r = this.rateFor(this.cur(a)); if (!r) { this._needRate?.(this.cur(a)); return null; } return round2(b * r.rate); },
+  _needRate(code) { if (this._asked?.has(code)) return; (this._asked ||= new Set()).add(code); FX.rate(code, CURRENCY).then((r) => { if (r) UI.renderAll?.(); }); },
+  /** Shown amount in the account's own currency. */
+  fmtBal(a, v = this.balance(a)) { return fmtIn(v, this.cur(a)); },
+  /** Keeps currencies from mixing: an entry in a foreign account must carry its amount in that currency. */
+  check(t) {
+    for (const id of [t.accountId, t.fromAccountId, t.toAccountId].filter(Boolean)) {
+      const a = this.get(id); if (!a || !this.foreign(a)) continue; const code = this.cur(a);
+      if (Money.kind(t) === 'transfer' || t.fromAccountId || t.toAccountId) throw new Error(`${a.name} is kept in ${code}. Moving money between currencies (an exchange, with its fee) is coming next; for now, record it as spending in one account and income in the other.`);
+      if (t.fx?.code !== code) throw new Error(`${a.name} is kept in ${code}. Say the amount in ${code}, for example “Spent ${code} 25 on lunch from ${a.name}”, so Tiffo keeps it in ${code} and converts it for your totals.`);
+    }
   },
   owes(a) { return !!(ACCOUNT_TYPES[a?.type] || {}).owe; },
   cashList() { return this.list().filter((a) => !this.owes(a) && !a.notMine); },
   othersList() { return this.list().filter((a) => !this.owes(a) && a.notMine); },
   oweList() { return this.list().filter((a) => this.owes(a)); },
   /** Money you actually have: cash, e-wallets, banks. Debts (cards, loans) are kept separate. */
-  total(upTo = null) { return round2(this.cashList().reduce((x, a) => x + this.balance(a, upTo), 0)); },
+  total(upTo = null) { return round2(this.cashList().reduce((x, a) => x + (this.home(a, upTo) ?? 0), 0)); },
   openingTotal() { return round2(this.cashList().reduce((x, a) => x + this.opening(a), 0)); },
   /** How much you owe on one debt account (positive number). */
   /** How one entry changes the cash you have (0 for a card purchase; −amount for paying the card from cash). */
@@ -1792,6 +1823,7 @@ const Store = {
     if (!Number.isFinite(+tx.amount) || Math.abs(+tx.amount) >= 1e12) throw new Error('That amount isn’t a valid number.');
     const kind = KINDS[tx.kind] ? tx.kind : (tx.type === 'income' ? 'income' : 'expense');
     const t = { id: uid(), createdAt: Date.now(), accountId: Accounts.DEFAULT, ...tx, kind, type: Money.typeFor(kind), amount: round2(Math.abs(tx.amount)) };
+    Accounts.check(t);
     this.state.transactions.push(t);
     this.save();
     return t;
@@ -1821,6 +1853,7 @@ const Store = {
     const before = {};
     for (const k of Object.keys(patch)) if (JSON.stringify(t[k]) !== JSON.stringify(patch[k])) before[k] = t[k];
     if (!Object.keys(before).length) return t;
+    Accounts.check({ ...t, ...patch });
     (t.history ||= []).push({ at: Date.now(), was: before });
     Object.assign(t, patch);
     if (patch.kind) t.type = Money.typeFor(t.kind);
@@ -6340,8 +6373,8 @@ const SheetLinks = {
           .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0))
           .map((t) => ({ id: t.id, vals: [SheetLinks.D(t.date), t.description || '', t.category || '', KINDS[Money.kind(t)]?.label || '', Accounts.get(Accounts.idOf(t))?.name || '', round2((KINDS[Money.kind(t)]?.dir || 0) < 0 ? -t.amount : t.amount)] })); },
       open(id) { if (!Store.state.transactions.some((t) => t.id === id)) return toast('That record no longer exists.'); Nav.go('activity'); UI.editEntry(id); } },
-    accounts: { label: 'Accounts, cards and loans', scope: 'personal', cols: [['Account'], ['Type'], ['Balance', 'currency'], ['Money I have or owe']],
-      rows() { return Accounts.list().map((a) => ({ id: a.id, vals: [a.name, (ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.other).label || a.type, Accounts.balance(a), Accounts.owes(a) ? 'Owe' : a.notMine ? 'Not mine' : 'Have'] })); },
+    accounts: { label: 'Accounts, cards and loans', scope: 'personal', cols: [['Account'], ['Type'], ['Balance in its currency', 'number'], ['Currency'], ['In record currency', 'currency'], ['Money I have or owe']],
+      rows() { return Accounts.list().map((a) => ({ id: a.id, vals: [a.name, (ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.other).label || a.type, Accounts.balance(a), Accounts.cur(a), Accounts.owes(a) ? Accounts.balance(a) : Accounts.home(a), Accounts.owes(a) ? 'Owe' : a.notMine ? 'Not mine' : 'Have'] })); },
       open(id) { const a = Accounts.get(id); if (!a) return toast('That account no longer exists.'); Nav.go('accounts'); UI.accountForm(a); } },
     budgets: { label: 'Budgets (this month)', scope: 'personal', cols: [['Category'], ['Limit', 'currency'], ['Spent', 'currency'], ['Left', 'currency']],
       rows() { const mon = Budgets.month(); return (Store.state.budgets || []).map((b) => { const s = Budgets.stats(b, mon); return { id: b.id, vals: [b.category, s.limit, s.spent, s.left] }; }); },
@@ -6801,7 +6834,7 @@ const Search = {
     if (!staff) {
       const tx = [...Store.state.transactions].sort((a, x) => x.date.localeCompare(a.date));
       for (const t of tx) if (this.match(q, t.description, t.category, t.person, t.notes, t.amount, prettyDate(t.date), t.date)) { if (out.filter((h) => h.group === 'Records').length >= 15) break; add('Records', `${t.description || t.category} · ${fmt(t.amount)}`, `${prettyDate(t.date)} · ${t.category}${t.person ? ' · ' + t.person : ''}`, () => { Nav.go('activity'); const s = $('#ledgerSearch'); if (s) { s.value = t.description || t.category; UI.search = s.value; UI.renderLedger(); } }); }
-      for (const a of Accounts.list()) if (this.match(q, a.name, a.type)) add('Accounts & cards', a.name, `${a.type} · ${Accounts.owes(a) ? `owe ${fmt(Accounts.owedOn(a))}` : fmt(Accounts.balance(a))}`, () => { Nav.go('accounts'); $('[data-tool="accounts"]')?.scrollIntoView({ block: 'start' }); });
+      for (const a of Accounts.list()) if (this.match(q, a.name, a.type)) add('Accounts & cards', a.name, `${a.type} · ${Accounts.owes(a) ? `owe ${fmt(Accounts.owedOn(a))}` : Accounts.fmtBal(a)}`, () => { Nav.go('accounts'); $('[data-tool="accounts"]')?.scrollIntoView({ block: 'start' }); });
       const people = [...new Set(Store.state.transactions.map((t) => t.person).filter(Boolean))];
       for (const pp of people) if (this.match(q, pp)) add('People', pp, 'Family & friends, IOUs', () => { Nav.go('activity'); const s = $('#ledgerSearch'); if (s) { s.value = pp; UI.search = pp; UI.renderLedger(); } });
       for (const b of Bills.list()) if (this.match(q, b.name, b.kind, b.amount)) add('Bills & subscriptions', b.name, `${b.amount ? fmt(b.amount) : ''}${b.nextDue ? ' · due ' + prettyDate(b.nextDue) : ''}`, () => { Nav.go('plan'); $('[data-tool="bills"]')?.scrollIntoView({ block: 'start' }); });
@@ -7628,7 +7661,7 @@ const NetWorth = {
   },
   at(iso = toISODate(new Date())) {
     const upTo = Debts.dayAfter(iso), people = this.peopleAt(iso);
-    const cash = round2(Accounts.cashList().reduce((x, a) => x + Accounts.balance(a, upTo), 0));
+    const cash = round2(Accounts.cashList().reduce((x, a) => x + (Accounts.home(a, upTo) ?? 0), 0));
     const owedDebts = Accounts.owed(upTo);
     const credits = round2(Accounts.oweList().reduce((x, a) => x + Math.max(0, Accounts.balance(a, upTo)), 0));   // overpaid a card: the bank owes you
     const invest = this.investmentsAt(iso);
@@ -9078,7 +9111,7 @@ const Exporter = {
     }
     // ---- Where the money is now ----
     push(''); push('ACCOUNTS (where your money is)'); push('Account', 'Type', 'Balance now');
-    for (const a of Accounts.list()) push(a.name, (ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.other).label, Accounts.balance(a).toFixed(2));
+    for (const a of Accounts.list()) push(a.name, (ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.other).label + (Accounts.foreign(a) ? ` (${Accounts.cur(a)})` : ''), Accounts.balance(a).toFixed(2));
     if (Pockets.list().length) {
       push(''); push('POCKETS (what your money is for)'); push('Pocket', 'Balance', 'Goal');
       for (const p of Pockets.list()) push(p.name, Pockets.balance(p).toFixed(2), p.goal ? p.goal.toFixed(2) : '');
@@ -9713,7 +9746,7 @@ const UI = {
     if (!items.length) return;
     const first = items[0];
     if (first.kind === 'statement') { this.handleStatement(text, first); return; }
-    const fx = FX.detect(text);
+    const acc0 = Accounts.get(first.account?.id || first.accountId), fx = FX.detect(text) || (acc0 && Accounts.foreign(acc0) && first.amount ? { code: Accounts.cur(acc0), value: first.amount } : null);
     if (fx) {
       if (items.length > 1) { toast(`Tiffo found an amount in ${fx.code}. Log foreign-currency amounts one at a time so each gets the right rate.`, { duration: 6500 }); return; }
       return this.fxForm(text, first, fx);
@@ -9772,6 +9805,7 @@ const UI = {
           source = r && Math.abs(rt - r.rate) < 1e-9 ? `${r.source}, ${r.date}` : 'your rate';
         }
         if (source === 'your rate' || source === 'amount charged') FX.saveManual(fx.code, CURRENCY, +rt.toFixed(6));
+        const own = !it.account?.id && !it.accountId && Accounts.cashList().filter((a) => Accounts.cur(a) === fx.code); if (own?.length === 1) it = { ...it, account: { id: own[0].id, name: own[0].name } };
         const item = { ...it, amount, fx: { code: fx.code, amount: round2(v.orig), rate: +rt.toFixed(6), source, date: r?.date || date }, needs: ['fx', ...(it.needs || []).filter((n) => n !== 'amount')] };
         if (item.kind === 'expense' && Insights.isUnusual(amount, item.category)) item.needs.push('unusual');
         setTimeout(() => this.reviewEntries([item], text), 0);
@@ -9994,7 +10028,7 @@ const UI = {
     const a = acc.id ? Accounts.get(acc.id) : null;
     this.form({
       title: `Update ${a ? a.name : acc.name} balance?`, save: 'Update balance',
-      sub: a ? `Tiffo says ${fmt(Accounts.balance(a))}. This will set it to the real amount. It isn’t income or spending.` : `${acc.name} isn’t one of your accounts yet. Saving adds it.`,
+      sub: a ? `Tiffo says ${Accounts.fmtBal(a)}. This will set it to the real amount. It isn’t income or spending.` : `${acc.name} isn’t one of your accounts yet. Saving adds it.`,
       fields: [{ id: 'bal', label: 'Balance right now', type: 'number', value: it.amount ?? '' }],
       onSave: (v) => {
         if (v.bal == null || v.bal < 0) return 'Type the balance.';
@@ -10096,7 +10130,7 @@ const UI = {
   // (cancelling a form leaves the note box as it was, so nothing typed is lost)
   async submitForm() {
     if (!this._form) return;
-    const err = await this._form.onSave(this.formValues());
+    let err; try { err = await this._form.onSave(this.formValues()); } catch (e) { err = e?.message || 'Something went wrong; nothing was saved.'; }
     if (err) { $('#fmError').textContent = err; $('#fmError').classList.remove('hidden'); return; }
     const after = this._afterForm; this._afterForm = null;
     this.closeForm();
@@ -12642,7 +12676,7 @@ const UI = {
   /** New investment: either a purchase now (cash → investment) or one you already have. */
   holdingForm(h = null, pre = {}) {
     const types = Object.entries(INVEST_TYPES).map(([k, v]) => [k, `${v.icon} ${v.label}`]);
-    const cashOpts = Accounts.cashList().map((x) => [x.id, `${Accounts.icon(x)} ${x.name} (${fmt0(Accounts.balance(x))})`]);
+    const cashOpts = Accounts.cashList().map((x) => [x.id, `${Accounts.icon(x)} ${x.name} (${Accounts.foreign(x) ? Accounts.fmtBal(x) : fmt0(Accounts.balance(x))})`]);
     this.form({
       title: h ? `Edit ${h.name}` : 'Add an investment', save: 'Save',
       sub: h ? '' : 'Buying moves money from your account into the investment. It isn’t spending.',
@@ -12791,7 +12825,7 @@ const UI = {
 
   assetForm(a = null, pre = {}) {
     const types = Object.entries(ASSET_TYPES).map(([k, v]) => [k, `${v.icon} ${v.label}`]);
-    const cashOpts = Accounts.cashList().map((x) => [x.id, `${Accounts.icon(x)} ${x.name} (${fmt0(Accounts.balance(x))})`]);
+    const cashOpts = Accounts.cashList().map((x) => [x.id, `${Accounts.icon(x)} ${x.name} (${Accounts.foreign(x) ? Accounts.fmtBal(x) : fmt0(Accounts.balance(x))})`]);
     this.form({
       title: a ? `Edit ${a.name}` : 'Add something you own',
       sub: a ? '' : 'A house, land, car, jewelry… Money in banks and e-wallets goes in Accounts instead, so it isn’t counted twice.',
@@ -12990,7 +13024,7 @@ const UI = {
     const openPlan = plans.find((p) => (ps[p.id]?.left || 0) > 0);
     const suggested = prefill.amount ?? (st ? st.due || null : openPlan ? openPlan.perPay : isLoan ? Math.min(Debts.payment(a) || owed, owed + Debts.split(a, owed).interest) : null);
     const estInterest = (amt, date) => openPlan ? Math.min(amt || 0, Debts.planInterestPerPay(openPlan)) : isLoan ? Debts.split(a, amt || 0, null, date || prefill.date).interest : 0;
-    const cashOpts = Accounts.cashList().map((x) => [x.id, `${Accounts.icon(x)} ${x.name} (${fmt0(Accounts.balance(x))})`]);
+    const cashOpts = Accounts.cashList().map((x) => [x.id, `${Accounts.icon(x)} ${x.name} (${Accounts.foreign(x) ? Accounts.fmtBal(x) : fmt0(Accounts.balance(x))})`]);
     const hasInterest = isLoan && (a.rate || openPlan && Debts.planInterestPerPay(openPlan) > 0);
     const firstEstimate = hasInterest ? estInterest(suggested) : null;
     this.form({
@@ -13120,7 +13154,8 @@ const UI = {
   renderAccounts() {
     const row = (a) => {
       const b = Accounts.balance(a), owe = Accounts.owes(a), t = ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.other;
-      let sub = t.label, amt = fmt(b), tone = b < 0 ? 'text-rose-600 dark:text-rose-400' : '';
+      let sub = t.label, amt = Accounts.fmtBal(a, b), tone = b < 0 ? 'text-rose-600 dark:text-rose-400' : '';
+      if (Accounts.foreign(a)) { const h = Accounts.home(a), r = Accounts.rateFor(Accounts.cur(a)); sub += h === null ? ` · ${Accounts.cur(a)} · no rate yet for your total` : ` · ${Accounts.cur(a)} · ≈ ${fmt(h)} (${r.how})`; }
       if (owe) {
         const o = Accounts.owedOn(a);
         amt = b > 0 ? `${fmt(b)} credit` : fmt(o);
@@ -13152,6 +13187,7 @@ const UI = {
       fields: [
         { id: 'name', label: 'Name', value: a?.name || pre.name || '', placeholder: 'e.g. GCash, BPI credit card' },
         { id: 'type', label: 'Type', type: 'select', value: a?.type || presetType || 'ewallet', options: types },
+        { id: 'currency', label: 'Currency of this account', type: 'select', value: a ? Accounts.cur(a) : CURRENCY, options: CURRENCIES.map(([c, flag, name]) => [c, `${flag} ${c} · ${name}`]), show: (v) => !isOwe(v) && (!a || !Store.state.transactions.some((t) => t.accountId === a.id || t.fromAccountId === a.id || t.toAccountId === a.id)) && a?.id !== Accounts.DEFAULT, advanced: !a || !Accounts.foreign(a), hint: `For money kept in another currency, like a USD savings account. Its balance stays in that currency; totals convert it. Cards and loans are kept in ${CURRENCY} for now.` },
         { id: 'bal', label: a ? 'Balance right now' : 'How much is in it now?', type: 'number', value: a && !Accounts.owes(a) ? Accounts.balance(a) : '', show: (v) => !isOwe(v),
           hint: a ? 'If this doesn’t match your app or bank, type the real amount and Tiffo will adjust.' : 'Leave empty for ₱0.' },
         { id: 'owed', label: a ? 'How much you owe right now' : 'How much do you owe on it now?', type: 'number', value: a && Accounts.owes(a) ? Accounts.owedOn(a) : (pre.owed ?? ''), show: isOwe,
@@ -13180,8 +13216,11 @@ const UI = {
         if (!a && v.type === 'loan' && v.drawdown && !v.owed) return 'Type how much you borrowed.';
         if (a && Accounts.owes(a) !== isOwe(v) && Store.state.transactions.some((t) => t.accountId === a.id || t.fromAccountId === a.id || t.toAccountId === a.id))
           return 'This account already has entries, so it can’t switch between money you have and money you owe. Add a new account instead.';
+        const used = a && Store.state.transactions.some((t) => t.accountId === a.id || t.fromAccountId === a.id || t.toAccountId === a.id);
+        if (a && used && v.currency && v.currency !== Accounts.cur(a)) return `This account already has entries in ${Accounts.cur(a)}, so its currency can’t change (amounts are never relabeled). Add a new account instead.`;
         const acc = a || Accounts.create(v.name, v.type);
         acc.name = v.name.slice(0, 30); acc.type = v.type;
+        if (!isOwe(v) && acc.id !== Accounts.DEFAULT && v.currency && CURRENCY_CODES.includes(v.currency) && !used) { if (v.currency === CURRENCY) delete acc.currency; else acc.currency = v.currency; }
         if (isOwe(v)) {
           if (!a && v.type === 'loan' && v.drawdown) {
             // New loan: the money arrived in an account (cash up, debt up). Not income.
@@ -13220,7 +13259,7 @@ const UI = {
     this.renderReminders?.();
   },
   transferForm(prefill = {}) {
-    const opts = Accounts.list().map((a) => [a.id, `${Accounts.icon(a)} ${a.name} (${fmt(Accounts.balance(a))})`]);
+    const opts = Accounts.list().map((a) => [a.id, `${Accounts.icon(a)} ${a.name} (${Accounts.fmtBal(a)})`]);
     this.form({
       title: 'Move money between accounts', sub: 'For example, cashing in to GCash or withdrawing from the bank. This is not income or spending.',
       fields: [
