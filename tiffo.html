@@ -130,7 +130,7 @@
         <span id="remBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full text-white text-[11px] font-bold place-items-center ring-2 ring-white dark:ring-stone-900"></span>
       </button>
 
-      <button id="bizBtn" hidden type="button" class="rounded-xl h-10 px-3 text-sm font-semibold border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-800 flex items-center gap-1.5" title="Your business workspace (kept separate from personal money)"><span aria-hidden="true">💼</span><span class="hidden sm:inline">Business</span><span class="sr-only sm:hidden">Business</span></button>
+      <button id="bizBtn" hidden style="display:none" type="button" class="rounded-xl h-10 px-3 text-sm font-semibold border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-800 flex items-center gap-1.5" title="Your business workspace (kept separate from personal money)"><span aria-hidden="true">💼</span><span class="hidden sm:inline">Business</span><span class="sr-only sm:hidden">Business</span></button>
 
       <!-- Account -->
       <div class="relative">
@@ -8808,7 +8808,7 @@ const UI = {
         ${tile('Went out this month', fmt0(m.expense), '', 'activity', 'Spending recorded this month. Transfers, savings and loan principal aren’t counted.')}</div>
       ${up.length ? `<ul class="mt-3 text-sm">${up.slice(0, 3).map((x) => `<li class="flex justify-between gap-2 py-0.5"><span>${escapeHTML(prettyDate(x.date))} · ${escapeHTML(x.title)}</span><span class="tabular">${x.amount ? fmt(x.amount) : ''}</span></li>`).join('')}</ul>` : ''}
       ${buds.length ? `<div class="mt-3"><div class="flex justify-between text-xs font-semibold text-stone-500"><span>Budgets this month</span><button type="button" data-today-go="plan" class="underline">See all</button></div>${buds.map(({ b, s }) => { const pct = Math.min(100, Math.round((s.spent / s.limit) * 100)), over = s.spent > s.limit; return `<div class="mt-1.5 text-sm"><div class="flex justify-between"><span>${escapeHTML(b.category || b.name || '')}</span><span class="tabular ${over ? 'text-rose-600 font-semibold' : ''}">${fmt0(s.spent)} of ${fmt0(s.limit)}${over ? ' · over' : ''}</span></div><div class="mt-0.5 h-2 rounded-full bg-stone-100 dark:bg-stone-800"><div class="h-2 rounded-full ${over ? 'bg-rose-500' : pct > 85 ? 'bg-amber-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div></div>`; }).join('')}</div>`
-        : `<p class="mt-3 text-xs text-stone-500">No budgets yet. Type “Budget ${fmt0(5000)} for food” in the box above to make one.</p>`}
+        : `<p class="mt-3 text-xs text-stone-500">No budgets yet. Tell Tiffo “Budget ${fmt0(5000)} for food” to make one.</p>`}
       ${bizs.length ? `<div class="mt-3 border-t border-stone-100 dark:border-stone-800 pt-2">${bizs.map((x) => { const r = Biz.report(x.id, toISODate(new Date()), toISODate(new Date())); return `<button type="button" data-today-biz="${x.id}" class="w-full flex justify-between gap-2 py-1 text-sm text-left"><span>💼 ${escapeHTML(x.name)}</span><span class="tabular text-stone-600 dark:text-stone-300">${fmt0(r.netSales)} sold today · ${fmt0(Biz.cash(x.id))} cash</span></button>`; }).join('')}</div>` : ''}`;
   },
   renderReplinks() {
