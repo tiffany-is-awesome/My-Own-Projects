@@ -8172,7 +8172,7 @@ const UI = {
 
   savedToast(saved, text = '') {
     let logId = null;
-    if (text && typeof Tell !== 'undefined') { Tell.log({ text, ws: 'personal', kind: 'personal', refs: saved.map((t) => ({ col: 'transactions', id: t.id })), summary: saved.map((t) => `${t.description || t.category || KINDS[Money.kind(t)]?.label || ''} ${fmt(t.amount)}`.trim()).join(' · ') }); logId = Store.state.tellLog.at(-1).id; }
+    if (text && typeof Tell !== 'undefined') { Tell.log({ text, ws: 'personal', kind: 'personal', refs: saved.map((t) => ({ col: 'transactions', id: t.id })), summary: saved.map((t) => `${(['income', 'expense'].includes(Money.kind(t)) ? t.category : KINDS[Money.kind(t)]?.label) || t.description || ''} · ${fmt(t.amount)}`).join('; ') }); logId = Store.state.tellLog.at(-1).id; }
     const undo = { label: 'Undo', fn: () => { if (logId) Tell.undo(logId); else saved.forEach((t) => this.unlinkObligations(t) || Store.removeTransaction(t.id, true)); UI.renderAll(); } };
     if (saved.length > 1) {
       const out = saved.reduce((a, t) => a + Money.cash(t), 0);
