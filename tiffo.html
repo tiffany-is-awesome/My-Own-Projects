@@ -1199,6 +1199,13 @@ function setCurrency(code) {
 }
 setCurrency(detectCurrency());
 const fmt = (n) => moneyFmt.format(n || 0);
+/** Run fn with money shown in another currency (for one account's own screens), then switch back. */
+function withCur(code, fn) {   // only how money is shown changes; CURRENCY (what records are kept in) never does
+  if (!code || code === CURRENCY) return fn();
+  const keep = [moneyFmt, moneyFmt0, CURRENCY_SYMBOL];
+  try { moneyFmt = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: code }); moneyFmt0 = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: code, maximumFractionDigits: 0 }); CURRENCY_SYMBOL = moneyFmt.formatToParts(0).find((p) => p.type === 'currency')?.value || code; return fn(); }
+  finally { [moneyFmt, moneyFmt0, CURRENCY_SYMBOL] = keep; }
+}
 const fmt0 = (n) => moneyFmt0.format(n || 0);
 /** Turn a USD-sized example amount into a realistic local one (e.g. $15 → ₱800). */
 const localAmount = (usd) => {
@@ -1712,7 +1719,9 @@ const Accounts = {
   /** How one entry changes the cash you have (0 for a card purchase; −amount for paying the card from cash). */
   cashDelta(t) { return round2(this.cashList().reduce((x, a) => x + this.delta(t, a.id), 0)); },
   owedOn(a, upTo = null) { return Math.max(0, round2(-this.balance(a, upTo))); },
-  owed(upTo = null) { return round2(this.oweList().reduce((x, a) => x + this.owedOn(a, upTo), 0)); },
+  /** What's owed on one card or loan, in the record currency (0 if a foreign one has no rate yet). */
+  owedHome(a, upTo = null) { const o = this.owedOn(a, upTo); if (!this.foreign(a)) return o; const r = this.rateFor(this.cur(a)); if (!r) { this._needRate(this.cur(a)); return 0; } return round2(o * r.rate); },
+  owed(upTo = null) { return round2(this.oweList().reduce((x, a) => x + this.owedHome(a, upTo), 0)); },
   /** "credit card" / "my BPI card" → the card account, if it's clear which one. */
   cardIn(text) {
     const cards = this.list().filter((a) => a.type === 'credit');
@@ -2984,6 +2993,8 @@ const Budgets = {
    the exact numbers from their statement.
    ========================================================================= */
 const Debts = {
+  /** An entry's amount in the debt's own currency (payments arrive as exchanges; interest keeps its original amount). */
+  amt(t, a) { if (!a || !Accounts.foreign(a)) return t.amount; const c = Accounts.cur(a); if (t.ex) return t.toAccountId === a.id && t.ex.to.code === c ? t.ex.to.amount : t.fromAccountId === a.id && t.ex.from.code === c ? t.ex.from.amount : 0; return t.fx?.code === c ? t.fx.amount : t.amount; },
   PER_YEAR: { month: 12, semimonth: 24, week: 52, quarter: 4 },
   FREQ_LABEL: { month: 'monthly', semimonth: 'twice a month', week: 'weekly', quarter: 'every 3 months' },
   today() { return toISODate(new Date()); },
@@ -3054,7 +3065,7 @@ const Debts = {
     let paid = 0;
     for (const t of Store.state.transactions) {
       if (t.date < start) continue;
-      if ((Money.kind(t) === 'transfer' && t.toAccountId === a.id) || t.debtId === a.id) paid += t.amount;
+      if ((Money.kind(t) === 'transfer' && t.toAccountId === a.id) || t.debtId === a.id) paid += this.amt(t, a);
     }
     const short = round2(dues.length * pay - paid);
     if (short < 1) return null;
@@ -3065,7 +3076,7 @@ const Debts = {
   interestIn(a, date = this.today()) {
     const per = this.periodOf(a, date);
     if (!per) return 0;
-    return round2(Store.state.transactions.filter((t) => t.debtId === a.id && t.date > per.prev && t.date <= per.next).reduce((x, t) => x + t.amount, 0));
+    return round2(Store.state.transactions.filter((t) => t.debtId === a.id && t.date > per.prev && t.date <= per.next).reduce((x, t) => x + (Accounts.foreign(a) && t.fx?.code === Accounts.cur(a) ? t.fx.amount : t.amount), 0));
   },
   /** Split a payment into interest and principal (interest = what's owed × period rate, less interest already paid this period). */
   split(a, amount, upTo = null, date = null) {
@@ -3098,8 +3109,8 @@ const Debts = {
   history(a) {
     const out = [];
     for (const t of Store.sorted()) {
-      if (Money.kind(t) === 'transfer' && t.toAccountId === a.id) out.push({ t, type: 'payment', principal: t.amount });
-      else if (t.debtId === a.id) out.push({ t, type: 'interest', interest: t.amount });
+      if (Money.kind(t) === 'transfer' && t.toAccountId === a.id) out.push({ t, type: 'payment', principal: this.amt(t, a) });
+      else if (t.debtId === a.id) out.push({ t, type: 'interest', interest: this.amt(t, a) });
       else if (Accounts.idOf(t) === a.id && Money.kind(t) !== 'transfer') out.push({ t, type: Money.dir(t) < 0 ? 'charge' : 'credit' });
       else if (Money.kind(t) === 'transfer' && t.fromAccountId === a.id) out.push({ t, type: 'drawdown' });
     }
@@ -3117,12 +3128,12 @@ const Debts = {
     const balance = Accounts.owedOn(a, upTo), unbilled = this.unbilledOn(a.id, date);
     const billed = Math.max(0, round2(balance - unbilled));
     let paidSince = 0;
-    for (const t of Store.state.transactions) if (t.date > date && Money.kind(t) === 'transfer' && t.toAccountId === a.id) paidSince += t.amount;
+    for (const t of Store.state.transactions) if (t.date > date && Money.kind(t) === 'transfer' && t.toAccountId === a.id) paidSince += t.ex ? (t.ex.to.code === Accounts.cur(a) ? t.ex.to.amount : 0) : t.amount;
     const due = Math.max(0, round2(billed - paidSince));
     const dueDate = a.dueDay ? this.nextDay(a.dueDay, this.dayAfter(date)) : null;
     let minDue = null, minEstimated = false;
     if (a.minDue != null && a.minDueFor === date) minDue = Math.min(a.minDue, due);
-    else if (billed > 0) { minDue = Math.min(due, round2(Math.max(a.minFloor ?? 500, billed * (a.minPct ?? 3) / 100))); minEstimated = true; }
+    else if (billed > 0) { minDue = Math.min(due, round2(Math.max(a.minFloor ?? (Accounts.foreign(a) ? 0 : 500), billed * (a.minPct ?? 3) / 100))); minEstimated = true; }
     return { date, balance, unbilled, billed, paidSince: round2(paidSince), due, dueDate, minDue, minEstimated, overdue: !!(dueDate && dueDate < this.today() && due > 0) };
   },
 
@@ -3154,7 +3165,7 @@ const Debts = {
         continue;
       }
       let pool = 0;
-      for (const t of Store.state.transactions) if (Money.kind(t) === 'transfer' && t.toAccountId === accId) pool += t.amount;
+      for (const t of Store.state.transactions) if (Money.kind(t) === 'transfer' && t.toAccountId === accId) pool += this.amt(t, Accounts.get(accId));
       for (const p of plans) {
         const principalEach = p.total / p.count, use = Math.min(pool, p.total); pool = round2(pool - use);
         const n = Math.min(p.count, Math.floor((use + 0.01) / principalEach)), dates = this.planDates(p);
@@ -3186,7 +3197,7 @@ const Debts = {
       const s = ps[p.id];
       if (p.via !== 'card' && s && s.next && s.next <= end) out.push({ date: s.next, title: `${p.name} (${s.done + 1} of ${p.count})`, amount: p.perPay, acc: Accounts.get(p.accountId), plan: p, overdue: s.overdue });
     }
-    return out.sort((a, b) => a.date.localeCompare(b.date));
+    return out.map((u) => { if (!u.acc || !Accounts.foreign(u.acc)) return u; const r = Accounts.rateFor(Accounts.cur(u.acc)); return { ...u, orig: u.amount, cur: Accounts.cur(u.acc), title: `${u.title} (${fmtIn(u.amount, Accounts.cur(u.acc))})`, amount: r ? round2(u.amount * r.rate) : 0, ...(u.min ? { min: r ? round2(u.min * r.rate) : 0 } : {}) }; }).sort((a, b) => a.date.localeCompare(b.date));
   },
 
   /** "car loan", "my BPI card", "SPayLater" → the debt account meant, if it's clear. */
@@ -7704,7 +7715,7 @@ const NetWorth = {
     const upTo = Debts.dayAfter(iso), people = this.peopleAt(iso);
     const cash = round2(Accounts.cashList().reduce((x, a) => x + (Accounts.home(a, upTo) ?? 0), 0));
     const owedDebts = Accounts.owed(upTo);
-    const credits = round2(Accounts.oweList().reduce((x, a) => x + Math.max(0, Accounts.balance(a, upTo)), 0));   // overpaid a card: the bank owes you
+    const credits = round2(Accounts.oweList().reduce((x, a) => x + Math.max(0, Accounts.home(a, upTo) ?? 0), 0));   // overpaid a card: the bank owes you
     const invest = this.investmentsAt(iso);
     const assets = round2(Assets.list().reduce((x, a) => x + Assets.valueAt(a, iso), 0));
     const own = round2(cash + credits + people.theyOwe + invest + assets), owe = round2(owedDebts + people.youOwe);
@@ -12880,7 +12891,7 @@ const UI = {
       ...Assets.active().map((a) => li(Assets.icon(a), a.name, Assets.value(a), `data-asset="${a.id}"`, a.history?.length ? `(${escapeHTML(prettyDate(a.history.at(-1).date).toLowerCase())})` : '')),
     ].join('');
     $('#nwOweList').innerHTML = [
-      ...Accounts.oweList().filter((a) => Accounts.owedOn(a) > 0).map((a) => li(Accounts.icon(a), a.name, Accounts.owedOn(a))),
+      ...Accounts.oweList().filter((a) => Accounts.owedOn(a) > 0).map((a) => li(Accounts.icon(a), Accounts.foreign(a) ? `${a.name} (${fmtIn(Accounts.owedOn(a), Accounts.cur(a))})` : a.name, Accounts.owedHome(a))),
       now.youOwe ? li('👥', 'Family & friends', now.youOwe) : '',
     ].join('') || '<li class="text-stone-500">Nothing. 🎉</li>';
   },
@@ -12978,7 +12989,7 @@ const UI = {
     $('#debtEmpty').classList.toggle('hidden', !!owe.length);
     $('#debtEmpty').innerHTML = 'Have a credit card, a bank or car loan, or something on installments (Home Credit, SPayLater, GGives)? Add it here so payments aren’t counted as spending twice, and Tiffo shows what’s due.';
     const bar = (pct, tone) => `<div class="mt-1.5 h-1.5 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden"><div class="h-full rounded-full ${tone}" style="width:${Math.max(0, Math.min(100, Math.round(pct)))}%"></div></div>`;
-    $('#debtList').innerHTML = owe.map((a) => {
+    $('#debtList').innerHTML = owe.map((a) => withCur(Accounts.cur(a), () => {
       const o = Accounts.owedOn(a);
       let sub = '', prog = '';
       if (a.type === 'credit') {
@@ -13004,7 +13015,7 @@ const UI = {
         <div class="text-right"><div class="tabular font-bold whitespace-nowrap ${o > 0 ? 'text-orange-700 dark:text-orange-400' : 'text-stone-400'}">${fmt(o)}</div>
           ${o > 0 ? '<button type="button" class="debt-pay text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline">Pay</button>' : ''}</div>
       </li>`;
-    }).join('');
+    })).join('');
     $('#planWrap').classList.toggle('hidden', !plans.length);
     $('#planList').innerHTML = plans.map((p) => {
       const st = ps[p.id] || { done: 0, left: p.total }, acc = Accounts.get(p.accountId);
@@ -13080,7 +13091,8 @@ const UI = {
   },
 
   /** Pay a card, loan or installment. Loans split into principal (not spending) and interest (spending). */
-  payDebtForm(a, prefill = {}) {
+  payDebtForm(a, prefill = {}) { return withCur(Accounts.cur(a), () => this._payDebtForm(a, prefill)); },
+  _payDebtForm(a, prefill = {}) {
     const isLoan = a.type === 'loan', st = Debts.statement(a), owed = Accounts.owedOn(a);
     const plans = Debts.plans().filter((p) => p.accountId === a.id && p.via !== 'card'), ps = Debts.planStatus();
     const openPlan = plans.find((p) => (ps[p.id]?.left || 0) > 0);
@@ -13109,8 +13121,11 @@ const UI = {
         const principal = round2(v.amount - interest);
         if (principal > owed + 0.004) return `That’s more than the ${fmt(owed)} you owe. Lower the amount, or add the extra as interest/fees.`;
         const from = v.from || Accounts.DEFAULT, group = uid(), made = [];
+        if (Accounts.foreign(a) && Accounts.cur(Accounts.get(from)) !== Accounts.cur(a)) return `${a.name} is kept in ${Accounts.cur(a)}. Pay it from a ${Accounts.cur(a)} account here, or use “Move money between accounts”, which asks how much left your account and how much arrived.`;
+        const ir = Accounts.foreign(a) ? Accounts.rateFor(Accounts.cur(a))?.rate : 1;
+        if (interest > 0 && !(ir > 0)) return `Tiffo needs a ${Accounts.cur(a)} rate to count the interest. Look one up under Settings → Also show totals in.`;
         if (principal > 0) made.push(this.recordTransfer(from, a.id, principal, v.date, `Payment · ${a.name}`));
-        if (interest > 0) made.push(Store.addTransaction({ kind: 'expense', amount: interest, category: 'Interest & Fees', date: v.date, accountId: from, debtId: a.id, description: `Interest & fees · ${a.name}`, source: 'debt' }));
+        if (interest > 0) made.push(Store.addTransaction({ kind: 'expense', amount: round2(interest * ir), category: 'Interest & Fees', date: v.date, accountId: from, debtId: a.id, description: `Interest & fees · ${a.name}`, source: 'debt', ...(Accounts.foreign(a) ? { fx: { code: Accounts.cur(a), amount: interest, rate: +ir.toFixed(6), source: 'loan interest', date: v.date } } : {}) }));
         for (const t of made) { t.group = group; if (openPlan) t.planId = openPlan.id; }
         // Move a plan's reminder to its next installment.
         if (openPlan?.reminderId) {
@@ -13178,7 +13193,8 @@ const UI = {
   },
 
   /** One card or loan: statement or schedule, payment history, installments. */
-  debtView(a) {
+  debtView(a) { return withCur(Accounts.cur(a), () => this._debtView(a)); },
+  _debtView(a) {
     const o = Accounts.owedOn(a), st = Debts.statement(a), plans = Debts.plans().filter((p) => p.accountId === a.id), ps = Debts.planStatus();
     const rowsHtml = (rows) => `<table class="w-full text-[12px] tabular"><thead><tr class="text-left opacity-70"><th class="font-semibold py-1">Date</th><th class="font-semibold text-right">Payment</th><th class="font-semibold text-right">Interest</th><th class="font-semibold text-right">Left</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="py-0.5 whitespace-nowrap">${escapeHTML(new Date(r.date + 'T00:00:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: '2-digit' }))}</td><td class="text-right">${fmt0(r.payment)}</td><td class="text-right">${fmt0(r.interest)}</td><td class="text-right">${fmt0(r.left)}</td></tr>`).join('')}</tbody></table>`;
     let top = '';
@@ -13220,7 +13236,7 @@ const UI = {
       if (Accounts.foreign(a)) { const h = Accounts.home(a), r = Accounts.rateFor(Accounts.cur(a)); sub += h === null ? ` · ${Accounts.cur(a)} · no rate yet for your total` : ` · ${Accounts.cur(a)} · ≈ ${fmt(h)} (${r.how})`; }
       if (owe) {
         const o = Accounts.owedOn(a);
-        amt = b > 0 ? `${fmt(b)} credit` : fmt(o);
+        amt = b > 0 ? `${Accounts.fmtBal(a, b)} credit` : Accounts.fmtBal(a, o);
         tone = o > 0 ? 'text-orange-700 dark:text-orange-400' : 'text-stone-500';
         if (a.type === 'credit' && a.limit) sub += ` · ${fmt0(Math.max(0, a.limit - o))} available of ${fmt0(a.limit)}`;
         if (a.dueDay) sub += ` · due every ${ordinal(a.dueDay)}`;
@@ -13249,7 +13265,7 @@ const UI = {
       fields: [
         { id: 'name', label: 'Name', value: a?.name || pre.name || '', placeholder: 'e.g. GCash, BPI credit card' },
         { id: 'type', label: 'Type', type: 'select', value: a?.type || presetType || 'ewallet', options: types },
-        { id: 'currency', label: 'Currency of this account', type: 'select', value: a ? Accounts.cur(a) : CURRENCY, options: CURRENCIES.map(([c, flag, name]) => [c, `${flag} ${c} · ${name}`]), show: (v) => !isOwe(v) && (!a || !Store.state.transactions.some((t) => t.accountId === a.id || t.fromAccountId === a.id || t.toAccountId === a.id)) && a?.id !== Accounts.DEFAULT, advanced: !a || !Accounts.foreign(a), hint: `For money kept in another currency, like a USD savings account. Its balance stays in that currency; totals convert it. Cards and loans are kept in ${CURRENCY} for now.` },
+        { id: 'currency', label: 'Currency of this account', type: 'select', value: a ? Accounts.cur(a) : CURRENCY, options: CURRENCIES.map(([c, flag, name]) => [c, `${flag} ${c} · ${name}`]), show: (v) => (!a || !Store.state.transactions.some((t) => t.accountId === a.id || t.fromAccountId === a.id || t.toAccountId === a.id)) && a?.id !== Accounts.DEFAULT && !(v.type === 'loan' && v.drawdown), advanced: !a || !Accounts.foreign(a), hint: 'For an account, card or loan kept in another currency, like a USD savings account or a USD card. Its balance stays in that currency; totals convert it.' },
         { id: 'bal', label: a ? 'Balance right now' : 'How much is in it now?', type: 'number', value: a && !Accounts.owes(a) ? Accounts.balance(a) : '', show: (v) => !isOwe(v),
           hint: a ? 'If this doesn’t match your app or bank, type the real amount and Tiffo will adjust.' : 'Leave empty for ₱0.' },
         { id: 'owed', label: a ? 'How much you owe right now' : 'How much do you owe on it now?', type: 'number', value: a && Accounts.owes(a) ? Accounts.owedOn(a) : (pre.owed ?? ''), show: isOwe,
@@ -13282,7 +13298,7 @@ const UI = {
         if (a && used && v.currency && v.currency !== Accounts.cur(a)) return `This account already has entries in ${Accounts.cur(a)}, so its currency can’t change (amounts are never relabeled). Add a new account instead.`;
         const acc = a || Accounts.create(v.name, v.type);
         acc.name = v.name.slice(0, 30); acc.type = v.type;
-        if (!isOwe(v) && acc.id !== Accounts.DEFAULT && v.currency && CURRENCY_CODES.includes(v.currency) && !used) { if (v.currency === CURRENCY) delete acc.currency; else acc.currency = v.currency; }
+        if (!(isOwe(v) && v.drawdown) && acc.id !== Accounts.DEFAULT && v.currency && CURRENCY_CODES.includes(v.currency) && !used) { if (v.currency === CURRENCY) delete acc.currency; else acc.currency = v.currency; }
         if (isOwe(v)) {
           if (!a && v.type === 'loan' && v.drawdown) {
             // New loan: the money arrived in an account (cash up, debt up). Not income.
@@ -13339,7 +13355,6 @@ const UI = {
         if (v.fee != null && v.fee < 0) return 'The fee can’t be negative.';
         const A = Accounts.get(v.from), B = Accounts.get(v.to), ca = Accounts.cur(A), cb = Accounts.cur(B);
         if (ca !== cb || Accounts.foreign(A) || Accounts.foreign(B)) {
-          if ((Accounts.owes(A) && Accounts.foreign(A)) || (Accounts.owes(B) && Accounts.foreign(B))) return 'Cards and loans kept in another currency come in the next update.';
           const got = ca === cb ? v.amount : v.got;
           if (!got || got <= 0) return `Type how much arrived in ${cb}.`;
           const r = this.recordExchange(v.from, v.to, v.amount, got, v.date, v.fee); if (typeof r === 'string') return r;
@@ -13367,6 +13382,11 @@ const UI = {
     t.fresh = true; this.renderAll(); return t;
   },
   recordTransfer(from, to, amount, date, note = '', fee = 0) {
+    { const A0 = Accounts.get(from), B0 = Accounts.get(to);
+      if (A0 && B0 && (Accounts.foreign(A0) || Accounts.foreign(B0))) {
+        if (Accounts.cur(A0) !== Accounts.cur(B0)) throw new Error(`${Accounts.foreign(B0) ? B0.name : A0.name} is kept in ${Accounts.cur(Accounts.foreign(B0) ? B0 : A0)}. Use “Move money between accounts”: it asks how much left and how much arrived.`);
+        const r = this.recordExchange(from, to, amount, amount, date, fee); if (typeof r === 'string') throw new Error(r); if (note) r.description = note; return r;
+      } }
     const a = Accounts.get(from), b = Accounts.get(to);
     const t = Store.addTransaction({ kind: 'transfer', amount, fromAccountId: from, toAccountId: to, accountId: from, date: date || toISODate(new Date()), category: 'Transfer', description: note || `${a.name} → ${b.name}`, source: 'transfer' });
     if (fee > 0) { const f = Store.addTransaction({ kind: 'expense', amount: fee, category: 'Bank & Transfer Fees', accountId: from, date: t.date, description: `Transfer fee (${a.name} → ${b.name})` }); t.feeId = f.id; Store.save(); }
