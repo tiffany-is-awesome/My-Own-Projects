@@ -62,6 +62,7 @@
   html:not(.dark) #balanceCard { background-image: linear-gradient(135deg, #f0fdfa, #ccfbf1); color: #134e4a; border: 1px solid #99f6e4; box-shadow: 0 1px 3px rgba(15, 118, 110, 0.12); }
   html:not(.dark) #balanceCard > div:first-child { color: #0f766e; }
   html:not(.dark) #balanceCard #balanceSub { color: #115e59; opacity: 0.85; }
+  html:not(.dark) #balanceCard #balanceConv { color: #115e59; }
   html:not(.dark) #balanceCard.from-rose-700 { background-image: linear-gradient(135deg, #fff1f2, #ffe4e6); color: #9f1239; border-color: #fecdd3; }
   html:not(.dark) #balanceCard.from-rose-700 > div:first-child, html:not(.dark) #balanceCard.from-rose-700 #balanceSub { color: #be123c; }
   /* Staff mode: only the Business workspace on this device */
@@ -137,7 +138,7 @@
       <div id="balanceCard" class="rounded-2xl bg-gradient-to-br from-slate-800 to-teal-700 text-white px-4 sm:px-5 py-2 shadow-md shadow-teal-900/20 text-right transition-colors">
         <div class="text-[11px] uppercase tracking-wider font-semibold text-white/80">Current Cash Balance</div>
         <div id="balanceDisplay" class="text-2xl sm:text-3xl font-extrabold tabular leading-tight">$0.00</div>
-        <div id="balanceSub" class="text-[11px] text-white/75 tabular"></div>
+        <div id="balanceSub" class="text-[11px] text-white/75 tabular"></div><div id="balanceConv" class="text-[11px] text-white/80 tabular empty:hidden"></div>
       </div>
       <button type="button" id="searchBtn" class="rounded-xl border border-stone-200 dark:border-stone-700 bg-white/80 dark:bg-stone-900/60 h-10 w-10 grid place-items-center hover:bg-stone-50 dark:hover:bg-stone-800" aria-label="Search everything (/)" title="Search everything (/)"><span aria-hidden="true">🔎</span></button>
       <button type="button" id="remBellBtn" class="relative rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 h-10 w-10 grid place-items-center hover:bg-rose-100 dark:hover:bg-rose-900/50 transition" aria-label="Open reminders" title="Reminders">
@@ -594,7 +595,8 @@
       <section data-tool="settings" data-tool-name="⚙️ Settings" data-tool-nocollapse class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
         <h2 class="font-bold text-lg mb-1">Settings</h2>
         <div class="divide-y divide-stone-100 dark:divide-stone-800">
-          <div class="flex flex-wrap items-center justify-between gap-3 py-3"><div><div class="font-semibold text-sm">Money</div><div class="text-xs text-stone-500 dark:text-stone-400">The currency Tiffo shows.</div></div>
+          <div class="flex flex-wrap items-center justify-between gap-3 py-3"><div><div class="font-semibold text-sm">Money</div><div id="currencyHelp" class="text-xs text-stone-500 dark:text-stone-400">The currency your records are kept in.</div>
+              <label class="mt-1.5 flex items-center gap-2 text-xs text-stone-600 dark:text-stone-400">Also show totals in <select id="displaySelect" class="rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-1.5 py-1 text-xs"></select></label></div>
             <div class="flex items-center gap-2">
       <label for="currencySelect" class="sr-only">Currency</label>
       <select id="currencySelect" title="Currency" class="rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200 text-sm font-semibold pl-2.5 pr-8 py-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
@@ -6721,6 +6723,37 @@ const SheetsAdvUI = {
 };
 
 /* =========================================================================
+   DISPLAY CURRENCY — totals can also be shown in another currency, for
+   viewing only. Records stay in the currency they're kept in (CURRENCY);
+   nothing stored is ever converted. Every converted figure names its rate,
+   source and date, and an old rate is never shown as today's.
+   ========================================================================= */
+const Display = {
+  code() { const c = Store.state.settings?.displayCurrency; return c && c !== CURRENCY && CURRENCY_CODES.includes(c) ? c : null; },
+  /** The rate in use: { rate, date, source, manual } or null. */
+  rate() { const c = this.code(); if (!c) return null; const r = Store.state.settings?.displayRate; return r && r.from === CURRENCY && r.to === c && r.rate > 0 ? r : null; },
+  stale(r) { return !r.manual && r.date < toISODate(new Date(Date.now() - 3 * 864e5)); },
+  /** Look up today's reference rate in the background, then redraw. Keeps the old one (labelled with its date) if offline. */
+  async refresh(force = false) {
+    const c = this.code(); if (!c || this._busy) return; const cur = this.rate();
+    if (!force && cur && (cur.manual || Date.now() - (cur.at || 0) < 6 * 3600e3)) return;
+    this._busy = true;
+    try { const r = await FX.rate(CURRENCY, c); if (r?.rate > 0) { Store.state.settings.displayRate = { from: CURRENCY, to: c, rate: r.rate, date: r.date, source: r.source, at: Date.now() }; Store.save(); UI.renderBalance?.(); UI.renderNetWorth?.(); } }
+    finally { this._busy = false; }
+  },
+  setManual(rate) { if (!(rate > 0) || !Number.isFinite(rate) || rate > 1e7) throw new Error('Type a rate above 0.'); Store.state.settings.displayRate = { from: CURRENCY, to: this.code(), rate: +rate, date: toISODate(new Date()), source: 'your rate', manual: true, at: Date.now() }; Store.save(); },
+  /** A small line under a total: “≈ US$178.20 · 1 PHP = 0.0178 USD · ECB reference rate, Dec 2”. */
+  line(amount) {
+    const c = this.code(); if (!c) return '';
+    const r = this.rate();
+    if (!r) { this.refresh(); return `<span>No ${escapeHTML(c)} rate yet${navigator.onLine === false ? ' (offline)' : ''}. </span><button type="button" data-disp-rate class="underline font-semibold">Type a rate</button>`; }
+    const when = escapeHTML(prettyDate(r.date)), conv = fmtIn(amount * r.rate, c);
+    if (!r.manual) this.refresh();
+    return `≈ ${escapeHTML(conv)} <span class="opacity-80">· 1 ${CURRENCY} = ${+r.rate.toPrecision(5)} ${escapeHTML(c)} · ${r.manual ? 'your rate' : this.stale(r) ? `last available rate, ${when}` : `${escapeHTML(r.source || 'reference rate')}, ${when}`}</span> <button type="button" data-disp-rate class="underline opacity-80">change</button>`;
+  },
+};
+
+/* =========================================================================
    WORDS — familiar words first; the technical term and a short meaning are
    one tap away (ⓘ). Meanings never change what a figure is.
    ========================================================================= */
@@ -9289,7 +9322,7 @@ const UI = {
   renderBalance() {
     const biz = Nav.page === 'business' && typeof Biz !== 'undefined' && Biz.current();
     const lbl = $('#balanceCard > div'); if (lbl) lbl.textContent = biz ? `${biz.name}: cash & bank` : 'Money available now';
-    if (biz) { const c = Biz.cash(biz.id); $('#balanceDisplay').textContent = fmt(c); ['from-slate-800', 'to-teal-700'].forEach((x) => $('#balanceCard').classList.toggle(x, c >= 0)); ['from-rose-700', 'to-orange-600'].forEach((x) => $('#balanceCard').classList.toggle(x, c < 0)); $('#balanceSub').textContent = 'business money, separate from yours'; return; }
+    if (biz) { const c = Biz.cash(biz.id); $('#balanceDisplay').textContent = fmt(c); const cv = $('#balanceConv'); if (cv) cv.innerHTML = ''; ['from-slate-800', 'to-teal-700'].forEach((x) => $('#balanceCard').classList.toggle(x, c >= 0)); ['from-rose-700', 'to-orange-600'].forEach((x) => $('#balanceCard').classList.toggle(x, c < 0)); $('#balanceSub').textContent = 'business money, separate from yours'; return; }
     const b = Store.balance();
     const el = $('#balanceDisplay');
     el.textContent = fmt(b);
@@ -9298,6 +9331,7 @@ const UI = {
     ['from-rose-700', 'to-orange-600'].forEach((c) => card.classList.toggle(c, b < 0));
     if (this.lastBalance !== null && this.lastBalance !== b) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
     this.lastBalance = b;
+    const conv = $('#balanceConv'); if (conv) conv.innerHTML = Display.line(b);
     $('#balanceSub').textContent = Pockets.list().length ? `${fmt0(Pockets.free())} free · ${fmt0(Pockets.total())} in pockets`
       : Accounts.oweList().length ? `cash only · you owe ${fmt0(Accounts.owed())} on cards & loans` : Accounts.cashList().length > 1 ? `across ${Accounts.cashList().length} accounts` : `Started at ${fmt(Store.state.initialBalance)}`;
 
@@ -12731,6 +12765,7 @@ const UI = {
   renderNetWorth() {
     const now = NetWorth.at(), ser = NetWorth.series(12);
     $('#nwTotal').textContent = fmt(now.net);
+    { let cv = $('#nwConv'); if (!cv) { cv = document.createElement('div'); cv.id = 'nwConv'; cv.className = 'text-xs text-stone-500 tabular'; $('#nwTotal').after(cv); } cv.innerHTML = Display.line(now.net); }
     $('#nwTotal').classList.toggle('text-rose-600', now.net < 0);
     const prev = ser.at(-2) || ser.at(-1), first = ser.find((x) => x.own || x.owe) || ser[0];
     const ch = (a, b, label) => { const d = round2(a - b); return d ? `<span class="${d > 0 ? 'text-teal-700 dark:text-teal-400' : 'text-rose-600'}">${d > 0 ? '▲' : '▼'} ${fmt0(Math.abs(d))}</span> <span class="font-normal text-stone-500">${label}</span>` : ''; };
@@ -13697,16 +13732,31 @@ const UI = {
     setCurrency(Store.state.currency || detectCurrency());
     $('#currencySelect').innerHTML = CURRENCIES.map(([c, flag, name]) =>
       `<option value="${c}" ${c === CURRENCY ? 'selected' : ''} title="${name}">${flag} ${c}</option>`).join('');
+    const ds = $('#displaySelect'); if (ds) { const d = Display.code(); ds.innerHTML = `<option value="">Nothing else</option>` + CURRENCIES.filter(([c]) => c !== CURRENCY).map(([c, flag, name]) => `<option value="${c}" ${c === d ? 'selected' : ''} title="${name}">${flag} ${c}</option>`).join(''); }
+    const ch = $('#currencyHelp'); if (ch) ch.textContent = this.hasRecords() ? `Your records are kept in ${CURRENCY}. This can’t change now, so no amount is ever relabeled; you can also see totals in another currency.` : 'The currency your records are kept in. Choose it before you start.';
     $$('.currency-symbol').forEach((el) => (el.textContent = CURRENCY_SYMBOL));
     $('#noteInput').placeholder = CURRENCY === 'PHP' ? 'What happened? e.g. “Jollibee 350” or “Sahod 18,000”' : `What happened? e.g. “Lunch ${exampleMoney(12)}” or “Client paid ${exampleMoney(400)}”`;
   },
 
+  /** Anything recorded yet? Then the record currency is fixed (amounts are never relabeled). */
+  hasRecords() { const s = Store.state; return !!(s.transactions.length || s.initialBalance || (s.accounts || []).some((a) => a.opening) || (s.loans || []).length || (s.holdings || []).length || (s.assets || []).length || (s.bills || []).length || (typeof Biz !== 'undefined' && Biz.list().length)); },
+  setDisplayCurrency(code) {
+    (Store.state.settings ||= {}).displayCurrency = code || null; if (!code) delete Store.state.settings.displayRate; Store.save();
+    this.applyCurrency(); this.renderBalance(); this.renderNetWorth?.(); if (code) Display.refresh(true);
+    toast(code ? `Totals will also show in ${escapeHTML(code)}. Your records stay in ${escapeHTML(CURRENCY)}.` : 'Totals show in one currency again.');
+  },
+  displayRateForm() {
+    const c = Display.code(); if (!c) return; const r = Display.rate();
+    this.form({ title: `Rate for ${c}`, sub: `Used only to show totals in ${c}. Your records aren’t changed.`, fields: [{ id: 'rate', label: `1 ${CURRENCY} = how many ${c}?`, type: 'number', value: r?.rate ?? '' }],
+      save: 'Use this rate', danger: { label: 'Look up today’s rate instead', fn: async () => { delete Store.state.settings.displayRate; Store.save(); await Display.refresh(true); if (!Display.rate()) toast('Couldn’t look up a rate right now (no connection?). Type one instead.'); this.renderBalance(); this.renderNetWorth?.(); } },
+      onSave: (v) => { try { Display.setManual(+v.rate); } catch (e) { return e.message; } this.renderBalance(); this.renderNetWorth?.(); } });
+  },
   async changeCurrency(code) {
     if (code === CURRENCY) return;
     const name = (CURRENCIES.find((c) => c[0] === code) || [])[2] || code;
-    if (Store.state.transactions.length &&
-        !(await askConfirm(`Switch to ${name} (${code})? Your amounts keep the same numbers — they're relabeled, not converted.`, 'Switch'))) {
-      $('#currencySelect').value = CURRENCY; return;
+    if (this.hasRecords()) {
+      $('#currencySelect').value = CURRENCY;
+      return toast(`Your records are kept in ${escapeHTML(CURRENCY)}, so Tiffo won’t relabel them as ${escapeHTML(code)}. You can see your totals in ${escapeHTML(name)} as well.`, { duration: 9000, action: { label: `Show totals in ${escapeHTML(code)}`, fn: () => this.setDisplayCurrency(code) } });
     }
     Store.state.currency = code; Store.save();
     this.applyCurrency(); this.lastBalance = null; this.renderAll(); this.livePreview($('#noteInput').value);
@@ -14275,6 +14325,8 @@ const UI = {
 
     // Currency picker
     $('#currencySelect').addEventListener('change', (e) => this.changeCurrency(e.target.value));
+    $('#displaySelect')?.addEventListener('change', (e) => this.setDisplayCurrency(e.target.value));
+    document.addEventListener('click', (e) => { if (e.target.closest?.('[data-disp-rate]')) { e.preventDefault(); this.displayRateForm(); } });
   },
 
   async init() {
