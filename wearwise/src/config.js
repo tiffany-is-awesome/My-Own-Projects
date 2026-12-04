@@ -1,5 +1,5 @@
 // ───────────────────────────────────────────────────────────────────────────
-//  WEARWISE CONFIG
+//  NAMDAREUN CONFIG
 //
 //  Accounts & cloud sync: Supabase (the same free project Tiffo uses).
 //    One-time setup: run supabase/wearwise.sql in the Supabase SQL Editor.
@@ -19,7 +19,7 @@ export const CONFIG = {
   AI_PROXY_URL: '',
 
   // 🍩 "Treat the developer" tip jar (same as Tiffo). Hidden until at least one of these is filled in.
-  GCASH_QR: '',    // your GCash / QR Ph image: a file next to wearwise.html (e.g. 'gcash-qr.png') or an image URL.
+  GCASH_QR: '',    // your GCash / QR Ph image: a file next to namdareun.html (e.g. 'gcash-qr.png') or an image URL.
                    // In GCash: Profile → QR → "Receive" → save image.
   GCASH_NAME: '',  // optional name shown under the title, e.g. 'J. Dela Cruz'
   TIP_URL: '',     // optional card / PayPal / Ko-fi page, e.g. 'https://ko-fi.com/yourname'

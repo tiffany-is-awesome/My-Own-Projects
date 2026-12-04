@@ -1,5 +1,5 @@
 from playwright.sync_api import sync_playwright
-URL='http://localhost:8765/wearwise.html'
+URL='http://localhost:8765/namdareun.html'
 res=[]; errs=[]
 def ok(n,c,d=''): res.append(bool(c)); print('PASS' if c else 'FAIL', n, d)
 with sync_playwright() as p:
