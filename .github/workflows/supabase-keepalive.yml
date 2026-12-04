@@ -1,0 +1,49 @@
+# Keeps the free Supabase project from pausing for inactivity.
+# It's shared by Tiffo, WearWise and Pantry to Plate, so this one job covers all three.
+# Every 3 days it calls public.keepalive() (see supabase/keepalive.sql), which only stamps the time.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "17 2 */3 * *"   # every 3 days, 10:17 Manila time
+  workflow_dispatch: {}      # "Run workflow" button for a manual ping
+
+permissions:
+  contents: read
+  actions: write             # only to keep this scheduled job switched on (see the last step)
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tiffo.html
+          sparse-checkout-cone-mode: false
+
+      - name: Ping Supabase
+        env:
+          SECRET_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -eu
+          URL=$(grep -oE "SUPABASE_URL: '[^']+'" tiffo.html | head -1 | cut -d"'" -f2)
+          # The publishable key is already public in tiffo.html (row-level security protects the data).
+          # A repository secret named SUPABASE_PUBLISHABLE_KEY, if you add one, is used instead.
+          KEY="${SECRET_KEY:-$(grep -oE "SUPABASE_ANON_KEY: '[^']+'" tiffo.html | head -1 | cut -d"'" -f2)}"
+          test -n "$URL" && test -n "$KEY" || { echo "Couldn't find the Supabase address or key."; exit 1; }
+          for i in 1 2 3 4 5; do
+            code=$(curl -sS -o out.txt -w '%{http_code}' -X POST "$URL/rest/v1/rpc/keepalive" \
+              -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{}' || echo 000)
+            if [ "$code" = 200 ]; then echo "Pinged at $(cat out.txt)"; exit 0; fi
+            echo "Try $i got HTTP $code: $(cat out.txt 2>/dev/null)"; sleep $((i * 20))
+          done
+          echo "::error::Supabase didn't answer. If the project is already paused, open supabase.com/dashboard and click Resume project."
+          exit 1
+
+      # GitHub switches off scheduled jobs in a repository with no commits for 60 days.
+      # Re-enabling it each run keeps it going even if you don't touch the repository.
+      - name: Keep this job switched on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/supabase-keepalive.yml/enable" || true
