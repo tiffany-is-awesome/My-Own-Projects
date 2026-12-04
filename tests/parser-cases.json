@@ -1265,5 +1265,39 @@
 "t": "withdrew 3000 from BDO",
 "kind": "transfer",
 "amount": 3000
+},
+{
+"t": "I lent Maria 2,000",
+"kind": "lend",
+"amount": 2000,
+"person": "Maria",
+"days": 0
+},
+{
+"t": "Lent Marie 1,500 for her tuition",
+"kind": "lend",
+"amount": 1500,
+"person": "Marie",
+"days": 0
+},
+{
+"t": "Paid Junior 800 for the repairs",
+"kind": "expense",
+"amount": 800,
+"days": 0
+},
+{
+"t": "groceries 1,200 on March 2",
+"kind": "expense",
+"amount": 1200,
+"category": "Groceries",
+"date": "2026-03-02"
+},
+{
+"t": "lunch 300 on 5 Sept",
+"kind": "expense",
+"amount": 300,
+"category": "Meals",
+"date": "2026-09-05"
 }
 ]

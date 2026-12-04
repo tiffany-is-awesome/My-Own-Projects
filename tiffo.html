@@ -2052,12 +2052,12 @@ const Parser = {
       return { date: iso(add(-diff)), explicit: true };
     }
     if ((m = t.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/))) { const d = valid(+m[1], +m[2] - 1, +m[3]); if (d) return { date: iso(d), explicit: true, future: d > today }; }
-    if ((m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(20\d{2}))?\b/))) {
-      const d = m[3] ? valid(+m[3], MON[m[1]], +m[2]) : noYear(MON[m[1]], +m[2]);
+    if ((m = t.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?![,.]?\d)(?:,?\s+(20\d{2}))?\b/))) {
+      const d = m[3] ? valid(+m[3], MON[m[1].slice(0, 3)], +m[2]) : noYear(MON[m[1].slice(0, 3)], +m[2]);
       if (d) return { date: iso(d), explicit: true, future: d > today };
     }
-    if ((m = t.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s+(20\d{2}))?\b/))) {
-      const d = m[3] ? valid(+m[3], MON[m[2]], +m[1]) : noYear(MON[m[2]], +m[1]);
+    if ((m = t.match(/(?<![\d,.])\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?(?:,?\s+(20\d{2}))?\b/))) {
+      const d = m[3] ? valid(+m[3], MON[m[2].slice(0, 3)], +m[1]) : noYear(MON[m[2].slice(0, 3)], +m[1]);
       if (d) return { date: iso(d), explicit: true, future: d > today };
     }
     if ((m = t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/))) {
@@ -2750,8 +2750,8 @@ const Reminders = {
       if (m[1] && m[1].startsWith('next') && diff === 0) diff = 7;
       return add(diff);
     }
-    const mon = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
-    m = t.match(new RegExp(`\\b${mon}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`)) || t.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${mon}`));
+    const mon = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b\\.?';
+    m = t.match(new RegExp(`\\b${mon}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?![,.]?\\d)\\b`)) || t.match(new RegExp(`(?<![\\d,.])\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${mon}`));
     if (m) {
       const [mo, day] = isNaN(+m[1]) ? [m[1], +m[2]] : [m[2], +m[1]];
       const d = new Date(today.getFullYear(), this.MONTHS.indexOf(mo.slice(0, 3)), day);
@@ -8525,8 +8525,8 @@ const LegalAnalyzer = {
     const iso = t.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/);
     const dm = t.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
     const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
-    const md = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/i)
-            || t.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(20\d{2})\b/i);
+    const md = t.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?\s+(\d{1,2}),?\s+(20\d{2})\b/i)
+            || t.match(/\b(\d{1,2})\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?,?\s+(20\d{2})\b/i);
     const ok = (y, m, d) => { const x = new Date(y, m, d); return !isNaN(x) && x.getMonth() === m && x.getDate() === d ? toISODate(x) : null; };
     if (iso) date = ok(+iso[1], +iso[2] - 1, +iso[3]);
     else if (dm) { const y = dm[3].length === 2 ? 2000 + +dm[3] : +dm[3]; date = +dm[1] > 12 ? ok(y, +dm[2] - 1, +dm[1]) : ok(y, +dm[1] - 1, +dm[2]); }
@@ -10457,11 +10457,11 @@ const UI = {
     opts.push(['lend', `I lent ${p.name} more`], ['borrow', `I borrowed more from ${p.name}`]);
     this.form({
       title: p.name, save: 'Save',
-      sub: p.theyOwe > 0 && p.youOwe > 0 ? `${p.name} owes you ${fmt(p.theyOwe)}, and you owe ${fmt(p.youOwe)}.` : p.theyOwe > 0 ? `${p.name} owes you ${fmt(p.theyOwe)}.` : p.youOwe > 0 ? `You owe ${p.name} ${fmt(p.youOwe)}.` : `You and ${p.name} are all settled. 💛`,
+      sub: p.backToThem > 0 && !(p.theyOwe + p.youOwe > 0) ? `${p.name} paid you ${fmt(p.backToThem)} more than they owed. You may owe that back.` : p.backToYou > 0 && !(p.theyOwe + p.youOwe > 0) ? `You paid ${p.name} ${fmt(p.backToYou)} more than you owed. They may owe you that.` : p.theyOwe > 0 && p.youOwe > 0 ? `${p.name} owes you ${fmt(p.theyOwe)}, and you owe ${fmt(p.youOwe)}.` : p.theyOwe > 0 ? `${p.name} owes you ${fmt(p.theyOwe)}.` : p.youOwe > 0 ? `You owe ${p.name} ${fmt(p.youOwe)}.` : `You and ${p.name} are all settled. 💛`,
       fields: [
         { id: 'hist', type: 'note', label: '', html: p.loans.slice().reverse().map(row).join('') },
         { id: 'what', label: 'Record something', type: 'select', value: opts[0][0], options: opts },
-        { id: 'amount', label: 'Amount', type: 'number', value: '', hint: p.theyOwe + p.youOwe > 0 ? 'Partial payments are fine.' : '' },
+        { id: 'amount', label: 'Amount', type: 'number', value: !(p.theyOwe + p.youOwe > 0) && (p.backToThem || p.backToYou) ? (p.backToThem || p.backToYou) : '', hint: p.theyOwe + p.youOwe > 0 ? 'Partial payments are fine.' : '' },
         { id: 'date', label: 'Date', type: 'date', value: toISODate(new Date()) },
         { id: 'account', label: 'Account', type: 'select', value: Accounts.DEFAULT, options: Accounts.list().map((a) => [a.id, `${Accounts.icon(a)} ${a.name}`]), show: (v) => Accounts.list().length > 1 && !String(v.what).startsWith('forgive') },
       ],
@@ -12765,7 +12765,7 @@ const UI = {
         if (!b) Bills.list().push(x);
         if (pre.firstTx) { const t0 = Store.state.transactions.find((t) => t.id === pre.firstTx); if (t0 && !t0.billId) { t0.billId = x.id; x.lastPaid = t0.date; } }
         Bills.syncReminder(x); Store.save(); this.renderAll();
-        toast(b ? 'Saved.' : `🔁 Tracking ${escapeHTML(x.name)} · next ${escapeHTML(prettyDate(x.nextDue))}`);
+        { const m = Bills.missed(x); toast(b ? 'Saved.' : m.count ? `🔁 Tracking ${escapeHTML(x.name)} · ${m.count} payment${m.count > 1 ? 's' : ''} missed since ${escapeHTML(prettyDate(x.nextDue))}. Already paid? Log the payments, or tap “I don’t owe these”.` : `🔁 Tracking ${escapeHTML(x.name)} · next ${escapeHTML(prettyDate(x.nextDue))}`, m.count ? { duration: 8000 } : undefined); }
       },
     });
   },
