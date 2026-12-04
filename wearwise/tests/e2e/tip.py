@@ -6,7 +6,7 @@ def ok(n,c,d=''): res.append(bool(c)); print('PASS' if c else 'FAIL', n, d)
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg=b.new_page()
-    pg.goto('http://localhost:8765/wearwise.html'); pg.wait_for_timeout(600); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(600)
+    pg.goto('http://localhost:8765/namdareun.html'); pg.wait_for_timeout(600); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(600)
     pg.get_by_role('button', name='Try the demo closet').click(); pg.wait_for_timeout(700)
     if not on:
         ok('tips off: no tip card, no footer link', pg.locator('.tip-card').count()==0 and pg.get_by_text('Treat the developer').count()==0)

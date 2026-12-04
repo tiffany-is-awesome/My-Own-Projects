@@ -3,7 +3,7 @@
 import json, time, base64, re, sys
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
-URL = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith('http') else 'http://localhost:8765/wearwise.html'
+URL = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith('http') else 'http://localhost:8765/namdareun.html'
 TABLE = 'wearwise_data'
 res = []
 def ok(n, c, d=''): res.append(bool(c)); print('PASS' if c else 'FAIL', n, d)
@@ -106,7 +106,7 @@ with sync_playwright() as p:
     ok('device B: picks up the other device\'s change on return', garments(B) == n0 - 2, f'{garments(B)}')
     # Delete all on A → cloud row gone, signed out, nothing re-uploaded
     A.goto(URL + '#/settings'); A.wait_for_timeout(300)
-    A.get_by_role('button', name='Delete all my Wearwise data').click(); A.get_by_role('button', name='Click again: this cannot be undone').click()
+    A.get_by_role('button', name='Delete all my Namdareun data').click(); A.get_by_role('button', name='Click again: this cannot be undone').click()
     A.wait_for_timeout(4000)
     ok('delete all: account copy deleted and stays deleted', UID not in DB)
     ok('delete all: this device emptied and signed out', garments(A) == 0 and A.get_by_role('button', name='Sign in').count() >= 1)

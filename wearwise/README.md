@@ -1,11 +1,12 @@
-# Wearwise: AI personal stylist & digital wardrobe
+# Namdareun (남다른, formerly Wearwise): AI personal stylist & digital wardrobe
 
 Your closet, run like a clean, minimalist boutique. Photograph your clothes (however messy),
 mix outfits for real weather and places, get an honest four-pillar critique, and save looks
 into shareable lookbooks.
 
-**Live app:** `wearwise.html` at the repo root (GitHub Pages:
-https://tiffany-is-awesome.github.io/My-Own-Projects/wearwise.html)
+**Live app:** `namdareun.html` at the repo root (GitHub Pages:
+https://tiffany-is-awesome.github.io/My-Own-Projects/namdareun.html)
+(the old `wearwise.html` and `unique-ava.html` addresses forward there)
 
 | Doc | What's in it |
 |---|---|

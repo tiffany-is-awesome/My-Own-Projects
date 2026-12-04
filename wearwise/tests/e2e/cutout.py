@@ -1,6 +1,6 @@
 # Synthetic "real-ish" photos: textured backgrounds, off-centre garments, crumbs, garment touching the edge, low contrast.
 from playwright.sync_api import sync_playwright
-URL='http://localhost:8765/wearwise.html'
+URL='http://localhost:8765/namdareun.html'
 JS = r"""
 async (kind) => {
   const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const x = c.getContext('2d');

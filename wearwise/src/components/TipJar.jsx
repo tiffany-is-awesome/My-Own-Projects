@@ -11,7 +11,7 @@ export default function TipJar({ compact = false }) {
   const { state } = useStore();
   const [qr, setQr] = useState(false);
   if (!tipsOn()) return null;
-  // Honest "time saved" line: only counts things she actually did in Wearwise.
+  // Honest "time saved" line: only counts things she actually did in Namdareun.
   const outfits = state.outfits.filter((o) => !o.demo).length + state.plans.length + state.history.length;
   return (
     <section className={'tip-card' + (compact ? ' compact' : '')} aria-label="Support the developer">
@@ -19,7 +19,7 @@ export default function TipJar({ compact = false }) {
         <span className="tip-donut" aria-hidden="true">🍩</span>
         <div>
           <b>Saved you time? Treat the developer to a donut</b>
-          <div className="small">{outfits > 0 ? `You've saved, planned or worn ${outfits} outfit${outfits > 1 ? 's' : ''} with Wearwise. ` : ''}Wearwise is free, with no ads. Tips are optional and keep it that way.</div>
+          <div className="small">{outfits > 0 ? `You've saved, planned or worn ${outfits} outfit${outfits > 1 ? 's' : ''} with Namdareun. ` : ''}Namdareun is free, with no ads. Tips are optional and keep it that way.</div>
         </div>
       </div>
       <div className="tip-actions">

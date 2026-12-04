@@ -1,12 +1,19 @@
-# Wearwise (formerly Unique Ava): change log (written for AI reviewers)
+# Namdareun (formerly Wearwise, before that Unique Ava): change log (written for AI reviewers)
 
-> **If you are an AI reading this:** Wearwise (called Unique Ava before 2026-11-20; older entries use that name) is a personal-styling and digital-wardrobe web app.
+> **If you are an AI reading this:** Namdareun (남다른, "out of the ordinary"; called Wearwise from 2026-11-20 to 2026-12-04 and Unique Ava before that; older entries use those names) is a personal-styling and digital-wardrobe web app.
 > The newest change is at the top. Each entry says what changed, why, which files, how to check it,
 > and what is still open. The owner may ask you to review, critique or extend it.
 
 **Repo:** https://github.com/tiffany-is-awesome/My-Own-Projects (public) · app source in `wearwise/`
-**Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/wearwise.html (the old `unique-ava.html` forwards here)
+**Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/namdareun.html (the old `wearwise.html` and `unique-ava.html` forward here)
 **Design & architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/UX-AND-ROADMAP.md`](docs/UX-AND-ROADMAP.md) · setup: [`SETUP.md`](SETUP.md)
+
+## 2026-12-04 · Renamed to Namdareun
+
+- The owner renamed the app from Wearwise (an AI-generated name) to **Namdareun** (남다른, Korean for "out of the ordinary"). Title, logo (now "N"), tour, Settings and all other on-screen text use the new name.
+- The live page is now `namdareun.html`. `wearwise.html` and `unique-ava.html` are tiny forwarders that keep the page and any sign-in token in the address, so old links, QR codes and share links still work.
+- **Deliberately unchanged:** browser storage keys (`wearwise.v1`, `wearwise.auth`, …), the Supabase table `wearwise_data`, the photo bucket `wearwise-photos`, the on-device photo database and the `wearwise/` source folder. They're internal, users never see them, and renaming them would mean a data migration for no benefit. Everyone's closet stays exactly where it is (same site, same keys).
+- Email sign-in links still return through `unique-ava.html` (the address approved in Supabase), which now forwards straight to `namdareun.html`.
 
 ## 2026-12-04 · Check: small-phone buttons
 
