@@ -589,11 +589,8 @@ canvas.making-photo{animation:photoShimmer 1.6s ease-in-out infinite}
 .tour-move{transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}
 @media (prefers-reduced-motion:reduce){.tour-move{transition:none}}
 
-/* Theme switch on Home */
+/* How-to link row on Home */
 .howto{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
-.theme-pick{display:inline-flex;align-items:center;gap:6px;order:2}
-.theme-pick .chip{padding:4px 10px;font-size:13px}
-.theme-pick .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 /* Green theme: soften the home illustration's glow (it was a pale disc made for a white page) */
 html[data-theme="green"] #ppGlow stop:first-child{stop-color:#4A5A34}
 html[data-theme="green"] #ppGlow stop:last-child{stop-color:#1D2B20}
@@ -604,3 +601,41 @@ html[data-theme="green"] .brand{font-weight:700}
 html[data-theme="green"] header{border-bottom:3px solid var(--wood);box-shadow:0 2px 0 rgba(0,0,0,.18)}
 @media (max-width:820px){html[data-theme="green"] nav[aria-label=Sections]{border-top:3px solid var(--wood);background:var(--card)}}
 html[data-theme="green"] .card,html[data-theme="green"] .pick,html[data-theme="green"] .tile{border-color:#45573F}
+
+/* Toast with one action (e.g. bring the example food back) */
+#toast.has-act{pointer-events:auto}
+.toast-act{margin-left:8px;background:none;border:0;padding:6px 4px;font:inherit;font-weight:700;color:var(--accent);text-decoration:underline;cursor:pointer;min-height:36px}
+/* Touch screens: every control gets a comfortable fingertip-sized target (44px). Mouse layouts are unchanged. */
+@media (pointer:coarse){
+  button,[role=button]{min-height:44px}
+  .btn,.btn.small,.chip,button.chip,select,input[type=text],input[type=number],input[type=date],input[type=search],.linkbtn,[data-act=account],[data-act=ai-info]{min-height:44px}
+  .btn.small,.chip,button.chip{padding-top:8px;padding-bottom:8px}
+  .linkbtn,[data-act=ai-info],[data-act=account]{display:inline-flex;align-items:center}
+  a[href]:not(.btn){padding:10px 0;display:inline-block}
+  .stepper button,[data-act=serv],[data-act=rserv]{min-width:44px;min-height:44px}
+  input[type=checkbox],input[type=radio]{width:22px;height:22px}
+  label:has(> input[type=checkbox]),label:has(> input[type=radio]){min-height:44px;display:inline-flex;align-items:center;gap:8px}
+  .brand{min-height:44px;display:inline-flex;align-items:center}
+}
+/* Cook on phones: recipes first. Filters fold into one summary row; modes show just their titles. */
+.filters-toggle{display:none}
+.filter-panel{display:contents}
+@media (max-width:820px){
+  .cook-filters{display:block;padding:0;background:none}
+  .filters-toggle{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 14px;color:var(--ink);font:inherit;cursor:pointer;min-height:48px}
+  .filters-toggle span:not(.chev){flex:1;min-width:0;color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .filters-toggle b{color:var(--ink);margin-right:6px}
+  .filters-toggle .chev{display:inline-flex;transition:transform .2s}
+  .cook-filters.open .filters-toggle .chev{transform:rotate(90deg)}
+  .cook-filters > .field,.cook-filters > .anchor{margin-top:10px}
+  .filter-panel{display:none}
+  .cook-filters.open .filter-panel{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;background:var(--card);border-radius:var(--r-sm);padding:12px 14px;margin-top:8px}
+  #modes button span{display:none}
+  #modes button{padding:12px 14px;min-height:48px}
+}
+@media (prefers-reduced-motion:reduce){.filters-toggle .chev{transition:none}}
+/* Your own basics */
+.add-basic{display:flex;gap:8px;margin-top:10px}
+.add-basic{min-width:0}
+.add-basic input{flex:1 1 0;width:0;min-width:0}
+.chip.mine{border-style:dashed}

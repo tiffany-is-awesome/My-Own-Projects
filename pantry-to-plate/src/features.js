@@ -270,11 +270,12 @@ function cleanPlan() { // drop past days and empty ones
 }
 /* Walk the plan in date order and give each meal its own share of the kitchen,
    so two meals never count on the same eggs. Returns status per entry + a shopping list. */
-function simulatePlan() {
+function simulatePlan(skipId) {
   let virt = JSON.parse(JSON.stringify(S.pantry));
   const status = {}, shop = new Map();
   const days = Object.keys((S.plan || {}).days || {}).sort();
   for (const d of days) for (const [k] of SLOTS) for (const e of (S.plan.days[d][k] || [])) {
+    if (skipId && e.id === skipId) continue;
     const r = getRecipe(e.rid);
     if (!r) { status[e.id] = { state: "gone" }; continue; }
     if (e.done) { status[e.id] = { state: "done" }; continue; }
@@ -350,15 +351,17 @@ function planEntry(d, k, e, st) {
     : st.state === "missing" ? `<span class="pchip warn">${icon("cart")}Needs ${esc(st.need.map(n => n.name.toLowerCase()).slice(0, 2).join(", "))}${st.need.length > 2 ? "…" : ""}</span>` : "";
   return `<div class="pentry${e.done ? " done" : ""}"><button class="pe-open" data-act="pl-open" data-d="${d}" data-k="${k}" data-id="${e.id}"><canvas data-pthumb="${esc(r.id)}" width="96" height="96"></canvas><span class="pe-t"><b>${esc(r.title)}</b>${chip}${(st.urgent || []).length ? `<small class="urg">Uses up ${esc(st.urgent.join(", "))}</small>` : ""}</span></button>
     <div class="pe-ctl"><div class="stepper sm" role="group" aria-label="Servings"><button data-act="pl-sv" data-d="${d}" data-k="${k}" data-id="${e.id}" data-v="-1" aria-label="Fewer servings">${icon("minus")}</button><span>${e.sv}</span><button data-act="pl-sv" data-d="${d}" data-k="${k}" data-id="${e.id}" data-v="1" aria-label="More servings">${icon("plus")}</button></div>
-    <button class="iconbtn" data-act="pl-del" data-d="${d}" data-k="${k}" data-id="${e.id}" aria-label="Remove ${esc(r.title)}">${icon("close")}</button></div></div>`;
+    <button class="iconbtn" data-act="pl-swap" data-d="${d}" data-k="${k}" data-id="${e.id}" aria-label="Swap ${esc(r.title)} for another dish" title="Swap for another dish">${icon("reset")}</button>
+    <button class="iconbtn" data-act="pl-del" data-d="${d}" data-k="${k}" data-id="${e.id}" aria-label="Remove ${esc(r.title)}" title="Remove">${icon("close")}</button></div></div>`;
 }
-function openPlanPicker(d, k) {
-  S.ui.pick = { d, k, q: "" };
-  const sim = simulatePlan();
+function openPlanPicker(d, k, replaceId) {
+  S.ui.pick = { d, k, q: "", replace: replaceId || null };
+  const sim = simulatePlan(replaceId);
+  const swapping = replaceId && (planDay(d)[k] || []).find(e => e.id === replaceId);
   const lib = LIB.filter(r => slotFits(r, k));
   const rows = lib.map(r => { const m = E.matchRecipe(r, sim.left, S.staples, opts({})); return { r, ok: m.ok, urgent: m.ok ? m.urgentUsed.length : 0 }; })
     .sort((a, b) => (b.ok - a.ok) || (b.urgent - a.urgent) || a.r.title.localeCompare(b.r.title));
-  openModal(`<h2 id="authTitle">Add ${SLOTS.find(s => s[0] === k)[1].toLowerCase()} · ${esc(E.prettyDate(d))}</h2>
+  openModal(`<h2 id="authTitle">${swapping ? `Swap ${esc((getRecipe(swapping.rid) || {}).title || "this meal")} for…` : `Add ${SLOTS.find(s => s[0] === k)[1].toLowerCase()}`} · ${esc(E.prettyDate(d))}</h2>
     <label class="sr" for="pickQ">Search recipes</label><input type="search" id="pickQ" placeholder="Search recipes" autocomplete="off">
     <div class="picker" id="pickList">${rows.map(({ r, ok, urgent }) => `<button class="pick-row" data-act="pl-choose" data-id="${esc(r.id)}" data-t="${esc(E.norm(r.title + " " + r.cuisine))}">
       <canvas data-pthumb="${esc(r.id)}" width="80" height="80"></canvas><span><b>${esc(r.title)}</b><small>${esc(r.cuisine)} · ${r.prep + r.cook} min</small></span>
@@ -397,7 +400,10 @@ function planAct(act, t) {
     case "pl-range": S.ui.planRange = t.dataset.v; renderPlan(); return true;
     case "pl-add": openPlanPicker(t.dataset.d, t.dataset.k); return true;
     case "pl-choose": { const { d, k } = S.ui.pick || {}; const r = getRecipe(t.dataset.id); if (!d || !r) return true;
-      planDay(d)[k].push({ id: uid(), rid: r.id, sv: S.prefs.servings || r.serves }); persist(); closeAuth(); renderPlan(); toast(`${r.title} planned for ${E.prettyDate(d)}.`); requestAnimationFrame(() => sparkle([...document.querySelectorAll(`.pe-open[data-d="${d}"][data-k="${k}"]`)].pop(), 5)); return true; }
+      const rep = S.ui.pick.replace && planDay(d)[k].find(e => e.id === S.ui.pick.replace);
+      if (rep) { const was = (getRecipe(rep.rid) || {}).title || "the old meal"; rep.rid = r.id; rep.done = false; persist(); closeAuth(); renderPlan(); toast(`Swapped ${was} for ${r.title}. The shopping list now follows the new plan.`); }
+      else { planDay(d)[k].push({ id: uid(), rid: r.id, sv: S.prefs.servings || r.serves }); persist(); closeAuth(); renderPlan(); toast(`${r.title} planned for ${E.prettyDate(d)}.`); } requestAnimationFrame(() => sparkle([...document.querySelectorAll(`.pe-open[data-d="${d}"][data-k="${k}"]`)].pop(), 5)); return true; }
+    case "pl-swap": openPlanPicker(t.dataset.d, t.dataset.k, t.dataset.id); return true;
     case "pl-del": if (list) { day[t.dataset.k] = list.filter(e => e.id !== t.dataset.id); persist(); renderPlan(); } return true;
     case "pl-sv": if (list) { const e = list.find(x => x.id === t.dataset.id); if (e) { e.sv = Math.max(1, Math.min(20, e.sv + Number(t.dataset.v))); persist(); renderPlan(); } } return true;
     case "pl-open": { const e = list && list.find(x => x.id === t.dataset.id); if (!e) return true; S.ui.currentId = e.rid; S.ui.planEntry = { d: t.dataset.d, k: t.dataset.k, id: e.id }; S.ui.servingsOverride[e.rid] = e.sv; S.ui.mode = "urgent"; S.ui.focus = [];

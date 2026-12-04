@@ -9,7 +9,6 @@ html = f'''<!DOCTYPE html>
 <html lang="en" data-theme="green">
 <head>
 <meta charset="utf-8">
-<script>try{{if(localStorage.getItem("p2p.theme")==="light")document.documentElement.dataset.theme="light"}}catch(e){{}}</script>
 <meta name="theme-color" content="#1D2B20">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pantry to Plate</title>

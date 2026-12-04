@@ -53,10 +53,10 @@ const ING = {
   potato_cooked:  {n:"Cooked potatoes", s:["cooked potatoes","boiled potatoes","leftover potatoes","mashed potatoes"], c:"cooked", r:"high", u:"g", w:170, cup:200, f:2, z:60, p:null, loc:"fridge", isCooked:true},
   leftover:       {n:"Leftovers", s:["leftovers","leftover","leftover adobo","leftover soup","leftover stew","leftover curry","leftover sinigang","leftover viand","leftover ulam"], c:"cooked", r:"high", u:"servings", f:3, z:60, p:null, loc:"fridge", isCooked:true, fz:"Cool within 2 hours, portion into shallow containers and freeze."},
   // ---- dairy ----
-  milk:           {n:"Milk", s:["milk","fresh milk","whole milk"], c:"dairy", r:"high", u:"ml", cup:245, f:5, z:90, p:null, loc:"fridge", d:true, o:5},
+  milk:           {n:"Milk", s:["milk","fresh milk","whole milk"], c:"dairy", r:"high", u:"ml", cup:245, f:5, z:90, p:null, loc:"fridge", d:true, o:5, pk:1000},
   evap_milk:      {n:"Evaporated milk", s:["evaporated milk","evap"], c:"dairy", r:"med", u:"ml", cup:250, pk:370, f:4, z:null, p:365, loc:"pantry", d:true, o:4, opensTo:"fridge"},
-  yogurt:         {n:"Yogurt", s:["yogurt","greek yogurt","plain yogurt","yoghurt"], c:"dairy", r:"high", u:"g", cup:245, f:7, z:60, p:null, loc:"fridge", d:true},
-  cheese:         {n:"Cheese", s:["cheese","cheddar","cheddar cheese","quickmelt","eden cheese","processed cheese","parmesan","gouda"], c:"dairy", r:"med", u:"g", cup:100, f:21, z:120, p:null, loc:"fridge", d:true},
+  yogurt:         {n:"Yogurt", s:["yogurt","greek yogurt","plain yogurt","yoghurt"], c:"dairy", r:"high", u:"g", cup:245, f:7, z:60, p:null, loc:"fridge", d:true, pk:500},
+  cheese:         {n:"Cheese", s:["cheese","cheddar","cheddar cheese","quickmelt","eden cheese","processed cheese","parmesan","gouda"], c:"dairy", r:"med", u:"g", cup:100, f:21, z:120, p:null, loc:"fridge", d:true, pk:200},
   mozzarella:     {n:"Mozzarella", s:["mozzarella","mozarella"], c:"dairy", r:"high", u:"g", cup:110, f:5, z:90, p:null, loc:"fridge", d:true},
   cream:          {n:"Cream", s:["cream","all-purpose cream","heavy cream","cooking cream"], c:"dairy", r:"high", u:"ml", cup:240, f:5, z:null, p:365, loc:"pantry", d:true, o:5, opensTo:"fridge"},
   butter:         {n:"Butter", s:["butter","margarine"], c:"dairy", r:"low", u:"g", cup:225, f:30, z:180, p:null, loc:"fridge", d:true, st:true, pk:225},
@@ -64,7 +64,7 @@ const ING = {
   rice_raw:       {n:"Rice (uncooked)", s:["rice","uncooked rice","jasmine rice","white rice","brown rice","bigas"], c:"grain", r:"low", u:"cup", cup:185, f:null, z:null, p:365, loc:"pantry", cooked:"rice_cooked"},
   pasta_dry:      {n:"Pasta", s:["pasta","spaghetti","penne","macaroni","fusilli","linguine","dry pasta"], c:"grain", r:"low", u:"g", cup:100, f:null, z:null, p:365, loc:"pantry", gl:true, cooked:"pasta_cooked"},
   noodles:        {n:"Noodles", s:["noodles","instant noodles","pancit canton","canton noodles","ramen","bihon","rice noodles","egg noodles","miki"], c:"grain", r:"low", u:"g", w:80, f:null, z:null, p:180, loc:"pantry", gl:true},
-  bread:          {n:"Bread", s:["bread","loaf bread","sliced bread","pandesal","bread slices","tasty bread","stale bread"], c:"grain", r:"low", u:"pcs", w:30, f:7, z:90, p:4, loc:"pantry", gl:true, fz:"Freeze sliced; toast straight from frozen."},
+  bread:          {n:"Bread", s:["bread","loaf bread","sliced bread","pandesal","bread slices","tasty bread","stale bread"], c:"grain", r:"low", u:"pcs", w:30, f:7, z:90, p:4, loc:"pantry", gl:true, fz:"Freeze sliced; toast straight from frozen.", pk:600},
   tortilla:       {n:"Tortillas", s:["tortilla","tortillas","wraps","flour tortillas","corn tortillas"], c:"grain", r:"low", u:"pcs", w:40, f:14, z:90, p:5, loc:"pantry", gl:true},
   flour:          {n:"Flour", s:["flour","all-purpose flour","plain flour"], c:"grain", r:"low", u:"cup", cup:125, f:null, z:null, p:240, loc:"pantry", gl:true, st:true, pk:1000},
   oats:           {n:"Oats", s:["oats","rolled oats","oatmeal"], c:"grain", r:"low", u:"cup", cup:90, p:365, loc:"pantry"},
@@ -113,6 +113,7 @@ const ING = {
   oyster_sauce:   {n:"Oyster sauce", s:["oyster sauce"], c:"condiment", r:"low", u:"tbsp", p:365, f:180, o:180, loc:"pantry", opensTo:"fridge", st:true, m2:"seafood", cup:290, pk:255},
   chili_flakes:   {n:"Chili flakes", s:["chili flakes","chilli flakes","red pepper flakes","chili","chilies","siling labuyo","chili powder"], c:"condiment", r:"low", u:"tsp", p:365, loc:"pantry", st:true, cup:85, pk:30},
   sesame_oil:     {n:"Sesame oil", s:["sesame oil"], c:"condiment", r:"low", u:"tsp", p:365, loc:"pantry", st:true, cup:218, pk:136},
+  rice_wine:      {n:"Rice wine", s:["rice wine","shaoxing","shaoxing wine","shao xing","chinese cooking wine","cooking wine","chinese rice wine"], c:"condiment", r:"low", u:"tbsp", p:365, loc:"pantry", st:true, cup:240, pk:640},
   ketchup:        {n:"Ketchup", s:["ketchup","banana ketchup","catsup","tomato ketchup"], c:"condiment", r:"low", u:"tbsp", f:180, p:365, o:180, loc:"fridge", st:true, cup:270, pk:320},
   mayonnaise:     {n:"Mayonnaise", s:["mayonnaise","mayo"], c:"condiment", r:"med", u:"tbsp", f:60, p:365, o:60, loc:"fridge", st:true, e:true, cup:220, pk:200},
   cornstarch:     {n:"Cornstarch", s:["cornstarch","cornflour","corn starch"], c:"condiment", r:"low", u:"tbsp", p:730, loc:"pantry", st:true, cup:128, pk:250},
@@ -148,15 +149,35 @@ SYN.sort((a, b) => b[0].length - a[0].length);
 function norm(s) { return String(s || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9ñ\s-]/g, " ").replace(/\s+/g, " ").trim(); }
 const COOKED_WORDS = /\b(leftover|leftovers|cooked|roasted|roast|fried|grilled|boiled|steamed|day-old|day old)\b/;
 /* Find the ingredient key for a name. Whole-word matches only (so "hot sauce" is never "soy sauce"). */
+/* When the LAST word says what the food really is, it wins over an earlier word: "corn oil" is oil, not corn;
+   "chicken broth" is stock, not chicken; "rice wine" isn't rice. null = a food the app doesn't know (kept by its name). */
+const FORM_WORDS = { wine: null, wines: null, paper: null, ale: null, balls: null, ball: null, powder: null, starch: "cornstarch",
+  flour: "flour", broth: "stock_cube", stock: "stock_cube", oil: "oil", syrup: null, extract: null, chips: null, crackers: null, soda: null, candy: null, liqueur: null };
 function resolveKey(name) {
   const t = " " + norm(name) + " ";
-  let hit = null;
-  for (const [s, k] of SYN) { if (t.includes(" " + s + " ") || t.includes(" " + s + "s ")) { hit = k; break; } }
+  let hit = null, hitSyn = null;
+  for (const [s, k] of SYN) { if (t.includes(" " + s + " ") || t.includes(" " + s + "s ")) { hit = k; hitSyn = s; break; } }
+  if (hit) {
+    const words = t.trim().split(" "), last = words[words.length - 1];
+    if (words.length > 1 && Object.prototype.hasOwnProperty.call(FORM_WORDS, last) && !hitSyn.split(" ").includes(last) && !hitSyn.split(" ").includes(last.replace(/s$/, ""))) hit = FORM_WORDS[last];
+  }
   if (hit && COOKED_WORDS.test(t) && ING[hit].cooked && !ING[hit].isCooked) hit = ING[hit].cooked;
   if (!hit && COOKED_WORDS.test(t)) hit = "leftover";
   return hit;
 }
 function ingName(k) { return ING[k] ? ING[k].n : k; }
+/* A food the person keeps that the app doesn't know yet ("mirin"): register it so recipes, the AI and the kitchen
+   all treat it as one named food. Returns its key. */
+function addCustomFood(name) {
+  const clean = String(name || "").trim().replace(/\s+/g, " ").slice(0, 40), n = norm(clean); if (!n) return null;
+  const known = resolveKey(clean); if (known) return known;
+  const key = "my_" + n.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  if (!ING[key]) {
+    ING[key] = { n: clean.charAt(0).toUpperCase() + clean.slice(1), s: [n], c: "condiment", r: "low", u: "tbsp", p: 365, loc: "pantry", st: true, custom: true };
+    SYN.push([n, key]); SYN.sort((a, b) => b[0].length - a[0].length);
+  }
+  return key;
+}
 
 /* ---------- Units ---------- */
 const UNIT_ALIASES = { g:"g", gram:"g", grams:"g", gr:"g", kg:"kg", kilo:"kg", kilos:"kg", kilogram:"kg", kilograms:"kg",
@@ -164,7 +185,8 @@ const UNIT_ALIASES = { g:"g", gram:"g", grams:"g", gr:"g", kg:"kg", kilo:"kg", k
   tsp:"tsp", teaspoon:"tsp", teaspoons:"tsp", pc:"pcs", pcs:"pcs", piece:"pcs", pieces:"pcs", whole:"pcs", head:"pcs", heads:"pcs",
   clove:"clove", cloves:"clove", stalk:"stalk", stalks:"stalk", bunch:"bunch", bunches:"bunch", slice:"pcs", slices:"pcs",
   can:"can", cans:"can", tin:"can", tins:"can", pack:"pack", packs:"pack", packet:"pack", packets:"pack", bag:"pack", bags:"pack",
-  serving:"servings", servings:"servings", portion:"servings", portions:"servings", block:"pcs", blocks:"pcs", bottle:"pack", jar:"pack" };
+  serving:"servings", servings:"servings", portion:"servings", portions:"servings", block:"pack", blocks:"pack", bottle:"pack", bottles:"pack", jar:"pack", jars:"pack",
+  carton:"pack", cartons:"pack", tub:"pack", tubs:"pack", box:"pack", boxes:"pack", loaf:"pack", loaves:"pack", sachet:"pack", sachets:"pack" };
 const UNITS = ["pcs","g","kg","ml","l","cup","tbsp","tsp","clove","stalk","bunch","can","pack","servings"];
 const UNIT_LABEL = { pcs:"", g:"g", kg:"kg", ml:"ml", l:"L", cup:"cup", tbsp:"tbsp", tsp:"tsp", clove:"clove", stalk:"stalk", bunch:"bunch", can:"can", pack:"pack", servings:"serving" };
 /* Grams for qty+unit of an ingredient, or null when it can't be known. */
@@ -248,10 +270,15 @@ function parseIngredientText(text) {
     let rest = part.replace(VAGUE, "").replace(/^(about|around|roughly)\s+/i, "");
     let qty = null, unit = null;
     // "half a cabbage", "a dozen eggs", "1 1/2 cups"
-    let m = rest.match(/^(half|quarter)\s+(?:a|an|of\s+a|of)?\s*(.*)$/i);
-    if (m) { qty = NUMWORDS[m[1].toLowerCase()]; rest = m[2]; }
+    let m = rest.match(/^(?:a\s+)?(pinch|dash)\s+(?:of\s+)?(.*)$/i);
+    if (m) { const k0 = resolveKey(m[2]); const v0 = k0 ? ING[k0] : null;
+      if (v0 && ["tsp", "tbsp"].includes(v0.u)) { qty = m[1].toLowerCase() === "pinch" ? 1 / 16 : 1 / 8; unit = "tsp"; } else vague = true;
+      rest = m[2]; }
+    else if ((m = rest.match(/^(?:a\s+)?couple(?:\s+of)?\s+(.*)$/i))) { qty = 2; rest = m[1]; }
+    else if ((m = rest.match(/^(half|quarter)\s+(?:a|an|of\s+a|of)?\s*(.*)$/i))) { qty = NUMWORDS[m[1].toLowerCase()]; rest = m[2]; }
     else {
-      m = rest.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+\s*[½¼¾⅓⅔]|[½¼¾⅓⅔]|\d+(?:\.\d+)?|a dozen|dozen|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(.*)$/i);
+      // digits may touch what follows ("2kg"); number WORDS must be whole words ("apple" is not "a" + "pple", "tenderloin" is not 10)
+      m = rest.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+\s*[½¼¾⅓⅔]|[½¼¾⅓⅔]|\d+(?:\.\d+)?|(?:a dozen|dozen|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=\s|$))\s*(.*)$/i);
       if (m) { qty = m[1].toLowerCase().includes("dozen") ? 12 : parseNumber(m[1].toLowerCase()); rest = m[2]; }
     }
     m = rest.match(/^([a-z]+)\.?\s+(?:of\s+)?(.*)$/i);
@@ -260,13 +287,28 @@ function parseIngredientText(text) {
     if (qty == null && m) { qty = +m[1]; unit = m[2].toLowerCase(); rest = m[3]; }
     const glued = part.match(/^(\d+(?:\.\d+)?)(g|kg|ml|l)\s+(?:of\s+)?(.*)$/i);
     if (glued) { qty = +glued[1]; unit = glued[2].toLowerCase(); rest = glued[3]; }
+    // amounts written after the food: "eggs x6", "eggs ×6", "rice 2kg", "milk 1.5 l", "tomatoes 4"
+    if (qty == null && !vague) {
+      const t = rest.match(/^(.*?[a-z)])\s*(?:[x×]\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(g|kg|ml|l|pcs|pc)?)$/i);
+      if (t && resolveKey(t[1])) { qty = +(t[2] || t[3]); unit = t[4] ? (t[4].toLowerCase().startsWith("pc") ? "pcs" : t[4].toLowerCase()) : null; rest = t[1]; }
+    }
     rest = rest.replace(/^(of|the)\s+/i, "").trim();
     const isCompound = COMPOUNDS.some(c => norm(rest).includes(c));
     const key = isCompound ? null : resolveKey(rest); // a prepared dish, not its ingredients
     const v = key ? ING[key] : null;
     if (!unit) unit = qty == null ? null : (v ? (v.w && !["tsp","tbsp"].includes(v.u) ? "pcs" : v.u) : "pcs");
+    // a bare count of something measured by weight or volume ("1 cheese", "2 milk") means packs, or an unknown amount
+    if (qty != null && v && !v.w && unit === v.u && ["g", "ml", "kg", "l"].includes(v.u) && !/\d\s*(g|kg|ml|l)\b|\b(grams?|kilos?|ml|liters?|litres?)\b/i.test(part)) {
+      if (v.pk) unit = "pack"; else { qty = null; unit = null; }
+    }
     // "half a cabbage" → 0.5 pcs; "2 cups of rice" → 2 cup
-    if (unit === "pcs" && v && v.u !== "pcs" && !v.w) unit = v.u;
+    if (unit === "pcs" && v && v.u !== "pcs" && !v.w) {
+      // a bare count of something measured by weight or volume ("1 cheese", "2 milk"): count packs when a typical
+      // pack size is known, otherwise keep the amount unknown rather than inventing "1 g"
+      if (["g", "ml", "kg", "l"].includes(v.u)) { if (v.pk) unit = "pack"; else { qty = null; unit = null; } }
+      else unit = v.u;
+    }
+    if (unit === "pack" && v && !v.pk && !v.w && v.u !== "pack" && v.u !== "pcs") { qty = null; unit = null; } // pack size unknown: amount unknown
     const frozen = /\bfrozen\b/i.test(part);
     const cooked = v ? !!v.isCooked : COOKED_WORDS.test(norm(part));
     let name = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : part;
@@ -704,6 +746,6 @@ function unlistedInSteps(steps, ings) {
   return Object.keys(ING).filter(k => !listed.has(k) && !ING[k].free && namesOf(k).some(n => t.includes(" " + n + " ") && !(!n.includes(" ") && listedWords.has(n.replace(/(es|s)$/, "")))));
 }
 const Engine = { unlistedInSteps, ING, LOCS, GROUPS, GROUP_RANK, UNITS, UNIT_LABEL, DEFAULT_STAPLES, OPTIONAL_STAPLES, todayISO, addDays, daysUntil, prettyDate, parseISO,
-  resolveKey, ingName, norm, toGrams, fromGrams, fmtQty, fmtAmount, parseIngredientText, freshness, newItem, addToPantry, validateItem,
+  resolveKey, ingName, addCustomFood, norm, toGrams, fromGrams, fmtQty, fmtAmount, parseIngredientText, freshness, newItem, addToPantry, validateItem,
   usableItems, sameBatch, splitParts, matchRecipe, fitMatch, rankRecipes, planEverything, planDeductions, applyDeductions, leftoverItem, safetyNotes, scoreMatch };
 if (typeof module !== "undefined") module.exports = Engine;

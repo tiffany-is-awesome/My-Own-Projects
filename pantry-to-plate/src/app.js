@@ -30,7 +30,7 @@ const S = {
   aiChecking: true
 };
 const STORE_KEY = "p2p.v3";
-function snapshot() { return { v: 3, owner: S.owner || null, feedback: S.feedback || {}, pantry: S.pantry, staples: S.staples, saved: S.saved, collections: S.collections, week: S.week, history: S.history, plan: S.plan, cooking: S.cooking, prefs: S.prefs, sample: S.sample, savedAt: S.savedAt || 0 }; }
+function snapshot() { return { v: 3, owner: S.owner || null, feedback: S.feedback || {}, pantry: S.pantry, staples: S.staples, customFoods: S.customFoods || [], customBasics: S.customBasics || [], saved: S.saved, collections: S.collections, week: S.week, history: S.history, plan: S.plan, cooking: S.cooking, prefs: S.prefs, sample: S.sample, savedAt: S.savedAt || 0 }; }
 function saveLocal() { try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) {} }
 // Each save is always newer than anything this device has already seen, even if another device's clock runs ahead.
 let wasSample = false;
@@ -48,6 +48,9 @@ function applySnapshot(d) {
   const madeHere = p => p.key === "leftover" && p.unit === "servings" && /^Leftover /.test(p.name || "");
   S.pantry = (d.pantry || []).map(p => E.newItem((p.cooked || (E.ING[p.key] || {}).isCooked) && !p.cookedOn && !p.unknownAge && p.loc !== "freezer" && madeHere(p) ? { ...p, cookedOn: p.added } : p));
   S.feedback = d.feedback || {};
+  S.customFoods = Array.isArray(d.customFoods) ? d.customFoods : [];
+  S.customFoods.forEach(f => f && f.name && E.addCustomFood(f.name)); // re-register your own foods before anything uses them
+  S.customBasics = Array.isArray(d.customBasics) ? d.customBasics : [];
   S.staples = Array.isArray(d.staples) ? d.staples : [];
   // Basics used to be ticked automatically. Only keep them if the person chose them (or it's the example kitchen).
   if (!d.sample && autoBasics() && !(d.prefs && d.prefs.staplesChosen)) S.staples = [];
@@ -176,6 +179,7 @@ function amountLabel(p) {
     const n = f > 1.05 ? `${E.fmtAmount(Math.round(f * 4) / 4, "pcs")} ${w}s` : `${levelWord(f) || E.fmtAmount(Math.round(f * 4) / 4, "pcs")} ${w}`;
     return `${n} · about ${g >= 100 ? Math.round(g / 10) * 10 : Math.round(g)} g`;
   }
+  if ((p.unit === "tsp" && p.qty < 0.2) || (p.unit === "tbsp" && p.qty < 0.07)) return "A pinch";
   return E.fmtAmount(p.qty, p.unit);
 }
 /* Four-pointed twinkle stars: the "shine" used for every success. */
@@ -209,7 +213,11 @@ function celebrate() {
   }
   document.body.appendChild(box); setTimeout(() => box.remove(), 1900);
 }
-let tt; function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 3800); }
+let tt; function toast(m, action) {
+  const t = $("#toast"); t.textContent = m;
+  if (action) { const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.dataset.act = action.act; b.textContent = action.label; t.append(" ", b); }
+  t.classList.toggle("has-act", !!action); t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), action ? 8000 : 3800);
+}
 function openModal(html, focusSel) { $("#authBox").innerHTML = html; $("#authModal").hidden = false; const f = focusSel ? $("#authBox " + focusSel) : $("#authBox input, #authBox button"); if (f) f.focus(); }
 function closeAuth() { $("#authModal").hidden = true; }
 
@@ -341,15 +349,41 @@ function renderKitchen() {
     <div class="ways"><button class="way" data-act="cook-today">${icon("pot")}<b>Find a recipe</b></button><button class="way" data-act="tab" data-tab="rescue">${icon("rescue")}<b>Use food that needs attention</b></button>
     <button class="way" data-act="one-mode">${icon("spark")}<b>Explore one ingredient</b></button><button class="way" data-act="tab" data-tab="plan">${icon("calendar")}<b>Plan several meals</b></button></div></div>` : "";
   renderZones();
-  const st = E.DEFAULT_STAPLES.concat(E.OPTIONAL_STAPLES.filter(k => !E.DEFAULT_STAPLES.includes(k)));
-  $("#staples").innerHTML = st.map(k => `<label class="chip"><input type="checkbox" data-staple="${k}" ${S.staples.includes(k) ? "checked" : ""}>${esc(E.ingName(k))}</label>`).join("");
+  $("#staples").innerHTML = basicChips() + addBasicForm("stAdd");
   renderNavCounts(); renderCookbar();
 }
 /* Which basics do you have? Nothing is assumed until the person ticks it. */
+/* Everyday basics: the standard choices, plus your own ("rice wine", "mirin"). Yours are listed first. */
+function basicKeys() {
+  const std = E.DEFAULT_STAPLES.concat(E.OPTIONAL_STAPLES.filter(k => !E.DEFAULT_STAPLES.includes(k)));
+  const mine = [...new Set((S.customBasics || []).concat(S.staples))].filter(k => E.ING[k] && !std.includes(k));
+  return mine.concat(std);
+}
+function basicChips() {
+  return basicKeys().map(k => `<label class="chip${(S.customBasics || []).includes(k) ? " mine" : ""}"><input type="checkbox" data-staple="${k}" ${S.staples.includes(k) ? "checked" : ""}>${esc(E.ingName(k))}</label>`).join("");
+}
+function addBasicForm(id) {
+  return `<form class="add-basic" data-form="add-basic" novalidate><label class="sr" for="${id}">Add your own basic</label>
+    <input type="text" id="${id}" placeholder="Add your own, e.g. rice wine" autocomplete="off" maxlength="80"><button class="btn small" type="submit">${icon("plus")}Add</button></form>`;
+}
+/* "rice wine, mirin" → ticked basics. Known foods use the app's own entry; new ones become named foods of their own. */
+function addBasics(text) {
+  const names = String(text || "").split(/\s*(?:,|;|\n|\band\b)\s*/i).map(s => s.trim()).filter(s => s.length > 1).slice(0, 10);
+  if (!names.length) return [];
+  const added = [];
+  for (const n of names) {
+    const k = E.addCustomFood(n); if (!k) continue;
+    if (!E.ING[k].custom && !basicKeys().includes(k)) { S.customBasics = [...new Set([...(S.customBasics || []), k])]; }
+    if (E.ING[k].custom) { S.customFoods = (S.customFoods || []).filter(f => f.key !== k).concat({ key: k, name: E.ingName(k) }); S.customBasics = [...new Set([...(S.customBasics || []), k])]; }
+    if (!S.staples.includes(k)) S.staples.push(k);
+    added.push(E.ingName(k));
+  }
+  S.prefs.staplesChosen = true; persist();
+  return added;
+}
 function basicsPicker(compact) {
-  const st = E.DEFAULT_STAPLES.concat(E.OPTIONAL_STAPLES.filter(k => !E.DEFAULT_STAPLES.includes(k)));
   return `<div class="basics${compact ? " compact" : ""}"><div><h2>${icon("jar")}Which basics do you have?</h2><p>Recipes only use what you've added. Tick the everyday basics you keep, like salt and cooking oil, so recipes can count on them.</p></div>
-    <div class="chips">${st.map(k => `<label class="chip"><input type="checkbox" data-staple="${k}" ${S.staples.includes(k) ? "checked" : ""}>${esc(E.ingName(k))}</label>`).join("")}</div>
+    <div class="chips">${basicChips()}</div>${addBasicForm("bsAdd")}
     <div class="es-actions"><button class="btn primary small" data-act="basics-done">${icon("check")}Done</button></div></div>`;
 }
 function needsBasics() { return !S.sample && !S.prefs.staplesChosen && S.staples.length === 0; }
@@ -406,6 +440,12 @@ function submitReview() {
   closeAuth(); if (items.length) commitItems(items);
 }
 function commitItems(items) {
+  // Adding your own food to the example kitchen starts YOUR kitchen: the example foods go (one tap brings them back).
+  let leftExample = false;
+  if (S.sample && S.pantry.length) {
+    S.ui.exampleBackup = { pantry: S.pantry, staples: S.staples.slice() };
+    S.pantry = []; leftExample = true;
+  }
   const before = S.pantry.length;
   const r = E.addToPantry(S.pantry, items.map(x => ({ ...x, added: x.added || E.todayISO() })));
   S.sample = false; persist();
@@ -414,7 +454,8 @@ function commitItems(items) {
   if (r.merged.length) msg += (msg ? ". " : "") + "Updated " + r.merged.map(p => p.name + " (now " + amountLabel(p) + ")").join(", ");
   if (unknown.length) msg += ". I don't know " + unknown.join(", ") + " yet, so freshness is a cautious estimate: tap it to set a date";
   if (r.added.some(p => S.pantry.some(q => q !== p && q.key === p.key && E.norm(q.name) === E.norm(p.name)))) msg += ". Kept as a separate batch because its dates differ";
-  toast(msg + ".");
+  if (leftExample) toast(msg + ". This is now your own kitchen, so the example food was cleared.", { act: "keep-example", label: "Keep the example food too" });
+  else toast(msg + ".");
   S.ui.fresh = r.added.concat(r.merged).map(p => p.id); S.ui.justAdded = true;
   if (S.tab === "kitchen") renderKitchen(); else if (S.tab === "home") renderHome();
   renderNavCounts();
@@ -502,14 +543,19 @@ function renderCook() {
   const u = usable().filter(x => E.ING[x.p.key]?.c !== "condiment").sort((a, b) => E.GROUP_RANK[a.fr.group] - E.GROUP_RANK[b.fr.group]);
   if (S.ui.mode === "one" && !S.ui.oneId && u.length) S.ui.oneId = u[0].p.id;
   const P = S.prefs;
+  const cz = P.cuisine && P.cuisine !== "any" ? P.cuisine : "Any cuisine";
+  const summary = [({ meals: "Meals", drinks: "Drinks", both: "Meals & drinks" })[P.kind || "meals"], P.maxTime ? `${P.maxTime} min or less` : "Any time", cz, P.servings ? `${P.servings} people` : null, P.diet.length ? `${P.diet.length} diet` : null].filter(Boolean).join(" · ");
+  $("#cookFilters").classList.toggle("open", !!S.ui.filtersOpen);
   $("#cookFilters").innerHTML = `
-    <div class="field"><span>Show</span><div class="seg" role="group" aria-label="Meals or drinks">${[["meals","Meals"],["drinks","Drinks"],["both","Both"]].map(([k,l]) => `<button data-act="kind" data-k="${k}" aria-pressed="${(P.kind || "meals") === k}">${l}</button>`).join("")}</div></div>
+    <button class="filters-toggle" data-act="filters-toggle" aria-expanded="${!!S.ui.filtersOpen}" aria-controls="filterPanel">${icon("list")}<span><b>Filters</b> ${esc(summary)}</span><span class="chev" aria-hidden="true">${icon("right")}</span></button>
     ${S.ui.mode === "one" ? `<label class="field">Food to use<select id="oneSel">${u.map(x => `<option value="${x.p.id}"${S.ui.oneId === x.p.id ? " selected" : ""}>${esc(x.p.name)} · ${esc(x.fr.note)}</option>`).join("")}</select></label>` : ""}
     ${S.ui.focus.length ? `<span class="anchor">Built around: ${esc(S.ui.focus.map(id => (S.pantry.find(p => p.id === id) || {}).name).filter(Boolean).join(", "))}<button data-act="focus-clear" aria-label="Stop building around these">×</button></span>` : ""}
+    <div class="filter-panel" id="filterPanel">
+    <div class="field"><span>Show</span><div class="seg" role="group" aria-label="Meals or drinks">${[["meals","Meals"],["drinks","Drinks"],["both","Both"]].map(([k,l]) => `<button data-act="kind" data-k="${k}" aria-pressed="${(P.kind || "meals") === k}">${l}</button>`).join("")}</div></div>
     <div class="field"><span>People</span><div class="stepper"><button data-act="serv" data-d="-1" aria-label="Fewer people">−</button><b>${P.servings || "Recipe"}</b><button data-act="serv" data-d="1" aria-label="More people">+</button></div></div>
     <label class="field">Time<select id="timeSel">${[[0, "Any time"], [20, "20 min or less"], [30, "30 min or less"], [45, "45 min or less"], [60, "1 hour or less"]].map(([v, l]) => `<option value="${v}"${P.maxTime === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="field">Cuisine<select id="cuisineSel"><option value="any">Any cuisine</option>${CUISINES.filter(c => c !== "Any").map(c => `<option${P.cuisine === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>
-    <button class="btn small" data-act="prefs">Diet & equipment${P.diet.length ? " (" + P.diet.length + ")" : ""}</button>`;
+    <button class="btn small" data-act="prefs">Diet & equipment${P.diet.length ? " (" + P.diet.length + ")" : ""}</button></div>`;
   renderIdeas();
 }
 /* Your ratings shape what's suggested: loved it ranks up, problems rank down, "didn't work" ranks well down. */
@@ -868,6 +914,15 @@ document.addEventListener("click", e => {
     case "cook-today": S.ui.mode = "urgent"; S.ui.focus = []; S.ui.currentId = null; S.prefs.kind = "meals"; setTab("cook"); break;
     case "go-check": S.ui.sort = "fresh"; S.ui.loc = "all"; setTab("kitchen"); break;
     case "open-recipe": S.ui.currentId = t.dataset.id; S.ui.mode = "urgent"; S.ui.focus = []; { const rr = getRecipe(t.dataset.id); if (rr) S.prefs.kind = rr.kind === "drink" ? "drinks" : "meals"; } setTab("cook"); { const f = document.querySelector(`.pick[data-id="${t.dataset.id}"]`); if (f) f.scrollIntoView({ block: "nearest" }); } break;
+    case "keep-example": {
+      const bk = S.ui.exampleBackup; if (!bk) break;
+      const mine = new Set(S.pantry.map(p => p.id));
+      S.pantry = bk.pantry.concat(S.pantry.filter(p => mine.has(p.id)));
+      if (!S.staples.length) S.staples = bk.staples; S.ui.exampleBackup = null;
+      persist(); $("#toast").classList.remove("show");
+      if (S.tab === "kitchen") renderKitchen(); else rerender(); renderNavCounts();
+      toast("The example food is back, alongside yours."); break;
+    }
     case "clear-sample": openModal(`<h2 id="authTitle">Start with an empty kitchen?</h2><p>This removes the sample foods so you can add your own.</p><div class="form-actions"><button class="btn primary" data-act="clear-sample-yes">Yes, empty it</button><button class="linkbtn" data-act="auth-close">Keep the sample</button></div>`); break;
     case "merge-yes": { const L = S.ui.pendingMerge; S.ui.pendingMerge = null; if (L) {
       E.addToPantry(S.pantry, (L.pantry || []).map(p => ({ ...p, id: undefined })));
@@ -910,7 +965,7 @@ document.addEventListener("click", e => {
     case "rescue-item": S.ui.rescueId = t.dataset.id; setTab("rescue"); break;
     case "focus-add": { const q = $("#qaText"); if (q) { q.focus(); q.scrollIntoView({ behavior: "smooth", block: "center" }); } break; }
     case "basics-done": S.prefs.staplesChosen = true; persist(); rerender(); toast(S.staples.length ? `Got it: ${S.staples.length} basic${S.staples.length > 1 ? "s" : ""} recipes can count on.` : "Got it: recipes will only use the food you've added."); break;
-    case "theme": { const th = t.dataset.theme === "light" ? "light" : "green"; document.documentElement.dataset.theme = th; try { localStorage.setItem("p2p.theme", th); } catch (e) {} const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = th === "light" ? "#FFFFFF" : "#1D2B20"; rerender(); break; }
+    case "filters-toggle": S.ui.filtersOpen = !S.ui.filtersOpen; renderCook(); break;
     case "tour": Tour.open(0); break;
     case "tour-next": Tour.move(1); break;
     case "tour-back": Tour.move(-1); break;
@@ -948,6 +1003,16 @@ document.addEventListener("click", e => {
 document.addEventListener("submit", e => {
   e.preventDefault();
   const id = e.target.id;
+  if (e.target.dataset && e.target.dataset.form === "add-basic") {
+    const inp = e.target.querySelector("input"), added = addBasics(inp.value);
+    if (!added.length) { toast("Type a food you always keep, like rice wine."); inp.focus(); return; }
+    const where = e.target.closest(".basics") ? "basics" : "staples";
+    if (where === "basics") { $("#basicsAsk").innerHTML = basicsPicker(); } else renderKitchen();
+    if (S.tab === "cook") renderCook();
+    toast(`Added ${added.join(", ")} to your basics. Recipes can count on ${added.length > 1 ? "them" : "it"} now.`);
+    requestAnimationFrame(() => { const f = document.querySelector(where === "basics" ? "#bsAdd" : "#stAdd"); if (f) f.focus(); });
+    return;
+  }
   if (id === "authForm") { submitAuth(); return; }
   if (id === "quickAdd" || id === "homeAdd") { const inp = id === "quickAdd" ? $("#qaText") : $("#homeAddText"); if (inp.value.trim()) { addFromText(inp.value); inp.value = ""; inp.focus(); } return; }
   if (id === "itemForm") { submitItemForm(e.target); return; }
@@ -963,8 +1028,8 @@ document.addEventListener("change", e => {
   if (t.dataset.staple) { const k = t.dataset.staple; S.staples = t.checked ? [...new Set([...S.staples, k])] : S.staples.filter(x => x !== k); if (!t.closest(".basics")) S.prefs.staplesChosen = true; persist(); return; }
   if (t.id === "kitchenSort") { S.ui.sort = t.value; renderKitchen(); return; }
   if (t.id === "oneSel") { S.ui.oneId = t.value; S.ui.currentId = null; renderIdeas(); return; }
-  if (t.id === "timeSel") { S.prefs.maxTime = +t.value; persist(); renderIdeas(); return; }
-  if (t.id === "cuisineSel") { S.prefs.cuisine = t.value; persist(); renderIdeas(); return; }
+  if (t.id === "timeSel") { S.prefs.maxTime = +t.value; persist(); renderCook(); return; }
+  if (t.id === "cuisineSel") { S.prefs.cuisine = t.value; persist(); renderCook(); return; }
   if (t.id === "fCooked") { $("#fAddedWrap").hidden = t.checked; $("#fCookedWrap").hidden = !t.checked; return; }
   if (t.dataset.rvcooked !== undefined) { const i = t.dataset.rvcooked; $("#rvDate" + i).hidden = t.value !== "pick"; return; }
   if (t.id === "fOpened") { $("#fOpenedWrap").hidden = !t.checked; return; }
