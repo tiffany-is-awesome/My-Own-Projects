@@ -11,7 +11,7 @@ html = f'''<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="theme-color" content="#1D2B20">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pantry to Plate</title>
+<title>Koken</title>
 <meta name="description" content="Tell us what you have. We'll help you turn it into something delicious.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

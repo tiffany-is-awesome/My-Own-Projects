@@ -1,6 +1,6 @@
 import sys, json
 from playwright.sync_api import sync_playwright
-URL='http://localhost:8765/namdareun.html'
+URL='http://localhost:8765/goyu.html'
 errs=[]; results=[]
 def ok(name, cond, detail=''):
     results.append((name, bool(cond), detail)); print(('PASS' if cond else 'FAIL'), name, detail)
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     names=pg.locator('.grid .card-name').all_inner_texts()
     ok('remove demo keeps own item only', names==['Test Navy Shirt'], str(names))
     pg.goto(URL+'#/settings'); pg.wait_for_timeout(300)
-    pg.get_by_role('button', name='Delete all my Namdareun data').click(); pg.get_by_role('button', name='Click again: this cannot be undone').click(); pg.wait_for_timeout(800)
+    pg.get_by_role('button', name='Delete all my Goyu data').click(); pg.get_by_role('button', name='Click again: this cannot be undone').click(); pg.wait_for_timeout(800)
     pg.goto(URL+'#/closet'); pg.wait_for_timeout(300)
     ok('delete all empties closet', pg.get_by_text('closet is empty').count()>0)
     pg.set_viewport_size({'width':390,'height':844}); pg.goto(URL+'#/create'); pg.wait_for_timeout(400)

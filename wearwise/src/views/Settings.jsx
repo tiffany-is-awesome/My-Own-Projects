@@ -94,14 +94,14 @@ export default function Settings({ go }) {
     for (const k of ['wearwise.v1', 'unique-ava.v1']) { try { localStorage.removeItem(k); } catch { /* ignore */ } }
     syncControl.paused = false;
     setBusy(false);
-    toast('All Namdareun data on this device was deleted.' + cloud);
+    toast('All Goyu data on this device was deleted.' + cloud);
     go('#/home');
   }
 
   return (
     <div className="page narrow">
       <div className="page-head"><div><div className="label">Settings</div><h1 className="h1">Settings</h1></div>
-        <button type="button" className="btn sm" onClick={startTour}>How to use Namdareun</button>
+        <button type="button" className="btn sm" onClick={startTour}>How to use Goyu</button>
       </div>
 
       <section className="settings-sec">
@@ -111,7 +111,7 @@ export default function Settings({ go }) {
 
       <section className="settings-sec">
         <h2 className="h2">AI stylist</h2>
-        <p className="small">Namdareun uses Google Gemini through Puter: free, no API key. Each person signs in with their own Puter account, and Gemini's suggestions are checked by the built-in rules engine. Without it, the rules engine does all the styling.</p>
+        <p className="small">Goyu uses Google Gemini through Puter: free, no API key. Each person signs in with their own Puter account, and Gemini's suggestions are checked by the built-in rules engine. Without it, the rules engine does all the styling.</p>
         {ai.via === 'puter' ? (
           gem ? <p className="small">Signed in to Puter as <b>{gem.username}</b>. <button className="btn sm" onClick={() => { puterSignOut(); setGem(null); toast('Signed out of Puter'); }}>Sign out</button></p>
             : <button className="btn sm primary" onClick={async () => { try { await puterSignIn(); setGem((await puterUser()) || null); } catch { toast('Sign-in was closed'); } }}>Sign in to Puter to switch on Gemini</button>
@@ -129,7 +129,7 @@ export default function Settings({ go }) {
           <li><b>Sent to Google Gemini</b> (through Puter, only after you sign in to Puter and only when you use an AI feature):
             the <i>cut-out</i> of a clothing photo when you add it; the <i>whole</i> photo only if the cut-out failed <i>and</i> you tap "Ask Gemini using the whole photo"; an inspiration photo only when you tap "Identify the pieces"; and the <i>text details</i> of your clothes (names, colors, fabric, warmth…) when Gemini picks outfits or critiques one. Gemini picks outfits from these details; it doesn't look at your photos to do so.</li>
           <li><b>Sent to an AI image model</b> (through Puter, only when you tap "Make a realistic AI photo" or "Realistic photo (AI)"): the text details of the piece or outfit, and for an outfit, your own photos of those pieces (so the AI can copy them). The picture that comes back is labelled AI and kept separately; it never replaces your photos.</li>
-          <li><b>Saved to your account</b> (Supabase, only when you're signed in): your whole Namdareun data. Clothing and inspiration photos are kept as private files in your own account folder. Each account can only read its own data and photos.</li>
+          <li><b>Saved to your account</b> (Supabase, only when you're signed in): your whole Goyu data. Clothing and inspiration photos are kept as private files in your own account folder. Each account can only read its own data and photos.</li>
           <li><b>Saved in this browser:</b> the same data, so it works offline. "Delete all my data" below removes both copies.</li>
           <li><b>Shared lookbook links</b> contain the outfit names and each piece's name, type and colors, <i>no photos</i>. Anyone you send the link to can see those, as illustrations.</li>
         </ul>
@@ -141,7 +141,7 @@ export default function Settings({ go }) {
 
       <section className="settings-sec">
         <h2 className="h2">Demo closet</h2>
-        <p className="small">A sample wardrobe (plus a sample Dad and Mia) for trying Namdareun out. Demo pieces are labelled “Demo” and can be removed in one click; your own pieces are never touched.</p>
+        <p className="small">A sample wardrobe (plus a sample Dad and Mia) for trying Goyu out. Demo pieces are labelled “Demo” and can be removed in one click; your own pieces are never touched.</p>
         {hasDemo
           ? <ConfirmButton className="btn" label="Remove all demo items" confirmLabel="Click again to remove demo items" onConfirm={() => { dispatch({ type: 'REMOVE_DEMO' }); toast('Demo items removed'); }} />
           : <button className="btn" onClick={() => { dispatch({ type: 'LOAD_DEMO' }); toast('Demo closet added'); }}>Add the demo closet</button>}
@@ -152,14 +152,14 @@ export default function Settings({ go }) {
       <section className="settings-sec danger">
         <h2 className="h2">Delete my data</h2>
         <p className="small">Deletes every closet, outfit, lookbook, family member and photo from this browser{user ? ' and from your account' : ''}. This cannot be undone. {user ? 'Your sign-in itself stays; ask us if you want the account removed too.' : ''}</p>
-        <ConfirmButton className="btn" label={busy ? 'Deleting…' : 'Delete all my Namdareun data'} confirmLabel="Click again: this cannot be undone" onConfirm={deleteEverything} />
+        <ConfirmButton className="btn" label={busy ? 'Deleting…' : 'Delete all my Goyu data'} confirmLabel="Click again: this cannot be undone" onConfirm={deleteEverything} />
         {(() => {
           const total = new Blob([JSON.stringify(state)]).size;
           const photos = state.garments.reduce((a, g) => a + (g.image ? g.image.length : 0), 0) + state.inspirations.reduce((a, i) => a + (i.image ? i.image.length : 0), 0);
           const mb = (n) => (n / 1e6).toFixed(n < 1e6 ? 2 : 1);
           return (
             <p className="tiny" style={{ marginTop: 8 }}>
-              Your Namdareun data: <b>{mb(total)} MB</b>, of which photos {mb(photos)} MB. Photos are stored separately from the rest{user ? ', on this device and as private files in your account' : ' on this device'}, so a big closet is fine.
+              Your Goyu data: <b>{mb(total)} MB</b>, of which photos {mb(photos)} MB. Photos are stored separately from the rest{user ? ', on this device and as private files in your account' : ' on this device'}, so a big closet is fine.
               {deviceSave === 'full' ? <b className="warn-text"> This browser has no room left to save on this device (photo storage may be turned off, e.g. in private browsing). Your latest changes are only kept until you close this tab{user ? ', and in your account' : ''}.</b> : ''}
             </p>
           );

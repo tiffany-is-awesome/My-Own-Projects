@@ -1,7 +1,7 @@
 # One photo, several photos, a broken file, and trying again.
 from playwright.sync_api import sync_playwright
 import os
-URL='http://localhost:8765/namdareun.html'
+URL='http://localhost:8765/goyu.html'
 res=[]
 def ok(n,c,d=''): res.append(bool(c)); print('PASS' if c else 'FAIL', n, d)
 os.makedirs('/tmp/wearwise-e2e', exist_ok=True)

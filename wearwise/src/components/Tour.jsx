@@ -1,4 +1,4 @@
-// "How to use Namdareun": a short tour that points at the real buttons, one at a time (like Tiffo's).
+// "How to use Goyu": a short tour that points at the real buttons, one at a time (like Tiffo's).
 // Opened from Home ("New here?"), More, Settings and the footer. Esc / ← → work; nothing is changed by the tour.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
@@ -10,12 +10,12 @@ export const startTour = () => window.dispatchEvent(new Event('wearwise:tour'));
 const nav = (h) => `.nav a[href="${h}"], .tabbar a[href="${h}"]`;
 function steps(hasClothes) {
   return [
-    { route: 'home', el: null, title: 'Welcome to Namdareun', text: 'A one-minute tour of the real buttons. You can leave any time with Skip (or Esc), and find this tour again under Settings.' },
+    { route: 'home', el: null, title: 'Welcome to Goyu', text: 'A one-minute tour of the real buttons. You can leave any time with Skip (or Esc), and find this tour again under Settings.' },
     { route: 'home', el: nav('#/closet'), title: 'My Closet: all your clothes in one place', text: 'Every piece you own, with photos. Pieces with details you haven\'t checked yet are marked "Check details".' },
     { route: 'closet', el: '[data-tour="add-clothes"]', title: 'Add clothes', text: 'Add one photo or many at once. The background is removed on your device, and you check the type, color and fabric before anything is saved. Just want to look around? Settings → "Add the demo closet".' },
     { route: 'closet', el: '.search-row', title: 'Find anything', text: 'Search by color, fabric, type or where it\'s kept ("navy linen", "under-bed"), and sort by most or least worn.' },
     { route: 'create', el: '.create-form .ctx-row, .ctx-summary', title: 'Create an Outfit: tell it the plan', text: 'Pick the occasion and the weather (or use today\'s). Optional: a piece you want to wear.' },
-    { route: 'create', el: '[data-tour="create-go"]', title: 'Get your outfits', text: 'Namdareun only shows outfits that really work, each with an honest verdict and score. "Improve or change" swaps a piece; the heart saves it.' },
+    { route: 'create', el: '[data-tour="create-go"]', title: 'Get your outfits', text: 'Goyu only shows outfits that really work, each with an honest verdict and score. "Improve or change" swaps a piece; the heart saves it.' },
     { route: 'create', el: nav('#/saved'), title: 'Saved', text: 'Your saved outfits. Sort them into wardrobes like "Work", "Home" or "Church".' },
     { route: 'create', el: `.nav a[href="#/calendar"], .tabbar a[href="#/more"]`, title: 'Calendar, trips and more', text: 'Plan what to wear each day, or plan a trip and get a packing list. On a phone it\'s under More, together with History, Insights, the outfit builder, Family and Inspiration.' },
     { route: 'create', el: '.profile-switch', title: 'Family', text: 'Switch between family members. Each person has their own closet and outfits.' },

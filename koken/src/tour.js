@@ -1,7 +1,7 @@
 /* ---------- How to use: a short tour that spotlights the real buttons (like Tiffo's) ---------- */
 const Tour = (() => {
   const STEPS = [
-    { tab: "home", el: ".hero-actions [data-tab=kitchen]", title: "Start with your kitchen", text: "Pantry → Plate only suggests recipes you can make with food you actually have. So the first step is telling it what's in your kitchen." },
+    { tab: "home", el: ".hero-actions [data-tab=kitchen]", title: "Start with your kitchen", text: "Koken only suggests recipes you can make with food you actually have. So the first step is telling it what's in your kitchen." },
     { tab: "kitchen", el: "#quickAdd", title: "Type what you have", text: "Write it the way you'd say it: “6 eggs, 1 kg rice, half a cabbage, 2 cans tuna”. Press Enter and check the list before it's added." },
     { tab: "kitchen", el: "[data-act=scan-photo]", title: "Or scan it", text: "Take a photo of your fridge, shelf or a receipt. The free AI suggests what it sees, and nothing is added until you've checked it. Needs internet and a Puter sign-in." },
     { tab: "kitchen", el: "#basicsAsk .basics, #staples", title: "Tick your basics", text: "Salt, oil, sugar, soy sauce… Recipes never assume you have them. Tick the ones you keep so recipes can count on them." },
@@ -75,8 +75,8 @@ const Tour = (() => {
   function renderLink() {
     const box = $("#howToUse"); if (!box) return;
     box.innerHTML = (seen()
-      ? `<button class="linkbtn howto-quiet" data-act="tour">${icon("info")}How to use Pantry → Plate</button>`
-      : `<button class="linkbtn howto-new" data-act="tour">${icon("spark")}New here? See how Pantry → Plate works →</button>`);
+      ? `<button class="linkbtn howto-quiet" data-act="tour">${icon("info")}How to use Koken</button>`
+      : `<button class="linkbtn howto-new" data-act="tour">${icon("spark")}New here? See how Koken works →</button>`);
   }
   return { open, close, move, renderLink, steps: STEPS };
 })();

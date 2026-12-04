@@ -1,5 +1,5 @@
 # Keeps the free Supabase project from pausing for inactivity.
-# It's shared by Tiffo, WearWise and Pantry to Plate, so this one job covers all three.
+# It's shared by Tiffo, Goyu and Koken, so this one job covers all three.
 # Every 3 days it calls public.keepalive() (see supabase/keepalive.sql), which only stamps the time.
 name: Supabase keep-alive
 

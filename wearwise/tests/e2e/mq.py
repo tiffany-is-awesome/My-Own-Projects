@@ -1,6 +1,6 @@
 from playwright.sync_api import sync_playwright
 import json
-URL='http://localhost:8765/namdareun.html'
+URL='http://localhost:8765/goyu.html'
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg=b.new_page(viewport={'width':1300,'height':900})

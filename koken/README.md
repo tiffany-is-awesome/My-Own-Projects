@@ -1,8 +1,10 @@
-# Pantry to Plate
+# Koken (formerly Pantry to Plate)
+
+*Koken* is Dutch for "to cook". The app was called Pantry to Plate until 2026-12-04; the old `pantry-to-plate/` address forwards here, and saved kitchens are untouched (same site, same storage keys and Supabase table).
 
 Recipes from every cuisine, made **only** from what's already in your kitchen. Nothing to buy: when a dish needs something you don't have, it swaps in what you do have.
 
-Live site: https://tiffany-is-awesome.github.io/My-Own-Projects/pantry-to-plate/
+Live site: https://tiffany-is-awesome.github.io/My-Own-Projects/koken/
 
 ## Signing in
 
@@ -30,7 +32,7 @@ Good to know:
 
 The `pantry-ai` Supabase function is deployed and unused until a key is added. If you ever add `GEMINI_API_KEY` (free, https://aistudio.google.com) in **Supabase → Edge Functions → Secrets**, the site switches to it automatically, and users only need their site account, with no Puter sign-in. `ANTHROPIC_API_KEY` plus `AI_PROVIDER` = `claude` uses Claude instead.
 
-Also optional: **nicer email links.** In Supabase, go to **Authentication → URL Configuration → Redirect URLs** and add `https://tiffany-is-awesome.github.io/My-Own-Projects/pantry-to-plate/`. Without it, account confirmation still works, but the email link lands on Tiffo instead of here.
+Also optional: **nicer email links.** In Supabase, go to **Authentication → URL Configuration → Redirect URLs** and add `https://tiffany-is-awesome.github.io/My-Own-Projects/koken/`. Without it, account confirmation still works, but the email link lands on Tiffo instead of here.
 
 ## How it's built
 
@@ -53,7 +55,7 @@ Also optional: **nicer email links.** In Supabase, go to **Authentication → UR
 | `src/test-browser-*.py` | Browser tests (Playwright): review scenarios, AI status, click every button on desktop/tablet/phone, old-data conversion, full audit |
 | `src/test-browser-scenarios.py` | The same scenarios clicked through in a real browser with Playwright, on desktop and phone sizes (uses stand-ins for Supabase and Puter) |
 
-After changing anything in `src/`, run `python3 src/build.py` to rebuild `index.html`.
+After changing anything in `src/`, rebuild from inside `src/` with `python3 build.py` (it writes `src/index.html`; move it up to `koken/index.html`).
 
 ### Food-safety rules
 Freshness times are deliberately at the short end of public guidance: the USDA / FoodSafety.gov cold-storage chart (fridge at 4°C / 40°F or colder; freezer times are for quality, since frozen food stays safe), and the UK Food Standards Agency for cooked rice (eat within 24 hours, reheat once). Printed use-by dates always win. Cooked or perishable food with an unknown history is never called safe, and it's left out of recipes.
