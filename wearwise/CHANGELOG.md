@@ -8,6 +8,13 @@
 **Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/wearwise.html (the old `unique-ava.html` forwards here)
 **Design & architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/UX-AND-ROADMAP.md`](docs/UX-AND-ROADMAP.md) · setup: [`SETUP.md`](SETUP.md)
 
+## 2026-12-04 · Check: small-phone buttons
+
+- **Fixed:** on small phones (360 px wide), two button labels spilled out of their boxes: "Create an Outfit" in the closet header, and "Make a realistic AI photo" in the piece view. Buttons now grow when a label needs two lines (one-line buttons are unchanged), and header buttons wrap to a new row.
+- **Checked:** all 13 pages plus the piece view and Add clothes at 360, 414 and 768 px. Nothing sticks out or scrolls sideways.
+- **Live (wearwise.html):** the old address forwards and keeps the page; an expired email link is explained; visitors who aren't signed in are refused the closet data, the photo list comes back empty, and direct photo links don't work. Supabase rules read back and the behaviour test passed (14/14, rolled back).
+- **Tests:** 72 unit tests and 177 browser checks, all pass.
+
 ## 2026-11-27 · Final verification: one quality bar, expired email links
 
 - **One quality bar:** "Good outfit" now starts at 76, the same score from which outfits are recommended. Before, a recommended 76–77 outfit was labelled "Okay, not exciting".
