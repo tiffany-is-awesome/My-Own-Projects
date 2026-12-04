@@ -203,7 +203,7 @@ const shared = (a, b) => CORE.filter((k) => a[k] && b[k] && a[k].id === b[k].id)
  * Three distinct, genuinely good outfits from HER available clothes.
  * @returns {{ outfits: Array<{ name, outfit, critique, why }>, missing: string[] }}
  */
-/** The quality bar for a suggestion to be shown as a recommendation (the "Good outfit" verdict starts at 78). */
+/** The quality bar for a suggestion to be shown as a recommendation: 76, the same score at which the "Good outfit" verdict starts (defined in critic.js). */
 export { GOOD }; // one bar for recommendations and for the "Good outfit" label (see critic.js)
 
 export function generateOutfits(pool, ctx, anchor = null) {
