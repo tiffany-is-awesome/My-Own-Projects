@@ -339,7 +339,7 @@ function renderKitchen() {
   }
   $("#kitchenList").innerHTML = html;
   S.ui.fresh = null;
-  $("#kitchenWelcome").innerHTML = !S.pantry.length || (S.sample && !S.ui.welcomeDone) ? `<div class="welcome">${ill("basket")}<div><h2>Welcome to your kitchen</h2><p>Add the food you have and Pantry → Plate shows what to use first and what you can cook. Pick any way to start:</p>${S.sample ? `<p class="small">Right now you're looking at an <b>example kitchen</b>. <button class="btn small" data-act="clear-sample">Empty it and add my own food</button></p>` : ""}
+  $("#kitchenWelcome").innerHTML = !S.pantry.length || (S.sample && !S.ui.welcomeDone) ? `<div class="welcome">${ill("basket")}<div><h2>Welcome to your kitchen</h2><p>Add the food you have and Koken shows what to use first and what you can cook. Pick any way to start:</p>${S.sample ? `<p class="small">Right now you're looking at an <b>example kitchen</b>. <button class="btn small" data-act="clear-sample">Empty it and add my own food</button></p>` : ""}
     <div class="ways"><button class="way" data-act="focus-add">${icon("list")}<b>Type several at once</b><small>“2 tomatoes, 1 onion, leftover rice”</small></button>
     <button class="way" data-act="item-new">${icon("plus")}<b>Add one with details</b><small>Amount, place and dates</small></button>
     <button class="way" data-act="scan-photo">${icon("camera")}<b>Scan a photo</b><small>${scanAvailable() ? "Uses the free AI; you confirm everything" : "Needs the free AI"}</small></button>

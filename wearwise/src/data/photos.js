@@ -1,7 +1,7 @@
 // Photo slots: real photos (e.g. generated with Gemini) replace the built-in renders.
 //
 // How it works:
-//   1. Put image files in the repo-root folder  wearwise-photos/  (next to namdareun.html).
+//   1. Put image files in the repo-root folder  wearwise-photos/  (next to goyu.html).
 //   2. List them in  wearwise-photos/manifest.json , e.g.
 //        { "garments": { "t-white-tee": "t-white-tee.webp" },
 //          "scenes":   { "tokyo-rain": "scene-tokyo-rain.webp" },

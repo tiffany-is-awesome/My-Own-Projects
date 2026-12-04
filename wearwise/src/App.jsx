@@ -51,9 +51,9 @@ function MorePage() {
   ];
   return (
     <div className="page narrow">
-      <div className="page-head"><div><div className="label">Namdareun</div><h1 className="h1">More</h1></div></div>
+      <div className="page-head"><div><div className="label">Goyu</div><h1 className="h1">More</h1></div></div>
       <ul className="more-list">
-        <li><button type="button" onClick={startTour}><b>How to use Namdareun</b><span className="tiny">A one-minute tour of the buttons</span><span aria-hidden="true">›</span></button></li>
+        <li><button type="button" onClick={startTour}><b>How to use Goyu</b><span className="tiny">A one-minute tour of the buttons</span><span aria-hidden="true">›</span></button></li>
         {links.map(([h, t, d]) => <li key={h}><a href={h}><b>{t}</b><span className="tiny">{d}</span><span aria-hidden="true">›</span></a></li>)}
       </ul>
     </div>
@@ -134,7 +134,7 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="topbar-inner">
-          <a className="logo" href="#/home" aria-label="Namdareun home"><span className="logo-mark">N</span><span>NAMDAREUN</span></a>
+          <a className="logo" href="#/home" aria-label="Goyu home"><span className="logo-mark">G</span><span>GOYU</span></a>
           <nav className="nav" aria-label="Main">
             {NAV.map(([h, l, primary]) => <a key={h} href={h} className={(active === h ? 'active' : '') + (primary ? ' primary' : '')}>{l}</a>)}
           </nav>
@@ -170,7 +170,7 @@ export default function App() {
         })}
       </nav>
       <footer className="footer">
-        Namdareun · AI stylist: Google Gemini via Puter (free, no key: sign in), checked by a built-in rules engine that also works on its own · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a>{tipsOn() && <> · <a href="#/settings">🍩 Treat the developer</a></>}
+        Goyu · AI stylist: Google Gemini via Puter (free, no key: sign in), checked by a built-in rules engine that also works on its own · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a>{tipsOn() && <> · <a href="#/settings">🍩 Treat the developer</a></>}
       </footer>
     </>
   );

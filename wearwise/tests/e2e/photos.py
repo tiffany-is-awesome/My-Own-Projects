@@ -6,7 +6,7 @@
 import json, time, base64, re, sys
 from urllib.parse import urlparse, parse_qs, unquote
 from playwright.sync_api import sync_playwright
-URL = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith('http') else 'http://localhost:8765/namdareun.html'
+URL = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith('http') else 'http://localhost:8765/goyu.html'
 res = []
 def ok(n, c, d=''): res.append(bool(c)); print('PASS' if c else 'FAIL', n, d)
 
@@ -114,9 +114,9 @@ with sync_playwright() as p:
     pg.screenshot(path='/tmp/wearwise-e2e/photos-closet.png')
     # Delete a photo piece → after pruning (photos older than an hour), its photo goes; here just check the save is right
     pg.goto(URL + '#/settings'); pg.wait_for_timeout(500)
-    meter = pg.locator('text=Your Namdareun data').inner_text()
+    meter = pg.locator('text=Your Goyu data').inner_text()
     ok('Settings explains photos are stored separately', 'stored separately' in meter, meter[:120])
-    pg.get_by_role('button', name='Delete all my Namdareun data').click(); pg.get_by_role('button', name='Click again: this cannot be undone').click()
+    pg.get_by_role('button', name='Delete all my Goyu data').click(); pg.get_by_role('button', name='Click again: this cannot be undone').click()
     pg.wait_for_timeout(1500)
     ok('delete all: photos removed from this device too', pg.evaluate(IDB) == 0 and pg.evaluate(SAVED)['n'] == 0)
     ctx.close()
@@ -148,7 +148,7 @@ with sync_playwright() as p:
     ok('second device: photos download and show', shown >= 20 and broken == 0, f'{shown} shown, {broken} broken')
     ok('second device: photos also kept on that device', B.evaluate(IDB) == 40)
     B.goto(URL + '#/settings'); B.wait_for_timeout(300)
-    B.get_by_role('button', name='Delete all my Namdareun data').click(); B.get_by_role('button', name='Click again: this cannot be undone').click()
+    B.get_by_role('button', name='Delete all my Goyu data').click(); B.get_by_role('button', name='Click again: this cannot be undone').click()
     B.wait_for_timeout(3000)
     ok('delete all: account row and every account photo deleted', UID not in DB and len(FILES) == 0, f'{len(FILES)} files left')
     b.close()

@@ -1,12 +1,19 @@
-# Namdareun (formerly Wearwise, before that Unique Ava): change log (written for AI reviewers)
+# Goyu (formerly Namdareun, Wearwise and Unique Ava): change log (written for AI reviewers)
 
-> **If you are an AI reading this:** Namdareun (남다른, "out of the ordinary"; called Wearwise from 2026-11-20 to 2026-12-04 and Unique Ava before that; older entries use those names) is a personal-styling and digital-wardrobe web app.
+> **If you are an AI reading this:** Goyu (고유, "one's own"; briefly Namdareun on 2026-12-04, Wearwise from 2026-11-20 to 2026-12-04, Unique Ava before that; older entries use those names) is a personal-styling and digital-wardrobe web app.
 > The newest change is at the top. Each entry says what changed, why, which files, how to check it,
 > and what is still open. The owner may ask you to review, critique or extend it.
 
 **Repo:** https://github.com/tiffany-is-awesome/My-Own-Projects (public) · app source in `wearwise/`
-**Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/namdareun.html (the old `wearwise.html` and `unique-ava.html` forward here)
+**Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/goyu.html (the old `namdareun.html`, `wearwise.html` and `unique-ava.html` forward here)
 **Design & architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/UX-AND-ROADMAP.md`](docs/UX-AND-ROADMAP.md) · setup: [`SETUP.md`](SETUP.md)
+
+## 2026-12-04 · Renamed to Goyu
+
+- The owner renamed the app again, from Namdareun to **Goyu** (고유, Korean for "one's own"; it also sounds like "go you"). Namdareun was live for about two hours.
+- The live page is now `goyu.html`, the logo letter is "G", and all on-screen text uses the new name.
+- `namdareun.html`, `wearwise.html` and `unique-ava.html` all forward straight to `goyu.html` (one hop, keeping the page and any sign-in token).
+- Still deliberately unchanged: the internal `wearwise` storage keys, Supabase table, photo bucket and source folder (see the Namdareun entry below).
 
 ## 2026-12-04 · Renamed to Namdareun
 

@@ -2,7 +2,7 @@
 # "Your turn!" does the thing; "New here?" disappears once the tour was opened. Desktop and phone.
 import sys
 from playwright.sync_api import sync_playwright
-URL = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith('http') else 'http://localhost:8765/namdareun.html'
+URL = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith('http') else 'http://localhost:8765/goyu.html'
 res = []
 def ok(n, c, d=''): res.append(bool(c)); print('PASS' if c else 'FAIL', n, d)
 STATE = """() => { const t = document.querySelector('.tour-tip'), s = document.querySelector('.tour-spot');
@@ -42,8 +42,8 @@ with sync_playwright() as p:
         pg.goto(URL + '#/home'); pg.wait_for_timeout(500)
         ok(f'{name}: "New here?" gone after the tour', pg.get_by_role('button', name='New here? Take the 1-minute tour →').count() == 0)
         # reopen from More / Settings, Esc closes
-        if mob: pg.goto(URL + '#/more'); pg.wait_for_timeout(400); pg.get_by_role('button', name='How to use Namdareun').click()
-        else: pg.goto(URL + '#/settings'); pg.wait_for_timeout(400); pg.get_by_role('button', name='How to use Namdareun').click()
+        if mob: pg.goto(URL + '#/more'); pg.wait_for_timeout(400); pg.get_by_role('button', name='How to use Goyu').click()
+        else: pg.goto(URL + '#/settings'); pg.wait_for_timeout(400); pg.get_by_role('button', name='How to use Goyu').click()
         pg.wait_for_timeout(500)
         opened = pg.locator('.tour-tip').count() == 1
         pg.keyboard.press('Escape'); pg.wait_for_timeout(300)

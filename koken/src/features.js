@@ -599,10 +599,10 @@ const DONUT_ART = `<svg viewBox="0 0 64 64" aria-hidden="true" class="donut-art"
 function tipsOn() { return !!(CONFIG.GCASH_QR || CONFIG.TIP_URL); }
 function renderTipJar() {
   const cooked = S.history.length;
-  const html = tipsOn() ? `<aside class="tipjar" aria-label="Support Pantry to Plate">
+  const html = tipsOn() ? `<aside class="tipjar" aria-label="Support Koken">
     <div class="tj-art">${DONUT_ART}</div>
     <div class="tj-text"><b>Saved you time? Buy the developer a donut!</b>
-      <span>${cooked ? `${cooked} meal${cooked > 1 ? "s" : ""} cooked from your own kitchen so far. ` : ""}Pantry → Plate is free, with no ads.</span></div>
+      <span>${cooked ? `${cooked} meal${cooked > 1 ? "s" : ""} cooked from your own kitchen so far. ` : ""}Koken is free, with no ads.</span></div>
     <div class="tj-btns">${CONFIG.GCASH_QR ? `<button class="btn tj-gcash" data-act="tip-gcash"><span class="g" aria-hidden="true">G</span>GCash / QR Ph</button>` : ""}
       ${CONFIG.TIP_URL ? `<a class="btn" href="${esc(CONFIG.TIP_URL)}" target="_blank" rel="noopener" data-act="tip-link">${icon("star")}Card / PayPal</a>` : ""}</div></aside>` : "";
   document.querySelectorAll(".tipjar-slot").forEach(el => { el.innerHTML = html; });
