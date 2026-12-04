@@ -103,7 +103,9 @@
   [data-tool] { position: relative; }
   .tool-bar { position: absolute; top: -12px; right: 14px; z-index: 5; opacity: 0; transform: translateY(2px); transition: opacity .15s, transform .15s; }
   [data-tool]:hover > .tool-bar, [data-tool]:focus-within > .tool-bar, .tool-bar:focus-within { opacity: 1; transform: none; }
-  @media (hover: none) { .tool-bar { opacity: .9; transform: none; } }
+  /* Phones and tablets: no hover, so the per-card buttons (open alone, fold, hide) stay out of the way instead of
+     sitting on every card as small targets. Showing, hiding and opening cards is still in 🧩 Tools and More → Choose what you see. */
+  @media (hover: none) { .tool-bar { visibility: hidden; } [data-tool]:focus-within > .tool-bar, .tool-bar:focus-within { visibility: visible; opacity: 1; transform: none; } }
   .page-off { display: none !important; }
   .tour-move { transition: all .25s ease; }
   @media (prefers-reduced-motion: reduce) { .tour-move { transition: none; } }
@@ -223,7 +225,7 @@
         <ul id="glanceList" class="space-y-1.5"></ul>
         <ul id="glanceMore" class="hidden space-y-1.5 mt-1.5"></ul>
         <button type="button" id="glanceMoreBtn" class="hidden mt-2 text-sm font-semibold text-teal-700 dark:text-teal-400 hover:underline">Show more</button>
-        <p id="glanceEmpty" class="text-sm text-stone-500 dark:text-stone-400">Start by typing what you spent or earned above. Tiffo will tell you what it means here.</p>
+        <p id="glanceEmpty" class="text-sm text-stone-500 dark:text-stone-400">Start by telling Tiffo what you spent or earned (the Tell Tiffo button). Tiffo will tell you what it means here.</p>
       </section>
 
       <section data-tool="summary" data-tool-name="📅 Monthly summary" data-tool-nocollapse class="grid grid-cols-3 gap-3">
@@ -1316,6 +1318,11 @@ function onSubmit(form, button, fn) {
   });
 }
 
+/** An example sentence on an empty screen: open Tell Tiffo with it typed in, ready to check and save (nothing is saved yet). */
+function tryNote(txt) {
+  Nav.go('tell');
+  setTimeout(() => { const b = $('#tellInput'); if (!b) return; b.value = String(txt || '').trim(); b.dispatchEvent(new Event('input', { bubbles: true })); b.focus(); b.setSelectionRange(b.value.length, b.value.length); }, 50);
+}
 function toast(msg, opts = {}) {
   // Keep the screen usable: at most 2 messages at once (the newest win).
   const box = document.getElementById('toasts');
@@ -3291,7 +3298,7 @@ const Invest = {
     if (ac !== code && ac !== CURRENCY) return `Use a ${code} or ${CURRENCY} account for this.`;
     let rate = Accounts.rateFor(code)?.rate, source = Accounts.rateFor(code)?.how || 'reference rate';
     if (ac === CURRENCY && homeTyped > 0) { rate = homeTyped / native; source = 'amount taken'; }
-    if (!(rate > 0)) return `Tiffo needs a ${code} rate. Type the amount in ${CURRENCY} too, or look up a rate under Settings → Also show totals in.`;
+    if (!(rate > 0)) return `Tiffo needs a ${code} rate. Type the amount in ${CURRENCY} too, or look up a rate under More → Settings → Also show totals in.`;
     return { amount: roundIn(CURRENCY, ac === CURRENCY && homeTyped > 0 ? homeTyped : native * rate), fx: { code, amount: roundIn(code, native), rate: +rate.toFixed(6), source, date: toISODate(new Date()) } };
   },
   /** A holding's own currency (older holdings are in the record currency). */
@@ -9639,7 +9646,7 @@ const UI = {
     }
 
     if (!list.length) {
-      $('#ledgerList').innerHTML = `<li class="p-8 text-center text-sm text-stone-500">${Store.state.transactions.length ? 'No entries match.' : `No entries yet. Type a note above, like “Spent ${exampleMoney(15)} on gas”, or <button class="underline font-semibold" onclick="document.getElementById(\'loadDemoBtn\').click()">load demo data</button> to explore.`}</li>`;
+      $('#ledgerList').innerHTML = `<li class="p-8 text-center text-sm text-stone-500">${Store.state.transactions.length ? 'No entries match.' : `No entries yet. Tap <button class="underline font-semibold" onclick="Nav.go(\'tell\')">Tell Tiffo</button> and type something like “Spent ${exampleMoney(15)} on gas”, or <button class="underline font-semibold" onclick="document.getElementById(\'loadDemoBtn\').click()">load demo data</button> to explore.`}</li>`;
       return;
     }
     const catOptions = (sel, type) => Object.entries(CATEGORIES).filter(([, v]) => v.type === type)
@@ -10159,8 +10166,8 @@ const UI = {
       const why = it.why.filter(Boolean);
       const asks = {
         gift_or_loan: 'Was this a gift, a loan, or a payment?', who_paid: `Was this pay for work, a gift, or ${it.person || 'someone'} paying you back?`, repay_or_income: `${it.person} owes you money. Is this them paying you back?`,
-        installment: 'Paid in installments? For now, log just today’s payment (the first installment). Installment tracking is coming soon.',
-        credit_card: 'Paying a credit card bill isn’t new spending. Add your card in Money → Accounts (type: Credit card), and Tiffo will count card purchases as spending and payments as paying off the card.', invest_out: 'Only the gain from an investment is income. Check the type.',
+        installment: 'Paid in installments? Log today’s payment here, or set up the whole plan in Personal → Accounts & cards → + Installment, and Tiffo will track each payment.',
+        credit_card: 'Paying a credit card bill isn’t new spending. Add your card in Personal → Accounts & cards (+ Card), and Tiffo will count card purchases as spending and payments as paying off the card.', invest_out: 'Only the gain from an investment is income. Check the type.',
         unusual: `That’s much more than your usual ${it.category} (about ${fmt0(Insights.typical(it.category) || 0)}). Please check the amount.`,
         fx: it.fx ? `${fmtIn(it.fx.amount, it.fx.code)} at ${+it.fx.rate.toFixed(4)} = ${fmt(it.amount)} (${it.fx.source}). The original amount is kept with the entry.` : '',
         accounts: 'Which of your accounts did the money move between?', future: 'This date is in the future. Did it already happen?', big: 'That’s a big amount. Please double-check it.', amount: 'How much was it?', person: 'Who was it with?',
@@ -10364,8 +10371,10 @@ const UI = {
   closeForm() { $('#formModal').classList.add('hidden'); $('#formModal').classList.remove('flex'); this._form = null; this._afterForm = null; },
   // (cancelling a form leaves the note box as it was, so nothing typed is lost)
   async submitForm() {
-    if (!this._form) return;
-    let err; try { err = await this._form.onSave(this.formValues()); } catch (e) { err = e?.message || 'Something went wrong; nothing was saved.'; }
+    if (!this._form || this._submitting) return;   // a double tap while a save is still running must not save twice
+    const form = this._form, btn = $('#fmSave'); this._submitting = true; if (btn) btn.disabled = true;
+    let err; try { err = await form.onSave(this.formValues()); } catch (e) { err = e?.message || 'Something went wrong; nothing was saved.'; }
+    finally { this._submitting = false; if (btn) btn.disabled = false; }
     if (err) { $('#fmError').textContent = err; $('#fmError').classList.remove('hidden'); return; }
     const after = this._afterForm; this._afterForm = null;
     this.closeForm();
@@ -11296,7 +11305,7 @@ const UI = {
         <p class="mt-2 text-[11px] text-stone-500">Tiffo doesn’t set SSS, PhilHealth, Pag-IBIG or tax amounts. Each staff member’s deductions are what you enter, from the current official tables or your accountant.</p>` : ''}
       ${full && !me ? this.bizCard('Staff mode on this device', `<p class="mt-1 text-sm">Hand this device to a staff member: Tiffo shows only the Business area and what their role allows. Leaving staff mode needs your ${Vault.unlocked() ? 'vault password' : 'PIN'}.</p>
         <p class="mt-1 text-[11px] text-stone-500">This is a lock for a shared device, not strong security: it works inside Tiffo, and someone who knows your PIN or password, or uses developer tools, can get past it.</p>
-        <div class="mt-2">${lock ? this.bizSmallBtn('data-biz3="staff-mode"', 'Start staff mode', true) : '<span class="text-xs text-amber-700 dark:text-amber-300">Set an app PIN first (More → Security), so staff can’t leave staff mode.</span>'}</div>`, 'mt-3') : ''}`;
+        <div class="mt-2">${lock ? this.bizSmallBtn('data-biz3="staff-mode"', 'Start staff mode', true) : '<span class="text-xs text-amber-700 dark:text-amber-300">Set an app PIN first (More → Settings → App lock), so staff can’t leave staff mode.</span>'}</div>`, 'mt-3') : ''}`;
   },
   bizEmpForm(e = null) {
     const b = Biz.current(), locs = Biz.multiLoc(b.id) ? Biz.locations(b.id) : null;
@@ -11774,7 +11783,7 @@ const UI = {
     if (!AI.available()) return toast('AI isn’t available in this version of Tiffo.');
     this.bizShowAnswer({ text: 'Asking the AI…', source: 'ai' });
     try { this.bizShowAnswer(await BizAsk.askAI(b.id, q)); }
-    catch (e) { this.bizShowAnswer({ text: e.code === 'puter_sign_in' ? 'The free AI needs a (free) Puter sign-in first: turn on Free AI under the note box on Home, then try again.' : `The AI couldn’t answer right now (${e.message}). Your records are unchanged.`, source: 'records' }); }
+    catch (e) { this.bizShowAnswer({ text: e.code === 'puter_sign_in' ? 'The free AI needs a (free) Puter sign-in first: switch on Free AI (at the bottom of any page), then try again.' : `The AI couldn’t answer right now (${e.message}). Your records are unchanged.`, source: 'records' }); }
   },
   /** Alerts on the Overview: most important first, each can be hidden for 7 days. */
   bizAlertsBlock(b) {
@@ -12575,7 +12584,7 @@ const UI = {
         this.renderHHSync(); toast(`👪 You joined ${escapeHTML(HHSync.hh?.name || 'the household')}.`); } });
     if (act === 'refresh') return run(() => HHSync.load(true));
     if (act === 'invite') {
-      const code = HHSync.hh.invite_code, msg = `Join our household “${HHSync.hh.name}” on Tiffo. Sign in, open Money → Household, tap “Join with a code” and type: ${code}`;
+      const code = HHSync.hh.invite_code, msg = `Join our household “${HHSync.hh.name}” on Tiffo. Sign in, open Personal → Household, tap “Join with a code” and type: ${code}`;
       return this.form({ title: 'Invite someone', save: 'Copy message', sub: 'Send this to people you trust. Anyone with the code can join and see what’s shared here, not the rest of your Tiffo.',
         fields: [{ id: 'msg', type: 'note', label: '', html: `<div class="text-center text-2xl font-bold tracking-widest tabular">${escapeHTML(code)}</div>` }, { id: 'text', type: 'textarea', label: 'Message', value: msg }],
         danger: HHSync.isOwner() ? { label: 'Make a new code (old one stops working)', fn: () => { this.closeForm(); run(() => HHSync.newCode(), '🔑 New invite code made. The old one no longer works.').then(() => this.hhAction('invite')); } } : null,
@@ -12936,7 +12945,7 @@ const UI = {
     $('#rtUseInv').addEventListener('click', () => {
       const ret = Invest.list().filter((h) => h.type === 'retirement').reduce((x, h) => x + Invest.calcHome(h).value, 0);
       const all = Invest.totals().value, v = round2(ret || all);
-      if (!v) { toast('Add your investments first (Money → Investments).'); return; }
+      if (!v) { toast('Add your investments first (Personal → What I own).'); return; }
       Retire.save({ savings: v }); this.renderRetire();
       toast(ret ? `Using your retirement investments: ${fmt(v)}` : `Using all your investments: ${fmt(v)}`);
     });
@@ -13276,7 +13285,7 @@ const UI = {
       return;
     }
     if (!h && (ii.type === 'invest_sell' || ii.type === 'invest_value' || ii.type === 'invest_div') && Invest.active().length > 1) {
-      toast('Which investment? Include its name, like “MP2 is now worth 25,000”. Or open it in Money → Investments.', { duration: 6000 });
+      toast('Which investment? Include its name, like “MP2 is now worth 25,000”. Or open it in Personal → What I own.', { duration: 6000 });
       return;
     }
     const one = h || Invest.active()[0];
@@ -13311,7 +13320,7 @@ const UI = {
         return;
       }
       const cards = Accounts.list().filter((a) => a.type === 'credit');
-      if (cards.length > 1) { toast('Which card? Open it in Money → Cards & loans → Edit details and set the due day there.'); return; }
+      if (cards.length > 1) { toast('Which card? Open it in Personal → Accounts & cards → Edit details and set the due day there.'); return; }
       this.accountForm(null, 'credit', { name: 'Credit card', dueDay: di.day });
       return;
     }
@@ -13358,7 +13367,7 @@ const UI = {
         const from = v.from || Accounts.DEFAULT, group = uid(), made = [];
         if (Accounts.foreign(a) && Accounts.cur(Accounts.get(from)) !== Accounts.cur(a)) return `${a.name} is kept in ${Accounts.cur(a)}. Pay it from a ${Accounts.cur(a)} account here, or use “Move money between accounts”, which asks how much left your account and how much arrived.`;
         const ir = Accounts.foreign(a) ? Accounts.rateFor(Accounts.cur(a))?.rate : 1;
-        if (interest > 0 && !(ir > 0)) return `Tiffo needs a ${Accounts.cur(a)} rate to count the interest. Look one up under Settings → Also show totals in.`;
+        if (interest > 0 && !(ir > 0)) return `Tiffo needs a ${Accounts.cur(a)} rate to count the interest. Look one up under More → Settings → Also show totals in.`;
         if (principal > 0) made.push(this.recordTransfer(from, a.id, principal, v.date, `Payment · ${a.name}`));
         if (interest > 0) made.push(Store.addTransaction({ kind: 'expense', amount: round2(interest * ir), category: 'Interest & Fees', date: v.date, accountId: from, debtId: a.id, description: `Interest & fees · ${a.name}`, source: 'debt', ...(Accounts.foreign(a) ? { fx: { code: Accounts.cur(a), amount: interest, rate: +ir.toFixed(6), source: 'loan interest', date: v.date } } : {}) }));
         for (const t of made) { t.group = group; if (openPlan) t.planId = openPlan.id; }
@@ -13629,7 +13638,7 @@ const UI = {
     const home = ca === CURRENCY ? sent : cb === CURRENCY ? got : homePer(ca) ? round2(sent * homePer(ca)) : 0;
     const t = Store.addTransaction({ kind: 'transfer', amount: home, fromAccountId: from, toAccountId: to, accountId: from, date: d, category: 'Transfer', description: ca === cb ? `${A.name} → ${B.name}` : `Exchange ${A.name} → ${B.name}`, ex: { from: { code: ca, amount: sent }, to: { code: cb, amount: got }, rate: +(got / sent).toFixed(8) } });
     if (fee > 0) {
-      const per = homePer(ca); if (ca !== CURRENCY && !per) { Store.removeTransaction(t.id, true); return `Tiffo needs a ${ca} rate to count the fee. Look one up under Settings → Also show totals in, or type the fee in a ${CURRENCY} account.`; }
+      const per = homePer(ca); if (ca !== CURRENCY && !per) { Store.removeTransaction(t.id, true); return `Tiffo needs a ${ca} rate to count the fee. Look one up under More → Settings → Also show totals in, or type the fee in a ${CURRENCY} account.`; }
       const f = Store.addTransaction({ kind: 'expense', amount: round2(fee * per), category: 'Bank & Transfer Fees', accountId: from, date: d, description: `Exchange fee (${A.name} → ${B.name})`, ...(ca !== CURRENCY ? { fx: { code: ca, amount: round2(fee), rate: +per.toFixed(6), source: 'exchange', date: d } } : {}) });
       t.feeId = f.id; Store.save();
     }
@@ -13937,7 +13946,7 @@ const UI = {
     const el = $('#reminderList');
     if (!list.length) {
       el.innerHTML = `<li class="rounded-xl border-2 border-dashed border-rose-200 dark:border-rose-900/60 p-4 text-sm text-stone-500 dark:text-stone-400">
-        No reminders yet. Type something like <button type="button" class="try-note font-semibold text-rose-700 dark:text-rose-300 underline">Deadline is on Sunday, remind me the day before</button> in the box above.</li>`;
+        No reminders yet. Type something like <button type="button" class="try-note font-semibold text-rose-700 dark:text-rose-300 underline">Deadline is on Sunday, remind me the day before</button> in Tell Tiffo (tap it to try).</li>`;
     } else {
       el.innerHTML = list.slice(0, 5).map((r) => this.reminderItemHTML(r)).join('')
         + (list.length > 5 ? `<li><button type="button" class="open-rem-drawer w-full text-center text-sm font-semibold text-rose-700 dark:text-rose-300 hover:underline py-1">See all ${list.length} reminders →</button></li>` : '');
@@ -14369,8 +14378,9 @@ const UI = {
       pill.title = on ? 'AI reads your notes and documents. Click to switch off.' : 'Let free AI read your notes and documents';
     }
     const el = $('#aiModeLabel'); if (!el) return;
-    if (AI.enabled() && CONFIG.AI_PROVIDER === 'puter') el.textContent = '✨ Free AI is on: Google\'s Gemini (through Puter) reads your notes and documents. Switch it off with the ✨ button under the note box.';
-    else if (AI.available() && CONFIG.AI_PROVIDER === 'puter') el.textContent = '✨ Free AI is available: tap “✨ Free AI: Off” under the note box to switch it on.';
+    const sw = (t) => ` <button type="button" data-ai-switch class="underline font-semibold">${t}</button>`;
+    if (AI.enabled() && CONFIG.AI_PROVIDER === 'puter') el.innerHTML = '✨ Free AI is on: Google\'s Gemini (through Puter) reads your notes and documents.' + sw('Switch it off');
+    else if (AI.available() && CONFIG.AI_PROVIDER === 'puter') el.innerHTML = '✨ Free AI is available to read your notes and documents. It’s off.' + sw('Switch it on');
     else if (AI.enabled()) el.textContent = '✨ Free AI (Google Gemini) is on for your notes and documents. Switch it off in your account menu.';
     else if (AI.available()) el.textContent = '✨ Free AI is available: switch it on in your account menu (top right).';
     else if (CONFIG.AI_PROVIDER === 'supabase') el.textContent = '✨ Sign in to use free AI for your notes and documents.';
@@ -14643,6 +14653,7 @@ const UI = {
     const undoSafety = { label: 'Undo', fn: () => { if (Backup.undo()) toast('↩ Your data is back.'); } };
     $('#loadDemoBtn').addEventListener('click', async () => {
       if (Store.state.transactions.length && !(await askConfirm('Replace your current entries with demo data? You can undo this right after.', 'Replace'))) return;
+      if (!Store.state.transactions.length && Auth.user && !(await askConfirm('Load made-up demo entries? You’re signed in, so they’ll be kept with your account like real ones until you clear them (Clear all, or Undo right after).', 'Load demo data'))) return;
       Backup.safety();
       seedDemoData(); Budgets.registerCategories(); this.applyCurrency(); this.renderAll(); toast('Demo data loaded.', { duration: 8000, action: undoSafety });
     });
@@ -14674,6 +14685,7 @@ const UI = {
     $('#authModal').addEventListener('click', (e) => { if (e.target.id === 'authModal') this.closeAuth(); });
     $('#aiToggleBtn').addEventListener('click', () => { $('#accountMenu').classList.add('hidden'); this.toggleAI(); });
     $('#aiPill').addEventListener('click', () => this.toggleAI());
+    $('#aiModeLabel').addEventListener('click', (e) => { if (e.target.closest('[data-ai-switch]')) this.toggleAI(); });
     $('#signOutBtn').addEventListener('click', async () => {
       $('#accountMenu').classList.add('hidden');
       await Auth.signOut(); this.onUserChanged(); toast('Signed out. You\'re now viewing the guest ledger.');
