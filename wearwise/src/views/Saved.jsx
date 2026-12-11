@@ -64,7 +64,7 @@ export default function Saved({ go }) {
                 <div className="card-body">
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
                     <div>
-                      <div className="card-name">{o.name}</div>
+                      <div className="card-name outfit-name">{o.name}</div>
                       <div className="card-meta">{o.context?.prompt || ''}</div>
                     </div>
                     <ScoreBadge score={score} />
