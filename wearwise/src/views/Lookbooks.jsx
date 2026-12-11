@@ -159,7 +159,7 @@ export function LookbookDetail({ id, go }) {
               <div className="card-body" style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
                 <div>
                   <div className="tiny">{isTrip ? `DAY ${i + 1}` : `LOOK ${String(i + 1).padStart(2, '0')}`}</div>
-                  <div className="card-name">{o.name}</div>
+                  <div className="card-name outfit-name">{o.name}</div>
                   <div className="card-meta">{o.context?.weather} · {o.context?.tempC}°C</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
@@ -235,7 +235,7 @@ export function SharedLookbook({ data, go }) {
               <OutfitThumb outfit={{ slots: o.s, stage: { mode: o.m, scene: o.sc } }} resolve={resolveShared} />
               <div className="card-body">
                 <div className="tiny">{p.k === 'trip' ? `DAY ${i + 1}` : `LOOK ${String(i + 1).padStart(2, '0')}`}</div>
-                <div className="card-name">{o.n}</div>
+                <div className="card-name outfit-name">{o.n}</div>
                 <div className="card-meta">{Object.values(resolveShared(o.s)).filter(Boolean).map((g) => g.name).join(' · ')}</div>
               </div>
             </div>

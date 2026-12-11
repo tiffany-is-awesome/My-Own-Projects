@@ -712,3 +712,6 @@ body.touring { overflow: hidden; }
   .page-head > div:last-child { flex-wrap: wrap; }
   .page-head .btn { white-space: nowrap; }
 }
+/* Outfit names on Saved and Lookbook cards: bigger than clothing names */
+.card-name.outfit-name { font-size: 19px; font-weight: 700; line-height: 1.25; }
+@media (max-width: 480px) { .card-name.outfit-name { font-size: 17px; } }
