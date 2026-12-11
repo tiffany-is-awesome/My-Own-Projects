@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx';
 import { ProductCard, Modal, Meter, OutfitThumb, ConfirmButton, useToast, useUndoableDelete } from '../components/common.jsx';
 import { PieceAiPhoto, BulkAiPhotos } from '../components/AiPhoto.jsx';
 import { DemoPhotoNote } from '../components/AutoDemoPhotos.jsx';
+import ClosetDoors, { useClosetDoors } from '../components/ClosetDoors.jsx';
 import { usePhotos } from '../data/photos.js';
 import GarmentArt, { photoOf } from '../components/GarmentArt.jsx';
 import UploadModal from '../components/UploadModal.jsx';
@@ -97,6 +98,7 @@ export default function Closet({ go, initial = '' }) {
   const [initKind, initVal] = initial.split(':');
   const { state, dispatch, owned, profile, hasDemo } = useStore();
   const toast = useToast();
+  const doorsOpening = useClosetDoors();
   const [cat, setCat] = useState(initKind === 'category' ? initVal : 'all');
   const [season, setSeason] = useState(null);
   const [color, setColor] = useState(initKind === 'color' ? initVal : '');
@@ -198,7 +200,7 @@ export default function Closet({ go, initial = '' }) {
       ) : list.length === 0 ? (
         <div className="empty"><p className="small">Nothing matches{q ? ` “${q}”` : ' these filters'}.</p><button className="btn sm" onClick={() => { setSeason(null); setColor(''); setStyle(''); setOccasion(''); setStatus(''); setPlace(''); setQ(''); setCat('all'); }}>Show everything</button></div>
       ) : (
-        <div className="grid">
+        <div className={'grid' + (doorsOpening ? ' closet-reveal' : '')}>
           {list.map((g) => (
             <ProductCard key={g.id} item={g} place={state.locations.find((l) => l.id === g.location)?.name} flag={justAdded.includes(g.id) ? 'New' : null} onClick={() => setDetail(g)}
               action={<button className="btn primary sm block" onClick={() => go('#/style/' + encodeURIComponent(g.id))}>Style me with this</button>} />
@@ -206,6 +208,7 @@ export default function Closet({ go, initial = '' }) {
         </div>
       )}
 
+      {doorsOpening && <ClosetDoors />}
       {detail && <ItemDetail item={detail} onClose={() => setDetail(null)} go={go} />}
       {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={saved} ownerName={profile.name} />}
     </div>

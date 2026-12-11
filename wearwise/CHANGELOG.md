@@ -8,6 +8,12 @@
 **Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/goyu.html (the old `namdareun.html`, `wearwise.html` and `unique-ava.html` forward here)
 **Design & architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/UX-AND-ROADMAP.md`](docs/UX-AND-ROADMAP.md) · setup: [`SETUP.md`](SETUP.md)
 
+## 2026-12-12 · Closet doors
+
+- Opening My Closet: two wardrobe doors swing open with a warm glow, stars whirl out of the gap, and the clothes sway into place one after another (about 1.5 seconds). Plays once per visit, never blocks clicks, and is skipped when the device asks for reduced motion.
+- Outfit names on Saved and Lookbooks are bigger (19px, 17px on phones).
+- "Forgot password" no longer promises an email while email sending isn't set up.
+
 ## 2026-12-04 · Renamed to Goyu
 
 - The owner renamed the app again, from Namdareun to **Goyu** (고유, Korean for "one's own"; it also sounds like "go you"). Namdareun was live for about two hours.
