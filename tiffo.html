@@ -14234,7 +14234,7 @@ const UI = {
       : '🔒 Saved only in this browser on this device, never sent anywhere. To use Tiffo on another phone or computer, you\'ll need a separate account there.';
     $('#forgotPw')?.addEventListener('click', async () => {
       const email = $('#authEmail').value;
-      try { await Auth.resetPassword(email); toast('📧 Password reset email sent.'); }
+      try { await Auth.resetPassword(email); toast('📧 Reset requested. Tiffo\'s email sending isn\'t fully set up yet, so the email may not arrive (check spam too). If it doesn\'t arrive, please try again later.', { duration: 9000 }); }
       catch (e) { this.authError(e.message); }
     });
   },
