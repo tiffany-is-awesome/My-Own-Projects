@@ -23,7 +23,7 @@ function AuthModal({ onClose, initial = 'signin' }) {
         const r = await auth.signUp(name, email, password);
         if (r.needsConfirm) setInfo('Almost there! We sent a confirmation link to ' + email + '. Open it, then sign in.');
         else { toast('Account created'); onClose(); }
-      } else { await auth.resetPassword(email); setInfo('If that email has an account, a reset link is on its way.'); }
+      } else { await auth.resetPassword(email); setInfo('Reset requested. Our email sending isn\'t fully set up yet, so the link may not arrive (check spam too). If it doesn\'t arrive, please try again later.'); }
     } catch (x) { setErr(x.message); }
     setBusy(false);
   }
