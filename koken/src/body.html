@@ -6,8 +6,6 @@
       <button data-act="tab" data-tab="kitchen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M6 10h12M9 6v2M9 13v3"/></svg><span class="nl"><span class="lg">My </span>Kitchen</span><span class="mono count" id="navKitchen"></span></button>
       <button data-act="tab" data-tab="cook"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 10h2M20 10h2M9 6.5c0-1.2 1-1.2 1-2.5M14 6.5c0-1.2 1-1.2 1-2.5"/></svg><span class="nl">Cook</span></button>
       <button data-act="tab" data-tab="plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6"/></svg><span class="nl"><span class="lg">Meal </span>Planner</span></button>
-      <button data-act="tab" data-tab="rescue"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5c-4.8-2.8-8-6.2-8-10A4.4 4.4 0 0 1 12 8a4.4 4.4 0 0 1 8 3.5c0 3.8-3.2 7.2-8 10z"/><path d="M12 11.5v5M9.5 14h5"/></svg><span class="nl">Rescue<span class="lg"> my food</span></span><span class="mono count urgent" id="navRescue"></span></button>
-      <button data-act="tab" data-tab="saved"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3.8L7 20z"/></svg><span class="nl">Saved</span><span class="mono count" id="navSaved"></span></button>
     </nav>
     <button class="btn small acct out" id="acctBtn" data-act="account" hidden>Sign in</button>
     <button class="status" id="aiStatus" data-act="ai-info" type="button">AI · connecting</button>
@@ -77,7 +75,7 @@
       </div>
     </div>
     <div class="home-grid">
-      <section class="card" aria-labelledby="hUse"><div class="card-head"><h2 id="hUse">Needs attention</h2><button class="linkbtn" data-act="tab" data-tab="rescue">Rescue my food →</button></div><div id="homeUse"></div></section>
+      <section class="card" aria-labelledby="hUse"><div class="card-head"><h2 id="hUse">Needs attention</h2><button class="linkbtn" data-act="tab" data-tab="rescue">See what to do →</button></div><div id="homeUse"></div></section>
       <section class="card" aria-labelledby="hPick"><div class="card-head"><h2 id="hPick">Today's pick</h2><button class="linkbtn" data-act="cook-today">More ideas →</button></div><div id="homePick"></div></section>
       <section class="card" aria-labelledby="hQuick"><div class="card-head"><h2 id="hQuick">Quick ideas for your leftovers</h2></div><div id="homeQuick"></div></section>
       <section class="card" aria-labelledby="hProg"><div class="card-head"><h2 id="hProg">How it works</h2></div><div id="homeProgress"></div></section>
@@ -115,17 +113,16 @@
         <select id="kitchenSort"><option value="fresh">What to use first</option><option value="date">Date</option><option value="name">Name</option><option value="loc">Where it's kept</option></select>
       </label>
     </div>
+    <section class="rescue-wrap" id="rescueWrap" aria-labelledby="hRescue" hidden>
+      <div class="rescue-head"><h2 id="hRescue">Use these soon</h2><p>Food close to its date, and the best way to save each one: cook it, freeze it or turn it into something new. Food that isn't safe is clearly marked.</p></div>
+      <div id="rescueBody"></div>
+    </section>
     <div class="pantry-layout">
       <div class="pantry-main" id="kitchenList"></div>
       <aside class="side">
         <div class="panel">
-          <h3>Check every spot</h3>
-          <p>Food hiding at the back is what gets forgotten. Open each spot and tap what you find.</p>
-          <div class="zones" id="zones"></div>
-        </div>
-        <div class="panel">
           <h3>Always in my kitchen</h3>
-          <p>Tick the basics you always keep. Recipes assume you have enough of them.</p>
+          <p>The basics you always keep. Recipes assume you have enough of them.</p>
           <div class="staples" id="staples"></div>
         </div>
       </aside>
@@ -139,34 +136,20 @@
         <h1>Cook something</h1>
         <p>Dependable recipes made only from what's in your kitchen. Taste comes first, then using up what needs using.</p>
       </div>
+      <div class="seg cook-switch" role="tablist" aria-label="Recipes or saved recipes">
+        <button role="tab" id="tabRecipes" data-act="cook-view" data-v="recipes" aria-controls="cookMain">Recipes</button>
+        <button role="tab" id="tabSaved" data-act="cook-view" data-v="saved" aria-controls="cookSaved">Saved <span class="count" id="navSaved"></span></button>
+      </div>
     </div>
+    <div id="cookMain" role="tabpanel" aria-labelledby="tabRecipes">
     <div class="modes" role="group" aria-label="How to choose recipes" id="modes"></div>
     <div class="cook-filters" id="cookFilters"></div>
     <div class="studio-body">
       <aside class="ideas" aria-label="Recipe ideas"><div id="ideas"></div></aside>
       <article class="detail" id="detail" aria-live="polite"></article>
     </div>
-  </section>
-
-  <!-- SAVED -->
-  <section class="view" id="view-plan" hidden>
-    <div class="headline"><div><h1>Meal planner</h1><p>Plan a day or a week from what you have. Each meal gets its own share of your food, and the shopping list only shows what's genuinely missing.</p></div></div>
-    <div class="plan-tools" id="planTools"></div>
-    <div class="plan-layout"><div id="planDays" class="plan-days"></div><aside id="planSide"></aside></div>
-  </section>
-
-  <section class="view" id="view-rescue" hidden>
-    <div class="headline"><div><h1>Rescue my food</h1><p>Food that needs using soon, and the best ways to save it: cook it, freeze it, preserve it or turn it into something new. Food that isn't safe is clearly marked.</p></div></div>
-    <div id="rescueBody"></div>
-  </section>
-
-  <section class="view" id="view-saved" hidden>
-    <div class="headline">
-      <div>
-        <h1>Saved recipes</h1>
-        <p>Everything you've saved, in one place. Search it, sort it into collections, and tick what you'll cook this week.</p>
-      </div>
     </div>
+    <div id="cookSaved" role="tabpanel" aria-labelledby="tabSaved" hidden>
     <div class="books">
       <div>
         <div class="savedbar">
@@ -182,7 +165,17 @@
       <aside class="list" id="weekPanel"></aside>
     </div>
     <div class="tipjar-slot"></div>
+    </div>
   </section>
+
+  <!-- PLAN -->
+  <section class="view" id="view-plan" hidden>
+    <div class="headline"><div><h1>Meal planner</h1><p>Plan a day or a week from what you have. Each meal gets its own share of your food, and the shopping list only shows what's genuinely missing.</p></div></div>
+    <div class="plan-tools" id="planTools"></div>
+    <div class="plan-layout"><div id="planDays" class="plan-days"></div><aside id="planSide"></aside></div>
+  </section>
+
+
 </main>
 <footer><div class="wrap">Koken. Freshness times are conservative estimates based on USDA cold-storage guidance and the UK Food Standards Agency (cooked rice). Printed use-by dates always win. When in doubt, throw it out.</div></footer>
 <div class="cookbar" id="cookbar" hidden></div>

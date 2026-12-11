@@ -86,6 +86,8 @@ function foodKind(p) {
   return { protein: "meat", grain: "rice", cooked: "bowl", dairy: "milk", produce: "leaf", condiment: "jar" }[c] || "jar";
 }
 function foodArt(p, size = "") {
+  const ph = p && p.id && typeof FoodPhoto !== "undefined" ? FoodPhoto.url(p.id) : null;
+  if (ph) return `<span class="food-art photo${size ? " " + size : ""}${p.loc === "freezer" ? " frozen" : ""}" aria-hidden="true"><img src="${ph}" alt="" decoding="async">${p.loc === "freezer" ? `<i class="fz">${icon("snow")}</i>` : ""}</span>`;
   const [fc, body] = FOOD[foodKind(p)];
   return `<span class="food-art${size ? " " + size : ""}${p.loc === "freezer" ? " frozen" : ""}" aria-hidden="true"><svg viewBox="0 0 24 24" style="--fc:${fc}">${body}</svg>${p.loc === "freezer" ? `<i class="fz">${icon("snow")}</i>` : ""}</span>`;
 }
@@ -186,11 +188,9 @@ function rescueList() {
 }
 function renderRescue() {
   const list = rescueList();
-  if (!list.length) {
-    $("#rescueBody").innerHTML = emptyState("basket", "Nothing needs rescuing right now", "Everything in your kitchen has a little time left. Come back here when food is close to its date.",
-      `<button class="btn primary" data-act="tab" data-tab="cook">${icon("pot")}Find something to cook</button><button class="btn" data-act="tab" data-tab="kitchen">${icon("fridge")}Open my kitchen</button>`);
-    return;
-  }
+  const wrap = $("#rescueWrap");
+  if (!list.length) { $("#rescueBody").innerHTML = ""; if (wrap) wrap.hidden = true; return; }
+  if (wrap) wrap.hidden = false;
   if (!S.ui.rescueId || !list.some(x => x.p.id === S.ui.rescueId)) S.ui.rescueId = list[0].p.id;
   const sel = list.find(x => x.p.id === S.ui.rescueId);
   $("#rescueBody").innerHTML = `<div class="rescue-layout">
@@ -227,10 +227,10 @@ function rescueAct(act, t) {
   const p = S.pantry.find(x => x.id === t.dataset.id);
   switch (act) {
     case "rs-pick": S.ui.rescueId = t.dataset.id; renderRescue(); afterRescuePaint(); if (innerWidth < 820) $("#rescuePanel").scrollIntoView({ behavior: "smooth", block: "start" }); return true;
-    case "rs-toss": if (!p) return true; S.pantry = S.pantry.filter(x => x !== p); persist(); toast(`${p.name} removed from your kitchen.`); renderRescue(); afterRescuePaint(); renderNavCounts(); return true;
+    case "rs-toss": if (!p) return true; S.pantry = S.pantry.filter(x => x !== p); persist(); toast(`${p.name} removed from your kitchen.`); refreshRescue(); renderNavCounts(); return true;
     case "rs-freeze": if (!p) return true;
       { const i = S.pantry.indexOf(p); S.pantry[i] = E.newItem({ ...p, loc: "freezer", thawedOn: null }); }
-      persist(); toast(`${p.name} moved to the freezer. Write today's date on it.`); renderRescue(); afterRescuePaint(); sparkle("#rescuePanel .rp-head", 6); return true;
+      persist(); toast(`${p.name} moved to the freezer. Write today's date on it.`); refreshRescue(); sparkle("#rescuePanel .rp-head", 6); return true;
     case "rs-made": if (!p) return true; {
       const opt = rescueOptions(p)[+t.dataset.i]; const mk = opt && opt[3] && opt[3].makes; if (!mk) return true;
       openModal(`<h2 id="authTitle">${esc(opt[1])}: done!</h2><p>I'll take ${esc(p.name.toLowerCase())} out of your kitchen and add what you made, dated today.</p>
@@ -247,7 +247,7 @@ function submitRsMade(form) {
   S.pantry = S.pantry.filter(x => x !== p);
   const today = E.todayISO();
   E.addToPantry(S.pantry, [{ name: mk.name, key: mk.key || (mk.dry ? null : "leftover"), qty, unit: mk.unit, loc: mk.dry ? "pantry" : "fridge", cooked: !mk.dry, cookedOn: mk.dry ? null : today, added: today }]);
-  persist(); closeAuth(); sparkle("#rescueBody", 8); toast(`Rescued! ${mk.name} is in your ${mk.dry ? "cupboard" : "fridge"}, dated today.`); renderRescue(); afterRescuePaint(); renderNavCounts();
+  persist(); closeAuth(); sparkle("#rescueBody", 8); toast(`Rescued! ${mk.name} is in your ${mk.dry ? "cupboard" : "fridge"}, dated today.`); refreshRescue(); renderNavCounts();
 }
 
 /* =====================================================================
@@ -621,12 +621,14 @@ document.addEventListener("click", e => {
 });
 
 /* ---------- wire up ---------- */
-TABS.push("plan", "rescue");
+TABS.push("plan");
 RENDER.plan = renderPlan;
-const _home = RENDER.home, _saved = RENDER.saved;
+const _home = RENDER.home, _kitchen = RENDER.kitchen, _cook = RENDER.cook;
 RENDER.home = () => { _home(); renderTipJar(); };
-RENDER.saved = () => { _saved(); renderTipJar(); };
-RENDER.rescue = () => { renderRescue(); afterRescuePaint(); };
+RENDER.kitchen = () => { _kitchen(); renderRescue(); afterRescuePaint(); };
+RENDER.cook = () => { _cook(); if (S.ui.cookView === "saved") renderTipJar(); };
+/* after a rescue action, refresh the whole kitchen (the rescue panel lives at its top) */
+function refreshRescue() { if (S.tab === "kitchen") RENDER.kitchen(); else { renderRescue(); afterRescuePaint(); } renderNavCounts(); }
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act]"); if (!t) return;
   const act = t.dataset.act;

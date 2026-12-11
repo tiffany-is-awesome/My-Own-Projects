@@ -95,7 +95,7 @@ nav button .count:empty{display:none}
   .bar{height:56px;gap:8px}
   .brand{font-size:17px}
   .status{margin-left:auto}
-  nav{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:45;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);gap:0;padding-bottom:env(safe-area-inset-bottom)}
+  nav{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:45;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding-bottom:env(safe-area-inset-bottom)}
   nav button{justify-content:center;padding:14px 4px;border-bottom:0;border-top:2px solid transparent}
   nav button[aria-current="page"]{border-top-color:var(--accent)}
   body{padding-bottom:64px}
@@ -137,18 +137,6 @@ select:focus,input:focus{border-color:var(--accent)}
 .chip:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .quickadd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
 .quickadd input{width:100%}
-.zones{display:flex;flex-direction:column;border-top:1px solid var(--line)}
-.zone{border-bottom:1px solid var(--line)}
-.zone summary{cursor:pointer;padding:10px 2px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;list-style:none;font-weight:500;font-size:14px}
-.zone summary::-webkit-details-marker{display:none}
-.zone summary::after{content:"+";font-family:var(--mono);color:var(--muted)}
-.zone[open] summary::after{content:"−"}
-.zone summary small{font-weight:400;color:var(--muted);font-size:12px;margin-left:auto}
-.zone .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 12px}
-.zone .chips button{border:1px solid var(--line);background:var(--bg);padding:4px 10px;font-size:13px;cursor:pointer}
-.zone .chips button:hover{border-color:var(--accent)}
-.zone .chips button.have{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
-.zone .chips button.have::before{content:"✓ "}
 .days{display:inline-flex;align-items:center;gap:2px}
 .days button{border:1px solid var(--line);background:var(--bg);width:22px;height:22px;line-height:1;cursor:pointer;font-family:var(--mono);font-size:13px;padding:0}
 .days button:hover{border-color:var(--accent);color:var(--accent)}
@@ -537,7 +525,7 @@ footer{font-size:12.5px;line-height:1.5}
 @keyframes riseIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .view:not([hidden]){animation:viewIn .38s cubic-bezier(.2,.8,.2,1)}
 @keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.home-grid>.card,.pick,.item,.rcard,.quicklist li,.zone{animation:riseIn .45s cubic-bezier(.2,.8,.2,1) both}
+.home-grid>.card,.pick,.item,.rcard,.quicklist li{animation:riseIn .45s cubic-bezier(.2,.8,.2,1) both}
 .home-grid>.card:nth-child(2),.pick:nth-child(2),.item:nth-child(2),.rcard:nth-child(2),.quicklist li:nth-child(2){animation-delay:.05s}
 .home-grid>.card:nth-child(3),.pick:nth-child(3),.item:nth-child(3),.rcard:nth-child(3),.quicklist li:nth-child(3){animation-delay:.1s}
 .home-grid>.card:nth-child(4),.pick:nth-child(4),.item:nth-child(4),.rcard:nth-child(4),.quicklist li:nth-child(4){animation-delay:.15s}
@@ -601,7 +589,7 @@ nav button .count.urgent{background:var(--urgent-soft);color:var(--urgent)}
 @media (min-width:821px) and (max-width:1599px){nav button .lg{display:none}}
 @media (min-width:821px) and (max-width:1100px){nav{gap:2px} nav button{padding:8px 8px} nav button .ic{display:none}}
 @media (max-width:820px){
-  nav{grid-template-columns:repeat(6,1fr)}
+  nav{grid-template-columns:repeat(4,1fr)}
   nav button{flex-direction:column;gap:3px;padding:8px 2px 9px;font-size:11px;font-weight:600;position:relative;border-radius:0}
   nav button .ic{width:22px;height:22px}
   nav button .lg{display:none}
@@ -972,10 +960,49 @@ html[data-theme="green"] .card,html[data-theme="green"] .pick,html[data-theme="g
 }
 @media (prefers-reduced-motion:reduce){.filters-toggle .chev{transition:none}}
 /* Your own basics */
-.add-basic{display:flex;gap:8px;margin-top:10px}
-.add-basic{min-width:0}
-.add-basic input{flex:1 1 0;width:0;min-width:0}
+.add-basic{display:flex;gap:8px;margin-top:12px;flex:1 1 100%;width:100%;max-width:520px;min-width:0}
+.add-basic input{flex:1 1 auto;width:0;min-width:0}
 .chip.mine{border-style:dashed}
+
+/* Your basics: removable chips */
+.my-basics{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%}
+.basic-chip{display:inline-flex;align-items:center;gap:4px;padding-right:4px}
+.basic-x{display:inline-flex;align-items:center;justify-content:center;background:none;border:0;color:var(--muted);cursor:pointer;border-radius:999px;width:28px;height:28px;padding:0}
+.basic-x:hover,.basic-x:focus-visible{color:var(--ink);background:var(--hover)}
+.basic-x .ic{width:14px;height:14px}
+.basics-empty{margin:0;flex:1 1 100%}
+@media (pointer:coarse){.basic-x{width:40px;height:40px;min-height:40px}}
+/* Cook: Recipes | Saved switch */
+.cook-switch{align-self:flex-start;border-radius:999px;overflow:hidden;flex-shrink:0}
+.cook-switch button{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font:inherit;font-weight:600;padding:10px 18px}
+.cook-switch button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.cook-switch .count{font-size:12px;background:var(--card);color:var(--ink);border-radius:999px;padding:0 7px;min-width:20px;text-align:center}
+.cook-switch .count:empty{display:none}
+.cook-switch button[aria-selected="true"] .count{background:var(--accent-ink);color:var(--accent)}
+/* Kitchen: food that needs using soon, at the top */
+.rescue-wrap{margin:0 0 22px;padding:16px 18px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--soon);border-radius:var(--r-sm)}
+.rescue-head h2{margin:0 0 4px;font-size:1.25rem}
+.rescue-head p{margin:0 0 14px;color:var(--muted);font-size:14px;max-width:60ch}
+/* Kitchen badge turns red when food needs using */
+nav button .count.urgent{background:var(--urgent);color:var(--accent-ink);font-weight:700}
+@media (max-width:820px){.cook-switch{width:100%;margin-top:12px}.cook-switch button{flex:1;justify-content:center}}
+
+/* Your own photo of a food */
+.photo-field{display:flex;flex-direction:column;gap:6px;margin:4px 0 6px}
+.pf-label{font-size:14px;color:var(--muted)}
+.pf-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pf-preview{width:84px;height:84px;border-radius:14px;border:1px dashed var(--edge);background:var(--field);display:inline-flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);flex-shrink:0}
+.pf-preview img{width:100%;height:100%;object-fit:cover}
+.pf-preview .ic{width:28px;height:28px}
+.pf-btns{display:flex;gap:8px;flex-wrap:wrap}
+.pf-pick{cursor:pointer}
+.pf-pick:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.food-art.photo{overflow:hidden;padding:0}
+.food-art.photo img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+
+/* Edit dialog: the date-type menu gets its own full line so its words aren't cut off */
+.date-row{grid-template-columns:1fr!important}
+@media (min-width:700px){.modal .box .date-row{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)!important}}
 
 </style>
 </head>
@@ -988,8 +1015,6 @@ html[data-theme="green"] .card,html[data-theme="green"] .pick,html[data-theme="g
       <button data-act="tab" data-tab="kitchen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M6 10h12M9 6v2M9 13v3"/></svg><span class="nl"><span class="lg">My </span>Kitchen</span><span class="mono count" id="navKitchen"></span></button>
       <button data-act="tab" data-tab="cook"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 10h2M20 10h2M9 6.5c0-1.2 1-1.2 1-2.5M14 6.5c0-1.2 1-1.2 1-2.5"/></svg><span class="nl">Cook</span></button>
       <button data-act="tab" data-tab="plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6"/></svg><span class="nl"><span class="lg">Meal </span>Planner</span></button>
-      <button data-act="tab" data-tab="rescue"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5c-4.8-2.8-8-6.2-8-10A4.4 4.4 0 0 1 12 8a4.4 4.4 0 0 1 8 3.5c0 3.8-3.2 7.2-8 10z"/><path d="M12 11.5v5M9.5 14h5"/></svg><span class="nl">Rescue<span class="lg"> my food</span></span><span class="mono count urgent" id="navRescue"></span></button>
-      <button data-act="tab" data-tab="saved"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3.8L7 20z"/></svg><span class="nl">Saved</span><span class="mono count" id="navSaved"></span></button>
     </nav>
     <button class="btn small acct out" id="acctBtn" data-act="account" hidden>Sign in</button>
     <button class="status" id="aiStatus" data-act="ai-info" type="button">AI · connecting</button>
@@ -1059,7 +1084,7 @@ html[data-theme="green"] .card,html[data-theme="green"] .pick,html[data-theme="g
       </div>
     </div>
     <div class="home-grid">
-      <section class="card" aria-labelledby="hUse"><div class="card-head"><h2 id="hUse">Needs attention</h2><button class="linkbtn" data-act="tab" data-tab="rescue">Rescue my food →</button></div><div id="homeUse"></div></section>
+      <section class="card" aria-labelledby="hUse"><div class="card-head"><h2 id="hUse">Needs attention</h2><button class="linkbtn" data-act="tab" data-tab="rescue">See what to do →</button></div><div id="homeUse"></div></section>
       <section class="card" aria-labelledby="hPick"><div class="card-head"><h2 id="hPick">Today's pick</h2><button class="linkbtn" data-act="cook-today">More ideas →</button></div><div id="homePick"></div></section>
       <section class="card" aria-labelledby="hQuick"><div class="card-head"><h2 id="hQuick">Quick ideas for your leftovers</h2></div><div id="homeQuick"></div></section>
       <section class="card" aria-labelledby="hProg"><div class="card-head"><h2 id="hProg">How it works</h2></div><div id="homeProgress"></div></section>
@@ -1097,17 +1122,16 @@ html[data-theme="green"] .card,html[data-theme="green"] .pick,html[data-theme="g
         <select id="kitchenSort"><option value="fresh">What to use first</option><option value="date">Date</option><option value="name">Name</option><option value="loc">Where it's kept</option></select>
       </label>
     </div>
+    <section class="rescue-wrap" id="rescueWrap" aria-labelledby="hRescue" hidden>
+      <div class="rescue-head"><h2 id="hRescue">Use these soon</h2><p>Food close to its date, and the best way to save each one: cook it, freeze it or turn it into something new. Food that isn't safe is clearly marked.</p></div>
+      <div id="rescueBody"></div>
+    </section>
     <div class="pantry-layout">
       <div class="pantry-main" id="kitchenList"></div>
       <aside class="side">
         <div class="panel">
-          <h3>Check every spot</h3>
-          <p>Food hiding at the back is what gets forgotten. Open each spot and tap what you find.</p>
-          <div class="zones" id="zones"></div>
-        </div>
-        <div class="panel">
           <h3>Always in my kitchen</h3>
-          <p>Tick the basics you always keep. Recipes assume you have enough of them.</p>
+          <p>The basics you always keep. Recipes assume you have enough of them.</p>
           <div class="staples" id="staples"></div>
         </div>
       </aside>
@@ -1121,34 +1145,20 @@ html[data-theme="green"] .card,html[data-theme="green"] .pick,html[data-theme="g
         <h1>Cook something</h1>
         <p>Dependable recipes made only from what's in your kitchen. Taste comes first, then using up what needs using.</p>
       </div>
+      <div class="seg cook-switch" role="tablist" aria-label="Recipes or saved recipes">
+        <button role="tab" id="tabRecipes" data-act="cook-view" data-v="recipes" aria-controls="cookMain">Recipes</button>
+        <button role="tab" id="tabSaved" data-act="cook-view" data-v="saved" aria-controls="cookSaved">Saved <span class="count" id="navSaved"></span></button>
+      </div>
     </div>
+    <div id="cookMain" role="tabpanel" aria-labelledby="tabRecipes">
     <div class="modes" role="group" aria-label="How to choose recipes" id="modes"></div>
     <div class="cook-filters" id="cookFilters"></div>
     <div class="studio-body">
       <aside class="ideas" aria-label="Recipe ideas"><div id="ideas"></div></aside>
       <article class="detail" id="detail" aria-live="polite"></article>
     </div>
-  </section>
-
-  <!-- SAVED -->
-  <section class="view" id="view-plan" hidden>
-    <div class="headline"><div><h1>Meal planner</h1><p>Plan a day or a week from what you have. Each meal gets its own share of your food, and the shopping list only shows what's genuinely missing.</p></div></div>
-    <div class="plan-tools" id="planTools"></div>
-    <div class="plan-layout"><div id="planDays" class="plan-days"></div><aside id="planSide"></aside></div>
-  </section>
-
-  <section class="view" id="view-rescue" hidden>
-    <div class="headline"><div><h1>Rescue my food</h1><p>Food that needs using soon, and the best ways to save it: cook it, freeze it, preserve it or turn it into something new. Food that isn't safe is clearly marked.</p></div></div>
-    <div id="rescueBody"></div>
-  </section>
-
-  <section class="view" id="view-saved" hidden>
-    <div class="headline">
-      <div>
-        <h1>Saved recipes</h1>
-        <p>Everything you've saved, in one place. Search it, sort it into collections, and tick what you'll cook this week.</p>
-      </div>
     </div>
+    <div id="cookSaved" role="tabpanel" aria-labelledby="tabSaved" hidden>
     <div class="books">
       <div>
         <div class="savedbar">
@@ -1164,7 +1174,17 @@ html[data-theme="green"] .card,html[data-theme="green"] .pick,html[data-theme="g
       <aside class="list" id="weekPanel"></aside>
     </div>
     <div class="tipjar-slot"></div>
+    </div>
   </section>
+
+  <!-- PLAN -->
+  <section class="view" id="view-plan" hidden>
+    <div class="headline"><div><h1>Meal planner</h1><p>Plan a day or a week from what you have. Each meal gets its own share of your food, and the shopping list only shows what's genuinely missing.</p></div></div>
+    <div class="plan-tools" id="planTools"></div>
+    <div class="plan-layout"><div id="planDays" class="plan-days"></div><aside id="planSide"></aside></div>
+  </section>
+
+
 </main>
 <footer><div class="wrap">Koken. Freshness times are conservative estimates based on USDA cold-storage guidance and the UK Food Standards Agency (cooked rice). Printed use-by dates always win. When in doubt, throw it out.</div></footer>
 <div class="cookbar" id="cookbar" hidden></div>
@@ -1472,6 +1492,13 @@ function resolveKey(name) {
 function ingName(k) { return ING[k] ? ING[k].n : k; }
 /* A food the person keeps that the app doesn't know yet ("mirin"): register it so recipes, the AI and the kitchen
    all treat it as one named food. Returns its key. */
+/* "4Tomatoes" / "4 tomatoes" typed as a NAME: split off the number when the rest is a food Koken knows
+   ("7Up" stays as it is). Returns { name, qty } where qty is null if there was no number. */
+function splitNameNumber(name) {
+  const s = String(name || "").trim(), m = s.match(/^(\d+(?:\.\d+)?)\s*(?:x\s*)?([A-Za-z].*)$/);
+  if (!m || !resolveKey(m[2]) || UNIT_ALIASES[m[2].split(/\s+/)[0].toLowerCase()] || /^(g|kg|ml|l|lbs?|oz)\b/i.test(m[2])) return { name: s, qty: null };
+  return { name: m[2].charAt(0).toUpperCase() + m[2].slice(1), qty: +m[1] };
+}
 function addCustomFood(name) {
   const clean = String(name || "").trim().replace(/\s+/g, " ").slice(0, 40), n = norm(clean); if (!n) return null;
   const known = resolveKey(clean); if (known) return known;
@@ -2106,7 +2133,7 @@ function unlistedInSteps(steps, ings) {
   return Object.keys(ING).filter(k => !listed.has(k) && !ING[k].free && namesOf(k).some(n => t.includes(" " + n + " ") && !(!n.includes(" ") && listedWords.has(n.replace(/(es|s)$/, "")))));
 }
 const Engine = { unlistedInSteps, ING, LOCS, GROUPS, GROUP_RANK, UNITS, UNIT_LABEL, DEFAULT_STAPLES, OPTIONAL_STAPLES, todayISO, addDays, daysUntil, prettyDate, parseISO,
-  resolveKey, ingName, addCustomFood, norm, toGrams, fromGrams, fmtQty, fmtAmount, parseIngredientText, freshness, newItem, addToPantry, validateItem,
+  resolveKey, ingName, addCustomFood, splitNameNumber, norm, toGrams, fromGrams, fmtQty, fmtAmount, parseIngredientText, freshness, newItem, addToPantry, validateItem,
   usableItems, sameBatch, splitParts, matchRecipe, fitMatch, rankRecipes, planEverything, planDeductions, applyDeductions, leftoverItem, safetyNotes, scoreMatch };
 
 
@@ -3766,6 +3793,7 @@ function applySnapshot(d) {
   S.pantry = (d.pantry || []).map(p => E.newItem((p.cooked || (E.ING[p.key] || {}).isCooked) && !p.cookedOn && !p.unknownAge && p.loc !== 
     "freezer" && madeHere(p) ? { ...p, cookedOn: p.added } : p));
   S.feedback = d.feedback || {};
+  if (Array.isArray(d.pantry)) d.pantry.forEach(p => { if (p && /^\d/.test(p.name || "")) { const sp = E.splitNameNumber(p.name); if (sp.qty != null) { p.name = sp.name; if (p.qty == null) p.qty = sp.qty; } } });
   S.customFoods = Array.isArray(d.customFoods) ? d.customFoods : [];
   S.customFoods.forEach(f => f && f.name && E.addCustomFood(f.name)); // re-register your own foods before anything uses them
   S.customBasics = Array.isArray(d.customBasics) ? d.customBasics : [];
@@ -3948,24 +3976,44 @@ let tt; function toast(m, action) {
 }
 function openModal(html, focusSel) { $("#authBox").innerHTML = html; $("#authModal").hidden = false; const f = focusSel ? $(
   "#authBox " + focusSel) : $("#authBox input, #authBox button"); if (f) f.focus(); }
-function closeAuth() { $("#authModal").hidden = true; }
+function closeAuth() { $("#authModal").hidden = true; if (S.ui.photoDraft) { if (S.ui.photoDraft.url) URL.revokeObjectURL(S.ui.photoDraft.url); S.ui.photoDraft = null; } }
 
 /* ---------- Tabs ---------- */
-const TABS = ["home", "kitchen", "cook", "saved"];
-const RENDER = { home: () => renderHome(), kitchen: () => renderKitchen(), cook: () => renderCook(), saved: () => renderSaved() };
+const TABS = ["home", "kitchen", "cook"];
+const RENDER = { home: () => renderHome(), kitchen: () => renderKitchen(), cook: () => renderCookView() };
+/* Rescue now lives at the top of Kitchen, and Saved inside Cook. Old links (#rescue, #saved) still land in the right place. */
+const TAB_ALIAS = { rescue: "kitchen", saved: "cook", cookbooks: "cook", studio: "cook", pantry: "kitchen" };
+function renderCookView() {
+  const saved = S.ui.cookView === "saved";
+  $("#cookMain").hidden = saved; $("#cookSaved").hidden = !saved;
+  $("#tabRecipes").setAttribute("aria-selected", String(!saved)); $("#tabSaved").setAttribute("aria-selected", String(saved));
+  if (saved) renderSaved(); else renderCook();
+}
 function setTab(t, keepScroll) {
+  const asked = t;
+  if (asked === "saved" || asked === "cookbooks") S.ui.cookView = "saved";
+  if (asked === "cook" || asked === "studio") S.ui.cookView = "recipes";
+  if (TAB_ALIAS[t]) t = TAB_ALIAS[t];
   if (!TABS.includes(t)) t = "home";
   S.tab = t;
   document.querySelectorAll(".view").forEach(v => v.hidden = v.id !== "view-" + t);
   document.querySelectorAll("nav button").forEach(b => { if (b.dataset.tab === t) b.setAttribute("aria-current", "page"); else b.removeAttribute(
     "aria-current"); });
-  if (location.hash.slice(1) !== t) history.replaceState(null, "", "#" + t);
+  const hash = t === "cook" && S.ui.cookView === "saved" ? "saved" : t;
+  if (location.hash.slice(1) !== hash) history.replaceState(null, "", "#" + hash);
   RENDER[t]();
   renderNavCounts(); renderCookbar();
+  if (asked === "rescue") { const w = $("#rescueWrap"); if (w && !w.hidden) { requestAnimationFrame(() => w.scrollIntoView({ block: 
+    "start" })); return; } }
   if (!keepScroll) window.scrollTo({ top: 0 });
 }
-function renderNavCounts() { $("#navKitchen").textContent = S.pantry.length || ""; $("#navSaved").textContent = S.saved.length || "";
-  const n = S.pantry.filter(p => ["check", "first"].includes(fr(p).group)).length; $("#navRescue").textContent = n || ""; }
+function renderNavCounts() {
+  // Kitchen's badge counts the food that needs using soon (it turns red); with nothing urgent it shows how much food you have.
+  const n = S.pantry.filter(p => ["check", "first"].includes(fr(p).group)).length, k = $("#navKitchen");
+  k.textContent = n || S.pantry.length || ""; k.classList.toggle("urgent", !!n);
+  k.setAttribute("aria-label", n ? `${n} need${n > 1 ? "" : "s"} using soon` : `${S.pantry.length} foods`);
+  $("#navSaved").textContent = S.saved.length || "";
+}
 
 /* =====================================================================
    HOME
@@ -3974,7 +4022,7 @@ function renderHome() {
   if (typeof Tour !== "undefined") Tour.renderLink();
   const items = S.pantry.map(p => ({ p, f: fr(p) }));
   const check = items.filter(x => x.f.group === "check");
-  $("#homeAlert").innerHTML = check.length ? `<button class="alert" data-act="tab" data-tab="rescue">${icon("stop")}<b>${check.length} food${check.length > 1 ? "s" : ""} may not be safe to eat.</b> See what to do in Rescue my food →</button>` : "";
+  $("#homeAlert").innerHTML = check.length ? `<button class="alert" data-act="tab" data-tab="rescue">${icon("stop")}<b>${check.length} food${check.length > 1 ? "s" : ""} may not be safe to eat.</b> See what to do in My kitchen →</button>` : "";
   const urgent = items.filter(x => x.f.group === "first" || x.f.group === "soon").sort((a, b) => (a.f.daysLeft ?? 99) - (b.f.daysLeft ?? 99)).slice(0, 6);
   $("#homeUse").innerHTML = urgent.length ? `<ul class="uselist">${urgent.map(({ p, f }) => `<li><button class="rowbtn plain" data-act="rescue-item" data-id="${p.id}">${foodArt(p)}<span class="ul-t"><span><b>${esc(p.name)}</b> <span class="muted">${esc(amountLabel(p))}</span></span><small>${esc(f.note)}</small></span>${freshBadge(f)}</button></li>`).join("")}</ul>`
     : S.pantry.length ? emptyState("basket", "Nothing urgent", 
@@ -4027,20 +4075,6 @@ function whyLine(m) {
 /* =====================================================================
    MY KITCHEN
    ===================================================================== */
-const ZONES = [
-  ["Back of the fridge", "leftovers, opened jars", ["Leftover rice", "Leftover chicken", "Leftovers", "Kimchi", 
-    "Opened tomato sauce", "Cooked pasta"]],
-  ["Fridge shelves", "dairy, eggs, tofu", ["Eggs", "Milk", "Yogurt", "Cheese", "Tofu", "Ham", "Hotdogs", "Bacon"]],
-  ["Crisper drawers", "fruit and vegetables", ["Carrots", "Cabbage", "Tomatoes", "Cucumber", "Bell pepper", 
-    "Spring onions", "Spinach", "Calamansi", "Ginger", "Eggplant"]],
-  ["Fridge door", "sauces and condiments", ["Butter", "Mayonnaise", "Ketchup", "Oyster sauce", "Fish sauce", "Gochujang"]],
-  ["Fruit bowl & counter", "fruit that's ripening", ["Bananas", "Mangoes", "Pineapple", "Ripe papaya", "Avocado", 
-    "Oranges", "Apples", "Watermelon", "Calamansi"]],
-  ["Freezer", "meat, fish, frozen veg", ["Chicken thighs", "Ground pork", "Fish fillets", "Shrimp", "Longganisa", 
-    "Frozen peas", "Bread"]],
-  ["Cupboard & counter", "dry goods, cans, produce", ["Rice", "Pasta", "Instant noodles", "Canned tuna", 
-    "Canned tomatoes", "Corned beef", "Coconut milk", "Onions", "Potatoes", "Bananas"]]
-];
 const ZONE_LOC = { "Freezer": "freezer", "Cupboard & counter": "pantry", "Fruit bowl & counter": "pantry" };
 function renderKitchen() {
   $("#sampleNote").innerHTML = S.sample && S.ui.welcomeDone ? `<div class="note-bar"><span>This is a <b>sample kitchen</b> so you can see how it works.</span><button class="btn small" data-act="clear-sample">Start with an empty kitchen</button></div>` : "";
@@ -4080,8 +4114,7 @@ function renderKitchen() {
     ("Nothing in the freezer yet. Freezing food that you won't eat in time is one of the " +
     "easiest ways to waste less.") : "Nothing stored here yet.")
     : emptyState("fridge", "Your kitchen is empty", 
-      ("Type what you have in the box above, scan a photo or receipt, or walk through " +
-      "<b>Check every spot</b> below."));
+      "Type what you have in the box above, or scan a photo or receipt.");
   else if (S.ui.sort === "fresh") {
     for (const [g, title, desc] of E.GROUPS) {
       const list = items.filter(x => x.f.group === g).sort((a, b) => (a.f.daysLeft ?? 999) - (b.f.daysLeft ?? 999));
@@ -4110,24 +4143,21 @@ function renderKitchen() {
       "rescue")}<b>Use food that needs attention</b></button>
     <button class="way" data-act="one-mode">${icon("spark")}<b>Explore one ingredient</b></button><button class="way" data-act="tab" data-tab="plan">${icon(
       "calendar")}<b>Plan several meals</b></button></div></div>` : "";
-  renderZones();
   $("#staples").innerHTML = basicChips() + addBasicForm("stAdd");
   renderNavCounts(); renderCookbar();
 }
 /* Which basics do you have? Nothing is assumed until the person ticks it. */
-/* Everyday basics: the standard choices, plus your own ("rice wine", "mirin"). Yours are listed first. */
-function basicKeys() {
-  const std = E.DEFAULT_STAPLES.concat(E.OPTIONAL_STAPLES.filter(k => !E.DEFAULT_STAPLES.includes(k)));
-  const mine = [...new Set((S.customBasics || []).concat(S.staples))].filter(k => E.ING[k] && !std.includes(k));
-  return mine.concat(std);
-}
+/* Everyday basics: only the ones you've added yourself ("salt", "rice wine"). Each can be removed with ✕. */
+function basicKeys() { return [...new Set(S.staples)].filter(k => E.ING[k]); }
 function basicChips() {
-  return basicKeys().map(k => `<label class="chip${(S.customBasics || []).includes(k) ? " mine" : ""}"><input type="checkbox" data-staple="${k}" ${S.staples.includes(k) ? 
-    "checked" : ""}>${esc(E.ingName(k))}</label>`).join("");
+  const ks = basicKeys();
+  if (!ks.length) return `<p class="basics-empty muted">Nothing here yet. Add the basics you always have, like salt, cooking oil or soy sauce.</p>`;
+  return `<ul class="my-basics" aria-label="Your basics">${ks.map(k => `<li class="chip basic-chip">${esc(E.ingName(k))}<button type="button" class="basic-x" data-act="basic-remove" data-k="${esc(k)}" aria-label="Remove ${esc(E.ingName(k))} from your basics">${icon(
+    "close")}</button></li>`).join("")}</ul>`;
 }
 function addBasicForm(id) {
   return `<form class="add-basic" data-form="add-basic" novalidate><label class="sr" for="${id}">Add your own basic</label>
-    <input type="text" id="${id}" placeholder="Add your own, e.g. rice wine" autocomplete="off" maxlength="80"><button class="btn small" type="submit">${icon("plus")}Add</button></form>`;
+    <input type="text" id="${id}" placeholder="e.g. salt, oil, soy sauce" autocomplete="off" maxlength="120"><button class="btn small" type="submit">${icon("plus")}Add</button></form>`;
 }
 /* "rice wine, mirin" → ticked basics. Known foods use the app's own entry; new ones become named foods of their own. */
 function addBasics(text) {
@@ -4136,7 +4166,6 @@ function addBasics(text) {
   const added = [];
   for (const n of names) {
     const k = E.addCustomFood(n); if (!k) continue;
-    if (!E.ING[k].custom && !basicKeys().includes(k)) { S.customBasics = [...new Set([...(S.customBasics || []), k])]; }
     if (E.ING[k].custom) { S.customFoods = (S.customFoods || []).filter(f => f.key !== k).concat({ key: k, name: E.ingName(k) }); S.customBasics = [...new Set([...(S.customBasics || []), k])]; }
     if (!S.staples.includes(k)) S.staples.push(k);
     added.push(E.ingName(k));
@@ -4145,17 +4174,11 @@ function addBasics(text) {
   return added;
 }
 function basicsPicker(compact) {
-  return `<div class="basics${compact ? " compact" : ""}"><div><h2>${icon("jar")}Which basics do you have?</h2><p>Recipes only use what you've added. Tick the everyday basics you keep, like salt and cooking oil, so recipes can count on them.</p></div>
+  return `<div class="basics${compact ? " compact" : ""}"><div><h2>${icon("jar")}Which basics do you have?</h2><p>Recipes only use what you've added. Type the everyday basics you keep, like salt and cooking oil, so recipes can count on them. Several at once is fine.</p></div>
     <div class="chips">${basicChips()}</div>${addBasicForm("bsAdd")}
     <div class="es-actions"><button class="btn primary small" data-act="basics-done">${icon("check")}Done</button></div></div>`;
 }
 function needsBasics() { return !S.sample && !S.prefs.staplesChosen && S.staples.length === 0; }
-function renderZones() {
-  const box = $("#zones"); if (!box) return;
-  const open = [...box.querySelectorAll("details[open]")].map(d => d.dataset.z);
-  box.innerHTML = ZONES.map(([z, hint, list]) => `<details class="zone" data-z="${esc(z)}"${open.includes(z) ? " open" : ""}><summary>${esc(z)}<small>${esc(hint)}</small></summary>
-    <div class="chips">${list.map(n => { const k = E.resolveKey(n); const has = S.pantry.some(p => (k && p.key === k) || E.norm(p.name) === E.norm(n)); return `<button type="button" data-act="zone-add" data-z="${esc(z)}" data-n="${esc(n)}" class="${has ? "have" : ""}" aria-pressed="${has}">${esc(n)}</button>`; }).join("")}</div></details>`).join("");
-}
 function addFromText(text, where) {
   const items = E.parseIngredientText(text);
   if (!items.length) { toast("Type at least one food, like “3 eggs”."); return; }
@@ -4237,12 +4260,14 @@ function commitItems(items) {
 
 /* ----- Add / edit food ----- */
 function itemForm(p) {
+  S.ui.photoDraft = null;
   const isNew = !p; p = p || { name: "", qty: null, unit: "pcs", loc: "fridge", added: E.todayISO(), cooked: false, opened: false, label: null, unknownAge: false, notes: "" };
   const unitOpts = E.UNITS.map(u => `<option value="${u}"${(p.unit || "pcs") === u ? " selected" : ""}>${u === "pcs" ? 
     "pieces" : u}</option>`).join("");
   return `<h2 id="authTitle">${isNew ? "Add food" : "Edit " + esc(p.name)}</h2>
   <form id="itemForm" data-id="${isNew ? "" : p.id}" novalidate>
     <label for="fName">What is it?<input type="text" id="fName" value="${esc(p.name)}" required placeholder="e.g. Chicken thighs"></label>
+    ${photoField(isNew ? null : p.id)}
     <div class="row2"><label for="fQty">How much?<input type="number" id="fQty" min="0" step="any" value="${p.qty ?? ""}" placeholder="Optional"></label>
       <label for="fUnit">Unit<select id="fUnit">${unitOpts}</select></label></div>
     <fieldset><legend>Where is it kept?</legend><div class="radios">${Object.entries(E.LOCS).map(([k, l]) => `<label><input type="radio" name="fLoc" value="${k}"${p.loc === k ? 
@@ -4254,7 +4279,7 @@ function itemForm(p) {
     <label class="check"><input type="checkbox" id="fOpened"${p.opened ? " checked" : ""}> The package is open</label>
     <label for="fOpenedOn" id="fOpenedWrap"${p.opened ? "" : " hidden"}>Opened on<input type="date" id="fOpenedOn" value="${esc(p.openedOn || "")}" max="${E.todayISO()}"></label>
     <fieldset><legend>Expiry date (optional)</legend>
-      <div class="row2"><label for="fLabelType" class="sr">Type of date</label><select id="fLabelType"><option value="">No date: estimate for me</option><option value="useby"${p.label?.type === 
+      <div class="row2 date-row"><label for="fLabelType" class="sr">Type of date</label><select id="fLabelType"><option value="">No date: estimate for me</option><option value="useby"${p.label?.type === 
         "useby" ? " selected" : ""}>Use by / Expiry (printed, safety)</option><option value="bestbefore"${p.label?.type === 
         "bestbefore" ? " selected" : ""}>Best before (printed, quality)</option><option value="own"${!p.label && p.est ? 
         " selected" : ""}>My own use-by date</option></select>
@@ -4279,8 +4304,30 @@ function readItemForm() {
     label: lt && lt !== "own" && ld ? { type: lt, date: ld } : null, est: lt === "own" && ld ? ld : null, notes: v(
       "fNotes").value.trim() };
 }
+/* Photo spot in the Edit dialog: a preview square, Add/Change, Remove. The choice is kept as a draft until you save. */
+function photoField(id) {
+  const d = S.ui.photoDraft, cur = d ? (d.remove ? null : d.url) : (id ? FoodPhoto.url(id) : null);
+  return `<div class="photo-field" id="photoField"><span class="pf-label">Photo <small>(optional)</small></span>
+    <div class="pf-row"><span class="pf-preview">${cur ? `<img src="${cur}" alt="Your photo of this food">` : icon(
+      "camera")}</span>
+      <span class="pf-btns"><label class="btn small pf-pick">${icon("camera")}${cur ? "Change photo" : "Add a photo"}<input type="file" id="fPhoto" accept="image/*" class="sr"></label>
+      ${cur ? `<button type="button" class="btn small" data-act="photo-remove">Remove photo</button>` : ""}</span></div>
+    <small class="muted">Kept on this device and shown on the food's card.</small><div id="photoErr"></div></div>`;
+}
+function refreshPhotoField() { const f = $("#photoField"), form = $("#itemForm"); if (f && form) f.outerHTML = photoField(form.dataset.id || null); }
+async function pickPhoto(file) {
+  if (!file) return;
+  try { const blob = await FoodPhoto.shrink(file); if (S.ui.photoDraft && S.ui.photoDraft.url) URL.revokeObjectURL(S.ui.photoDraft.url); S.ui.photoDraft = { blob, url: URL.createObjectURL(blob) }; refreshPhotoField(); }
+  catch (e) { const el = $("#photoErr"); if (el) el.innerHTML = `<div class="msg err" role="alert">Couldn't read that picture. Try a JPG or PNG photo.</div>`; }
+}
+async function commitPhoto(id) {
+  const d = S.ui.photoDraft; S.ui.photoDraft = null; if (!d || !id) return;
+  if (d.remove) await FoodPhoto.remove(id); else if (d.blob) await FoodPhoto.set(id, d.blob);
+  rerender();
+}
 function submitItemForm(form) {
   const data = readItemForm(), id = form.dataset.id;
+  const sp = E.splitNameNumber(data.name); if (sp.qty != null) { data.name = sp.name; if (data.qty == null) data.qty = sp.qty; }
   const errs = E.validateItem({ ...data, qty: data.qty });
   if (lt_missing(data)) errs.push(
     "Add the date, or choose “No date: estimate for me”.");
@@ -4291,11 +4338,13 @@ function submitItemForm(form) {
     const old = S.pantry[i];
     const thawedOn = old.loc === "freezer" && data.loc !== "freezer" ? E.todayISO() : (data.loc === "freezer" ? null : old.thawedOn);
     S.pantry[i] = E.newItem({ ...old, ...data, key, id, thawedOn });
+    commitPhoto(id);
     if (thawedOn && thawedOn !== old.thawedOn) toast(
       "Moved out of the freezer: freshness now counts from today, when it started thawing.");
     toast("Saved " + data.name + ".");
   } else {
     const r = E.addToPantry(S.pantry, [{ ...data }]);
+    const nid = (r.added[0] || r.merged[0] || {}).id; commitPhoto(nid);
     toast(r.merged.length ? "Added to your existing " + r.merged[0].name + "." : "Added " + data.name + ".");
   }
   S.sample = false; persist(); closeAuth(); rerender();
@@ -4405,7 +4454,7 @@ function renderIdeas() {
   } else {
     const list = res.list;
     S.ui.lastList = list;
-    if (needsBasics()) html += `<div class="basics-note">${icon("info")}<span>Recipes only use food you've added. Tick the basics you keep (salt, oil…) to unlock more.</span><button class="btn small" data-act="go-basics">Choose basics</button></div>`;
+    if (needsBasics()) html += `<div class="basics-note">${icon("info")}<span>Recipes only use food you've added. Add the basics you keep (salt, oil…) to unlock more.</span><button class="btn small" data-act="go-basics">Choose basics</button></div>`;
     html += `<p class="count"><b>${list.length}</b> recipe${list.length === 1 ? "" : "s"} you can make now${S.ui.mode === 
       "urgent" ? ", most urgent first" : ""}</p>`;
     const filtered = S.prefs.maxTime || (S.prefs.cuisine && S.prefs.cuisine !== "any") || (S.prefs.diet || []).length;
@@ -4792,13 +4841,6 @@ document.addEventListener("click", e => {
     case "item-toss": if (t.dataset.confirm) { const p = S.pantry.find(x => x.id === t.dataset.id); S.pantry = S.pantry.filter(x => x.id !== t.dataset.id); persist(); rerender(); toast(
       "Removed " + (p ? p.name : "it") + ". Good call."); }
       else { t.dataset.confirm = "1"; t.textContent = "Tap again to confirm"; } break;
-    case "zone-add": { const n = t.dataset.n, k = E.resolveKey(n); const ex = S.pantry.find(p => (k && p.key === k) || E.norm(p.name) === E.norm(n));
-      if (ex) { openModal(itemForm(ex), "#fQty"); break; }
-      const parsed = E.parseIngredientText(n)[0] || { name: n };
-      if (parsed.cooked) { openReview([{ ...parsed, name: n, loc: "fridge" }]); break; }
-      E.addToPantry(S.pantry, [{ ...parsed, name: n, loc: ZONE_LOC[t.dataset.z] || (["Back of the fridge", 
-        "Fridge shelves", "Fridge door", "Crisper drawers"].includes(t.dataset.z) ? "fridge" : parsed.loc), added: E.todayISO() }]);
-      S.sample = false; persist(); renderKitchen(); toast(`Added ${n}. Tap it to add the amount or dates.`); break; }
     case "pin": { const id = t.dataset.id; if (S.ui.pins.includes(id)) S.ui.pins = S.ui.pins.filter(x => x !== id); else if (S.ui.pins.length >= 3) toast(
       "Pick up to 3 foods to build a meal around."); else S.ui.pins.push(id); renderKitchen(); break; }
     case "pins-clear": S.ui.pins = []; renderKitchen(); break;
@@ -4816,12 +4858,23 @@ document.addEventListener("click", e => {
       if (v <= 0) { S.pantry = S.pantry.filter(x => x !== p); toast(`${p.name} marked as used up and removed. Add it again when you buy more.`); }
       else { p.qty = v; p.unit = "pack"; toast(`${p.name}: ${levelWord(v).toLowerCase()} ${containerWord(p.key)} left.`); }
       persist(); closeAuth(); rerender(); renderNavCounts(); break; }
-    case "rescue-item": S.ui.rescueId = t.dataset.id; setTab("rescue"); break;
+    case "rescue-item": S.ui.rescueId = t.dataset.id; if (S.tab === "kitchen") { RENDER.kitchen(); requestAnimationFrame(() => $(
+      "#rescueWrap").scrollIntoView({ block: "start", behavior: "smooth" })); } else setTab("rescue"); break;
+    case "cook-view": S.ui.cookView = t.dataset.v === "saved" ? "saved" : "recipes"; history.replaceState(null, "", "#" + (S.ui.cookView === 
+      "saved" ? "saved" : "cook")); renderCookView(); break;
     case "focus-add": { const q = $("#qaText"); if (q) { q.focus(); q.scrollIntoView({ behavior: "smooth", block: 
       "center" }); } break; }
     case "basics-done": S.prefs.staplesChosen = true; persist(); rerender(); toast(S.staples.length ? `Got it: ${S.staples.length} basic${S.staples.length > 1 ? "s" : ""} recipes can count on.` : 
       "Got it: recipes will only use the food you've added."); break;
     case "filters-toggle": S.ui.filtersOpen = !S.ui.filtersOpen; renderCook(); break;
+    case "basic-remove": {
+      const k = t.dataset.k, name = E.ingName(k);
+      S.staples = S.staples.filter(x => x !== k); S.customBasics = (S.customBasics || []).filter(x => x !== k); S.prefs.staplesChosen = true; persist();
+      const inPicker = t.closest(".basics"); if (inPicker) $("#basicsAsk").innerHTML = basicsPicker(); else renderKitchen();
+      if (S.tab === "cook") renderCook();
+      toast(`Removed ${name} from your basics.`); break;
+    }
+    case "photo-remove": S.ui.photoDraft = { remove: true }; refreshPhotoField(); break;
     case "tour": Tour.open(0); break;
     case "tour-next": Tour.move(1); break;
     case "tour-back": Tour.move(-1); break;
@@ -4901,13 +4954,15 @@ document.addEventListener("change", e => {
   if (t.id === "fOpened") { $("#fOpenedWrap").hidden = !t.checked; return; }
   if (t.dataset.move) { const z = S.saved.find(x => x.id === t.dataset.move); if (z) { z.col = t.value; persist(); renderSaved(); toast(t.value ? `Moved to ${t.value}.` : 
     "Moved to Unsorted."); } return; }
+  if (t.id === "fPhoto") { pickPhoto(t.files && t.files[0]); return; }
   if (t.id === "savedSort") { S.ui.savedSort = t.value; renderSaved(); return; }
   if (t.dataset.week) { const id = t.dataset.week; S.week = t.checked ? [...S.week, id] : S.week.filter(w => w !== id); persist(); renderWeek(); return; }
 });
 document.addEventListener("input", e => { if (e.target.id === "savedSearch") { S.ui.savedQ = e.target.value; const pos = e.target.selectionStart; renderSaved(); const f = $(
   "#savedSearch"); f.focus(); try { f.setSelectionRange(pos, pos); } catch (_) {} } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#authModal").hidden) closeAuth(); });
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== S.tab) setTab(h); });
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); const t = TAB_ALIAS[h] || h; if (TABS.includes(t) && (t !== S.tab || h === 
+  "saved" || h === "rescue" || (h === "cook" && S.ui.cookView === "saved"))) setTab(h); });
 window.addEventListener("storage", e => { if (e.key === STORE_KEY) { try { applySnapshot(JSON.parse(e.newValue)); rerender(); } catch (_) {} } });
 
 /* ---------- Account + sync: one sign-in with Puter ----------
@@ -5576,6 +5631,50 @@ const AIPhoto = (() => {
   return { attach, caption, state, key, _todayCount: todayCount };
 })();
 
+/* ---------- Your own photo of a food (from the Edit dialog) ----------
+   Shrunk to a 480px square JPEG and kept on this device (IndexedDB), keyed by the food's id.
+   Shown on that food's card instead of the drawn icon. Photos of foods you remove are cleaned up. */
+const FoodPhoto = (() => {
+  const DB = "koken-foodphotos", STORE = "photos", SIZE = 480, mem = new Map();
+  let dbp = null;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise(res => { try { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+    return dbp;
+  }
+  async function tx(mode, fn) { const d = await db(); if (!d) return null; return new Promise(res => { try { const t = d.transaction(STORE, mode), q = fn(t.objectStore(STORE)); q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null); } catch (e) { res(null); } }); }
+  function url(id) { return mem.get(id) || null; }
+  async function shrink(file) {
+    let src;
+    try { src = await createImageBitmap(file); }
+    catch (e) { src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(
+      "unreadable")); i.src = URL.createObjectURL(file); }); }
+    const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight; if (!w || !h) throw new Error(
+      "unreadable");
+    const s = Math.min(w, h), cv = document.createElement("canvas"); cv.width = cv.height = SIZE;
+    cv.getContext("2d").drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, SIZE, SIZE);
+    const blob = await new Promise(res => cv.toBlob(res, "image/jpeg", .82)); if (!blob) throw new Error("unreadable");
+    return blob;
+  }
+  async function set(id, blob) {
+    await tx("readwrite", s => s.put(blob, id));
+    if (mem.has(id)) URL.revokeObjectURL(mem.get(id));
+    mem.set(id, URL.createObjectURL(blob));
+  }
+  async function remove(id) { await tx("readwrite", s => s.delete(id)); if (mem.has(id)) { URL.revokeObjectURL(mem.get(id)); mem.delete(id); } }
+  /* load the photos for the foods you have; forget photos of foods that are gone */
+  async function init() {
+    const keys = (await tx("readonly", s => s.getAllKeys())) || []; if (!keys.length) return;
+    const ids = new Set(S.pantry.map(p => p.id));
+    for (const k of keys) {
+      if (!ids.has(k)) { await tx("readwrite", s => s.delete(k)); continue; }
+      const b = await tx("readonly", s => s.get(k)); if (b) mem.set(k, URL.createObjectURL(b));
+    }
+    if (mem.size && typeof rerender === "function") rerender();
+  }
+  return { url, shrink, set, remove, init };
+})();
+
 /* ---------- How to use: a short tour that spotlights the real buttons (like Tiffo's) ---------- */
 const Tour = (() => {
   const STEPS = [
@@ -5588,9 +5687,9 @@ const Tour = (() => {
     { tab: "kitchen", el: "[data-act=scan-photo]", title: "Or scan it", text: 
       ("Take a photo of your fridge, shelf or a receipt. The free AI suggests what it sees, " +
       "and nothing is added until you've checked it. Needs internet and a Puter sign-in.") },
-    { tab: "kitchen", el: "#basicsAsk .basics, #staples", title: "Tick your basics", text: 
-      ("Salt, oil, sugar, soy sauce… Recipes never assume you have them. Tick the ones you " +
-      "keep so recipes can count on them.") },
+    { tab: "kitchen", el: "#basicsAsk .basics, #staples", title: "Add your basics", text: 
+      ("Salt, oil, soy sauce, rice wine… Recipes never assume you have them. Type the ones " +
+      "you always keep so recipes can count on them.") },
     { tab: "kitchen", el: "#kitchenList", title: "Your kitchen, sorted by freshness", text: 
       ("Food that needs using soon rises to the top. Tap anything to set its amount, where " +
       "it's kept, or when you bought or opened it.") },
@@ -5607,11 +5706,11 @@ const Tour = (() => {
     { tab: "plan", el: "#planTools", title: "Plan your meals", text: 
       ("Fill the week from your kitchen, see what you'd run short of, and get a shopping " +
       "list of only the missing things.") },
-    { tab: "rescue", el: "#rescueBody", title: "Rescue my food", text: 
-      ("Something about to spoil? Pick it here for quick ways to use it, freeze it or keep " +
-      "it longer.") },
-    { tab: "saved", el: "#savedGrid", title: "Saved recipes", text: 
-      "Recipes you keep, sorted into your own collections." },
+    { tab: "kitchen", el: "#rescueWrap", title: "Use these soon", text: 
+      ("Food close to its date shows up at the top of your kitchen, with quick ways to use " +
+      "it, freeze it or keep it longer.") },
+    { tab: "cook", el: "#tabSaved", title: "Saved recipes", text: 
+      "Recipes you keep are one tap away here in Cook, sorted into your own collections." },
     { tab: "home", el: "#aiStatus", title: "The free AI (optional)", text: 
       ("Sign in with Puter for AI recipe ideas, scanning, realistic dish photos and syncing " +
       "your kitchen to other devices. Everything else works without it, even offline.") },
@@ -5813,6 +5912,9 @@ function foodKind(p) {
   return { protein: "meat", grain: "rice", cooked: "bowl", dairy: "milk", produce: "leaf", condiment: "jar" }[c] || "jar";
 }
 function foodArt(p, size = "") {
+  const ph = p && p.id && typeof FoodPhoto !== "undefined" ? FoodPhoto.url(p.id) : null;
+  if (ph) return `<span class="food-art photo${size ? " " + size : ""}${p.loc === "freezer" ? " frozen" : ""}" aria-hidden="true"><img src="${ph}" alt="" decoding="async">${p.loc === 
+    "freezer" ? `<i class="fz">${icon("snow")}</i>` : ""}</span>`;
   const [fc, body] = FOOD[foodKind(p)];
   return `<span class="food-art${size ? " " + size : ""}${p.loc === "freezer" ? " frozen" : ""}" aria-hidden="true"><svg viewBox="0 0 24 24" style="--fc:${fc}">${body}</svg>${p.loc === 
     "freezer" ? `<i class="fz">${icon("snow")}</i>` : ""}</span>`;
@@ -5994,14 +6096,9 @@ function rescueList() {
 }
 function renderRescue() {
   const list = rescueList();
-  if (!list.length) {
-    $("#rescueBody").innerHTML = emptyState("basket", "Nothing needs rescuing right now", 
-      ("Everything in your kitchen has a little time left. Come back here when food is " +
-      "close to its date."),
-      `<button class="btn primary" data-act="tab" data-tab="cook">${icon("pot")}Find something to cook</button><button class="btn" data-act="tab" data-tab="kitchen">${icon(
-        "fridge")}Open my kitchen</button>`);
-    return;
-  }
+  const wrap = $("#rescueWrap");
+  if (!list.length) { $("#rescueBody").innerHTML = ""; if (wrap) wrap.hidden = true; return; }
+  if (wrap) wrap.hidden = false;
   if (!S.ui.rescueId || !list.some(x => x.p.id === S.ui.rescueId)) S.ui.rescueId = list[0].p.id;
   const sel = list.find(x => x.p.id === S.ui.rescueId);
   $("#rescueBody").innerHTML = `<div class="rescue-layout">
@@ -6046,10 +6143,10 @@ function rescueAct(act, t) {
   switch (act) {
     case "rs-pick": S.ui.rescueId = t.dataset.id; renderRescue(); afterRescuePaint(); if (innerWidth < 820) $(
       "#rescuePanel").scrollIntoView({ behavior: "smooth", block: "start" }); return true;
-    case "rs-toss": if (!p) return true; S.pantry = S.pantry.filter(x => x !== p); persist(); toast(`${p.name} removed from your kitchen.`); renderRescue(); afterRescuePaint(); renderNavCounts(); return true;
+    case "rs-toss": if (!p) return true; S.pantry = S.pantry.filter(x => x !== p); persist(); toast(`${p.name} removed from your kitchen.`); refreshRescue(); renderNavCounts(); return true;
     case "rs-freeze": if (!p) return true;
       { const i = S.pantry.indexOf(p); S.pantry[i] = E.newItem({ ...p, loc: "freezer", thawedOn: null }); }
-      persist(); toast(`${p.name} moved to the freezer. Write today's date on it.`); renderRescue(); afterRescuePaint(); sparkle(
+      persist(); toast(`${p.name} moved to the freezer. Write today's date on it.`); refreshRescue(); sparkle(
         "#rescuePanel .rp-head", 6); return true;
     case "rs-made": if (!p) return true; {
       const opt = rescueOptions(p)[+t.dataset.i]; const mk = opt && opt[3] && opt[3].makes; if (!mk) return true;
@@ -6070,7 +6167,7 @@ function submitRsMade(form) {
   E.addToPantry(S.pantry, [{ name: mk.name, key: mk.key || (mk.dry ? null : "leftover"), qty, unit: mk.unit, loc: mk.dry ? 
     "pantry" : "fridge", cooked: !mk.dry, cookedOn: mk.dry ? null : today, added: today }]);
   persist(); closeAuth(); sparkle("#rescueBody", 8); toast(`Rescued! ${mk.name} is in your ${mk.dry ? "cupboard" : 
-    "fridge"}, dated today.`); renderRescue(); afterRescuePaint(); renderNavCounts();
+    "fridge"}, dated today.`); refreshRescue(); renderNavCounts();
 }
 
 /* =====================================================================
@@ -6478,12 +6575,14 @@ document.addEventListener("click", e => {
 });
 
 /* ---------- wire up ---------- */
-TABS.push("plan", "rescue");
+TABS.push("plan");
 RENDER.plan = renderPlan;
-const _home = RENDER.home, _saved = RENDER.saved;
+const _home = RENDER.home, _kitchen = RENDER.kitchen, _cook = RENDER.cook;
 RENDER.home = () => { _home(); renderTipJar(); };
-RENDER.saved = () => { _saved(); renderTipJar(); };
-RENDER.rescue = () => { renderRescue(); afterRescuePaint(); };
+RENDER.kitchen = () => { _kitchen(); renderRescue(); afterRescuePaint(); };
+RENDER.cook = () => { _cook(); if (S.ui.cookView === "saved") renderTipJar(); };
+/* after a rescue action, refresh the whole kitchen (the rescue panel lives at its top) */
+function refreshRescue() { if (S.tab === "kitchen") RENDER.kitchen(); else { renderRescue(); afterRescuePaint(); } renderNavCounts(); }
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act]"); if (!t) return;
   const act = t.dataset.act;
@@ -6505,6 +6604,7 @@ load();
 const h0 = location.hash.slice(1);
 setTab(h0 === "cookbooks" ? "saved" : (h0 === "studio" ? "cook" : (h0 === "pantry" ? "kitchen" : h0)));
 renderAccount(); if (CLOUD_OK) Cloud.restore();
+FoodPhoto.init();
 renderAiStatus();
 const aiDone = async () => { if (AI.mode === "puter") S.puterConnected = await AI.puterSignedIn(); S.aiChecking = false; renderAiStatus(); if (S.tab === "cook") renderIdeas(); };
 AI.init().then(aiDone, aiDone);

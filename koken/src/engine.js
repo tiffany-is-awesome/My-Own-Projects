@@ -168,6 +168,13 @@ function resolveKey(name) {
 function ingName(k) { return ING[k] ? ING[k].n : k; }
 /* A food the person keeps that the app doesn't know yet ("mirin"): register it so recipes, the AI and the kitchen
    all treat it as one named food. Returns its key. */
+/* "4Tomatoes" / "4 tomatoes" typed as a NAME: split off the number when the rest is a food Koken knows
+   ("7Up" stays as it is). Returns { name, qty } where qty is null if there was no number. */
+function splitNameNumber(name) {
+  const s = String(name || "").trim(), m = s.match(/^(\d+(?:\.\d+)?)\s*(?:x\s*)?([A-Za-z].*)$/);
+  if (!m || !resolveKey(m[2]) || UNIT_ALIASES[m[2].split(/\s+/)[0].toLowerCase()] || /^(g|kg|ml|l|lbs?|oz)\b/i.test(m[2])) return { name: s, qty: null };
+  return { name: m[2].charAt(0).toUpperCase() + m[2].slice(1), qty: +m[1] };
+}
 function addCustomFood(name) {
   const clean = String(name || "").trim().replace(/\s+/g, " ").slice(0, 40), n = norm(clean); if (!n) return null;
   const known = resolveKey(clean); if (known) return known;
@@ -746,6 +753,6 @@ function unlistedInSteps(steps, ings) {
   return Object.keys(ING).filter(k => !listed.has(k) && !ING[k].free && namesOf(k).some(n => t.includes(" " + n + " ") && !(!n.includes(" ") && listedWords.has(n.replace(/(es|s)$/, "")))));
 }
 const Engine = { unlistedInSteps, ING, LOCS, GROUPS, GROUP_RANK, UNITS, UNIT_LABEL, DEFAULT_STAPLES, OPTIONAL_STAPLES, todayISO, addDays, daysUntil, prettyDate, parseISO,
-  resolveKey, ingName, addCustomFood, norm, toGrams, fromGrams, fmtQty, fmtAmount, parseIngredientText, freshness, newItem, addToPantry, validateItem,
+  resolveKey, ingName, addCustomFood, splitNameNumber, norm, toGrams, fromGrams, fmtQty, fmtAmount, parseIngredientText, freshness, newItem, addToPantry, validateItem,
   usableItems, sameBatch, splitParts, matchRecipe, fitMatch, rankRecipes, planEverything, planDeductions, applyDeductions, leftoverItem, safetyNotes, scoreMatch };
 if (typeof module !== "undefined") module.exports = Engine;
