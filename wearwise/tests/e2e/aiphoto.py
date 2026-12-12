@@ -48,7 +48,7 @@ GARMENT = "id => (JSON.parse(localStorage.getItem('wearwise.v1')).garments.find(
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     ctx, pg = fresh(b)
-    pg.goto(URL + '#/settings'); pg.wait_for_timeout(300)
+    pg.goto(URL + '#/organize'); pg.wait_for_timeout(300)
     pg.get_by_role('button', name='Add the demo closet').click(); pg.wait_for_timeout(800)
     pg.evaluate(ADD_OWN); own_before = pg.evaluate(GARMENT, 'mine-photo')['image']; pg.reload(); pg.wait_for_timeout(1500)
     pg.goto(URL + '#/closet'); pg.wait_for_timeout(800)
@@ -94,7 +94,7 @@ with sync_playwright() as p:
 
     # Signed out of Puter: the click asks to sign in first, then makes the photo
     ctx, pg = fresh(b, signed_in=False)
-    pg.goto(URL + '#/settings'); pg.wait_for_timeout(300)
+    pg.goto(URL + '#/organize'); pg.wait_for_timeout(300)
     pg.get_by_role('button', name='Add the demo closet').click(); pg.wait_for_timeout(800)
     pg.evaluate(ADD_OWN); pg.reload(); pg.wait_for_timeout(1500)
     pg.goto(URL + '#/closet'); pg.wait_for_timeout(800)

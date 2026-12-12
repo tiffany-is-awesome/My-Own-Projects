@@ -208,7 +208,7 @@ export function TripCard({ trip }) {
   );
 }
 
-export default function Calendar({ go }) {
+export default function Calendar({ go, embedded = false }) {
   const { state, resolve, profile, historyOf } = useStore();
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
@@ -224,15 +224,15 @@ export default function Calendar({ go }) {
   const upcoming = [...plans.values()].filter((p) => p.date >= t0).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <div>
+    <div className={embedded ? 'hub-body' : 'page'}>
+      <div className={embedded ? 'hub-actions' : 'page-head'}>
+        {embedded ? <p className="tiny muted" style={{ margin: 0 }}>Tap a day to plan what to wear. Planning a trip fills every day and makes a packing list.</p> : <div>
           <div className="label">{profile.name === 'Me' ? 'Your' : `${profile.name}'s`} outfit calendar</div>
           <h1 className="h1">Calendar</h1>
           <p className="small muted" style={{ margin: 0 }}>Tap a day to plan what to wear. Planning a trip fills every day and makes a packing list.</p>
-        </div>
+        </div>}
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn" onClick={() => go('#/history')}>Outfit history</button>
+          {!embedded && <button className="btn" onClick={() => go('#/history')}>Outfit history</button>}
           <button className="btn accent" onClick={() => setTripOpen(true)}>✈ Plan a trip</button>
         </div>
       </div>

@@ -94,7 +94,7 @@ function ItemDetail({ item: opened, onClose, go }) {
   );
 }
 
-export default function Closet({ go, initial = '' }) {
+export default function Closet({ go, initial = '', embedded = false }) {
   const [initKind, initVal] = initial.split(':');
   const { state, dispatch, owned, profile, hasDemo } = useStore();
   const toast = useToast();
@@ -140,14 +140,14 @@ export default function Closet({ go, initial = '' }) {
   }
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <div>
+    <div className={embedded ? 'hub-body' : 'page'}>
+      <div className={embedded ? 'hub-actions' : 'page-head'}>
+        {!embedded && <div>
           <div className="label">{profile.kind === 'child' ? 'Child\'s wardrobe' : 'Wardrobe'}</div>
           <h1 className="h1">{who} Closet <span className="muted" style={{ fontWeight: 400 }}>· {owned.length} pieces</span></h1>
-        </div>
+        </div>}
         <div style={{ display: 'flex', gap: 8 }}>
-          {owned.length > 0 && <button className="btn ghost" onClick={() => go('#/insights')}>Insights</button>}
+          {owned.length > 0 && !embedded && <button className="btn ghost" onClick={() => go('#/insights')}>Insights</button>}
           {owned.length > 0 && <button className="btn" onClick={() => go('#/create')}>Create an Outfit</button>}
           <button className="btn accent" data-tour="add-clothes" onClick={() => setUploading(true)}>+ Add clothes</button>
         </div>

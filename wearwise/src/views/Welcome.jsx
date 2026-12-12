@@ -1,3 +1,4 @@
+import { Avatar, colorOf } from '../components/Members.jsx';
 import { NewHereLink } from '../components/Tour.jsx';
 // Home: an honest start (empty closet → add clothes or try the demo), then quick actions.
 import { useMemo, useState } from 'react';
@@ -52,7 +53,7 @@ import { missingForOutfit } from '../ai/generator.js';
 
 
 export default function Welcome({ go }) {
-  const { dispatch, owned, profile, outfitsOf, hasDemo, resolve, historyOf } = useStore();
+  const { state, dispatch, owned, profile, outfitsOf, hasDemo, resolve, historyOf } = useStore();
   const toast = useToast();
   const [uploading, setUploading] = useState(false);
   const photos = usePhotos();
@@ -87,10 +88,21 @@ export default function Welcome({ go }) {
         {missing.length === 0 ? <TodayCard go={go} /> : (
           <div className="empty"><p className="small">Add {missing.join(', ')} and Goyu can suggest complete outfits.</p><button className="btn primary" onClick={() => setUploading(true)}>Add clothes</button></div>
         )}
+        <button className="family-banner" onClick={() => go('#/family')}>
+          <span className="family-faces" aria-hidden="true">
+            {state.profiles.slice(0, 4).map((p) => <Avatar key={p.id} profile={p} size={44} color={colorOf(state.profiles, p.id)} />)}
+            {state.profiles.length < 2 && <span className="avatar-badge plus" style={{ width: 44, height: 44, fontSize: 22 }}>+</span>}
+          </span>
+          <span className="family-banner-text">
+            <b>Dress the whole family</b>
+            <span className="tiny">{state.profiles.length > 1 ? `Coordinated looks for ${state.profiles.map((p) => p.name).slice(0, 4).join(', ')}, each from their own closet` : 'Add family members, each with their own closet, and dress everyone at once'}</span>
+          </span>
+          <span className="family-banner-go" aria-hidden="true">→</span>
+        </button>
         <div className="home-actions">
           <button className="home-tile" onClick={() => setUploading(true)}><b>Add clothes</b><span className="tiny">Photos or by hand</span></button>
           <button className="home-tile" onClick={() => go('#/insights')}><b>Rediscover my closet</b><span className="tiny">Forgotten pieces, new ideas</span></button>
-          <button className="home-tile" onClick={() => go('#/family')}><b>Family look</b><span className="tiny">Coordinated, not matching</span></button>
+          <button className="home-tile" onClick={() => go('#/calendar')}><b>Plan the week</b><span className="tiny">Outfits on the calendar</span></button>
           <button className="home-tile" onClick={() => go('#/history')}><b>Outfit history</b><span className="tiny">Rate what you wore</span></button>
         </div>
         {recent.length > 0 && (

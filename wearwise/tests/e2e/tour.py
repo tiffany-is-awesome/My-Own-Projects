@@ -18,7 +18,7 @@ with sync_playwright() as p:
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
         pg.goto(URL); pg.wait_for_timeout(400); pg.evaluate("() => { localStorage.clear(); localStorage.setItem('wearwise.autoDemoPhotos', 'off'); }"); pg.reload(); pg.wait_for_timeout(700)
         ok(f'{name}: first visit shows "New here?"', pg.get_by_role('button', name='New here? Take the 1-minute tour →').count() == 1)
-        pg.goto(URL + '#/settings'); pg.wait_for_timeout(300); pg.get_by_role('button', name='Add the demo closet').click(); pg.wait_for_timeout(500)
+        pg.goto(URL + '#/organize'); pg.wait_for_timeout(300); pg.get_by_role('button', name='Add the demo closet').click(); pg.wait_for_timeout(500)
         pg.goto(URL + '#/home'); pg.wait_for_timeout(600)
         pg.get_by_role('button', name='New here? Take the 1-minute tour →').click(); pg.wait_for_timeout(500)
         seen, bad = [], []

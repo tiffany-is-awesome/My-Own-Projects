@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { OutfitThumb, ScoreBadge, ConfirmButton, WardrobePicker, useToast, useUndoableDelete } from '../components/common.jsx';
 
-export default function Saved({ go }) {
+export default function Saved({ go, embedded = false }) {
   const undoDelete = useUndoableDelete();
   const { state, dispatch, resolve, outfitsOf, profile, scoreOf } = useStore();
   const toast = useToast();
@@ -17,8 +17,8 @@ export default function Saved({ go }) {
   const child = profile.kind === 'child';
 
   return (
-    <div className="page">
-      <div className="page-head">
+    <div className={embedded ? 'hub-body' : 'page'}>
+      {!embedded && <div className="page-head">
         <div>
           <div className="label">{profile.name === 'Me' ? 'Your' : `${profile.name}'s`} looks</div>
           <h1 className="h1">Saved Outfits <span className="muted" style={{ fontWeight: 400 }}>· {all.length}</span></h1>
@@ -27,7 +27,7 @@ export default function Saved({ go }) {
           <button className="btn" onClick={() => go('#/lookbooks')}>Lookbooks</button>
           <button className="btn accent" onClick={() => go('#/create')}>Create an Outfit</button>
         </div>
-      </div>
+      </div>}
       <div className="toolbar">
         <div className="chips">
           <button className={'chip' + (tab === 'all' ? ' on' : '')} onClick={() => setTab('all')}>All {all.length}</button>

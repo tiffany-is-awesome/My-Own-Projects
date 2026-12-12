@@ -9,7 +9,7 @@ import { versatilityAsync, rediscover, wearStats, whyHardToStyle, VERSATILITY_CO
 import { missingForOutfit } from '../ai/generator.js';
 import { CATEGORY_LABEL } from '../data/closet.js';
 
-export default function Insights({ go }) {
+export default function Insights({ go, embedded = false }) {
   const { dispatch, owned, profile, historyOf, personal } = useStore();
   const toast = useToast();
   const [data, setData] = useState(null);
@@ -34,17 +34,17 @@ export default function Insights({ go }) {
 
   const missing = missingForOutfit(owned);
   if (missing.length) {
-    return <div className="page"><div className="empty"><p className="small">Insights need a closet that can make full outfits. Add {missing.join(', ')} first.</p><button className="btn primary" onClick={() => go('#/closet')}>Add clothes</button></div></div>;
+    return <div className={embedded ? 'hub-body' : 'page'}><div className="empty"><p className="small">Insights need a closet that can make full outfits. Add {missing.join(', ')} first.</p><button className="btn primary" onClick={() => go('#/closet')}>Add clothes</button></div></div>;
   }
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <div>
+    <div className={embedded ? 'hub-body' : 'page'}>
+      <div className={embedded ? 'hub-actions' : 'page-head'}>
+        {embedded ? <p className="tiny muted" style={{ margin: 0 }}>Forgotten pieces, your most versatile clothes, and what you really wear.</p> : <div>
           <div className="label">{profile.name === 'Me' ? 'Your' : `${profile.name}'s`} closet</div>
           <h1 className="h1">Closet insights</h1>
-        </div>
-        <button className="btn" onClick={() => go('#/history')}>Outfit History</button>
+        </div>}
+        {!embedded && <button className="btn" onClick={() => go('#/history')}>Outfit History</button>}
       </div>
 
       {!data ? <div className="loading-block"><div className="loading-bar"><i /></div><p className="small muted">Checking every piece against the rest of the closet…</p></div> : (

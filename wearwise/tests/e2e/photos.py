@@ -96,7 +96,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={'width': 1280, 'height': 860}); pg = ctx.new_page()
     pg.goto(URL); pg.wait_for_timeout(500)
     pg.evaluate("() => localStorage.clear()"); pg.reload(); pg.wait_for_timeout(500)
-    pg.goto(URL + '#/settings'); pg.wait_for_timeout(300)
+    pg.goto(URL + '#/organize'); pg.wait_for_timeout(300)
     pg.get_by_role('button', name='Add the demo closet').click(); pg.wait_for_timeout(800)
     size1 = pg.evaluate(ADD, 50)                       # old format: 50 photos inline (fits in ~5 MB)
     pg.reload(); pg.wait_for_timeout(2500)
@@ -131,7 +131,7 @@ with sync_playwright() as p:
     # Device A builds a photo closet while signed out, then signs in → it goes up to the (empty) account
     ca = b.new_context(viewport={'width': 1280, 'height': 860}); ca.route(re.compile(r'https://[a-z]+\.supabase\.co/.*'), handle)
     A = ca.new_page(); A.goto(URL); A.wait_for_timeout(400); A.evaluate("() => localStorage.clear()"); A.reload(); A.wait_for_timeout(400)
-    A.goto(URL + '#/settings'); A.wait_for_timeout(300)
+    A.goto(URL + '#/organize'); A.wait_for_timeout(300)
     A.get_by_role('button', name='Add the demo closet').click(); A.wait_for_timeout(800)
     A.evaluate(ADD, 40); A.reload(); A.wait_for_timeout(2500)
     A.evaluate("s => localStorage.setItem('wearwise.auth', s)", json.dumps(SESSION)); A.reload(); A.wait_for_timeout(6000)

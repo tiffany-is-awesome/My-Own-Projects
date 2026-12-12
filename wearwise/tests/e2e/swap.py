@@ -8,7 +8,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     c = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); pg = c.new_page()
     pg.goto(URL); pg.wait_for_timeout(400); pg.evaluate("() => localStorage.clear()"); pg.reload(); pg.wait_for_timeout(500)
-    pg.goto(URL + '#/settings'); pg.wait_for_timeout(300); pg.get_by_role('button', name='Add the demo closet').click(); pg.wait_for_timeout(500)
+    pg.goto(URL + '#/organize'); pg.wait_for_timeout(300); pg.get_by_role('button', name='Add the demo closet').click(); pg.wait_for_timeout(500)
     pg.goto(URL + '#/create/go'); pg.wait_for_timeout(2500)
     card = pg.locator('.outfit-card').first
     score = lambda: card.locator('.score-ring').first.get_attribute('aria-label')
