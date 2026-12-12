@@ -1,4 +1,4 @@
-# Start-of-day greeting: hangers drop onto a clothes rail with the day's greeting; plays once a day, lifts away by itself, a tap skips it,
+# Start-of-day greeting: clothes, style words and stars of different sizes burst from the centre, rearranged each day; plays once a day, lifts away by itself, a tap skips it,
 # never on shared links or with reduced motion. (Test browsers normally skip it; here we pretend to be a normal browser.)
 import datetime, sys
 from playwright.sync_api import sync_playwright
@@ -15,7 +15,8 @@ with sync_playwright() as p:
         pg.clock.set_fixed_time(datetime.datetime(2026, 12, 12, hour, 0, 0))
         pg.goto(URL + '#/home'); pg.wait_for_selector('.day-intro', timeout=4000)
         t = pg.locator('.day-greet').inner_text()
-        ok(f'{label}: "{word}", four hangers on the rail', t == word and pg.locator('.day-hanger').count() == 4 and pg.locator('.day-rail').count() == 1, t)
+        sizes = set(pg.eval_on_selector_all('.day-star', 'els => els.map(e => e.style.width)'))
+        ok(f'{label}: "{word}", clothes, style words and stars of different sizes', t == word and pg.locator('.day-cloth').count() >= 7 and pg.locator('.day-word').count() >= 3 and len(sizes) >= 3, f'{t}, star sizes {sorted(sizes)}')
         pg.wait_for_timeout(3900)
         ok(f'{label}: lifts away by itself (~3.3 s)', pg.locator('.day-intro').count() == 0 and not errs, str(errs))
         pg.reload(); pg.wait_for_timeout(600)
@@ -25,6 +26,22 @@ with sync_playwright() as p:
     pg.locator('.day-intro').click(); pg.wait_for_timeout(900); ok('a tap skips it', pg.locator('.day-intro').count() == 0)
     pg.clock.set_fixed_time(datetime.datetime(2026, 12, 13, 7, 30, 0)); pg.reload(); pg.wait_for_timeout(500)
     ok('plays again the next day', pg.locator('.day-intro').count() > 0); c.close()
+    # rearranged each day, same all day; clothes on screen and clear of the greeting (computer and phone)
+    def mix(day, hour, w=1280, h=800, mob=False):
+        c = b.new_context(viewport={'width': w, 'height': h}, is_mobile=mob, has_touch=mob); c.add_init_script(HUMAN); q = c.new_page()
+        q.clock.set_fixed_time(datetime.datetime(2026, 12, day, hour, 0, 0)); q.goto(URL); q.wait_for_selector('.day-intro'); q.wait_for_timeout(1500)
+        m = q.get_attribute('.day-intro', 'data-mix')
+        bad = q.evaluate('''() => { const tx = (sel) => { const rg = document.createRange(); rg.selectNodeContents(document.querySelector(sel)); return rg.getBoundingClientRect(); };
+          const g = tx('.day-greet'), l = tx('.day-line');
+          const box = { l: Math.min(g.left, l.left), r: Math.max(g.right, l.right), t: g.top, b: l.bottom };
+          return [...document.querySelectorAll('.day-cloth')].filter(e => { const r = e.getBoundingClientRect();
+            const off = r.left < -2 || r.top < -2 || r.right > innerWidth + 2 || r.bottom > innerHeight + 2;
+            const hit = r.left < box.r && r.right > box.l && r.top < box.b && r.bottom > box.t; return off || hit; }).map(e => e.dataset.kind); }''')
+        c.close(); return m, bad
+    a1, bad1 = mix(12, 8); a2, _ = mix(12, 15); a3, _ = mix(13, 8)
+    ok('same burst all day, rearranged the next day', a1 == a2 and a1 != a3, f'{a1[:40]}… / {a3[:40]}…')
+    bads = [bad1] + [mix(d, 8, 390, 844, True)[1] for d in range(12, 19)] + [mix(d, 8, 360, 640, True)[1] for d in (12, 14)]
+    ok('clothes stay on screen and clear of the greeting (computer + 9 phone days)', all(not x for x in bads), str(bads))
     c, pg = ctx(); pg.goto(URL + '#/share/abc'); pg.wait_for_timeout(600); ok('never on a shared lookbook link', pg.locator('.day-intro').count() == 0); c.close()
     c, pg = ctx(reduced_motion='reduce'); pg.goto(URL); pg.wait_for_timeout(600)
     ok('never with reduced motion', pg.locator('.day-intro').count() == 0 or not pg.locator('.day-intro').is_visible()); c.close()

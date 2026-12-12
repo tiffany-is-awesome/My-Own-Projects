@@ -9,6 +9,12 @@
 **Design & architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/UX-AND-ROADMAP.md`](docs/UX-AND-ROADMAP.md) · setup: [`SETUP.md`](SETUP.md)
 
 
+
+## 2026-12-12 — Burst greeting
+- The once-a-day greeting is now a burst from the centre: a golden flash, then clothes (7 on phones, 9 on computers, from 11 kinds and 10 colours), style words like "Bold" and "Cozy", and stars in six sizes fly outward, float and twinkle. The greeting pops up in the middle, and everything flies off-screen at the end. Replaces the clothes rail.
+- The mix of clothes, colours, angles, sizes and words is picked from the date, so it is rearranged each day and stays the same all day.
+- Clothes are kept on screen and clear of the greeting; tests check a computer and nine phone days.
+
 ## 2026-12-12 — Clothes-rail greeting
 - The once-a-day greeting is now clothes-themed: a gold clothes rail draws across, four garments on hangers (tee, red dress, camel coat, blue shirt) drop in and sway, then "Good morning/afternoon/evening", today's date and a line appear. Tap to skip. Replaces the sun/moon version.
 - Larger rail on computers; on phones the rail fits the screen.
