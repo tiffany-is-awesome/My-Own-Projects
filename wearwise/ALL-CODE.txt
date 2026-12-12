@@ -6,7 +6,7 @@ Stack: React 18 + Vite, built into one self-contained HTML file. No backend of i
   styling logic = rules engine (src/ai/critic.js scores outfits, src/ai/generator.js builds them), data = src/store.jsx.
 Unit tests live in src/**/*.test.js (not included here). Change history: CHANGELOG.md.
 
-FILES (55):
+FILES (56):
   src/main.jsx
   src/App.jsx
   src/store.jsx
@@ -31,6 +31,7 @@ FILES (55):
   src/components/Choose.jsx
   src/components/ClosetDoors.jsx
   src/components/common.jsx
+  src/components/DayIntro.jsx
   src/components/GarmentArt.jsx
   src/components/ItemForm.jsx
   src/components/Members.jsx
@@ -93,6 +94,7 @@ createRoot(document.getElementById('root')).render(
  FILE: wearwise/src/App.jsx
 ====================================================================================================
 
+import DayIntro from './components/DayIntro.jsx';
 import Tour, { startTour } from './components/Tour.jsx';
 import AutoDemoPhotos from './components/AutoDemoPhotos.jsx';
 import { useEffect, useState } from 'react';
@@ -233,6 +235,7 @@ export default function App() {
       <main key={route || 'home'} className="view-enter">{view}</main>
       <AutoDemoPhotos />
       <Tour />
+      <DayIntro />
       <nav className="tabbar" aria-label="Main (mobile)">
         {TABS.map(([h, l, d]) => {
           const on = h === '#/more' ? (route === 'more' || MOBILE_ALIAS[route] === 'more') : active === h && !MOBILE_ALIAS[route];
@@ -4273,6 +4276,70 @@ export function HeartButton({ saved, onSave, label = 'Save', savedLabel = 'Saved
 
 
 ====================================================================================================
+ FILE: wearwise/src/components/DayIntro.jsx
+====================================================================================================
+
+// The first time Goyu opens each day: a sun (or, in the evening, a moon) rises over a horizon with the day's
+// greeting and date, then the screen lifts like a curtain. Once a day, about 2.5 s, any tap or key skips it.
+// Not on shared lookbooks or sign-in links, and not when the device asks for reduced motion.
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+const KEY = 'wearwise.dayIntro';
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+
+function shouldPlay() {
+  try {
+    const h = window.location.hash;
+    if (/^#\/share\//.test(h) || /access_token=|error=|type=recovery/.test(h)) return false;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+    if (navigator.webdriver) return false; // automated test browsers (never a real visitor)
+    if (localStorage.getItem(KEY) === today()) return false;
+    localStorage.setItem(KEY, today());
+    return true;
+  } catch { return false; }
+}
+
+export default function DayIntro() {
+  const [phase, setPhase] = useState(() => (shouldPlay() ? 'in' : 'done')); // in → out → done
+  useEffect(() => {
+    if (phase === 'done') return;
+    if (phase === 'in') {
+      const t = setTimeout(() => setPhase('out'), 2100);
+      const skip = () => setPhase('out');
+      window.addEventListener('keydown', skip);
+      return () => { clearTimeout(t); window.removeEventListener('keydown', skip); };
+    }
+    const t = setTimeout(() => setPhase('done'), 650);
+    return () => clearTimeout(t);
+  }, [phase]);
+  if (phase === 'done') return null;
+
+  const now = new Date();
+  const hr = now.getHours();
+  const part = hr < 5 ? 'evening' : hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening';
+  const night = part === 'evening';
+  const date = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  return createPortal(
+    <div className={`day-intro ${night ? 'night' : 'day'}${phase === 'out' ? ' out' : ''}`} onClick={() => setPhase('out')} role="presentation">
+      <div className="day-sky" aria-hidden="true">
+        <div className="day-sun">{!night && <i className="day-rays" />}</div>
+        {night && <div className="day-stars">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ '--x': `${(i * 37) % 100}%`, '--y': `${(i * 53) % 55}%`, '--d': `${(i % 5) * 0.15}s` }} />)}</div>}
+        <div className="day-horizon" />
+      </div>
+      <div className="day-words">
+        <div className="day-greet">Good {part}</div>
+        <div className="day-date">{date}</div>
+        <div className="day-line">{night ? 'Let\'s plan tomorrow\'s outfit.' : 'Let\'s find today\'s outfit.'}</div>
+      </div>
+      <span className="day-skip">Tap to skip</span>
+    </div>,
+    document.body,
+  );
+}
+
+
+====================================================================================================
  FILE: wearwise/src/components/GarmentArt.jsx
 ====================================================================================================
 
@@ -7263,6 +7330,38 @@ body.touring { overflow: hidden; }
 .family-banner-text b { font-size: 18px; }
 .family-banner-go { font-size: 22px; color: var(--accent); flex: none; }
 @media (max-width: 480px) { .family-banner { gap: 12px; padding: 14px; } .family-banner-text b { font-size: 16px; } }
+
+/* ── Start-of-day greeting (once a day) ── */
+.day-intro { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; overflow: hidden; cursor: pointer;
+  background: linear-gradient(180deg, #FFF7EC 0%, #FDEBD3 58%, #FFFFFF 58.2%, #FFFFFF 100%); color: var(--ink); }
+.day-intro.night { background: linear-gradient(180deg, #1E2436 0%, #3A3550 58%, #FFFFFF 58.2%, #FFFFFF 100%); }
+.day-intro.out { animation: dayLift .65s cubic-bezier(.7, 0, .3, 1) forwards; pointer-events: none; }
+@keyframes dayIn { from { opacity: 0; } }
+@keyframes dayLift { to { transform: translateY(-100%); } }
+.day-sky { position: absolute; left: 0; right: 0; top: 0; height: 58%; overflow: hidden; }
+.day-horizon { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--ink); transform-origin: center; animation: horizon .7s cubic-bezier(.2, .8, .2, 1) .05s both; }
+@keyframes horizon { from { transform: scaleX(0); } }
+.day-sun { position: absolute; left: 50%; bottom: 0; width: 150px; height: 150px; margin-left: -75px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, #FFD27A 0%, #F59A3C 55%, var(--accent) 100%); box-shadow: 0 0 80px 20px rgba(245, 154, 60, .35);
+  transform: translateY(80%); animation: sunrise 1.6s cubic-bezier(.2, .7, .2, 1) .15s forwards; }
+.night .day-sun { width: 110px; height: 110px; margin-left: -55px; background: radial-gradient(circle at 38% 38%, #FFFFFF 0%, #E9E4D4 60%, #C9C2AE 100%); box-shadow: 0 0 60px 10px rgba(255, 245, 220, .25); }
+.night .day-sun::after { content: ''; position: absolute; width: 22px; height: 22px; border-radius: 50%; left: 56%; top: 30%; background: rgba(0, 0, 0, .06); box-shadow: -30px 28px 0 -4px rgba(0, 0, 0, .05); }
+@keyframes sunrise { to { transform: translateY(-38%); } }
+.day-rays { position: absolute; inset: -70px; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(245, 154, 60, .22) 0deg 6deg, transparent 6deg 18deg);
+  -webkit-mask: radial-gradient(circle, transparent 46%, #000 47%, #000 64%, transparent 70%); mask: radial-gradient(circle, transparent 46%, #000 47%, #000 64%, transparent 70%);
+  animation: raysIn .8s ease-out .6s both, raysTurn 18s linear infinite; }
+@keyframes raysIn { from { opacity: 0; transform: scale(.85); } }
+@keyframes raysTurn { to { rotate: 360deg; } }
+.day-stars i { position: absolute; left: var(--x); top: var(--y); width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: 0; animation: twinkle 1.4s ease-in-out var(--d) infinite alternate; }
+@keyframes twinkle { to { opacity: .9; } }
+.day-words { position: absolute; top: 62%; left: 0; right: 0; text-align: center; padding: 0 20px; }
+.day-greet { font-size: clamp(34px, 6vw, 56px); font-weight: 800; letter-spacing: -.01em; line-height: 1.05; animation: wordsUp .7s cubic-bezier(.2, .8, .2, 1) .55s both; }
+.day-date { margin-top: 8px; font-size: 13px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); animation: wordsUp .7s cubic-bezier(.2, .8, .2, 1) .75s both; }
+.day-line { margin-top: 10px; font-size: 15px; color: var(--ink-2); animation: wordsUp .7s cubic-bezier(.2, .8, .2, 1) .95s both; }
+@keyframes wordsUp { from { opacity: 0; transform: translateY(14px); } }
+.day-skip { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); animation: dayIn .4s ease-out 1.2s both; }
+@media (prefers-reduced-motion: reduce) { .day-intro { display: none; } }
 
 
 ====================================================================================================
