@@ -50,5 +50,11 @@ with sync_playwright() as p:
     pg.goto(URL + '#/home'); pg.wait_for_timeout(400)
     ok('Home: big "Dress the whole family" banner', pg.locator('.family-banner').is_visible() and 'Grandma' in pg.locator('.family-banner').inner_text())
     ok('no page errors', not errs, str(errs))
+    # first-time welcome page on phones: nothing makes the page wider than the screen (the hero glow once did)
+    widths = []
+    for w in (360, 390, 414):
+        c = b.new_context(viewport={'width': w, 'height': 844}, is_mobile=True, has_touch=True); q = c.new_page()
+        q.goto(URL); q.wait_for_timeout(900); widths.append((w, q.evaluate('innerWidth'))); c.close()
+    ok('first-time welcome page fits phones (360/390/414)', all(a == b2 for a, b2 in widths), str(widths))
     b.close()
 print('SUMMARY', sum(res), '/', len(res))
