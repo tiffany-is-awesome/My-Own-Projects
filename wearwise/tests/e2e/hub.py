@@ -50,6 +50,11 @@ with sync_playwright() as p:
     pg.goto(URL + '#/home'); pg.wait_for_timeout(400)
     ok('Home: big "Dress the whole family" banner', pg.locator('.family-banner').is_visible() and 'Grandma' in pg.locator('.family-banner').inner_text())
     ok('no page errors', not errs, str(errs))
+    # sub-tab chips (links) keep their label vertically centred
+    c = b.new_context(viewport={'width': 390, 'height': 800}); q = c.new_page(); q.goto(URL + '#/closet'); q.wait_for_timeout(900)
+    gaps = q.evaluate('''() => [...document.querySelectorAll('.hub-sub .chip')].map(e => { const r = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e);
+      const t = g.getBoundingClientRect(); return Math.abs((t.top - r.top) - (r.bottom - t.bottom)); })''')
+    ok('sub-tab labels centred in their pills', gaps and max(gaps) <= 2, str(gaps)); c.close()
     # first-time welcome page on phones: nothing makes the page wider than the screen (the hero glow once did)
     widths = []
     for w in (360, 390, 414):

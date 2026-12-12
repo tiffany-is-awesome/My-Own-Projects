@@ -777,7 +777,7 @@ body.touring { overflow: hidden; }
 .hub-count { font-size: 11px; font-weight: 700; letter-spacing: 0; color: var(--ink-3); background: var(--stage); padding: 2px 7px; border-radius: 10px; }
 .hub-tab.on .hub-count { background: var(--ink); color: #fff; }
 .hub-sub { margin-bottom: 16px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.hub-sub .chip { flex: none; text-decoration: none; }
+.hub-sub .chip { flex: none; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .hub-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .hub-actions > div { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 @media (max-width: 480px) { .hub-tab { padding: 12px 12px 11px; } .member { min-width: 68px; } }
@@ -803,13 +803,13 @@ body.touring { overflow: hidden; }
 
 /* ── Start-of-day greeting (once a day): clothes, style words and stars burst from the centre ── */
 .day-intro { position: fixed; inset: 0; z-index: 120; overflow: hidden; cursor: pointer; color: var(--ink);
-  background: radial-gradient(circle at 50% 50%, #FFFFFF 0%, #FBF7F1 50%, #F3ECE1 100%); }
+  background: #FFFFFF; }
 .day-intro.out { animation: dayFade .65s ease-in .1s forwards; pointer-events: none; }
 @keyframes dayFade { to { opacity: 0; } }
 @keyframes dayIn { from { opacity: 0; } }
 .day-burst { position: absolute; inset: 0; }
 .day-flash { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
-  background: radial-gradient(circle, #FFF6D6 0%, rgba(230,199,106,.55) 40%, rgba(230,199,106,0) 70%); animation: dayFlash .9s ease-out both; }
+  background: radial-gradient(circle, rgba(230,199,106,.6) 0%, rgba(230,199,106,0) 70%); animation: dayFlash .9s ease-out both; }
 @keyframes dayFlash { 0% { transform: scale(.2); opacity: 1; } 100% { transform: scale(22); opacity: 0; } }
 .day-piece { position: absolute; left: 50%; top: 50%; display: block; translate: -50% -50%;
   animation: burstOut .95s cubic-bezier(.16, .9, .3, 1.15) var(--d) both; }
@@ -818,8 +818,10 @@ body.touring { overflow: hidden; }
   12% { opacity: 1; }
   100% { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(1); }
 }
+.day-piece { will-change: transform, opacity; }
 .day-piece > svg { display: block; }
-.day-cloth > svg { filter: drop-shadow(0 8px 10px rgba(0,0,0,.12)); animation: clothFloat 2.4s ease-in-out calc(var(--d) + .95s) infinite alternate; }
+.day-float { display: block; width: 100%; height: 100%; will-change: transform; animation: clothFloat 2.4s ease-in-out calc(var(--d) + .95s) infinite alternate; }
+.day-float > .garment-svg { display: block; width: 100%; height: 100%; }
 @keyframes clothFloat { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(-7px) rotate(4deg); } }
 .day-star > svg { animation: starTwinkle var(--tw) ease-in-out calc(var(--d) + .6s) infinite alternate; }
 @keyframes starTwinkle { from { transform: scale(1) rotate(0deg); opacity: 1; } to { transform: scale(.45) rotate(45deg); opacity: .55; } }
@@ -837,6 +839,7 @@ body.touring { overflow: hidden; }
 @keyframes wordsPop { from { opacity: 0; transform: scale(.7); } }
 @keyframes wordsUp { from { opacity: 0; transform: translateY(14px); } }
 .day-intro.out .day-words { transition: transform .5s ease-in, opacity .4s ease-in; transform: translateY(-50%) scale(.9); opacity: 0; }
-.day-skip { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); animation: dayIn .4s ease-out 1.2s both; }
+.day-skip { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; padding: 6px 14px; border-radius: 999px; background: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,.12); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; animation: dayIn .4s ease-out 1.2s both; }
 @media (max-width: 520px) { .day-word { font-size: 11px; padding: 4px 9px; } }
 @media (prefers-reduced-motion: reduce) { .day-intro { display: none; } }

@@ -1,10 +1,12 @@
-// The first time Goyu opens each day: a burst from the centre. Clothes, style words ("possibilities") and stars of
-// different sizes explode outward, then the day's greeting appears in the middle and everything flies off.
+// The first time Goyu opens each day: a burst from the centre. Big demo-closet clothes, drawn with their fabric, folds and stitching (packed over the whole screen, leaving only
+// a white middle), style words ("possibilities") and stars of different sizes explode outward, then the day's greeting appears in the middle and everything flies off.
 // Which clothes, their colours, angles, sizes and the words are picked from the date, so the burst is rearranged
 // every day (and stays the same all day). Once a day, about 3 s, any tap or key skips it.
 // Not on shared lookbooks or sign-in links, and not when the device asks for reduced motion.
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import GarmentArt from './GarmentArt.jsx';
+import { DEMO_CLOSET } from '../data/closet.js';
 
 const KEY = 'wearwise.dayIntro';
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
@@ -30,44 +32,52 @@ function rng(seedText) {
 }
 const shuffle = (arr, r) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-// Builds the day's burst for a screen of w × h. Clothes sit on an oval around the centre, kept clear of the greeting.
+// Builds the day's burst for a screen of w × h: big clothes packed edge to edge over the whole screen, leaving only
+// a white space in the middle for the greeting. Pieces nearest the centre fly out first.
 export function buildBurst(seedText, w, h) {
   const r = rng(seedText);
   const phone = w < 600;
-  const count = phone ? 7 : 9;
-  const kinds = shuffle(GARMENTS, r).slice(0, count);
-  const colors = shuffle(COLORS, r);
-  const base = Math.max(58, Math.min(130, Math.min(w, h) * 0.16));
-  const text = { w: Math.min(380, w - 40) / 2, h: 90 }; // half-size of the greeting box
-  const start = r() * Math.PI * 2;
-  const clothes = kinds.map((g, i) => {
-    const size = Math.round(base * (0.8 + r() * 0.45));
-    const a = start + (i / count) * Math.PI * 2 + (r() - 0.5) * (Math.PI / count);
-    const rx = w / 2 - size / 2 - 12, ry = h / 2 - size / 2 - 40;
-    let k = 0.72 + r() * 0.26;
-    const at = (kk) => [Math.cos(a) * rx * kk, Math.sin(a) * ry * kk];
-    let [dx, dy] = at(k);
-    // push outward until it clears the greeting in the middle
-    while (k < 1 && Math.abs(dx) < text.w + size / 2 && Math.abs(dy) < text.h + size / 2) { k += 0.04; [dx, dy] = at(k); }
-    // narrow screens: still touching the greeting → move it above or below instead
-    if (Math.abs(dx) < text.w + size / 2 && Math.abs(dy) < text.h + size / 2) dy = Math.sign(dy || 1) * (text.h + size / 2 + 8);
-    const fill = colors[i % colors.length];
-    return { ...g, size, dx: Math.round(dx), dy: Math.round(dy), rot: Math.round((r() - 0.5) * 50), fill, line: fill === '#FFFFFF' ? '#1B1B1B' : darken(fill), delay: Math.round(r() * 160) };
-  });
-  const words = shuffle(WORDS, r).slice(0, phone ? 3 : 5).map((t, i, all) => {
-    const a = start + Math.PI / count + (i / all.length) * Math.PI * 2 + (r() - 0.5) * 0.4;
-    const k = 0.42 + r() * 0.2;
+  const cell = phone ? Math.max(78, w / 4.6) : Math.max(115, Math.min(200, Math.min(w, h) / 4.2));
+  const clear = { w: Math.min(400, w - 24) / 2 + 6, h: phone ? 72 : 88 }; // half-size of the white middle
+  const pieces = shuffle(DEMO_CLOSET, r);
+  const cols = Math.ceil(w / (cell * 0.8)) + 1, rows = Math.ceil(h / (cell * 0.86)) + 1;
+  const maxD = Math.hypot(w, h) / 2;
+  const clothes = [];
+  let n = 0;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const x = (col + (row % 2 ? 0.5 : 0)) * cell * 0.8 - cell * 0.3 + (r() - 0.5) * cell * 0.25;
+      const y = row * cell * 0.86 - cell * 0.2 + (r() - 0.5) * cell * 0.25;
+      const size = Math.round(cell * (1.6 + r() * 0.35)); // height of the 200×250 render box
+      const bw = size * 0.8;
+      const dx = Math.round(x - w / 2), dy = Math.round(y - h / 2);
+      const rot = Math.round((r() - 0.5) * 50), t = (rot * Math.PI) / 180;
+      // how far the drawn garment reaches from its centre, once turned (it fills about 66% × 90% of its box)
+      const hx = bw * 0.33, hy = size * 0.45;
+      const ex = Math.abs(Math.cos(t)) * hx + Math.abs(Math.sin(t)) * hy, ey = Math.abs(Math.sin(t)) * hx + Math.abs(Math.cos(t)) * hy;
+      if (Math.abs(dx) < clear.w + ex && Math.abs(dy) < clear.h + ey) continue; // keep the middle white
+      if (x + ex < 0 || x - ex > w || y + ey < 0 || y - ey > h) continue; // fully off-screen
+      const g = pieces[n % pieces.length];
+      // the drawn render of the demo piece (never a photo, so no photo backgrounds), under its own id
+      const item = { ...g, id: `burst-${g.id}`, image: null, aiImage: null };
+      clothes.push({ id: g.id, key: `${g.id}-${n}`, item, size, bw: Math.round(bw), dx, dy, rot, delay: Math.round((Math.hypot(dx, dy) / maxD) * 380 + r() * 90) });
+      n++;
+    }
+  }
+  const words = shuffle(WORDS, r).slice(0, phone ? 4 : 7).map((t, i, all) => {
+    const a = r() * 0.6 + (i / all.length) * Math.PI * 2;
+    const k = 0.35 + r() * 0.5;
     let dx = Math.cos(a) * (w / 2) * k, dy = Math.sin(a) * (h / 2) * k;
-    if (Math.abs(dy) < text.h + 18) dy = Math.sign(dy || 1) * (text.h + 18 + r() * 30);
-    return { t, dx: Math.round(dx), dy: Math.round(dy), rot: Math.round((r() - 0.5) * 16), delay: 120 + Math.round(r() * 200) };
+    if (Math.abs(dx) < clear.w + 50 && Math.abs(dy) < clear.h + 20) dy = Math.sign(dy || 1) * (clear.h + 24 + r() * 40);
+    return { t, dx: Math.round(dx), dy: Math.round(dy), rot: Math.round((r() - 0.5) * 16), delay: 200 + Math.round(r() * 250) };
   });
-  const stars = Array.from({ length: phone ? 18 : 26 }, (_, i) => {
-    const a = r() * Math.PI * 2, k = 0.25 + r() * 0.85;
-    const size = [6, 9, 12, 16, 22, 30][Math.floor(r() * 6)];
+  const stars = Array.from({ length: phone ? 22 : 34 }, (_, i) => {
+    const a = r() * Math.PI * 2, k = 0.3 + r() * 0.8;
+    const size = [6, 9, 12, 16, 22, 30, 40][Math.floor(r() * 7)];
     return { i, size, dx: Math.round(Math.cos(a) * (w / 2) * k), dy: Math.round(Math.sin(a) * (h / 2) * k), rot: Math.round(r() * 90),
-      color: STAR_COLORS[Math.floor(r() * STAR_COLORS.length)], delay: Math.round(r() * 300), tw: (1 + r() * 1.4).toFixed(2) };
+      color: STAR_COLORS[Math.floor(r() * STAR_COLORS.length)], delay: Math.round(r() * 350), tw: (1 + r() * 1.4).toFixed(2) };
   });
-  return { clothes, words, stars, signature: clothes.map((c) => `${c.id}:${c.fill}`).join(',') };
+  return { clothes, words, stars, signature: clothes.map((c) => c.id).join(',') };
 }
 
 export default function DayIntro() {
@@ -95,6 +105,11 @@ export default function DayIntro() {
     <div className={`day-intro${phase === 'out' ? ' out' : ''}`} onClick={() => setPhase('out')} role="presentation" data-mix={burst.signature}>
       <div className="day-burst" aria-hidden="true">
         <span className="day-flash" />
+        {burst.clothes.map((g) => (
+          <span key={g.key} className="day-piece day-cloth" data-kind={g.id} style={{ ...pos(g), width: g.bw, height: g.size }}>
+            <span className="day-float"><GarmentArt item={g.item} /></span>
+          </span>
+        ))}
         {burst.stars.map((s) => (
           <span key={`s${s.i}`} className="day-piece day-star" style={{ ...pos(s), width: s.size, height: s.size, '--tw': `${s.tw}s` }}>
             <svg viewBox="0 0 24 24" width={s.size} height={s.size}><path d={STAR} fill={s.color} /></svg>
@@ -102,14 +117,6 @@ export default function DayIntro() {
         ))}
         {burst.words.map((w) => (
           <span key={w.t} className="day-piece day-word" style={pos(w)}>{w.t}</span>
-        ))}
-        {burst.clothes.map((g) => (
-          <span key={g.id} className="day-piece day-cloth" data-kind={g.id} style={{ ...pos(g), width: g.size, height: g.size }}>
-            <svg viewBox="0 0 100 100" width={g.size} height={g.size}>
-              <path d={g.d} fill={g.fill} stroke={g.line} strokeWidth="2.5" strokeLinejoin="round" />
-              {g.extra && <path d={g.extra} fill="none" stroke={g.line} strokeWidth="2.5" strokeLinecap="round" />}
-            </svg>
-          </span>
         ))}
       </div>
       <div className="day-words">
@@ -123,27 +130,6 @@ export default function DayIntro() {
   );
 }
 
-function darken(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (v) => Math.round(v * 0.68).toString(16).padStart(2, '0');
-  return `#${f(n >> 16)}${f((n >> 8) & 255)}${f(n & 255)}`;
-}
-
 const STAR = 'M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z';
 const STAR_COLORS = ['#E6C76A', '#C9A13A', '#D3121B', '#1B1B1B', '#F3C7C9'];
-const COLORS = ['#D3121B', '#1B1B1B', '#FFFFFF', '#C8A27A', '#4A6A95', '#E9B949', '#2E7D5B', '#F3C7C9', '#7A4E9E', '#E87A2F'];
 const WORDS = ['Bold', 'Cozy', 'Chic', 'Classic', 'Sporty', 'Romantic', 'Edgy', 'Minimal', 'Playful', 'Polished', 'Boho', 'Smart', 'Breezy', 'Sharp'];
-// Clothes drawn in a 100 × 100 box.
-const GARMENTS = [
-  { id: 'tee', d: 'M22 18 L38 12 Q50 22 62 12 L78 18 L94 38 L80 46 L76 40 L76 90 L24 90 L24 40 L20 46 L6 38 Z' },
-  { id: 'dress', d: 'M38 6 Q50 14 62 6 L66 10 L61 38 L84 96 L16 96 L39 38 L34 10 Z', extra: 'M39 38 Q50 43 61 38' },
-  { id: 'coat', d: 'M22 8 L40 4 L50 28 L60 4 L78 8 L92 22 L88 94 L76 94 L73 42 L72 98 L28 98 L27 42 L24 94 L12 94 L8 22 Z', extra: 'M50 28 L50 98' },
-  { id: 'shirt', d: 'M24 12 L42 8 L50 18 L58 8 L76 12 L92 32 L86 80 L77 80 L75 40 L75 94 L25 94 L25 40 L23 80 L14 80 L8 32 Z', extra: 'M50 18 L50 94 M42 8 L47 24 M58 8 L53 24' },
-  { id: 'skirt', d: 'M30 18 L70 18 L88 86 L12 86 Z', extra: 'M30 27 L70 27 M42 27 L36 86 M58 27 L64 86' },
-  { id: 'pants', d: 'M28 6 L72 6 L78 96 L57 96 L50 34 L43 96 L22 96 Z', extra: 'M28 14 L72 14' },
-  { id: 'hat', d: 'M8 70 Q50 82 92 70 Q88 61 70 59 Q68 28 50 26 Q32 28 30 59 Q12 61 8 70 Z', extra: 'M31 54 Q50 61 69 54' },
-  { id: 'bag', d: 'M18 42 L82 42 L88 90 L12 90 Z', extra: 'M35 42 Q35 16 50 16 Q65 16 65 42' },
-  { id: 'shoe', d: 'M8 66 L8 42 Q24 44 36 32 L50 38 Q62 54 86 58 Q95 62 93 74 L8 74 Z', extra: 'M8 68 L93 68' },
-  { id: 'scarf', d: 'M18 14 Q50 32 82 14 L82 30 Q66 40 63 48 L72 94 L55 94 L50 52 Q36 42 18 30 Z' },
-  { id: 'glasses', d: 'M8 40 L44 40 Q44 64 26 64 Q8 64 8 40 Z M56 40 L92 40 Q92 64 74 64 Q56 64 56 40 Z', extra: 'M44 44 Q50 37 56 44' },
-];
