@@ -1,23 +1,41 @@
 /* ---------- Start-of-day greeting ----------
-   The first time Koken opens on a new day: a short scene for the time of day (sunrise over a steaming mug,
-   an afternoon sun with a drifting leaf, or a moon with twinkling stars), a greeting, the date and one useful
+   The first time Koken opens on a new day: a short scene for the time of day (sunrise over a pot of stew,
+   an afternoon sun with a drifting cloud, or a moon with twinkling stars), a greeting, the date and one useful
    line about your kitchen. About 3 seconds; any tap or key skips it, and taps go straight through to the page. */
 const Greet = (() => {
   const KEY = "p2p.greetDay";
   function period(h) { return h >= 5 && h < 12 ? "morning" : h >= 12 && h < 18 ? "afternoon" : "evening"; }
   const STAR = (x, y, s, d) => `<path class="gs-star" style="animation-delay:${d}s" transform="translate(${x} ${y}) scale(${s})" d="M0 -10 C1 -2 2 -1 10 0 C2 1 1 2 0 10 C-1 2 -2 1 -10 0 C-2 -1 -1 -2 0 -10Z"/>`;
   function scene(p) {
-    const mug = `<g class="gs-mug"><path d="M86 112h44v14a14 14 0 0 1-14 14h-16a14 14 0 0 1-14-14z" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5"/><path d="M130 116h5a7 7 0 0 1 0 14h-5" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
-      <path class="gs-steam" d="M98 104c-6-8 6-12 0-22" /><path class="gs-steam s2" d="M108 104c-6-8 6-12 0-22" /><path class="gs-steam s3" d="M118 104c-6-8 6-12 0-22" /></g>`;
+    // a pot of stew, a wooden spoon stirring, steam rising, ingredients floating in a slow ring around it
+    const ING = [
+      [`<circle r="6" fill="#E8893A"/><circle r="3.4" fill="none" stroke="#F6B26B" stroke-width="1.4"/>`, 0],                                   // carrot coin
+      [`<circle r="6.5" fill="#D9503F"/><path d="M0-6.5l2-2.5M0-6.5l-2-2.5M0-6.5v-3" stroke="#6FA85A" stroke-width="1.6" stroke-linecap="round"/>`, 60], // tomato
+      [`<path d="M-7 2a7 6 0 0 1 14 0z" fill="#C9A27A"/><rect x="-2.2" y="1.5" width="4.4" height="6" rx="1.6" fill="#EADBC4"/>`, 120],       // mushroom
+      [`<path d="M-8 0c3-5 13-5 16 0c-3 5-13 5-16 0z" fill="#7FB86A"/><circle cx="-3" r="1.8" fill="#B9DCA0"/><circle cx="1" r="1.8" fill="#B9DCA0"/><circle cx="5" r="1.6" fill="#B9DCA0"/>`, 180], // pea pod
+      [`<path d="M-7 0c4-7 14-5 14 0c0 5-10 7-14 0z" fill="var(--accent)"/><path d="M-6 0h11" stroke="#30482F" stroke-width="1"/>`, 240],     // leaf
+      [`<circle r="6" fill="none" stroke="#F4EEDF" stroke-width="2.4"/><circle r="3" fill="none" stroke="#F4EEDF" stroke-width="1.2" opacity=".7"/>`, 300] // onion ring
+    ];
+    // each ingredient travels a wide oval above the counter: a side-to-side sway and an up-and-down sway a quarter-turn apart
+    const mug = `<g class="gs-ring">${ING.map(([art], i) => { const d = (-i / ING.length * 16).toFixed(2); return `<g transform="translate(110 92)"><g class="gs-ox" style="animation-delay:${d}s"><g class="gs-oy" style="animation-delay:${(d - 4).toFixed(2)}s"><g class="gs-float" style="animation-delay:${(i * .37).toFixed(2)}s">${art}</g></g></g></g>`; }).join("")}</g>
+      <g class="gs-pot">
+        <path class="gs-steam" d="M96 96c-6-8 6-12 0-22"/><path class="gs-steam s2" d="M110 94c-6-8 6-12 0-22"/><path class="gs-steam s3" d="M124 96c-6-8 6-12 0-22"/>
+        <g class="gs-spoon"><path d="M117 116 L146 78" stroke="#B5844F" stroke-width="5" stroke-linecap="round"/><ellipse cx="114" cy="120" rx="5" ry="3.4" fill="#B5844F" transform="rotate(-50 114 120)"/></g>
+        <path d="M78 112h64v12a18 18 0 0 1-18 18H96a18 18 0 0 1-18-18z" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5"/>
+        <path d="M78 117h-6M142 117h6" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+        <ellipse cx="110" cy="112" rx="32" ry="6" fill="#B8692F"/>
+        <circle class="gs-bub" cx="100" cy="111" r="2.2" fill="#E8A35C"/><circle class="gs-bub b2" cx="117" cy="112" r="1.8" fill="#E8A35C"/><circle class="gs-bub b3" cx="108" cy="110" r="1.4" fill="#F2BE6E"/>
+        <circle cx="94" cy="112" r="2.4" fill="#E8893A"/><circle cx="125" cy="111" r="2.2" fill="#7FB86A"/>
+      </g>`;
     const counter = `<path d="M10 142h200" stroke="var(--edge)" stroke-width="2.5" stroke-linecap="round"/>`;
-    if (p === "morning") return `<svg viewBox="0 0 220 150" aria-hidden="true"><defs><radialGradient id="gsGlow"><stop offset="0" stop-color="#F2BE6E" stop-opacity=".55"/><stop offset="1" stop-color="#F2BE6E" stop-opacity="0"/></radialGradient></defs>
-      <g class="gs-sunrise"><circle cx="160" cy="70" r="46" fill="url(#gsGlow)"/><g class="gs-rays" stroke="#F2BE6E" stroke-width="3" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path transform="rotate(${a} 160 70)" d="M160 38v-8"/>`).join("")}</g><circle cx="160" cy="70" r="20" fill="#F2BE6E"/></g>${counter}${mug}</svg>`;
-    if (p === "afternoon") return `<svg viewBox="0 0 220 150" aria-hidden="true"><defs><radialGradient id="gsGlow"><stop offset="0" stop-color="#F2BE6E" stop-opacity=".45"/><stop offset="1" stop-color="#F2BE6E" stop-opacity="0"/></radialGradient></defs>
-      <g class="gs-noon"><circle cx="110" cy="40" r="40" fill="url(#gsGlow)"/><circle cx="110" cy="40" r="17" fill="#F2BE6E"/></g>
-      <path class="gs-leaf" d="M0 0c10-10 24-8 28 0c-4 8-18 10-28 0z" fill="var(--accent)" transform="translate(40 30)"/>${counter}${mug}</svg>`;
-    return `<svg viewBox="0 0 220 150" aria-hidden="true"><defs><mask id="gsMoon"><rect width="220" height="150" fill="#fff"/><circle cx="170" cy="36" r="20" fill="#000"/></mask></defs>
-      <circle class="gs-moon" cx="158" cy="44" r="22" fill="#F4EEDF" mask="url(#gsMoon)"/>
-      <g fill="#F2BE6E">${STAR(40, 30, .8, 0)}${STAR(78, 58, .55, .5)}${STAR(118, 22, .65, .9)}${STAR(196, 92, .5, .3)}${STAR(24, 80, .45, 1.2)}</g>${counter}${mug}</svg>`;
+    if (p === "morning") return `<svg viewBox="0 -4 220 154" aria-hidden="true"><defs><radialGradient id="gsGlow"><stop offset="0" stop-color="#F2BE6E" stop-opacity=".55"/><stop offset="1" stop-color="#F2BE6E" stop-opacity="0"/></radialGradient></defs>
+      <g class="gs-sunrise"><circle cx="186" cy="34" r="40" fill="url(#gsGlow)"/><g class="gs-rays" stroke="#F2BE6E" stroke-width="3" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path transform="rotate(${a} 186 34)" d="M186 8v-7"/>`).join("")}</g><circle cx="186" cy="34" r="16" fill="#F2BE6E"/></g>${counter}${mug}</svg>`;
+    if (p === "afternoon") return `<svg viewBox="0 -4 220 154" aria-hidden="true"><defs><radialGradient id="gsGlow"><stop offset="0" stop-color="#F2BE6E" stop-opacity=".45"/><stop offset="1" stop-color="#F2BE6E" stop-opacity="0"/></radialGradient></defs>
+      <g class="gs-noon"><circle cx="34" cy="30" r="36" fill="url(#gsGlow)"/><circle cx="34" cy="30" r="15" fill="#F2BE6E"/></g>
+      <path class="gs-cloud" d="M150 34a10 10 0 0 1 19-5a8 8 0 0 1 14 6a7 7 0 0 1-2 13h-29a7 7 0 0 1-2-14z" fill="#F4EEDF" opacity=".85"/>${counter}${mug}</svg>`;
+    return `<svg viewBox="0 -4 220 154" aria-hidden="true"><defs><mask id="gsMoon"><rect width="220" height="150" fill="#fff"/><circle cx="196" cy="24" r="17" fill="#000"/></mask></defs>
+      <circle class="gs-moon" cx="186" cy="32" r="18" fill="#F4EEDF" mask="url(#gsMoon)"/>
+      <g fill="#F2BE6E">${STAR(26, 22, .8, 0)}${STAR(52, 48, .5, .5)}${STAR(150, 14, .6, .9)}${STAR(206, 76, .45, .3)}${STAR(14, 92, .45, 1.2)}</g>${counter}${mug}</svg>`;
   }
   function summary() {
     if (!S.pantry.length) return "Let's see what's in your kitchen today.";

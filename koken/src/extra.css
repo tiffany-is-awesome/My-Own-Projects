@@ -710,6 +710,21 @@ nav button .count.urgent{background:var(--urgent);color:var(--accent-ink);font-w
 .greet-sum{text-wrap:balance;margin:14px 0 0;color:var(--soon-ink);font-weight:600;font-size:16px;animation:rise .6s .6s cubic-bezier(.2,.8,.2,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .gs-sunrise{animation:sunrise 1.4s .1s cubic-bezier(.2,.8,.2,1) both}
+/* the stew: spoon stirring, bubbles, ingredients drifting round the pot */
+.gs-pot{animation:rise .7s .05s ease both}
+.gs-spoon{transform-origin:110px 114px;animation:stir 1.6s ease-in-out infinite alternate}
+@keyframes stir{from{transform:rotate(-14deg)}to{transform:rotate(16deg)}}
+.gs-bub{transform-box:fill-box;transform-origin:center;animation:bub 1.3s ease-in-out infinite}
+.gs-bub.b2{animation-delay:.45s}.gs-bub.b3{animation-delay:.85s}
+@keyframes bub{0%,100%{transform:scale(.3);opacity:0}40%{opacity:1}70%{transform:scale(1.2);opacity:.9}}
+.gs-ring{animation:ringIn .9s .2s cubic-bezier(.2,.8,.2,1) both}
+.gs-ox{animation:ox 8s ease-in-out infinite alternate}
+.gs-oy{animation:oy 8s ease-in-out infinite alternate}
+@keyframes ox{from{transform:translateX(-84px)}to{transform:translateX(84px)}}
+@keyframes oy{from{transform:translateY(-40px)}to{transform:translateY(38px)}}
+@keyframes ringIn{from{opacity:0}to{opacity:1}}
+.gs-float{animation:float 2.4s ease-in-out infinite alternate}
+@keyframes float{from{transform:translateY(-3px) rotate(-12deg)}to{transform:translateY(3px) rotate(14deg)}}
 @keyframes sunrise{from{transform:translateY(46px);opacity:.2}to{transform:none;opacity:1}}
 .gs-rays{transform-origin:160px 70px;animation:rays 1.2s .7s ease both}
 @keyframes rays{from{opacity:0;transform:rotate(-20deg) scale(.7)}to{opacity:1;transform:none}}
@@ -718,12 +733,11 @@ nav button .count.urgent{background:var(--urgent);color:var(--accent-ink);font-w
 @keyframes steam{0%{stroke-dashoffset:28;opacity:0;transform:translateY(4px)}40%{opacity:.85}100%{stroke-dashoffset:-28;opacity:0;transform:translateY(-8px)}}
 .gs-noon{transform-origin:110px 40px;animation:noon 2.4s ease-in-out infinite alternate}
 @keyframes noon{from{transform:scale(.96)}to{transform:scale(1.05)}}
-.gs-leaf{animation:leaf 2.8s ease-in-out both}
-@keyframes leaf{0%{transform:translate(40px,20px) rotate(-20deg);opacity:0}20%{opacity:1}50%{transform:translate(70px,60px) rotate(25deg)}100%{transform:translate(52px,112px) rotate(-10deg);opacity:.9}}
+.gs-cloud{animation:cloud 6s ease-in-out infinite alternate}
+@keyframes cloud{from{transform:translateX(-10px)}to{transform:translateX(14px)}}
 .gs-moon{animation:rise .9s .1s ease both}
 .gs-star{transform-box:fill-box;transform-origin:center;animation:twinkle 1.6s ease-in-out infinite both}
 @keyframes twinkle{0%,100%{opacity:.25;scale:.6}50%{opacity:1;scale:1}}
-.gs-mug{animation:rise .7s .05s ease both}
 @media (prefers-reduced-motion:reduce){.greet,.greet *{animation:none!important;transition:none!important}.gs-steam{opacity:.6;stroke-dasharray:none}}
 /* sliding sections never make the page wider than the screen */
 main{overflow-x:clip}
