@@ -11,6 +11,11 @@
 
 
 
+
+## 2026-12-12 — Tap animations
+- Little moves when you tap things: phone tab-bar icons hop (squash, jump, land), the Create star spins, the settings gear turns, the Goyu logo flips, family avatars jump, clothes in the closet hop, the family banner's faces jump one after another, home tiles bounce, chips, tabs and menu links pop, and buttons squish. Toasts spring up instead of fading in.
+- One small helper (components/Wiggles.jsx) does it all; nothing plays when the device asks for reduced motion. New test: tests/e2e/wiggle.py.
+
 ## 2026-12-12 — Fuller burst, real-looking clothes; centred Closet chips
 - The daily greeting is now on pure white, and the burst packs big clothes over the whole screen, leaving white only in the middle around the words.
 - The clothes are the demo closet pieces, drawn with the same renderer as the closet (fabric texture, folds, stitching, lighting) instead of flat icons. Always the drawings, never AI photos. Which pieces and where still change each day.

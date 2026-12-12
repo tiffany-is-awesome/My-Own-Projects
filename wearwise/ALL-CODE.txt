@@ -6,7 +6,7 @@ Stack: React 18 + Vite, built into one self-contained HTML file. No backend of i
   styling logic = rules engine (src/ai/critic.js scores outfits, src/ai/generator.js builds them), data = src/store.jsx.
 Unit tests live in src/**/*.test.js (not included here). Change history: CHANGELOG.md.
 
-FILES (56):
+FILES (57):
   src/main.jsx
   src/App.jsx
   src/store.jsx
@@ -41,6 +41,7 @@ FILES (56):
   src/components/TipJar.jsx
   src/components/Tour.jsx
   src/components/UploadModal.jsx
+  src/components/Wiggles.jsx
   src/components/Worn.jsx
   src/data/closet.js
   src/data/family.js
@@ -95,6 +96,7 @@ createRoot(document.getElementById('root')).render(
 ====================================================================================================
 
 import DayIntro from './components/DayIntro.jsx';
+import Wiggles from './components/Wiggles.jsx';
 import Tour, { startTour } from './components/Tour.jsx';
 import AutoDemoPhotos from './components/AutoDemoPhotos.jsx';
 import { useEffect, useState } from 'react';
@@ -236,6 +238,7 @@ export default function App() {
       <AutoDemoPhotos />
       <Tour />
       <DayIntro />
+      <Wiggles />
       <nav className="tabbar" aria-label="Main (mobile)">
         {TABS.map(([h, l, d]) => {
           const on = h === '#/more' ? (route === 'more' || MOBILE_ALIAS[route] === 'more') : active === h && !MOBILE_ALIAS[route];
@@ -5670,6 +5673,75 @@ export default function UploadModal({ onClose, onSaved, ownerName }) {
 
 
 ====================================================================================================
+ FILE: wearwise/src/components/Wiggles.jsx
+====================================================================================================
+
+// Little tap animations, all in one place: tab-bar icons hop, the + spins, the settings gear turns, the logo flips,
+// buttons squish, chips and tabs pop, avatars jump, clothes cards hop, home tiles bounce.
+// One listener for the whole app (nothing to add to each button). Skipped when the device asks for reduced motion.
+// Uses the Web Animations API, so nothing is left behind on the page and a quick double tap just restarts the move.
+import { useEffect } from 'react';
+
+const ease = 'cubic-bezier(.3, 1.6, .5, 1)'; // springy overshoot
+
+// [selector, which part moves (null = the element itself), keyframes, duration ms]
+export const MOVES = [
+  ['.tabbar a.create', 'svg', [{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(72deg) scale(1.25)', offset: 0.6 }, { transform: 'rotate(72deg) scale(1)' }], 500, 'spin'],
+  ['.tabbar a', 'svg', [{ transform: 'translateY(0) scale(1, 1)' }, { transform: 'translateY(2px) scale(1.15, .85)', offset: 0.15 }, { transform: 'translateY(-10px) scale(.92, 1.1)', offset: 0.45 },
+    { transform: 'translateY(0) scale(1.08, .92)', offset: 0.75 }, { transform: 'translateY(0) scale(1, 1)' }], 520, 'hop'],
+  ['.icon-link', 'svg', [{ transform: 'rotate(0)' }, { transform: 'rotate(120deg)' }], 600, 'turn'],
+  ['.logo', '.logo-mark', [{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], 650, 'flip'],
+  ['.member', '.avatar-badge', [{ transform: 'translateY(0)' }, { transform: 'translateY(-9px) rotate(-6deg)', offset: 0.4 }, { transform: 'translateY(0) rotate(0)' }], 480, 'jump'],
+  ['.card', '.card-stage > *:first-child', [{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-12px) rotate(-3deg)', offset: 0.4 }, { transform: 'translateY(0) rotate(0)' }], 480, 'hop'],
+  ['.family-banner', '.family-faces > *', [{ transform: 'translateY(0)' }, { transform: 'translateY(-8px)', offset: 0.4 }, { transform: 'translateY(0)' }], 460, 'jump', 70],
+  ['.home-tile', null, [{ transform: 'scale(1)' }, { transform: 'scale(.95)', offset: 0.3 }, { transform: 'scale(1.03)', offset: 0.65 }, { transform: 'scale(1)' }], 420, 'bounce'],
+  ['.chip, .hub-tab, .nav a', null, [{ transform: 'scale(1)' }, { transform: 'scale(.9)', offset: 0.3 }, { transform: 'scale(1.08)', offset: 0.65 }, { transform: 'scale(1)' }], 380, 'pop'],
+  ['.btn:not(.heart-btn)', null, [{ transform: 'scale(1)' }, { transform: 'scale(.93)', offset: 0.3 }, { transform: 'scale(1.03)', offset: 0.7 }, { transform: 'scale(1)' }], 360, 'squish'],
+];
+
+function play(el, part, frames, ms, name, stagger) {
+  const parts = part ? [...el.querySelectorAll(part)] : [el];
+  parts.forEach((p, i) => {
+    p.getAnimations?.().forEach((a) => a.id === 'wiggle' && a.cancel());
+    const a = p.animate(frames, { duration: ms, easing: frames.length > 2 ? 'ease-out' : ease, delay: i * stagger }); // multi-step moves set their own rhythm
+    a.id = 'wiggle';
+    p.dataset.wiggled = name; // lets the tests see which move played
+  });
+}
+
+export function wiggle(target) {
+  for (const [sel, part, frames, ms, name, stagger = 0] of MOVES) {
+    const el = target.closest(sel);
+    if (!el || el.disabled) continue;
+    play(el, part, frames, ms, name, stagger);
+    // A link that changes the page can get redrawn as a new element; play the move on that one instead.
+    const href = el.getAttribute('href');
+    if (href) {
+      let tries = 0;
+      const check = () => {
+        if (el.isConnected) { if (++tries < 10) requestAnimationFrame(check); return; } // the page may take a few frames to redraw
+        const again = [...document.querySelectorAll(`a[href="${CSS.escape(href)}"]`)].find((x) => x.matches(sel));
+        if (again) play(again, part, frames, ms, name, stagger);
+      };
+      requestAnimationFrame(check);
+    }
+    return name;
+  }
+  return null;
+}
+
+export default function Wiggles() {
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const onClick = (e) => { if (e.target instanceof Element) wiggle(e.target); };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
+  return null;
+}
+
+
+====================================================================================================
  FILE: wearwise/src/components/Worn.jsx
 ====================================================================================================
 
@@ -6846,7 +6918,9 @@ img { max-width: 100%; }
 .steps li.now::before { background: var(--accent); border-color: var(--accent); }
 .confirm { display: grid; grid-template-columns: 180px 1fr; gap: 20px; }
 @media (max-width: 600px) { .confirm { grid-template-columns: 1fr; } .field-row { grid-template-columns: 1fr; } }
-.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; font-size: 13px; font-weight: 600; z-index: 60; animation: fade .2s ease-out; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; font-size: 13px; font-weight: 600; z-index: 60; animation: toastIn .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 24px) scale(.9); } 60% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: fade .2s ease-out; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .drawer-detail { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 @media (max-width: 700px) { .drawer-detail { grid-template-columns: 1fr; } }
