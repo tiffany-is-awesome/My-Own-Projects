@@ -239,16 +239,32 @@ function setTab(t, keepScroll) {
   if (asked === "cook" || asked === "studio") S.ui.cookView = "recipes";
   if (TAB_ALIAS[t]) t = TAB_ALIAS[t];
   if (!TABS.includes(t)) t = "home";
-  S.tab = t;
+  const from = S.tab; S.tab = t;
   document.querySelectorAll(".view").forEach(v => v.hidden = v.id !== "view-" + t);
+  // slide in from the side the section lives on (Home ← Kitchen ← Cook ← Plan), cards settling one after another
+  const view = $("#view-" + t), order = ["home", "kitchen", "cook", "plan"];
+  if (view && from && from !== t) {
+    view.classList.remove("enter-fwd", "enter-back"); void view.offsetWidth;
+    view.classList.add(order.indexOf(t) >= order.indexOf(from) ? "enter-fwd" : "enter-back");
+  }
   document.querySelectorAll("nav button").forEach(b => { if (b.dataset.tab === t) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   const hash = t === "cook" && S.ui.cookView === "saved" ? "saved" : t;
   if (location.hash.slice(1) !== hash) history.replaceState(null, "", "#" + hash);
   RENDER[t]();
-  renderNavCounts(); renderCookbar();
+  renderNavCounts(); renderCookbar(); moveNavIndicator();
   if (asked === "rescue") { const w = $("#rescueWrap"); if (w && !w.hidden) { requestAnimationFrame(() => w.scrollIntoView({ block: "start" })); return; } }
   if (!keepScroll) window.scrollTo({ top: 0 });
 }
+/* the highlight under (desktop) or over (phone) the current section glides from tab to tab */
+function moveNavIndicator() {
+  const nav = document.querySelector("nav[aria-label=Sections]"); if (!nav) return;
+  let ind = nav.querySelector(".nav-ind");
+  if (!ind) { ind = document.createElement("span"); ind.className = "nav-ind"; ind.setAttribute("aria-hidden", "true"); nav.appendChild(ind); nav.classList.add("has-ind"); }
+  const cur = nav.querySelector('button[aria-current="page"]'); if (!cur) { ind.style.opacity = "0"; return; }
+  const nr = nav.getBoundingClientRect(), r = cur.getBoundingClientRect();
+  ind.style.opacity = "1"; ind.style.width = r.width + "px"; ind.style.transform = `translateX(${r.left - nr.left + nav.scrollLeft}px)`;
+}
+window.addEventListener("resize", () => moveNavIndicator());
 function renderNavCounts() {
   // Kitchen's badge counts the food that needs using soon (it turns red); with nothing urgent it shows how much food you have.
   const n = S.pantry.filter(p => ["check", "first"].includes(fr(p).group)).length, k = $("#navKitchen");
