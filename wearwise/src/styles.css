@@ -239,7 +239,9 @@ img { max-width: 100%; }
 .steps li.now::before { background: var(--accent); border-color: var(--accent); }
 .confirm { display: grid; grid-template-columns: 180px 1fr; gap: 20px; }
 @media (max-width: 600px) { .confirm { grid-template-columns: 1fr; } .field-row { grid-template-columns: 1fr; } }
-.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; font-size: 13px; font-weight: 600; z-index: 60; animation: fade .2s ease-out; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; font-size: 13px; font-weight: 600; z-index: 60; animation: toastIn .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 24px) scale(.9); } 60% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: fade .2s ease-out; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .drawer-detail { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 @media (max-width: 700px) { .drawer-detail { grid-template-columns: 1fr; } }
