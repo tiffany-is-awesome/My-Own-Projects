@@ -1,4 +1,4 @@
-# Start-of-day greeting: plays once a day (sun in the morning, moon in the evening), lifts away by itself, a tap skips it,
+# Start-of-day greeting: hangers drop onto a clothes rail with the day's greeting; plays once a day, lifts away by itself, a tap skips it,
 # never on shared links or with reduced motion. (Test browsers normally skip it; here we pretend to be a normal browser.)
 import datetime, sys
 from playwright.sync_api import sync_playwright
@@ -10,14 +10,14 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     def ctx(**kw):
         c = b.new_context(viewport={'width': 1280, 'height': 800}, **kw); c.add_init_script(HUMAN); return c, c.new_page()
-    for label, hour, word, night in [('morning', 8, 'Good morning', False), ('evening', 20, 'Good evening', True)]:
+    for label, hour, word in [('morning', 8, 'Good morning'), ('evening', 20, 'Good evening')]:
         c, pg = ctx(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.clock.set_fixed_time(datetime.datetime(2026, 12, 12, hour, 0, 0))
         pg.goto(URL + '#/home'); pg.wait_for_selector('.day-intro', timeout=4000)
         t = pg.locator('.day-greet').inner_text()
-        ok(f'{label}: "{word}", {"moon" if night else "sun"}', t == word and (pg.locator('.day-intro.night').count() == 1) == night, t)
-        pg.wait_for_timeout(3300)
-        ok(f'{label}: lifts away by itself (~2.7 s)', pg.locator('.day-intro').count() == 0 and not errs, str(errs))
+        ok(f'{label}: "{word}", four hangers on the rail', t == word and pg.locator('.day-hanger').count() == 4 and pg.locator('.day-rail').count() == 1, t)
+        pg.wait_for_timeout(3900)
+        ok(f'{label}: lifts away by itself (~3.3 s)', pg.locator('.day-intro').count() == 0 and not errs, str(errs))
         pg.reload(); pg.wait_for_timeout(600)
         ok(f'{label}: not again the same day', pg.locator('.day-intro').count() == 0)
         c.close()

@@ -8,6 +8,12 @@
 **Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/goyu.html (the old `namdareun.html`, `wearwise.html` and `unique-ava.html` forward here)
 **Design & architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/UX-AND-ROADMAP.md`](docs/UX-AND-ROADMAP.md) · setup: [`SETUP.md`](SETUP.md)
 
+
+## 2026-12-12 — Clothes-rail greeting
+- The once-a-day greeting is now clothes-themed: a gold clothes rail draws across, four garments on hangers (tee, red dress, camel coat, blue shirt) drop in and sway, then "Good morning/afternoon/evening", today's date and a line appear. Tap to skip. Replaces the sun/moon version.
+- Larger rail on computers; on phones the rail fits the screen.
+- Fix: on phones the first-time welcome page was 37px wider than the screen (a decorative glow stuck out), which made phones zoom out slightly. New test checks 360/390/414px widths.
+
 ## 2026-12-12 · Start-of-day greeting
 
 - The first time Goyu opens each day, a sun rises over a horizon with "Good morning" (or "Good afternoon"), the date and "Let's find today's outfit." In the evening, a moon and stars rise with "Good evening" and "Let's plan tomorrow's outfit." After about 2 seconds the screen lifts like a curtain.
