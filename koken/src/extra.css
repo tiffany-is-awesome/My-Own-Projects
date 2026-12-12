@@ -712,8 +712,20 @@ nav button .count.urgent{background:var(--urgent);color:var(--accent-ink);font-w
 .gs-sunrise{animation:sunrise 1.4s .1s cubic-bezier(.2,.8,.2,1) both}
 /* the stew: spoon stirring, bubbles, ingredients drifting round the pot */
 .gs-pot{animation:rise .7s .05s ease both}
-.gs-spoon{transform-origin:110px 114px;animation:stir 1.6s ease-in-out infinite alternate}
-@keyframes stir{from{transform:rotate(-14deg)}to{transform:rotate(16deg)}}
+/* stirring: the spoon moves to and fro through the middle of the soup, tilting as it goes, with ripples where it meets the surface */
+.gs-stir{animation:stirX 1.8s ease-in-out infinite alternate}
+@keyframes stirX{from{transform:translateX(-11px)}to{transform:translateX(11px)}}
+.gs-spoon{transform-origin:110px 112px;animation:stirTilt 1.8s ease-in-out infinite alternate}
+@keyframes stirTilt{from{transform:rotate(-16deg)}to{transform:rotate(12deg)}}
+.gs-ripple{transform-box:fill-box;transform-origin:center;animation:ripple 1.8s ease-out infinite}
+.gs-ripple.r2{animation-delay:.9s}
+@keyframes ripple{from{transform:scale(.6);opacity:.9}to{transform:scale(2.6);opacity:0}}
+.gs-wave{animation:wave 2.6s linear infinite}
+.gs-wave.w2{animation-duration:3.6s;animation-direction:reverse}
+@keyframes wave{from{transform:translateX(0)}to{transform:translateX(-24px)}}
+.gs-chunk{transform-box:fill-box;transform-origin:center;animation:chunk 1.7s ease-in-out infinite alternate}
+.gs-chunk.c2{animation-delay:.5s}.gs-chunk.c3{animation-delay:.9s}
+@keyframes chunk{from{transform:translate(-1.5px,.8px)}to{transform:translate(1.5px,-1.2px)}}
 .gs-bub{transform-box:fill-box;transform-origin:center;animation:bub 1.3s ease-in-out infinite}
 .gs-bub.b2{animation-delay:.45s}.gs-bub.b3{animation-delay:.85s}
 @keyframes bub{0%,100%{transform:scale(.3);opacity:0}40%{opacity:1}70%{transform:scale(1.2);opacity:.9}}

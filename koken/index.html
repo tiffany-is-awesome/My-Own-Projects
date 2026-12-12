@@ -1037,8 +1037,20 @@ nav button .count.urgent{background:var(--urgent);color:var(--accent-ink);font-w
 .gs-sunrise{animation:sunrise 1.4s .1s cubic-bezier(.2,.8,.2,1) both}
 /* the stew: spoon stirring, bubbles, ingredients drifting round the pot */
 .gs-pot{animation:rise .7s .05s ease both}
-.gs-spoon{transform-origin:110px 114px;animation:stir 1.6s ease-in-out infinite alternate}
-@keyframes stir{from{transform:rotate(-14deg)}to{transform:rotate(16deg)}}
+/* stirring: the spoon moves to and fro through the middle of the soup, tilting as it goes, with ripples where it meets the surface */
+.gs-stir{animation:stirX 1.8s ease-in-out infinite alternate}
+@keyframes stirX{from{transform:translateX(-11px)}to{transform:translateX(11px)}}
+.gs-spoon{transform-origin:110px 112px;animation:stirTilt 1.8s ease-in-out infinite alternate}
+@keyframes stirTilt{from{transform:rotate(-16deg)}to{transform:rotate(12deg)}}
+.gs-ripple{transform-box:fill-box;transform-origin:center;animation:ripple 1.8s ease-out infinite}
+.gs-ripple.r2{animation-delay:.9s}
+@keyframes ripple{from{transform:scale(.6);opacity:.9}to{transform:scale(2.6);opacity:0}}
+.gs-wave{animation:wave 2.6s linear infinite}
+.gs-wave.w2{animation-duration:3.6s;animation-direction:reverse}
+@keyframes wave{from{transform:translateX(0)}to{transform:translateX(-24px)}}
+.gs-chunk{transform-box:fill-box;transform-origin:center;animation:chunk 1.7s ease-in-out infinite alternate}
+.gs-chunk.c2{animation-delay:.5s}.gs-chunk.c3{animation-delay:.9s}
+@keyframes chunk{from{transform:translate(-1.5px,.8px)}to{transform:translate(1.5px,-1.2px)}}
 .gs-bub{transform-box:fill-box;transform-origin:center;animation:bub 1.3s ease-in-out infinite}
 .gs-bub.b2{animation-delay:.45s}.gs-bub.b3{animation-delay:.85s}
 @keyframes bub{0%,100%{transform:scale(.3);opacity:0}40%{opacity:1}70%{transform:scale(1.2);opacity:.9}}
@@ -5776,13 +5788,24 @@ const Greet = (() => {
     // each ingredient travels a wide oval above the counter: a side-to-side sway and an up-and-down sway a quarter-turn apart
     const mug = `<g class="gs-ring">${ING.map(([art], i) => { const d = (-i / ING.length * 16).toFixed(2); return `<g transform="translate(110 92)"><g class="gs-ox" style="animation-delay:${d}s"><g class="gs-oy" style="animation-delay:${(d - 4).toFixed(2)}s"><g class="gs-float" style="animation-delay:${(i * .37).toFixed(2)}s">${art}</g></g></g></g>`; }).join("")}</g>
       <g class="gs-pot">
-        <path class="gs-steam" d="M96 96c-6-8 6-12 0-22"/><path class="gs-steam s2" d="M110 94c-6-8 6-12 0-22"/><path class="gs-steam s3" d="M124 96c-6-8 6-12 0-22"/>
-        <g class="gs-spoon"><path d="M117 116 L146 78" stroke="#B5844F" stroke-width="5" stroke-linecap="round"/><ellipse cx="114" cy="120" rx="5" ry="3.4" fill="#B5844F" transform="rotate(-50 114 120)"/></g>
+        <defs><clipPath id="gsMouth"><ellipse cx="110" cy="112" rx="31" ry="7"/></clipPath></defs>
+        <path class="gs-steam" d="M96 98c-6-8 6-12 0-22"/><path class="gs-steam s2" d="M110 96c-6-8 6-12 0-22"/><path class="gs-steam s3" d="M124 98c-6-8 6-12 0-22"/>
         <path d="M78 112h64v12a18 18 0 0 1-18 18H96a18 18 0 0 1-18-18z" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5"/>
         <path d="M78 117h-6M142 117h6" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
-        <ellipse cx="110" cy="112" rx="32" ry="6" fill="#B8692F"/>
-        <circle class="gs-bub" cx="100" cy="111" r="2.2" fill="#E8A35C"/><circle class="gs-bub b2" cx="117" cy="112" r="1.8" fill="#E8A35C"/><circle class="gs-bub b3" cx="108" cy="110" r="1.4" fill="#F2BE6E"/>
-        <circle cx="94" cy="112" r="2.4" fill="#E8893A"/><circle cx="125" cy="111" r="2.2" fill="#7FB86A"/>
+        <g clip-path="url(#gsMouth)">
+          <rect x="76" y="100" width="68" height="20" fill="#A85E28"/>
+          <path class="gs-wave" d="M40 112q6-3 12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0v12H40z" fill="#C2732F"/>
+          <path class="gs-wave w2" d="M40 115q6-2.4 12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0v10H40z" fill="#D58A42" opacity=".9"/>
+          <circle class="gs-chunk" cx="96" cy="112" r="2.6" fill="#E8893A"/><circle class="gs-chunk c2" cx="124" cy="111.5" r="2.2" fill="#7FB86A"/><circle class="gs-chunk c3" cx="104" cy="114" r="1.8" fill="#F2BE6E"/><circle class="gs-chunk c2" cx="117" cy="115" r="2" fill="#E8893A"/>
+          <circle class="gs-bub" cx="100" cy="111" r="2" fill="#F2BE6E"/><circle class="gs-bub b2" cx="119" cy="112" r="1.6" fill="#F2BE6E"/>
+        </g>
+        <g class="gs-stir">
+          <ellipse class="gs-ripple" cx="110" cy="112" rx="6" ry="1.8" fill="none" stroke="#F2BE6E" stroke-width="1"/>
+          <ellipse class="gs-ripple r2" cx="110" cy="112" rx="6" ry="1.8" fill="none" stroke="#F2BE6E" stroke-width="1"/>
+          <g class="gs-spoon"><path d="M110 112 L134 70" stroke="#B5844F" stroke-width="5" stroke-linecap="round"/><path d="M110 112 L134 70" stroke="#D3A46F" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
+            <ellipse cx="110" cy="112.5" rx="4.5" ry="1.6" fill="#A85E28"/></g>
+        </g>
+        <path d="M79 112.5a31 7 0 0 0 62 0" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
       </g>`;
     const counter = `<path d="M10 142h200" stroke="var(--edge)" stroke-width="2.5" stroke-linecap="round"/>`;
     if (p === "morning") return `<svg viewBox="0 -4 220 154" aria-hidden="true"><defs><radialGradient id="gsGlow"><stop offset="0" stop-color="#F2BE6E" stop-opacity=".55"/><stop offset="1" stop-color="#F2BE6E" stop-opacity="0"/></radialGradient></defs>
