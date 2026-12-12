@@ -1,3 +1,4 @@
+import DayIntro from './components/DayIntro.jsx';
 import Tour, { startTour } from './components/Tour.jsx';
 import AutoDemoPhotos from './components/AutoDemoPhotos.jsx';
 import { useEffect, useState } from 'react';
@@ -138,6 +139,7 @@ export default function App() {
       <main key={route || 'home'} className="view-enter">{view}</main>
       <AutoDemoPhotos />
       <Tour />
+      <DayIntro />
       <nav className="tabbar" aria-label="Main (mobile)">
         {TABS.map(([h, l, d]) => {
           const on = h === '#/more' ? (route === 'more' || MOBILE_ALIAS[route] === 'more') : active === h && !MOBILE_ALIAS[route];

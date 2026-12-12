@@ -8,6 +8,12 @@
 **Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/goyu.html (the old `namdareun.html`, `wearwise.html` and `unique-ava.html` forward here)
 **Design & architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/UX-AND-ROADMAP.md`](docs/UX-AND-ROADMAP.md) · setup: [`SETUP.md`](SETUP.md)
 
+## 2026-12-12 · Start-of-day greeting
+
+- The first time Goyu opens each day, a sun rises over a horizon with "Good morning" (or "Good afternoon"), the date and "Let's find today's outfit." In the evening, a moon and stars rise with "Good evening" and "Let's plan tomorrow's outfit." After about 2 seconds the screen lifts like a curtain.
+- Once a day. A tap or any key skips it. Never on shared lookbook or sign-in links, and not when the device asks for reduced motion.
+- New test (dayintro.py, 10 checks). All tests pass.
+
 ## 2026-12-12 · Reorganised: Closet, Family Looks, Travel
 
 - **Top menu:** Home · Closet · Create an Outfit · Family Looks · Travel. The phone bar has the same five; Settings and the tour are behind the gear icon.
