@@ -15,7 +15,7 @@ function Stars({ value, onChange }) {
   );
 }
 
-export default function History({ go }) {
+export default function History({ go, embedded = false }) {
   const undoDelete = useUndoableDelete();
   const { dispatch, resolve, historyOf, profile, personal, get } = useStore();
   const toast = useToast();
@@ -25,15 +25,15 @@ export default function History({ go }) {
   const fmt = (d) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
-    <div className="page">
-      <div className="page-head">
+    <div className={embedded ? 'hub-body' : 'page'}>
+      {embedded ? <div className="hub-actions"><p className="tiny muted" style={{ margin: 0 }}>Tap “I wore this” on any outfit to log it. Rate it afterwards: your ratings quietly shape future suggestions.</p></div> : <div className="page-head">
         <div>
           <div className="label">{profile.name === 'Me' ? 'Your' : `${profile.name}'s`} outfit history</div>
           <h1 className="h1">Outfit History <span className="muted" style={{ fontWeight: 400 }}>· {list.length} worn</span></h1>
           <p className="small muted" style={{ margin: 0 }}>Tap “I wore this” on any outfit to log it. Rate it afterwards: your ratings quietly shape future suggestions.</p>
         </div>
         <button className="btn" onClick={() => go('#/insights')}>Closet insights</button>
-      </div>
+      </div>}
 
       <div className="notice">
         <b>What Goyu has learned{personal.rated ? ` from ${personal.rated} rated outfit${personal.rated > 1 ? 's' : ''}` : ''}:</b>{' '}

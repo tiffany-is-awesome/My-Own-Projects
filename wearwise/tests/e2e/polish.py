@@ -36,10 +36,11 @@ with sync_playwright() as p:
         pg.screenshot(path=f'/tmp/wearwise-e2e/p-{tag}-closet.png')
         if tag=='m':
             ok('[m] tab bar visible', pg.locator('.tabbar').is_visible())
-            pg.locator('.tabbar a', has_text='More').click(); pg.wait_for_timeout(300)
-            ok('[m] More page lists History/Settings', pg.get_by_text('Outfit History').count()>0 and pg.get_by_text('Settings').count()>0)
-            pg.get_by_text('Outfit History').click(); pg.wait_for_timeout(300)
-            ok('[m] More → History works, More tab stays active', 'Outfit History' in pg.locator('h1').inner_text() and 'on' in (pg.locator('.tabbar a', has_text='More').get_attribute('class') or ''))
+            ok('[m] tab bar: Home, Closet, Create, Family, Travel', [t.strip() for t in pg.locator('.tabbar a').all_inner_texts()]==['Home','Closet','Create','Family','Travel'], str(pg.locator('.tabbar a').all_inner_texts()))
+            pg.locator('.tabbar a', has_text='Closet').click(); pg.wait_for_timeout(300)
+            pg.locator('.hub-tab', has_text='Outfits').click(); pg.wait_for_timeout(300)
+            pg.locator('.hub-sub a', has_text='Worn').click(); pg.wait_for_timeout(300)
+            ok('[m] Closet → Outfits → Worn opens the history, Closet tab stays active', '#/history' in pg.url and 'on' in (pg.locator('.tabbar a', has_text='Closet').get_attribute('class') or ''))
             sw=pg.evaluate("document.documentElement.scrollWidth"); ok('[m] no horizontal overflow', sw<=392, f'scrollWidth {sw}')
             ok('[m] sign-in button fully visible', pg.locator('.topbar').get_by_role('button', name='Sign in').bounding_box()['x']+pg.locator('.topbar').get_by_role('button', name='Sign in').bounding_box()['width']<=390)
         else:

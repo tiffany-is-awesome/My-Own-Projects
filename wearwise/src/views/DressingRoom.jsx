@@ -15,7 +15,7 @@ import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export default function DressingRoom({ go }) {
+export default function DressingRoom({ go, embedded = false }) {
   const { state, dispatch, resolve, pool, profile } = useStore();
   const child = profile.kind === 'child';
   const toast = useToast();
@@ -71,7 +71,7 @@ export default function DressingRoom({ go }) {
   const sceneName = stage.customBg ? 'Your background' : SCENES.find((s) => s.id === stage.scene)?.name;
 
   return (
-    <div className="page">
+    <div className={embedded ? 'hub-body' : 'page'}>
       <div className="dressing">
         {/* ───────── LEFT: visual stage ───────── */}
         <div className="dressing-left">

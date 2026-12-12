@@ -41,7 +41,7 @@ export function ProfileManager() {
   );
 }
 
-function LocationManager() {
+export function LocationManager() {
   const undoDelete = useUndoableDelete();
   const { state, dispatch } = useStore();
   const [name, setName] = useState('');
@@ -64,6 +64,21 @@ function LocationManager() {
         <button className="btn primary" type="submit">Add place</button>
       </form>
     </div>
+  );
+}
+
+/** Demo closet on/off (shown in Closet → Organize). */
+export function DemoCloset() {
+  const { dispatch, hasDemo } = useStore();
+  const toast = useToast();
+  return (
+    <>
+      <h2 className="h2">Demo closet</h2>
+      <p className="small">A sample wardrobe (plus a sample Dad and Mia) for trying Goyu out. Demo pieces are labelled “Demo” and can be removed in one click; your own pieces are never touched.</p>
+      {hasDemo
+        ? <ConfirmButton className="btn" label="Remove all demo items" confirmLabel="Click again to remove demo items" onConfirm={() => { dispatch({ type: 'REMOVE_DEMO' }); toast('Demo items removed'); }} />
+        : <button className="btn" onClick={() => { dispatch({ type: 'LOAD_DEMO' }); toast('Demo closet added'); }}>Add the demo closet</button>}
+    </>
   );
 }
 
@@ -135,17 +150,7 @@ export default function Settings({ go }) {
         </ul>
       </section>
 
-      <section className="settings-sec"><ProfileManager /></section>
-
-      <section className="settings-sec"><LocationManager /></section>
-
-      <section className="settings-sec">
-        <h2 className="h2">Demo closet</h2>
-        <p className="small">A sample wardrobe (plus a sample Dad and Mia) for trying Goyu out. Demo pieces are labelled “Demo” and can be removed in one click; your own pieces are never touched.</p>
-        {hasDemo
-          ? <ConfirmButton className="btn" label="Remove all demo items" confirmLabel="Click again to remove demo items" onConfirm={() => { dispatch({ type: 'REMOVE_DEMO' }); toast('Demo items removed'); }} />
-          : <button className="btn" onClick={() => { dispatch({ type: 'LOAD_DEMO' }); toast('Demo closet added'); }}>Add the demo closet</button>}
-      </section>
+      <p className="small muted settings-sec">Family members, storage places and the demo closet are in <a href="#/organize">Closet → Organize</a>.</p>
 
       {tipsOn() && <section className="settings-sec"><TipJar compact /></section>}
 

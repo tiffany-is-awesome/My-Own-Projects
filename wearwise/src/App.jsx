@@ -3,30 +3,23 @@ import AutoDemoPhotos from './components/AutoDemoPhotos.jsx';
 import { useEffect, useState } from 'react';
 import { useStore } from './store.jsx';
 import Welcome from './views/Welcome.jsx';
-import Closet from './views/Closet.jsx';
-import DressingRoom from './views/DressingRoom.jsx';
+import ClosetHub, { HUB } from './views/ClosetHub.jsx';
 import Create from './views/Create.jsx';
 import StyleMe from './views/StyleMe.jsx';
-import Saved from './views/Saved.jsx';
 import Family from './views/Family.jsx';
 import Settings from './views/Settings.jsx';
-import History from './views/History.jsx';
-import Calendar from './views/Calendar.jsx';
 import { tipsOn } from './components/TipJar.jsx';
-import Insights from './views/Insights.jsx';
-import Inspiration from './views/Inspiration.jsx';
 import { useClaudeStatus, puterUser, puterSignIn, puterSignOut, loadPuter } from './ai/claude.js';
 import { useToast } from './components/common.jsx';
 import Account from './components/Account.jsx';
-import { LookbookList, LookbookDetail, SharedLookbook } from './views/Lookbooks.jsx';
+import { LookbookDetail, SharedLookbook } from './views/Lookbooks.jsx';
 
 const NAV = [
   ['#/home', 'Home'],
-  ['#/closet', 'My Closet'],
+  ['#/closet', 'Closet'],
   ['#/create', 'Create an Outfit', true],
-  ['#/saved', 'Saved'],
-  ['#/calendar', 'Calendar'],
-  ['#/family', 'Family'],
+  ['#/family', 'Family Looks'],
+  ['#/travel', 'Travel'],
 ];
 
 // Phone: a bottom tab bar (thumb reach) + a "More" page for everything else.
@@ -34,19 +27,12 @@ const TABS = [
   ['#/home', 'Home', 'M4 11 12 4l8 7v9h-5v-6H9v6H4z'],
   ['#/closet', 'Closet', 'M12 6a2 2 0 1 1 2-2M12 6 3 14h18z M5 14v5h14v-5'],
   ['#/create', 'Create', 'M12 3l2.2 5.6L20 9l-4.5 3.8L17 19l-5-3.2L7 19l1.5-6.2L4 9l5.8-.4z'],
-  ['#/saved', 'Saved', 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],
-  ['#/more', 'More', 'M5 12h.01M12 12h.01M19 12h.01'],
+  ['#/family', 'Family', 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16.5 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM2.5 20a5.5 5.5 0 0 1 11 0M13 20a4.5 4.5 0 0 1 9 0'],
+  ['#/travel', 'Travel', 'M3 9h18v11H3zM8 9V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3M3 14h18'],
 ];
 
 function MorePage() {
   const links = [
-    ['#/calendar', 'Outfit calendar', 'Plan days and trips, with packing lists'],
-    ['#/history', 'Outfit History', 'What you wore, with ratings'],
-    ['#/insights', 'Closet insights', 'Rediscover My Closet and versatility'],
-    ['#/builder', 'Outfit builder', 'Put a look together piece by piece'],
-    ['#/family', 'Family looks', 'Coordinated outfits for everyone'],
-    ['#/lookbooks', 'Lookbooks & trips', 'Collections and packing lists'],
-    ['#/inspiration', 'Inspiration', 'Recreate a look you saw'],
     ['#/settings', 'Settings', 'Account, AI, places, delete data'],
   ];
   return (
@@ -110,24 +96,18 @@ export default function App() {
 
   let view;
   if (route === 'share' && param) view = <SharedLookbook data={param} go={go} />;
-  else if (route === 'closet') view = <Closet key={param || 'all'} go={go} initial={param ? decodeURIComponent(param) : ''} />;
-  else if (route === 'builder' || route === 'dressing') view = <DressingRoom go={go} />;
+  else if (route === 'closet') view = <ClosetHub key={param || 'all'} go={go} route="closet" initial={param ? decodeURIComponent(param) : ''} />;
+  else if (HUB[route] && !(route === 'lookbooks' && param)) view = <ClosetHub go={go} route={route} />;
   else if (route === 'create' || route === 'mix') view = <Create key={param || 'c'} go={go} autoRun={param === 'go'} />;
   else if (route === 'style' && param) view = <StyleMe key={param} id={decodeURIComponent(param)} go={go} />;
-  else if (route === 'saved') view = <Saved go={go} />;
-  else if (route === 'history') view = <History go={go} />;
-  else if (route === 'calendar') view = <Calendar go={go} />;
-  else if (route === 'insights') view = <Insights go={go} />;
   else if (route === 'family') view = <Family go={go} />;
   else if (route === 'settings') view = <Settings go={go} />;
   else if (route === 'lookbooks' && param) view = <LookbookDetail id={param} go={go} />;
-  else if (route === 'lookbooks') view = <LookbookList go={go} />;
-  else if (route === 'inspiration') view = <Inspiration go={go} />;
   else if (route === 'more') view = <MorePage />;
   else view = <Welcome go={go} />;
 
-  const ALIAS = { dressing: 'create', builder: 'create', mix: 'create', welcome: 'home', style: 'closet', lookbooks: 'saved', inspiration: 'saved', insights: 'closet', history: 'calendar' };
-  const MOBILE_ALIAS = { calendar: 'more', history: 'more', family: 'more', settings: 'more', insights: 'more', lookbooks: 'more', inspiration: 'more' };
+  const ALIAS = { organize: 'closet', dressing: 'closet', builder: 'closet', mix: 'create', welcome: 'home', style: 'closet', saved: 'closet', lookbooks: 'travel', calendar: 'travel', insights: 'closet', history: 'closet', inspiration: 'closet' };
+  const MOBILE_ALIAS = { settings: 'more' };
   const active = route === 'share' ? '' : '#/' + (ALIAS[route] || route || 'home');
 
   return (

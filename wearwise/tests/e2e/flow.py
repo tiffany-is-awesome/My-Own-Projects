@@ -23,7 +23,7 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Add to closet').click(); pg.wait_for_timeout(400)
     ok('manual add works', pg.get_by_text('Test Navy Shirt').count()>0)
     # demo
-    pg.goto(URL+'#/settings'); pg.wait_for_timeout(300)
+    pg.goto(URL+'#/organize'); pg.wait_for_timeout(300)
     pg.get_by_role('button', name='Add the demo closet').click(); pg.wait_for_timeout(300)
     pg.goto(URL+'#/closet'); pg.wait_for_timeout(500)
     n=pg.locator('.grid .card-name').count()
@@ -73,7 +73,7 @@ with sync_playwright() as p:
     ok('builder shows dress slot', pg.locator('.slot .label', has_text='Dress').count()==1)
     # family
     pg.goto(URL+'#/family'); pg.wait_for_timeout(400)
-    pg.get_by_role('button', name='Create family look').click(); pg.wait_for_timeout(1500)
+    pg.locator('.family-go').click(); pg.wait_for_timeout(1500)
     ok('family look: 3 members side by side', pg.locator('.family-col').count()==3)
     pg.screenshot(path='/tmp/wearwise-e2e/family.png', full_page=True)
     mia=pg.locator('.family-col').nth(2).inner_text()
@@ -87,7 +87,7 @@ with sync_playwright() as p:
     ok('profile switch shows only Mia closet', 'Mary Janes' in kidtxt and 'Trench' not in kidtxt)
     pg.locator('.profile-switch select').select_option(label='Me'); pg.wait_for_timeout(200)
     # settings: remove demo, delete all
-    pg.goto(URL+'#/settings'); pg.wait_for_timeout(400)
+    pg.goto(URL+'#/organize'); pg.wait_for_timeout(400)
     btn=pg.get_by_role('button', name='Remove all demo items'); btn.click(); btn=pg.get_by_role('button', name='Click again to remove demo items'); btn.click(); pg.wait_for_timeout(300)
     pg.goto(URL+'#/closet'); pg.wait_for_timeout(300)
     names=pg.locator('.grid .card-name').all_inner_texts()

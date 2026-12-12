@@ -5,7 +5,7 @@ import Stage from '../components/Stage.jsx';
 import { PieceList, ScoreBadge, ConfirmButton, Verdict, useToast, useUndoableDelete } from '../components/common.jsx';
 import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
 import { familyLook } from '../ai/generator.js';
-import { ProfileManager } from './Settings.jsx';
+import { FamilyStrip } from '../components/Members.jsx';
 
 export default function Family({ go }) {
   const undoDelete = useUndoableDelete();
@@ -15,7 +15,6 @@ export default function Family({ go }) {
   const [choice, setChoice] = useState({ ...DEFAULT_CHOICE, occasion: 'church' });
   const [res, setRes] = useState(null);
   const [savedKey, setSavedKey] = useState(null);
-  const [managing, setManaging] = useState(false);
   const chosen = state.profiles.filter((p) => ids.includes(p.id));
 
   function run() {
@@ -33,31 +32,21 @@ export default function Family({ go }) {
 
   return (
     <div className="page">
-      <div className="page-head">
-        <div>
-          <div className="label">Family looks</div>
-          <h1 className="h1">Dress the whole family</h1>
-          <p className="small muted" style={{ margin: 0 }}>Each person is dressed only from their own closet. The looks are coordinated in color and formality, not matching.</p>
-        </div>
-        <button className="btn" onClick={() => setManaging(!managing)}>{managing ? 'Done' : 'Manage family members'}</button>
+      <div className="family-hero">
+        <div className="label">Family Looks</div>
+        <h1 className="h1">Dress the whole family</h1>
+        <p className="small" style={{ margin: '4px 0 0', maxWidth: 620 }}>Pick who's going and where. Everyone is dressed from <b>their own closet</b>, and the looks go together in color and formality without being matchy.</p>
       </div>
 
-      {managing && <div className="create-form"><ProfileManager /></div>}
-
-      <div className="create-form">
-        <div className="ctx-row"><span className="label">Who's going?</span>
-          <div className="chips">
-            {state.profiles.map((p) => (
-              <button key={p.id} className={'chip' + (ids.includes(p.id) ? ' on' : '')} onClick={() => setIds(ids.includes(p.id) ? ids.filter((x) => x !== p.id) : [...ids, p.id])}>
-                {p.name}{p.kind === 'child' ? ' · child' : ''} <span style={{ opacity: .6 }}>&nbsp;{closetOf(p.id).length}</span>
-              </button>
-            ))}
-          </div>
-          {state.profiles.length < 2 && <span className="tiny">Add family members (each with their own closet) with “Manage family members”.</span>}
+      <div className="create-form family-form">
+        <div className="family-step"><span className="step-n">1</span><span className="label">Who's going?</span>
+          {state.profiles.length < 2 && <span className="tiny">Each family member gets their own closet. Tap <b>+ Add family</b> to add someone.</span>}
         </div>
+        <FamilyStrip mode="pick" picked={ids} onPick={(id) => setIds(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])} size={60} />
+        <div className="family-step"><span className="step-n">2</span><span className="label">Where to?</span></div>
         <ContextPicker value={choice} onChange={setChoice} compact />
         <div className="create-go">
-          <button className="btn accent" disabled={chosen.length < 2} onClick={run}>{res ? 'Try again' : 'Create family look'}</button>
+          <button className="btn accent family-go" disabled={chosen.length < 2} onClick={run}>{res ? 'Try again' : `Dress ${chosen.length >= 2 ? `all ${chosen.length}` : 'the family'}`}</button>
           {chosen.length < 2 && <span className="tiny">Choose at least two people.</span>}
         </div>
       </div>
@@ -65,7 +54,7 @@ export default function Family({ go }) {
       {res?.missing?.length > 0 && (
         <div className="notice">
           {res.missing.map((m) => <div key={m.name}><b>{m.name}</b> needs {m.missing.join(', ')} before a full outfit can be made.</div>)}
-          <div className="tiny" style={{ marginTop: 6 }}>Switch to that person (top right) and add their clothes in My Closet.</div>
+          <div className="tiny" style={{ marginTop: 6 }}>Open <a href="#/closet">Closet</a>, tap their name, and add their clothes.</div>
         </div>
       )}
       {res?.members?.length > 0 && (

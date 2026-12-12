@@ -8,6 +8,16 @@
 **Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/goyu.html (the old `namdareun.html`, `wearwise.html` and `unique-ava.html` forward here)
 **Design & architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/UX-AND-ROADMAP.md`](docs/UX-AND-ROADMAP.md) · setup: [`SETUP.md`](SETUP.md)
 
+## 2026-12-12 · Reorganised: Closet, Family Looks, Travel
+
+- **Top menu:** Home · Closet · Create an Outfit · Family Looks · Travel. The phone bar has the same five; Settings and the tour are behind the gear icon.
+- **A closet for each family member:** round name badges at the top of Closet and Travel switch whose closet it is; "+ Family" adds someone (adult or child) or edits names.
+- **Closet** has two tabs, each with sections: **Clothes** (All clothes · Insights · Organize) and **Outfits** (Saved · Builder · Inspiration · Worn). Organize holds family members, storage places and the demo closet (moved out of Settings).
+- **Travel** (new): **Calendar** (plan days and trips, packing lists) and **Lookbooks**.
+- **Family Looks** is a full page: tap the badges of who's going, pick the occasion, "Dress all 3". Home has a big "Dress the whole family" banner.
+- Old addresses (#/saved, #/lookbooks, #/calendar, #/history, #/insights, #/builder, #/inspiration) open the right place. No saved data was changed.
+- New test (hub.py, 9 checks). All tests: 72 unit tests and 186 browser checks pass.
+
 ## 2026-12-12 · Closet doors
 
 - Opening My Closet: two wardrobe doors swing open with a warm glow, stars whirl out of the gap, and the clothes sway into place one after another (about 1.5 seconds). Plays once per visit, never blocks clicks, and is skipped when the device asks for reduced motion.

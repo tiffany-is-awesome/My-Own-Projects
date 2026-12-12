@@ -74,7 +74,7 @@ with sync_playwright() as p:
     ca, A = device(b, 'A')
     A.evaluate("() => { const s = { version: 2 }; }")
     A.reload(); A.wait_for_timeout(800)
-    A.goto(URL + '#/settings'); A.wait_for_timeout(300)
+    A.goto(URL + '#/organize'); A.wait_for_timeout(300)
     A.get_by_role('button', name='Add the demo closet').click(); A.wait_for_timeout(2600)
     n0 = cloud_garments()
     ok('device A: closet saved to the account', n0 and n0 > 15, f'{n0} pieces in cloud')

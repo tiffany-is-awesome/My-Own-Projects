@@ -76,7 +76,7 @@ function AddInspiration({ onClose, onAdded }) {
   );
 }
 
-export default function Inspiration({ go }) {
+export default function Inspiration({ go, embedded = false }) {
   const { state, dispatch, owned } = useStore();
   const toast = useToast();
   const [sel, setSel] = useState(state.inspirations[0]?.id);
@@ -99,9 +99,9 @@ export default function Inspiration({ go }) {
   }
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <div><div className="label">Inspiration bridge</div><h1 className="h1">How close are you to this look?</h1></div>
+    <div className={embedded ? 'hub-body' : 'page'}>
+      <div className={embedded ? 'hub-actions' : 'page-head'}>
+        {embedded ? <p className="tiny muted" style={{ margin: 0 }}>Saw a look you like? See how close your own clothes get, and what's missing.</p> : <div><div className="label">Inspiration bridge</div><h1 className="h1">How close are you to this look?</h1></div>}
         <button className="btn primary" onClick={() => setAdding(true)}>+ Add inspiration</button>
       </div>
 

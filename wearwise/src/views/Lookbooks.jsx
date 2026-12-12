@@ -72,13 +72,13 @@ function Cover({ outfits, resolve }) {
   );
 }
 
-export function LookbookList({ go }) {
+export function LookbookList({ go, embedded = false }) {
   const { state, resolve, profile } = useStore();
   const [creating, setCreating] = useState(false);
   return (
-    <div className="page">
-      <div className="page-head">
-        <div><div className="label">Saved looks</div><h1 className="h1">Lookbooks</h1></div>
+    <div className={embedded ? 'hub-body' : 'page'}>
+      <div className={embedded ? 'hub-actions' : 'page-head'}>
+        {embedded ? <p className="tiny muted" style={{ margin: 0 }}>Collections and trips, with packing lists.</p> : <div><div className="label">Saved looks</div><h1 className="h1">Lookbooks</h1></div>}
         <button className="btn primary" onClick={() => setCreating(true)}>+ New lookbook</button>
       </div>
       <div className="grid three">
