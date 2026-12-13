@@ -1,23 +1,41 @@
-// The closet doors swing open when My Closet opens: stars whirl out of the gap and the clothes sway into place.
-// Plays once per visit (not on every page switch), never blocks clicks, and is skipped when the device asks
-// for reduced motion.
+// The closet doors swing open whenever you come into My Closet from another part of Goyu: stars whirl out of the
+// gap and the clothes sway into place. Not when you move between Clothes, Outfits and their sub-tabs (you're
+// already inside the closet), and it waits for the start-of-day greeting to finish so it isn't hidden behind it.
+// Never blocks clicks, and is skipped when the device asks for reduced motion.
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-const KEY = 'wearwise.doorsPlayed';
+// Pages that are inside the closet (switching between these doesn't reopen the doors).
+const INSIDE = new Set(['closet', 'insights', 'organize', 'saved', 'builder', 'dressing', 'inspiration', 'history', 'style']);
+const placeOf = (hash) => (hash || '').replace(/^#\/?/, '').split(/[/?]/)[0] || 'home';
+let cameFrom = null; // the page before the current one
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', (e) => { cameFrom = placeOf(new URL(e.oldURL).hash); });
+}
 const reduced = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** true while the opening is playing (the closet grid uses it to sway the clothes in). */
 export function useClosetDoors() {
-  const [playing, setPlaying] = useState(() => {
-    try { if (reduced() || sessionStorage.getItem(KEY)) return false; sessionStorage.setItem(KEY, '1'); return true; } catch { return false; }
+  const [phase, setPhase] = useState(() => {
+    if (reduced() || navigator.webdriver) return 'off'; // automated test browsers skip it unless a test asks
+    if (cameFrom && INSIDE.has(cameFrom)) return 'off';
+    return 'wait';
   });
   useEffect(() => {
-    if (!playing) return;
-    const t = setTimeout(() => setPlaying(false), 2200);
-    return () => clearTimeout(t);
-  }, [playing]);
-  return playing;
+    if (phase === 'wait') {
+      // hold until the start-of-day greeting is gone
+      const tick = () => { if (!document.querySelector('.day-intro')) setPhase('play'); };
+      tick();
+      const t = setInterval(tick, 150);
+      return () => clearInterval(t);
+    }
+    if (phase === 'play') {
+      const t = setTimeout(() => setPhase('off'), 2200);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [phase]);
+  return phase === 'play';
 }
 
 // Stars: angle, distance, size, delay and color, fixed so the burst looks the same every time.

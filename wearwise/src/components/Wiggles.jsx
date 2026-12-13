@@ -1,31 +1,31 @@
-// Little tap animations, all in one place: tab-bar icons hop, the + spins, the settings gear turns, the logo flips,
+// Little tap animations (slow and small, so they feel calm), all in one place: tab-bar icons hop, the + spins, the settings gear turns, the logo flips,
 // buttons squish, chips and tabs pop, avatars jump, clothes cards hop, home tiles bounce.
 // One listener for the whole app (nothing to add to each button). Skipped when the device asks for reduced motion.
 // Uses the Web Animations API, so nothing is left behind on the page and a quick double tap just restarts the move.
 import { useEffect } from 'react';
 
-const ease = 'cubic-bezier(.3, 1.6, .5, 1)'; // springy overshoot
+const ease = 'cubic-bezier(.33, 1.2, .5, 1)'; // a soft, small overshoot
 
-// [selector, which part moves (null = the element itself), keyframes, duration ms]
+// [selector, which part moves (null = the element itself), keyframes, duration ms, name, stagger ms]
+// Kept slow and small on purpose: a gentle nudge, not a jolt.
 export const MOVES = [
-  ['.tabbar a.create', 'svg', [{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(72deg) scale(1.25)', offset: 0.6 }, { transform: 'rotate(72deg) scale(1)' }], 500, 'spin'],
-  ['.tabbar a', 'svg', [{ transform: 'translateY(0) scale(1, 1)' }, { transform: 'translateY(2px) scale(1.15, .85)', offset: 0.15 }, { transform: 'translateY(-10px) scale(.92, 1.1)', offset: 0.45 },
-    { transform: 'translateY(0) scale(1.08, .92)', offset: 0.75 }, { transform: 'translateY(0) scale(1, 1)' }], 520, 'hop'],
-  ['.icon-link', 'svg', [{ transform: 'rotate(0)' }, { transform: 'rotate(120deg)' }], 600, 'turn'],
-  ['.logo', '.logo-mark', [{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], 650, 'flip'],
-  ['.member', '.avatar-badge', [{ transform: 'translateY(0)' }, { transform: 'translateY(-9px) rotate(-6deg)', offset: 0.4 }, { transform: 'translateY(0) rotate(0)' }], 480, 'jump'],
-  ['.card', '.card-stage > *:first-child', [{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-12px) rotate(-3deg)', offset: 0.4 }, { transform: 'translateY(0) rotate(0)' }], 480, 'hop'],
-  ['.family-banner', '.family-faces > *', [{ transform: 'translateY(0)' }, { transform: 'translateY(-8px)', offset: 0.4 }, { transform: 'translateY(0)' }], 460, 'jump', 70],
-  ['.home-tile', null, [{ transform: 'scale(1)' }, { transform: 'scale(.95)', offset: 0.3 }, { transform: 'scale(1.03)', offset: 0.65 }, { transform: 'scale(1)' }], 420, 'bounce'],
-  ['.chip, .hub-tab, .nav a', null, [{ transform: 'scale(1)' }, { transform: 'scale(.9)', offset: 0.3 }, { transform: 'scale(1.08)', offset: 0.65 }, { transform: 'scale(1)' }], 380, 'pop'],
-  ['.btn:not(.heart-btn)', null, [{ transform: 'scale(1)' }, { transform: 'scale(.93)', offset: 0.3 }, { transform: 'scale(1.03)', offset: 0.7 }, { transform: 'scale(1)' }], 360, 'squish'],
+  ['.tabbar a.create', 'svg', [{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(72deg) scale(1.1)', offset: 0.6 }, { transform: 'rotate(72deg) scale(1)' }], 800, 'spin'],
+  ['.tabbar a', 'svg', [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)', offset: 0.4 }, { transform: 'translateY(0)', offset: 0.8 }, { transform: 'translateY(0)' }], 700, 'hop'],
+  ['.icon-link', 'svg', [{ transform: 'rotate(0)' }, { transform: 'rotate(90deg)' }], 800, 'turn'],
+  ['.logo', '.logo-mark', [{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], 900, 'flip'],
+  ['.member', '.avatar-badge', [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px) rotate(-3deg)', offset: 0.45 }, { transform: 'translateY(0) rotate(0)' }], 700, 'jump'],
+  ['.card', '.card-stage > *:first-child', [{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-6px) rotate(-1.5deg)', offset: 0.45 }, { transform: 'translateY(0) rotate(0)' }], 700, 'hop'],
+  ['.family-banner', '.family-faces > *', [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)', offset: 0.45 }, { transform: 'translateY(0)' }], 650, 'jump', 90],
+  ['.home-tile', null, [{ transform: 'scale(1)' }, { transform: 'scale(.98)', offset: 0.35 }, { transform: 'scale(1)' }], 600, 'bounce'],
+  ['.chip, .hub-tab, .nav a', null, [{ transform: 'scale(1)' }, { transform: 'scale(.96)', offset: 0.35 }, { transform: 'scale(1)' }], 550, 'pop'],
+  ['.btn:not(.heart-btn)', null, [{ transform: 'scale(1)' }, { transform: 'scale(.97)', offset: 0.35 }, { transform: 'scale(1)' }], 550, 'squish'],
 ];
 
 function play(el, part, frames, ms, name, stagger) {
   const parts = part ? [...el.querySelectorAll(part)] : [el];
   parts.forEach((p, i) => {
     p.getAnimations?.().forEach((a) => a.id === 'wiggle' && a.cancel());
-    const a = p.animate(frames, { duration: ms, easing: frames.length > 2 ? 'ease-out' : ease, delay: i * stagger }); // multi-step moves set their own rhythm
+    const a = p.animate(frames, { duration: ms, easing: frames.length > 2 ? 'cubic-bezier(.45, 0, .25, 1)' : ease, delay: i * stagger }); // multi-step moves set their own rhythm
     a.id = 'wiggle';
     p.dataset.wiggled = name; // lets the tests see which move played
   });
