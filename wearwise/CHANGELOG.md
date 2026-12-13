@@ -13,6 +13,11 @@
 
 
 
+
+## 2026-12-13 — Taps answer instantly, jumps float slowly
+- Tap moves now start the moment you press (finger down), not after you let go, so they no longer feel delayed.
+- Each jump lifts quickly (most of the way within 0.1 s) and then floats back down slowly; whole moves take 0.75–1 s.
+
 ## 2026-12-13 — Closet doors every visit; calmer taps
 - The closet doors now open every time you come into Closet from another section (Home, Create, Family Looks, Travel), not just once per browser tab. They don't reopen when you move between Clothes, Outfits and their sub-tabs, and they wait for the start-of-day greeting to finish instead of playing hidden behind it. New test: tests/e2e/doors.py.
 - Tap animations are slower and smaller (about 0.55–0.9 s instead of 0.35–0.5 s; hops of 5 px instead of 10; presses to 97% instead of 93%), with a smooth ease instead of a sharp snap. Toasts rise more gently.
