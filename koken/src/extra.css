@@ -225,7 +225,7 @@ nav.has-ind button[aria-current="page"]{border-bottom-color:transparent!importan
 .pick:nth-child(n+6),.item:nth-child(n+6),.rcard:nth-child(n+6){animation-delay:.25s}
 .pick,.rcard,.rowbtn,.mode,.btn{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease,border-color .18s ease}
 .pick:hover,.rcard:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(42,43,41,.08)}
-.btn:active,.pick:active,.rowbtn:active,.mode:active{transform:scale(.97)}
+.btn:active,.pick:active,.rowbtn:active,.mode:active{transform:scale(.985)}
 .btn.primary:hover{box-shadow:0 6px 16px rgba(46,107,90,.25)}
 .dish-photo{opacity:0;transition:opacity .5s ease,transform .6s ease;transform:scale(1.03)}
 .dish-photo.in{opacity:1;transform:none}
@@ -322,7 +322,7 @@ nav button .count.urgent{background:var(--urgent-soft);color:var(--urgent)}
 .item .amt.unknown{font-weight:500;color:var(--amber);font-style:italic}
 .item .fresh{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 .item .fnote{font-size:13px;color:var(--muted)}
-.item.just-added{animation:addedIn .7s cubic-bezier(.2,.9,.3,1.2) both}
+.item.just-added{animation:addedIn .7s cubic-bezier(.33,0,.2,1) both}
 @keyframes addedIn{0%{opacity:0;transform:translateY(10px) scale(.96);box-shadow:0 0 0 0 rgba(46,107,90,.0)}60%{opacity:1;transform:none;box-shadow:0 0 0 4px rgba(46,107,90,.25)}100%{box-shadow:0 0 0 0 rgba(46,107,90,0)}}
 .uselist li{list-style:none}
 .uselist{padding:0;margin:0;display:grid;gap:4px}
@@ -754,27 +754,26 @@ nav button .count.urgent{background:var(--urgent);color:var(--accent-ink);font-w
 /* sliding sections never make the page wider than the screen */
 main{overflow-x:clip}
 
-/* ---------- Little moments ---------- */
-svg.mi-hop{animation:miHop .42s cubic-bezier(.3,1.6,.5,1)}
-@keyframes miHop{0%{transform:translateY(0)}35%{transform:translateY(-5px) scale(1.12)}70%{transform:translateY(1px) scale(.96,1.04)}100%{transform:none}}
-svg.mi-navhop{animation:miNav .5s cubic-bezier(.3,1.6,.5,1)}
-@keyframes miNav{0%{transform:none}30%{transform:translateY(-7px) scale(1.15)}55%{transform:translateY(0) scale(1.12,.86)}75%{transform:translateY(-2px) scale(.97,1.04)}100%{transform:none}}
-svg.mi-wobble{animation:miWobble .45s ease}
-@keyframes miWobble{0%,100%{transform:none}20%{transform:rotate(-14deg)}40%{transform:rotate(11deg)}60%{transform:rotate(-7deg)}80%{transform:rotate(4deg)}}
-svg.mi-spin{animation:miSpin .45s cubic-bezier(.3,1.5,.5,1)}
-@keyframes miSpin{from{transform:rotate(0) scale(1)}60%{transform:rotate(100deg) scale(1.15)}to{transform:rotate(90deg) scale(1)}}
-svg.mi-pop{animation:miPop .45s cubic-bezier(.3,1.7,.5,1)}
-@keyframes miPop{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
-svg.mi-swing{transform-origin:50% 10%;animation:miSwing .5s ease}
-@keyframes miSwing{0%,100%{transform:none}25%{transform:rotate(12deg)}50%{transform:rotate(-9deg)}75%{transform:rotate(4deg)}}
-.mi-press{animation:miPress .25s ease}
-@keyframes miPress{50%{transform:scale(.96)}}
-.mi-tick{animation:miTick .32s cubic-bezier(.3,1.6,.5,1)}
-@keyframes miTick{40%{transform:scale(1.06)}}
-.mi-saved{animation:miSaved .55s cubic-bezier(.3,1.6,.5,1)}
-@keyframes miSaved{30%{transform:scale(1.08)}60%{transform:scale(.97)}100%{transform:none}}
-.count.mi-bump{animation:miBump .45s cubic-bezier(.3,1.8,.5,1)}
-@keyframes miBump{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
-.btn:active,button.chip:active,label.chip:active,.iconbtn:active{transform:scale(.96)}
-.btn,button.chip,label.chip,.iconbtn{transition:transform .12s ease}
-@media (prefers-reduced-motion:reduce){svg.mi-hop,svg.mi-navhop,svg.mi-wobble,svg.mi-spin,svg.mi-pop,svg.mi-swing,.mi-press,.mi-tick,.mi-saved,.count.mi-bump{animation:none}.btn:active,button.chip:active,label.chip:active,.iconbtn:active{transform:none}}
+/* ---------- Little moments (calm: small, slow, no bounce) ---------- */
+svg.mi-hop{animation:miHop .55s cubic-bezier(.33,0,.2,1)}
+@keyframes miHop{0%,100%{transform:none}45%{transform:translateY(-2px)}}
+svg.mi-navhop{animation:miNav .6s cubic-bezier(.33,0,.2,1)}
+@keyframes miNav{0%,100%{transform:none}45%{transform:translateY(-3px)}}
+svg.mi-wobble{animation:miWobble .6s cubic-bezier(.33,0,.2,1)}
+@keyframes miWobble{0%,100%{transform:none}40%{transform:rotate(-7deg)}}
+svg.mi-spin{animation:miSpin .6s cubic-bezier(.33,0,.2,1)}
+@keyframes miSpin{from{transform:rotate(0)}to{transform:rotate(90deg)}}
+svg.mi-pop{animation:miPop .55s cubic-bezier(.33,0,.2,1)}
+@keyframes miPop{0%,100%{transform:none}45%{transform:scale(1.12)}}
+svg.mi-swing{transform-origin:50% 10%;animation:miSwing .6s cubic-bezier(.33,0,.2,1)}
+@keyframes miSwing{0%,100%{transform:none}40%{transform:rotate(6deg)}}
+.mi-press{animation:miPress .3s ease}
+@keyframes miPress{50%{transform:scale(.985)}}
+.mi-tick{animation:miTick .4s cubic-bezier(.33,0,.2,1)}
+@keyframes miTick{45%{transform:scale(1.025)}}
+.mi-saved{animation:miSaved .6s cubic-bezier(.33,0,.2,1)}
+@keyframes miSaved{45%{transform:scale(1.035)}}
+.count.mi-bump{animation:miBump .55s cubic-bezier(.33,0,.2,1)}
+@keyframes miBump{0%,100%{transform:none}45%{transform:scale(1.18)}}
+.btn:active,button.chip:active,label.chip:active,.iconbtn:active{transform:scale(.985)}
+.btn,button.chip,label.chip,.iconbtn{transition:transform .18s ease}

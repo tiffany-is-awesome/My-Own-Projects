@@ -30,7 +30,7 @@
   document.addEventListener("click", e => {
     const t = e.target.closest('[data-act="save-quick"], [data-act="save-to"]'); if (!t || still()) return;
     const btn = document.querySelector('#detail [data-act="save-quick"], #detail [data-act="save-open"]') || t;
-    setTimeout(() => { play(btn, "mi-saved"); if (typeof sparkle === "function") sparkle(btn, 6); }, 40);
+    setTimeout(() => { play(btn, "mi-saved"); if (typeof sparkle === "function") sparkle(btn, 3); }, 40);
   });
   // counts that change (Kitchen, Saved, shopping list…) give a little bump
   const seen = new WeakMap();
