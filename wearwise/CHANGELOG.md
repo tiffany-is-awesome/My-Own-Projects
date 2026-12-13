@@ -12,6 +12,11 @@
 
 
 
+
+## 2026-12-13 — Closet doors every visit; calmer taps
+- The closet doors now open every time you come into Closet from another section (Home, Create, Family Looks, Travel), not just once per browser tab. They don't reopen when you move between Clothes, Outfits and their sub-tabs, and they wait for the start-of-day greeting to finish instead of playing hidden behind it. New test: tests/e2e/doors.py.
+- Tap animations are slower and smaller (about 0.55–0.9 s instead of 0.35–0.5 s; hops of 5 px instead of 10; presses to 97% instead of 93%), with a smooth ease instead of a sharp snap. Toasts rise more gently.
+
 ## 2026-12-12 — Tap animations
 - Little moves when you tap things: phone tab-bar icons hop (squash, jump, land), the Create star spins, the settings gear turns, the Goyu logo flips, family avatars jump, clothes in the closet hop, the family banner's faces jump one after another, home tiles bounce, chips, tabs and menu links pop, and buttons squish. Toasts spring up instead of fading in.
 - One small helper (components/Wiggles.jsx) does it all; nothing plays when the device asks for reduced motion. New test: tests/e2e/wiggle.py.

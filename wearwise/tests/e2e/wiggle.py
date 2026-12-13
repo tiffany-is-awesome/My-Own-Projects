@@ -14,7 +14,7 @@ with sync_playwright() as p:
     pg.locator('.tabbar a[href="#/closet"]').click(); m = pg.evaluate(MOVED, '.tabbar a[href="#/closet"] svg')
     pg.wait_for_timeout(300); ok('phone: tapping a tab-bar icon makes it hop, and still opens the page', m == 'hop' and '#/closet' in pg.url, f'{m} {pg.url[-10:]}')
     pg.locator('.tabbar a.create').click(); m = pg.evaluate(MOVED, '.tabbar a.create svg'); ok('phone: the + spins', m == 'spin', str(m))
-    pg.wait_for_timeout(700); ok('phone: animations finish and leave nothing behind', pg.evaluate("document.querySelector('.tabbar a.create svg').getAnimations().length") == 0 and not errs, str(errs))
+    pg.wait_for_timeout(1100); ok('phone: animations finish and leave nothing behind', pg.evaluate("document.querySelector('.tabbar a.create svg').getAnimations().length") == 0 and not errs, str(errs))
     c.close()
     # computer
     c = b.new_context(viewport={'width': 1280, 'height': 800}); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
