@@ -104,7 +104,7 @@
   .tool-bar { position: absolute; top: -12px; right: 14px; z-index: 5; opacity: 0; transform: translateY(2px); transition: opacity .15s, transform .15s; }
   [data-tool]:hover > .tool-bar, [data-tool]:focus-within > .tool-bar, .tool-bar:focus-within { opacity: 1; transform: none; }
   /* Phones and tablets: no hover, so the per-card buttons (open alone, fold, hide) stay out of the way instead of
-     sitting on every card as small targets. Showing, hiding and opening cards is still in 🧩 Tools and More → Choose what you see. */
+     sitting on every card as small targets. Showing, hiding and opening cards is still in 🧩 Tools and ⚙️ Settings → Choose what you see. */
   @media (hover: none) { .tool-bar { visibility: hidden; } [data-tool]:focus-within > .tool-bar, .tool-bar:focus-within { visibility: visible; opacity: 1; transform: none; } }
   .page-off { display: none !important; }
   .tour-move { transition: all .25s ease; }
@@ -142,6 +142,7 @@
         <div id="balanceDisplay" class="text-2xl sm:text-3xl font-extrabold tabular leading-tight">$0.00</div>
         <div id="balanceSub" class="text-[11px] text-white/75 tabular"></div><div id="balanceConv" class="text-[11px] text-white/80 tabular empty:hidden"></div>
       </div>
+      <button type="button" data-nav="settings" id="settingsBtn" class="rounded-xl border border-stone-200 dark:border-stone-700 bg-white/80 dark:bg-stone-900/60 h-10 w-10 grid place-items-center hover:bg-stone-50 dark:hover:bg-stone-800" aria-label="Settings, backup and restore" title="Settings"><span aria-hidden="true">⚙️</span></button>
       <button type="button" id="searchBtn" class="rounded-xl border border-stone-200 dark:border-stone-700 bg-white/80 dark:bg-stone-900/60 h-10 w-10 grid place-items-center hover:bg-stone-50 dark:hover:bg-stone-800" aria-label="Search everything (/)" title="Search everything (/)"><span aria-hidden="true">🔎</span></button>
       <button type="button" id="remBellBtn" class="relative rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 h-10 w-10 grid place-items-center hover:bg-rose-100 dark:hover:bg-rose-900/50 transition" aria-label="Open reminders" title="Reminders">
         <span aria-hidden="true">🔔</span>
@@ -171,9 +172,9 @@
       </div>
     </div>
   </div>
-  <nav id="topNav" class="hidden sm:block max-w-7xl mx-auto px-4 sm:px-6 pb-2" aria-label="Sections"><div class="flex gap-1"><button type="button" data-nav="home" class="nav-tab rounded-lg px-3.5 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Home"><span aria-hidden="true">🏠</span> Home</button><button type="button" data-nav="personal" class="nav-tab rounded-lg px-3.5 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Personal"><span aria-hidden="true">👛</span> Personal</button><button type="button" data-nav="tell" class="nav-tab nav-tell rounded-lg px-3.5 py-2 text-sm font-semibold text-teal-700 dark:text-teal-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Tell Tiffo"><span aria-hidden="true">✍️</span> Tell Tiffo</button><button type="button" data-nav="business" class="nav-tab rounded-lg px-3.5 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Business"><span aria-hidden="true">💼</span> Business</button><button type="button" data-nav="reports" class="nav-tab rounded-lg px-3.5 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Reports"><span aria-hidden="true">📊</span> Reports</button><button type="button" data-nav="sheets" class="nav-tab rounded-lg px-3.5 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Sheets"><span aria-hidden="true">▦</span> Sheets</button><button type="button" data-nav="more" class="nav-tab rounded-lg px-3.5 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="More"><span aria-hidden="true">☰</span> More</button></div></nav>
+  <nav id="topNav" class="hidden sm:block max-w-7xl mx-auto px-4 sm:px-6 pb-2" aria-label="Sections"><div class="flex gap-1"><button type="button" data-nav="home" class="nav-tab rounded-lg px-3.5 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Home"><span aria-hidden="true">🏠</span> Home</button><button type="button" data-nav="personal" class="nav-tab rounded-lg px-3.5 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Personal"><span aria-hidden="true">👛</span> Personal</button><button type="button" data-nav="tell" class="nav-tab nav-tell rounded-lg px-3.5 py-2 text-sm font-semibold text-teal-700 dark:text-teal-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Tell Tiffo"><span aria-hidden="true">✍️</span> Tell Tiffo</button><button type="button" data-nav="business" class="nav-tab rounded-lg px-3.5 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Business"><span aria-hidden="true">💼</span> Business</button><button type="button" data-nav="sheets" class="nav-tab rounded-lg px-3.5 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Sheets"><span aria-hidden="true">▦</span> Sheets</button><button type="button" data-nav="records" class="nav-tab rounded-lg px-3.5 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Records"><span aria-hidden="true">🗂️</span> Records</button></div></nav>
 </header>
-<nav id="bottomNav" class="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-stone-200 dark:border-stone-800 bg-white/95 dark:bg-stone-900/95 backdrop-blur flex pb-[env(safe-area-inset-bottom)]" aria-label="Sections"><button type="button" data-nav="home" class="nav-tab flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-stone-500 dark:text-stone-400" aria-label="Home"><span class="text-lg leading-none" aria-hidden="true">🏠</span>Home</button><button type="button" data-nav="personal" class="nav-tab flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-stone-500 dark:text-stone-400" aria-label="Personal"><span class="text-lg leading-none" aria-hidden="true">👛</span>Personal</button><button type="button" data-nav="tell" class="nav-tab nav-tell flex-1 flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-bold text-teal-700 dark:text-teal-300" aria-label="Tell Tiffo"><span class="grid place-items-center w-9 h-7 rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-base leading-none" aria-hidden="true">✍️</span>Tell</button><button type="button" data-nav="business" class="nav-tab flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-stone-500 dark:text-stone-400" aria-label="Business"><span class="text-lg leading-none" aria-hidden="true">💼</span>Business</button><button type="button" data-nav="more" class="nav-tab flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-stone-500 dark:text-stone-400" aria-label="More"><span class="text-lg leading-none" aria-hidden="true">☰</span>More</button></nav>
+<nav id="bottomNav" class="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-stone-200 dark:border-stone-800 bg-white/95 dark:bg-stone-900/95 backdrop-blur flex pb-[env(safe-area-inset-bottom)]" aria-label="Sections"><button type="button" data-nav="home" class="nav-tab flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-stone-500 dark:text-stone-400" aria-label="Home"><span class="text-lg leading-none" aria-hidden="true">🏠</span>Home</button><button type="button" data-nav="personal" class="nav-tab flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-stone-500 dark:text-stone-400" aria-label="Personal"><span class="text-lg leading-none" aria-hidden="true">👛</span>Personal</button><button type="button" data-nav="tell" class="nav-tab nav-tell flex-1 flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-bold text-teal-700 dark:text-teal-300" aria-label="Tell Tiffo"><span class="grid place-items-center w-9 h-7 rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-base leading-none" aria-hidden="true">✍️</span>Tell</button><button type="button" data-nav="business" class="nav-tab flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-stone-500 dark:text-stone-400" aria-label="Business"><span class="text-lg leading-none" aria-hidden="true">💼</span>Business</button><button type="button" data-nav="records" class="nav-tab flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-stone-500 dark:text-stone-400" aria-label="Records"><span class="text-lg leading-none" aria-hidden="true">🗂️</span>Records</button></nav>
 
 <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-24 sm:pb-6 space-y-6">
   <div id="soloBanner" class="hidden rounded-xl border border-violet-200 dark:border-violet-900 bg-violet-50 dark:bg-violet-950/40 text-violet-900 dark:text-violet-200 px-4 py-2.5 text-sm flex items-center justify-between gap-3">
@@ -228,6 +229,15 @@
         <p id="glanceEmpty" class="text-sm text-stone-500 dark:text-stone-400">Start by telling Tiffo what you spent or earned (the Tell Tiffo button). Tiffo will tell you what it means here.</p>
       </section>
 
+      <section data-tool="recview" data-tool-name="🗂️ All your records" data-tool-nocollapse class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div class="flex items-center gap-3">
+            <span class="h-9 w-9 rounded-xl grid place-items-center text-lg bg-gradient-to-br from-emerald-400 via-sky-500 to-fuchsia-500 text-white" aria-hidden="true">🗂️</span>
+            <div><h2 class="font-bold text-lg leading-tight">All your records</h2><p class="text-xs text-stone-500 dark:text-stone-400">Everything you’ve recorded, organized. Tap a group to open it.</p></div>
+          </div>
+        </div>
+        <div id="recViewRoot"></div>
+      </section>
       <section data-tool="summary" data-tool-name="📅 Monthly summary" data-tool-nocollapse class="grid grid-cols-3 gap-3">
         <div class="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/60 p-4">
           <div class="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300"><span class="h-5 w-5 rounded-md bg-emerald-500 text-white grid place-items-center text-[11px]">↗</span>In · this month</div>
@@ -458,41 +468,6 @@
         </div>
       </section>
 
-      <!-- Legalese / Document Translator -->
-      <section id="translatorCard" data-tool="translator" data-tool-name="⚖️ Document translator" class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm">
-        <div class="p-4 sm:p-5 border-b border-stone-200 dark:border-stone-800 flex flex-wrap gap-3 items-center justify-between">
-          <div class="flex items-center gap-3">
-            <span class="h-9 w-9 rounded-xl grid place-items-center text-lg bg-violet-100 dark:bg-violet-900/50" aria-hidden="true">⚖️</span>
-            <div><h2 class="font-bold text-lg leading-tight">Legalese / Document Translator</h2>
-            <p class="text-xs text-stone-500 dark:text-stone-400">Scan a receipt, invoice, lease or contract — get the plain-English version.</p></div>
-          </div>
-          <div class="flex gap-2 text-sm">
-            <button id="sampleContractBtn" class="rounded-lg border border-stone-300 dark:border-stone-700 px-3 py-1.5 font-semibold hover:bg-stone-100 dark:hover:bg-stone-800">Sample contract</button>
-            <button id="sampleReceiptBtn" class="rounded-lg border border-stone-300 dark:border-stone-700 px-3 py-1.5 font-semibold hover:bg-stone-100 dark:hover:bg-stone-800">Sample receipt</button>
-            <button id="pasteToggle" class="rounded-lg border border-stone-300 dark:border-stone-700 px-3 py-1.5 font-semibold hover:bg-stone-100 dark:hover:bg-stone-800">Paste text</button>
-          </div>
-        </div>
-
-        <div id="pasteBox" class="hidden p-4 sm:p-5 border-b border-stone-200 dark:border-stone-800">
-          <textarea id="pasteText" rows="5" class="w-full rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Paste contract, terms of service, or receipt text here…"></textarea>
-          <div class="mt-2 flex justify-end"><button id="analyzePasteBtn" class="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2">Translate</button></div>
-        </div>
-
-        <div id="docStatus" class="hidden p-5 text-sm">
-          <div class="flex items-center gap-3">
-            <div class="h-5 w-5 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin"></div>
-            <span id="docStatusText">Reading document…</span>
-          </div>
-          <div class="mt-3 h-1.5 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden"><div id="docProgress" class="h-full bg-emerald-600 transition-all" style="width:5%"></div></div>
-        </div>
-
-        <div id="docOutput" class="p-4 sm:p-5"></div>
-
-        <div id="docHistoryWrap" class="hidden px-4 sm:px-5 pb-5">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2">Past scans</h3>
-          <div id="docHistory" class="flex flex-wrap gap-2"></div>
-        </div>
-      </section>
 
       <section data-tool="timeline" data-tool-name="📅 Coming up" class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -561,39 +536,10 @@
         <p class="mt-2 text-[11px] text-stone-400">Estimates only. Amounts “in today’s money” remove inflation so you can compare with prices now. Real returns go up and down; this assumes a steady average. Tiffo isn’t a financial advisor.</p>
       </section>
 
-      <!-- Scam Check (More page) -->
-      <section data-tool="scam" data-tool-name="🛡️ Scam Check" class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
-        <div class="flex items-center gap-3 mb-3">
-          <span class="h-9 w-9 rounded-xl grid place-items-center text-lg bg-amber-100 dark:bg-amber-900/40" aria-hidden="true">🛡️</span>
-          <div><h2 class="font-bold text-lg leading-tight">Scam Check</h2>
-          <p class="text-xs text-stone-500 dark:text-stone-400">Paste a suspicious text, email, payment request, or investment or loan offer.</p></div>
-        </div>
-        <label for="scamInput" class="sr-only">Message to check</label>
-        <textarea id="scamInput" rows="4" placeholder="Paste the message here. Remove any real OTPs or passwords first; Tiffo never needs them." class="w-full rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
-        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <p class="text-[11px] text-stone-500 dark:text-stone-400">🔒 Checked on this device only. Nothing you paste is saved or sent.</p>
-          <button type="button" id="scamBtn" class="rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold px-4 py-2">Check it</button>
-        </div>
-        <div id="scamResult" class="mt-3"></div>
-      </section>
 
-      <section data-tool="records" data-tool-name="🗂️ Records" class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <div class="flex items-center gap-3">
-            <span class="h-9 w-9 rounded-xl grid place-items-center text-lg bg-stone-100 dark:bg-stone-800" aria-hidden="true">🗂️</span>
-            <div><h2 class="font-bold text-lg leading-tight">Records</h2><p class="text-xs text-stone-500 dark:text-stone-400">Your year in one place: for filing, loans, or your accountant.</p></div>
-          </div>
-          <div class="flex items-center gap-2"><label for="recYear" class="sr-only">Year</label><select id="recYear" class="rounded-lg border border-stone-200 dark:border-stone-700 bg-transparent px-2 py-1.5 text-sm font-semibold"></select>
-          <button type="button" id="recCsvBtn" class="rounded-lg bg-stone-800 dark:bg-stone-200 text-white dark:text-stone-900 text-sm font-semibold px-3 py-1.5">⬇ Records CSV</button></div>
-        </div>
-        <div id="recSummary"></div>
-        <div class="mt-4"><div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold">Documents</h3>
-          <select id="recDocKind" class="rounded-lg border border-stone-200 dark:border-stone-700 bg-transparent px-2 py-1 text-xs font-semibold"><option value="">All</option><option value="receipt">Receipts</option><option value="invoice">Invoices</option><option value="tax">Tax</option><option value="government">SSS / PhilHealth / Pag-IBIG</option><option value="insurance">Insurance</option><option value="contract">Contracts</option><option value="other">Other</option></select></div>
-          <ul id="recDocs" class="mt-2 divide-y divide-stone-100 dark:divide-stone-800 text-sm"></ul></div>
-        <p class="mt-3 text-[11px] text-stone-400">These are summaries of what you logged, not tax computations. For BIR filing, confirm with an accountant or the BIR.</p>
-      </section>
 
-      <!-- Settings (More page) -->
+
+      <!-- Settings page (⚙️ in the header) -->
       <section data-tool="settings" data-tool-name="⚙️ Settings" data-tool-nocollapse class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
         <h2 class="font-bold text-lg mb-1">Settings</h2>
         <div class="divide-y divide-stone-100 dark:divide-stone-800">
@@ -777,6 +723,21 @@
       <!-- Monetization / recommendation cards (discreet) -->
       <section aria-label="Support the developer">
         <!-- TIP JAR: turn on with CONFIG.GCASH_QR and/or CONFIG.TIP_URL -->
+      <section data-tool="records" data-tool-name="🗂️ Records" class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div class="flex items-center gap-3">
+            <span class="h-9 w-9 rounded-xl grid place-items-center text-lg bg-stone-100 dark:bg-stone-800" aria-hidden="true">🗂️</span>
+            <div><h2 class="font-bold text-lg leading-tight">Yearly records & documents</h2><p class="text-xs text-stone-500 dark:text-stone-400">Your year in one place: for filing, loans, or your accountant.</p></div>
+          </div>
+          <div class="flex items-center gap-2"><label for="recYear" class="sr-only">Year</label><select id="recYear" class="rounded-lg border border-stone-200 dark:border-stone-700 bg-transparent px-2 py-1.5 text-sm font-semibold"></select>
+          <button type="button" id="recCsvBtn" class="rounded-lg bg-stone-800 dark:bg-stone-200 text-white dark:text-stone-900 text-sm font-semibold px-3 py-1.5">⬇ Records CSV</button></div>
+        </div>
+        <div id="recSummary"></div>
+        <div class="mt-4"><div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold">Documents</h3>
+          <select id="recDocKind" class="rounded-lg border border-stone-200 dark:border-stone-700 bg-transparent px-2 py-1 text-xs font-semibold"><option value="">All</option><option value="receipt">Receipts</option><option value="invoice">Invoices</option><option value="tax">Tax</option><option value="government">SSS / PhilHealth / Pag-IBIG</option><option value="insurance">Insurance</option><option value="contract">Contracts</option><option value="other">Other</option></select></div>
+          <ul id="recDocs" class="mt-2 divide-y divide-stone-100 dark:divide-stone-800 text-sm"></ul></div>
+        <p class="mt-3 text-[11px] text-stone-400">These are summaries of what you logged, not tax computations. For BIR filing, confirm with an accountant or the BIR.</p>
+      </section>
         <section data-tool="replinks" data-tool-name="📊 More reports" data-tool-nocollapse class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5"><div id="replinksRoot"></div></section>
         <section data-tool="morelinks" data-tool-name="☰ Everything else" data-tool-nocollapse class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5"><div id="morelinksRoot"></div></section>
         <div id="tipCard" class="rounded-2xl border border-pink-200 dark:border-pink-900/60 bg-gradient-to-br from-pink-50 to-amber-50 dark:from-pink-950/40 dark:to-amber-950/20 p-4">
@@ -1006,6 +967,14 @@
 </div>
 
 <!-- ============================ MODAL: Generic form (accounts, loans, edit, confirm) ============================ -->
+<div id="docViewer" class="hidden fixed inset-0 z-[60] bg-black/50 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="docViewerTitle">
+  <div class="max-w-2xl mx-auto mt-8 mb-8 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-4 sm:p-5 shadow-xl">
+    <div class="flex items-center justify-between gap-2 mb-2"><h2 id="docViewerTitle" class="font-bold text-lg">Saved document</h2>
+      <button type="button" id="docViewerClose" class="rounded-lg px-3 py-1.5 text-sm font-semibold border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800">Close</button></div>
+    <div id="docStatus" class="hidden"><span id="docStatusText"></span><div class="h-1 bg-stone-100 rounded"><div id="docProgress" class="h-1 bg-teal-600 rounded" style="width:0"></div></div></div>
+    <div id="docOutput"></div>
+  </div>
+</div>
 <div id="formModal" class="fixed inset-0 z-[52] hidden items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="fmTitle">
   <form id="fmForm" class="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-xl p-6 animate-in space-y-3" autocomplete="off" novalidate>
     <h3 id="fmTitle" class="text-lg font-bold"></h3>
@@ -2616,7 +2585,7 @@ const Cloud = {
   label() {
     if (!this.on()) return '';
     if (this.status === 'saving' || this.status === 'syncing') return '☁️ Syncing…';
-    if (this.vaultNeeded) return this.vaultNeeded.off ? '🔐 The vault was turned off on another device. Your data here is safe; turn the vault off here too to keep syncing.' : '🔐 Your cloud data is encrypted. Unlock it on this device to sync (More → Settings → Encrypted vault).';
+    if (this.vaultNeeded) return this.vaultNeeded.off ? '🔐 The vault was turned off on another device. Your data here is safe; turn the vault off here too to keep syncing.' : '🔐 Your cloud data is encrypted. Unlock it on this device to sync (⚙️ Settings → Encrypted vault).';
     if (this.authLost) return '🔑 Signed out of the cloud (from another device, or it expired). Your entries are safe on this device: sign out and in again to sync them.';
     if (this.status === 'error') return '⚠️ Offline: saved on this device, will sync later';
     if (this.lastSync) {
@@ -3298,7 +3267,7 @@ const Invest = {
     if (ac !== code && ac !== CURRENCY) return `Use a ${code} or ${CURRENCY} account for this.`;
     let rate = Accounts.rateFor(code)?.rate, source = Accounts.rateFor(code)?.how || 'reference rate';
     if (ac === CURRENCY && homeTyped > 0) { rate = homeTyped / native; source = 'amount taken'; }
-    if (!(rate > 0)) return `Tiffo needs a ${code} rate. Type the amount in ${CURRENCY} too, or look up a rate under More → Settings → Also show totals in.`;
+    if (!(rate > 0)) return `Tiffo needs a ${code} rate. Type the amount in ${CURRENCY} too, or look up a rate under ⚙️ Settings → Also show totals in.`;
     return { amount: roundIn(CURRENCY, ac === CURRENCY && homeTyped > 0 ? homeTyped : native * rate), fx: { code, amount: roundIn(code, native), rate: +rate.toFixed(6), source, date: toISODate(new Date()) } };
   },
   /** A holding's own currency (older holdings are in the record currency). */
@@ -7684,93 +7653,6 @@ const Bio = {
 };
 
 /* =========================================================================
-   SCAM CHECK — looks for common warning signs in a pasted message or offer.
-   Runs only on this device; nothing pasted is saved or sent. It can point out
-   warning signs; it can never confirm that something is safe.
-   ========================================================================= */
-const ScamCheck = {
-  SIGNS: [
-    { id: 'secrets', level: 3, title: 'Asks for your OTP, PIN, password or card details',
-      re: [/\b(otp|one[- ]time (?:pin|password|code)|verification code|auth(?:entication)? code|mpin|\bpin\b|password|passcode|cvv|cvc|security code|card number|expiry date|6[- ]digit code)\b/i],
-      why: 'Banks, GCash, Maya and real companies never ask for these by text, chat, email or call. Anyone with your OTP can take your money.',
-      tip: 'Never share an OTP, PIN, password or card code with anyone, even someone who says they’re from your bank.' },
-    { id: 'remote', level: 3, title: 'Asks you to install an app or share your screen',
-      re: [/\b(anydesk|teamviewer|rustdesk|quick ?support|screen ?shar(?:e|ing)|install (?:this|the) app|download (?:this|the) app|apk)\b/i],
-      why: 'Remote-access apps let a stranger see and control your phone, including your banking apps.',
-      tip: 'Don’t install apps or share your screen because someone asked you to.' },
-    { id: 'advance', level: 3, title: 'Wants you to pay a fee first',
-      re: [/\b(processing|release|clearance|customs|activation|registration|insurance|verification|handling|withdrawal|unlock(?:ing)?|tax) fee\b/i, /\bpay (?:a |the )?(?:small )?(?:fee|amount|deposit) (?:first|before|to (?:claim|release|receive|withdraw|get))\b/i, /\b(?:bago (?:ma-?release|makuha)|bayad muna)\b/i],
-      why: 'Real prizes, loans and refunds don’t make you pay first to receive them. Advance fees are the most common scam pattern.',
-      tip: 'If you have to pay to receive money, assume it’s a scam.' },
-    { id: 'guarantee', level: 3, title: 'Promises guaranteed or very high returns',
-      re: [/\b(guaranteed?|sure (?:profit|income|kita)|no risk|risk[- ]free|zero risk|double your (?:money|investment)|walang talo|siguradong kita|fixed (?:daily|weekly) (?:income|returns?))\b/i, /\b\d{1,3}(?:\.\d+)?\s*%\s*(?:per|a|every|kada)\s*(?:day|week|month|araw|linggo|buwan)\b/i, /\b(?:x2|x3|2x|3x|triple)\b.*\b(?:money|investment|puhunan)\b/i],
-      why: 'Every real investment can lose money. Promises like “guaranteed” or several percent a day or month are classic signs of a Ponzi or pyramid scheme.',
-      tip: 'Check whether the company and the product are registered with the SEC before investing.' },
-    { id: 'urgent', level: 2, title: 'Pressures you to act right away',
-      re: [/\b(urgent|immediately|right now|asap|within \d+ (?:hours?|minutes?|mins?)|today only|last chance|final notice|expires? (?:today|soon|tonight)|limited slots?|act now|agad|ngayon na|bilisan)\b/i, /\b(?:account|card|wallet|sim) (?:will be |has been |is )?(?:suspended|blocked|deactivated|closed|locked|frozen)\b/i],
-      why: 'Scammers rush you so you don’t stop to check. Real banks give you time and let you call their official hotline.',
-      tip: 'Slow down. Nothing legitimate needs you to act in the next few minutes.' },
-    { id: 'secret', level: 2, title: 'Asks you to keep it secret',
-      re: [/\b(don'?t tell|do not tell|keep (?:this|it) (?:a )?(?:secret|confidential|between us)|between (?:you and me|us)|wag mong sabihin|huwag mong ipagsabi|atin-atin lang|confidential)\b/i],
-      why: 'Secrecy stops you from asking family or friends, who might spot the scam.',
-      tip: 'Talk to someone you trust before sending money.' },
-    { id: 'payment', level: 2, title: 'Unusual way to pay',
-      re: [/\b(gift ?cards?|google play cards?|itunes|steam cards?|load|e-?load|crypto|bitcoin|btc|usdt|tether|binance|western union|money ?gram|palawan|cebuana)\b/i, /\b(?:send|transfer|padala)\b.*\b(?:personal|this|my) (?:gcash|maya|account|number)\b/i, /\b(?:to|sa)\s+(?:this|ito|ang)\s+(?:gcash|maya)\s+(?:number|account)\b/i],
-      why: 'Gift cards, load, crypto and payments to a personal e-wallet are hard to trace or reverse. Real businesses use official payment channels.',
-      tip: 'Pay companies only through their official app or website that you open yourself.' },
-    { id: 'link', level: 2, title: 'Has a link to “verify” or “claim”',
-      re: [/\b(bit\.ly|tinyurl|t\.co|is\.gd|cutt\.ly|rb\.gy|shorturl|s\.id)\b/i, /\b(?:click|tap|open|visit)\b.{0,40}\b(?:link|here|below)\b/i, /https?:\/\/\S*(?:verify|secure|login|update|claim|reward|prize|refund)\S*/i, /\b(?:g-?cash|maya|bdo|bpi|metrobank|landbank|lazada|shopee)[-.]\w*\.(?:com|net|xyz|top|online|site|info|ph)\b/i],
-      why: 'Fake links copy real login pages to steal your details. Short links hide where they really go.',
-      tip: 'Don’t tap links in messages. Open your bank or e-wallet app yourself instead.' },
-    { id: 'prize', level: 2, title: 'Says you won something you didn’t join',
-      re: [/\b(congratulations|you(?:'ve| have)? won|winner|nanalo ka|prize|raffle|lucky draw|selected|claim your)\b/i],
-      why: 'You can’t win a raffle or promo you never entered.',
-      tip: 'Ignore prizes you didn’t sign up for. Check the company’s official page if unsure.' },
-    { id: 'impersonate', level: 2, title: 'Claims to be a bank, e-wallet, courier or government office',
-      re: [/\b(bdo|bpi|metrobank|landbank|security bank|unionbank|gcash|maya|paymaya|bsp|bir|sss|philhealth|pag-?ibig|lbc|j&t|jrs|ninja ?van|dhl|fedex|customs|meralco|globe|smart|dito|shopee|lazada|nbi|pnp)\b/i],
-      why: 'Scammers often pretend to be well-known companies or agencies to sound trustworthy. The name alone proves nothing.',
-      tip: 'Contact the company using the hotline or app you look up yourself, not the number in the message.' },
-    { id: 'family', level: 2, title: 'Says it’s someone you know, from a new number',
-      re: [/\b(new number|bagong number|changed (?:my )?number|lost my phone|nawala (?:ang )?phone)\b/i, /\b(?:mom|ma|dad|pa|anak|kuya|ate|tita|tito)\b.{0,40}\b(?:emergency|hospital|ospital|need money|kailangan ng pera|padalhan)\b/i],
-      why: 'A common trick: someone pretends to be family with a “new number” and an emergency.',
-      tip: 'Call the person on their old number, or ask something only they would know.' },
-    { id: 'job', level: 2, title: 'Easy money for simple tasks',
-      re: [/\b(like and (?:follow|subscribe)|simple tasks?|task (?:commission|income)|earn (?:₱|php|p)?\s?\d[\d,]* (?:daily|a day|per day|araw-araw)|work from home.{0,30}(?:earn|kita)|recharge your (?:account|balance)|commission per (?:order|task))\b/i],
-      why: '“Task” jobs pay small amounts at first, then ask you to deposit money to unlock bigger tasks, which you never get back.',
-      tip: 'A real job never asks you to pay or “recharge” to get paid.' },
-    { id: 'loan', level: 2, title: 'A loan offer that seems too easy',
-      re: [/\b(no credit check|no requirements|instant approval|approved (?:instantly|na agad)|walang requirements|1 ?valid id lang|loan approved)\b/i],
-      why: 'Fake lenders approve “instantly”, then demand fees before releasing the loan. Some real online lenders also harass borrowers or misuse contacts.',
-      tip: 'Check that a lender is registered with the SEC, and never pay to “release” a loan.' },
-    { id: 'wrongsend', level: 2, title: '“Wrong send”: they want money returned',
-      re: [/\b(wrong send|sent (?:it )?to you by mistake|na-?wrong send|nagkamali ako ng send|pakibalik|please return (?:the|my) money)\b/i],
-      why: 'Scammers send a fake receipt (or a real payment from a stolen account) and ask you to return it to a different number.',
-      tip: 'Check your actual balance in your app. If money truly arrived by mistake, contact your e-wallet’s official support, not the sender.' },
-  ],
-  check(text) {
-    const t = String(text || '');
-    const hits = [];
-    for (const s of this.SIGNS) {
-      const found = [];
-      for (const re of s.re) { const m = t.match(new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g')); if (m) found.push(...m); }
-      if (found.length) hits.push({ ...s, found: [...new Set(found.map((x) => x.trim()))].slice(0, 4) });
-    }
-    // A bank/agency name alone is normal; only count it alongside another sign.
-    const others = hits.filter((h) => h.id !== 'impersonate');
-    const list = others.length ? hits : [];
-    const score = list.reduce((a, h) => a + h.level, 0), strong = list.some((h) => h.level === 3);
-    const verdict = !list.length ? 'none' : strong || score >= 5 ? 'high' : 'some';
-    return { hits: list.sort((a, b) => b.level - a.level), score, verdict };
-  },
-  highlight(text, hits) {
-    let html = escapeHTML(text);
-    const words = [...new Set(hits.flatMap((h) => h.found))].sort((a, b) => b.length - a.length).slice(0, 25);
-    for (const w of words) { const e = escapeHTML(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); html = html.replace(new RegExp(e, 'gi'), (m) => `<mark class="rounded bg-amber-200/80 dark:bg-amber-700/60 px-0.5">${m}</mark>`); }
-    return html;
-  },
-};
-
-/* =========================================================================
    RETIREMENT — simple projections with labelled assumptions. Never a promise.
    ========================================================================= */
 const Retire = {
@@ -9389,18 +9271,18 @@ const Exporter = {
    NAV — five pages. Home stays simple: the note box, this month, two charts.
    ========================================================================= */
 const Nav = {
-  PAGES: { home: 'Home', personal: 'Personal', activity: 'Activity', plan: 'Budgets & bills', accounts: 'Accounts & cards', own: 'What I own', household: 'Household', tell: 'Tell Tiffo', business: 'Business', sheets: 'Sheets', reports: 'Reports', more: 'More' },
+  PAGES: { home: 'Home', personal: 'Personal', activity: 'Activity', plan: 'Budgets & bills', accounts: 'Accounts & cards', own: 'What I own', household: 'Household', tell: 'Tell Tiffo', business: 'Business', sheets: 'Sheets', records: 'Records', settings: 'Settings' },
   /** Personal is a group of pages, with its own tabs. */
   PERSONAL: [['activity', 'Activity'], ['plan', 'Budgets & bills'], ['accounts', 'Accounts & cards'], ['own', 'What I own'], ['household', 'Household']],
-  ALIAS: { money: 'accounts', notes: 'tell' },   // old links keep working
+  ALIAS: { money: 'accounts', notes: 'tell', more: 'records', reports: 'records' },   // Reports and Records are one page now   // old links keep working
   // Which page each card lives on.
   OF: { today: 'home', glance: 'home', categories: 'home', balance: 'home', ledger: 'activity', budgets: 'plan', reminders: 'plan', timeline: 'plan', bills: 'plan', insurance: 'plan',
     accounts: 'accounts', debts: 'accounts', loans: 'accounts', pockets: 'accounts', networth: 'own', invest: 'own', retire: 'own', household: 'household',
-    summary: 'reports', spending: 'reports', profit: 'reports', replinks: 'reports', records: 'more', scam: 'more', translator: 'more', settings: 'more', morelinks: 'more', biz: 'business', tell: 'tell', notes: 'tell', sheets: 'sheets' },
+    summary: 'records', spending: 'records', profit: 'records', replinks: 'records', recview: 'records', records: 'records', settings: 'settings', morelinks: 'settings', biz: 'business', tell: 'tell', notes: 'tell', sheets: 'sheets' },
   isPersonal(p = this.page) { return this.PERSONAL.some(([k]) => k === p); },
   page: 'home',
-  pageOf(el) { return this.OF[el.dataset.tool] || 'more'; },
-  read() { const m = location.hash.match(/^#(home|personal|activity|tell|plan|money|accounts|own|household|reports|notes|sheets|more|business)\b/); this.page = m ? this.ALIAS[m[1]] || m[1] : 'home'; if (this.page === 'personal') this.page = this.lastPersonal(); },
+  pageOf(el) { return this.OF[el.dataset.tool] || 'settings'; },
+  read() { const m = location.hash.match(/^#(home|personal|activity|tell|plan|money|accounts|own|household|reports|notes|sheets|more|records|settings|business)\b/); this.page = m ? this.ALIAS[m[1]] || m[1] : 'home'; if (this.page === 'personal') this.page = this.lastPersonal(); },
   lastPersonal() { try { const p = LS.getItem('tiffo.personal.sub'); return this.isPersonal(p) ? p : 'activity'; } catch (e) { return 'activity'; } },
   go(page, { scroll = true } = {}) {
     page = this.ALIAS[page] || page;
@@ -9411,6 +9293,7 @@ const Nav = {
     this.page = page;
     if (page === 'tell') { UI.renderTell?.(); UI.renderNotes?.(); }
     if (page === 'sheets') UI.renderSheets?.();
+    if (page === 'records') setTimeout(() => UI.renderRecView?.(), 0);   // charts need the page visible to size themselves
     if (!/solo=/.test(location.hash)) history.replaceState(null, '', page === 'home' ? location.pathname + location.search : '#' + page);
     Layout.apply();
     if (scroll) window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
@@ -9423,7 +9306,7 @@ const Nav = {
     }
     // The note box lives on Home and Activity.
     $('#dropzone').classList.add('page-off');   // typing happens on Tell Tiffo; other pages point there
-    $('#tipCard')?.classList.toggle('page-off', this.page !== 'more');
+    $('#tipCard')?.classList.toggle('page-off', this.page !== 'settings');
     const pt = $('#personalTabs'); if (pt) { pt.classList.toggle('hidden', !this.isPersonal() || !!Layout.solo); for (const b of pt.querySelectorAll('[data-ptab]')) { const on = b.dataset.ptab === this.page; b.setAttribute('aria-current', on ? 'page' : 'false'); b.className = `shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${on ? 'bg-teal-600 text-white' : 'bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300'}`; } }
     if (typeof UI !== 'undefined' && UI.renderBalance) try { UI.renderBalance(); } catch (e) {}
     document.title = (this.page === 'home' || Layout.solo ? '' : this.PAGES[this.page] + ' · ') + 'Tiffo';
@@ -9456,7 +9339,7 @@ const Layout = {
       bar.innerHTML = `
         <button type="button" data-act="focus" class="${btn}" title="Open full screen" aria-label="Open ${this.name(el)} full screen">⤢</button>
         ${el.hasAttribute('data-tool-nocollapse') ? '' : `<button type="button" data-act="collapse" class="${btn}" title="Collapse" aria-label="Collapse ${this.name(el)}">—</button>`}
-        <button type="button" data-act="hide" class="${btn} hover:!text-rose-600" title="Hide (bring it back from More → Choose what you see)" aria-label="Hide ${this.name(el)}">✕</button>`;
+        <button type="button" data-act="hide" class="${btn} hover:!text-rose-600" title="Hide (bring it back from ⚙️ Settings → Choose what you see)" aria-label="Hide ${this.name(el)}">✕</button>`;
       bar.addEventListener('click', (e) => {
         const act = e.target.closest('[data-act]')?.dataset.act; if (!act) return;
         if (act === 'focus') this.focus(el.dataset.tool);
@@ -9524,7 +9407,7 @@ const Layout = {
     this.save();
     if (withUndo) {
       const el = $(`[data-tool="${id}"]`);
-      toast(`Hid ${escapeHTML(this.name(el))}. Bring it back from ☰ More → Choose what you see.`, { action: { label: 'Undo', fn: () => this.show(id) } });
+      toast(`Hid ${escapeHTML(this.name(el))}. Bring it back from ⚙️ Settings → Choose what you see.`, { action: { label: 'Undo', fn: () => this.show(id) } });
     }
   },
   show(id) { const st = this.state(); st.hidden = st.hidden.filter((x) => x !== id); st.collapsed = st.collapsed.filter((x) => x !== id); this.save(); },
@@ -9702,7 +9585,7 @@ const UI = {
 
   renderAll() {
     // Each card draws on its own, so one problem never blanks out the rest of the app.
-    for (const f of [() => this.renderBalance(), () => this.renderLedger(), () => Charts.render(), () => this.renderDocHistory(), () => this.renderReminders(),
+    for (const f of [() => this.renderBalance(), () => this.renderLedger(), () => Charts.render(), () => this.renderDocHistory(), () => this.renderRecView(), () => this.renderReminders(),
       () => this.renderBudgets(), () => this.renderPockets(), () => this.renderAccounts(), () => this.renderLoans?.(), () => this.renderDebts(), () => this.renderNetWorth(), () => this.renderInvest(), () => this.renderRetire(), () => this.renderTimeline(), () => this.renderBills(), () => this.renderPolicies(), () => this.renderRecords(), () => this.renderHousehold(), () => this.renderGlance(), () => this.renderLockStatus(), () => this.renderSyncStatus(), () => this.renderBiz(), () => this.renderTell(), () => this.renderToday(), () => this.renderReplinks(), () => this.renderMorelinks(), () => this.renderNotes(), () => this.renderSheetsIfIdle()]) {
       try { f(); } catch (e) { console.error('Render problem', e); }
     }
@@ -9716,6 +9599,8 @@ const UI = {
   },
   docStatusHide() { $('#docStatus').classList.add('hidden'); },
 
+  /** Show a saved document's summary (Records → Documents, insurance policy files) in a pop-up. */
+  openDoc(d) { if (!d) return; $('#docViewer').classList.remove('hidden'); this.renderDocResult(d.result || d, { thumb: d.thumb }); $('#docViewerClose').focus(); },
   renderDocResult(r, meta = {}) {
     const sevStyle = {
       high: 'border-rose-300 bg-white dark:border-rose-900 dark:bg-stone-900/70',
@@ -9854,6 +9739,7 @@ const UI = {
   },
 
   renderDocHistory() {
+    if (!$('#docHistory')) return;   // the document translator was removed; saved documents are listed in Records
     const docs = Store.state.documents;
     $('#docHistoryWrap').classList.toggle('hidden', !docs.length);
     $('#docHistory').innerHTML = docs.map((d) => `
@@ -9905,7 +9791,7 @@ const UI = {
   async handleDocument(source) {
     try {
       this.docStatus('Preparing…', 0.05);
-      $('#translatorCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('#translatorCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       let out;
       if (typeof source === 'string') out = { text: source, thumb: null, result: await DocScanner.analyzeText(source) };
       else out = await DocScanner.process(source, { status: (t, p) => this.docStatus(t, p) });
@@ -10609,29 +10495,6 @@ const UI = {
       b.closest('div.flex').remove(); toast('↩ Restored.');
     }, { once: false });
   },
-  /* ---------- scam check ---------- */
-  runScamCheck() {
-    const text = $('#scamInput').value.trim();
-    if (!text) { $('#scamResult').innerHTML = '<p class="text-sm text-stone-500">Paste a message first.</p>'; return; }
-    const r = ScamCheck.check(text);
-    const head = { high: ['bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900', '🚩 Strong warning signs', 'This looks like a common scam. Don’t send money, codes or personal details.'],
-      some: ['bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900', '⚠️ Some warning signs', 'Be careful. Check it through an official channel before doing anything.'],
-      none: ['bg-stone-50 dark:bg-stone-800/50 border-stone-200 dark:border-stone-700', 'No common warning signs found', 'That does NOT mean it’s safe. Scams change all the time. If it involves money, verify it yourself first.'] }[r.verdict];
-    $('#scamResult').innerHTML = `<div class="rounded-xl border ${head[0]} p-3">
-        <div class="font-bold">${head[1]}</div><p class="text-sm mt-0.5">${head[2]}</p></div>
-      ${r.hits.map((h) => `<div class="mt-2 rounded-xl border border-stone-200 dark:border-stone-800 p-3 text-sm">
-        <div class="font-semibold">${h.level === 3 ? '🚩' : '⚠️'} ${escapeHTML(h.title)}</div>
-        <div class="text-[12px] text-stone-500 dark:text-stone-400 mt-0.5">Found: ${h.found.map((f) => `“${escapeHTML(f)}”`).join(', ')}</div>
-        <p class="mt-1">${escapeHTML(h.why)}</p><p class="mt-1 font-medium">👉 ${escapeHTML(h.tip)}</p></div>`).join('')}
-      ${r.hits.length ? `<details class="mt-2 text-sm"><summary class="cursor-pointer font-semibold">Show the message with warning signs marked</summary><div class="mt-1 rounded-lg bg-stone-50 dark:bg-stone-950 p-2 whitespace-pre-wrap break-words">${ScamCheck.highlight(text, r.hits)}</div></details>` : ''}
-      <div class="mt-2 rounded-xl bg-teal-50/70 dark:bg-teal-950/25 border border-teal-200/70 dark:border-teal-900/50 p-3 text-sm">
-        <div class="font-semibold">Always safe to do</div>
-        <ul class="mt-1 list-disc pl-5 space-y-0.5"><li>Never share OTPs, PINs, passwords or card codes. No real company asks for them.</li>
-        <li>Contact the company through its official app, or a hotline you look up yourself, not the number or link in the message.</li>
-        <li>Ask someone you trust before sending money, especially if you’re being rushed.</li>
-        <li>If you already sent money or a code, contact your bank or e-wallet right away through its official app to report it.</li></ul></div>`;
-  },
-
   /* ---------- app lock ---------- */
   renderLockStatus() {
     const on = Sec.on();
@@ -10764,18 +10627,18 @@ const UI = {
   renderReplinks() {
     const root = $('#replinksRoot'); if (!root) return;
     const bizs = typeof Biz !== 'undefined' ? Biz.list() : [];
-    root.innerHTML = `<h3 class="font-semibold">More reports</h3><div class="mt-2 grid gap-2 text-sm">
+    root.innerHTML = `<h3 class="font-semibold">More to look at</h3><div class="mt-2 grid gap-2 text-sm">
       <button type="button" data-today-go="own" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5"><b>What I own minus what I owe</b> <span class="text-stone-500">· net worth, and how it’s changed</span></button>
       <button type="button" data-today-go="plan" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5"><b>Budgets & what’s coming up</b> <span class="text-stone-500">· this month’s budgets, bills and payments</span></button>
-      <button type="button" data-today-go="more" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5"><b>Yearly records</b> <span class="text-stone-500">· income, spending and documents by year</span></button>
+      <button type="button" data-today-go="records" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5"><b>Records</b> <span class="text-stone-500">· income, spending and documents by year</span></button>
       ${bizs.map((x) => `<button type="button" data-today-biz="${x.id}" data-biz-tab="reports" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5"><b>${escapeHTML(x.name)}</b> <span class="text-stone-500">· profit & loss, money in and out (cash flow), forecast, tax summary</span></button>`).join('')}</div>`;
   },
   renderMorelinks() {
     const root = $('#morelinksRoot'); if (!root) return;
     root.innerHTML = `<h3 class="font-semibold">Everything else</h3><div class="mt-2 grid grid-cols-2 gap-2 text-sm">
-      ${[['sheets', '▦ Sheets'], ['words', '📖 Words Tiffo uses'], ['reports', '📊 Reports'], ['own', '🏦 What I own'], ['household', '👪 Household']].map(([k, l]) => `<button type="button" data-today-go="${k}" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">${l}</button>`).join('')}
+      ${[['sheets', '▦ Sheets'], ['words', '📖 Words Tiffo uses'], ['own', '🏦 What I own'], ['household', '👪 Household']].map(([k, l]) => `<button type="button" data-today-go="${k}" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">${l}</button>`).join('')}
       <button type="button" data-more-search class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">🔎 Search everything</button></div>
-      <p class="mt-2 text-xs text-stone-500">Below: documents, yearly records, Scam check, settings, backup & restore, and the tour.</p>`;
+      <p class="mt-2 text-xs text-stone-500">Below: settings, backup & restore, choosing what you see, and the tour. Your records, documents and yearly totals are in 🗂️ Records.</p>`;
   },
   bindToday() {
     document.addEventListener('click', (e) => {
@@ -11305,7 +11168,7 @@ const UI = {
         <p class="mt-2 text-[11px] text-stone-500">Tiffo doesn’t set SSS, PhilHealth, Pag-IBIG or tax amounts. Each staff member’s deductions are what you enter, from the current official tables or your accountant.</p>` : ''}
       ${full && !me ? this.bizCard('Staff mode on this device', `<p class="mt-1 text-sm">Hand this device to a staff member: Tiffo shows only the Business area and what their role allows. Leaving staff mode needs your ${Vault.unlocked() ? 'vault password' : 'PIN'}.</p>
         <p class="mt-1 text-[11px] text-stone-500">This is a lock for a shared device, not strong security: it works inside Tiffo, and someone who knows your PIN or password, or uses developer tools, can get past it.</p>
-        <div class="mt-2">${lock ? this.bizSmallBtn('data-biz3="staff-mode"', 'Start staff mode', true) : '<span class="text-xs text-amber-700 dark:text-amber-300">Set an app PIN first (More → Settings → App lock), so staff can’t leave staff mode.</span>'}</div>`, 'mt-3') : ''}`;
+        <div class="mt-2">${lock ? this.bizSmallBtn('data-biz3="staff-mode"', 'Start staff mode', true) : '<span class="text-xs text-amber-700 dark:text-amber-300">Set an app PIN first (⚙️ Settings → App lock), so staff can’t leave staff mode.</span>'}</div>`, 'mt-3') : ''}`;
   },
   bizEmpForm(e = null) {
     const b = Biz.current(), locs = Biz.multiLoc(b.id) ? Biz.locations(b.id) : null;
@@ -12357,7 +12220,7 @@ const UI = {
   },
   vaultCloudPrompt() {
     const n = Cloud.vaultNeeded; if (!n || this._vaultPrompted) return; this._vaultPrompted = true;
-    if (n.off) return toast('🔐 The vault was turned off on another device. Turn it off here too to keep syncing (More → Settings).', { duration: 10000 });
+    if (n.off) return toast('🔐 The vault was turned off on another device. Turn it off here too to keep syncing (⚙️ Settings).', { duration: 10000 });
     toast('🔐 Your cloud data is encrypted.', { duration: 10000, action: { label: 'Unlock', fn: () => this.vaultJoin(n.keys, n.mismatch) } });
   },
 
@@ -12860,7 +12723,7 @@ const UI = {
     });
     $('#polNoBtn')?.addEventListener('click', () => { const el = $('#polNo'), on = el.dataset.shown === '1'; el.textContent = on ? Policies.masked(p) : p.policyNo; el.dataset.shown = on ? '0' : '1'; $('#polNoBtn').textContent = on ? 'Show' : 'Hide'; });
     $('#polEdit').addEventListener('click', () => { this.closeForm(); this.policyForm(p); });
-    $('#polDoc')?.addEventListener('click', () => { this.closeForm(); Nav.go('more'); this.renderDocResult(doc.result, { thumb: doc.thumb }); $('[data-tool="translator"]').scrollIntoView({ behavior: 'smooth' }); });
+    $('#polDoc')?.addEventListener('click', () => { this.closeForm(); this.openDoc(doc); });
   },
   premiumPayForm(p) {
     const cashOpts = Accounts.list().map((x) => [x.id, `${Accounts.icon(x)} ${x.name}`]);
@@ -12881,6 +12744,98 @@ const UI = {
   },
 
   /* ---------- records ---------- */
+  /* ---------- Records page: everything recorded, organized, with charts ---------- */
+  _recCharts: [],
+  renderRecView() {
+    const root = $('#recViewRoot'); if (!root) return;
+    const st = Store.state, tx = st.transactions || [], today = toISODate(new Date()), year = today.slice(0, 4);
+    const months = []; { const d = new Date(); for (let k = 11; k >= 0; k--) { const m = new Date(d.getFullYear(), d.getMonth() - k, 1); months.push(toISODate(m).slice(0, 7)); } }
+    const inY = tx.filter((t) => t.date?.startsWith(year)), yIn = round2(inY.reduce((x, t) => x + Money.earn(t), 0)), yOut = round2(inY.reduce((x, t) => x + Money.spend(t), 0));
+    const bills = Bills.active ? Bills.active() : Bills.list(), notes = Notes.list().filter((n) => !n.archived), sheets = Sheets.visible ? Sheets.visible() : Sheets.list();
+    const owes = Accounts.oweList(), cashAccs = Accounts.cashList(), lt = Loans.totals(), nw = NetWorth.at(today);
+    const docs = st.documents || [], buds = st.budgets || [], bizs = typeof Biz !== 'undefined' ? Biz.list() : [];
+    const tile = (go, icon, title, big, sub, color) => `<button type="button" data-rec-go="${go}" class="text-left rounded-xl p-3 text-white bg-gradient-to-br ${color} shadow-sm hover:brightness-110 transition">
+        <div class="text-xs font-semibold opacity-90"><span aria-hidden="true">${icon}</span> ${escapeHTML(title)}</div><div class="text-xl font-extrabold tabular leading-tight mt-0.5">${big}</div><div class="text-[11px] opacity-90">${sub}</div></button>`;
+    const group = (icon, title, count, rows, go, empty) => `<details class="rounded-xl border border-stone-200 dark:border-stone-800 p-3" ${count ? '' : ''}>
+        <summary class="cursor-pointer flex items-center justify-between gap-2 font-semibold text-sm"><span><span aria-hidden="true">${icon}</span> ${escapeHTML(title)}</span><span class="text-xs rounded-full px-2 py-0.5 bg-stone-100 dark:bg-stone-800 tabular">${count}</span></summary>
+        ${rows.length ? `<ul class="mt-2 divide-y divide-stone-100 dark:divide-stone-800 text-sm">${rows.map(([a, b]) => `<li class="flex justify-between gap-3 py-1.5"><span class="min-w-0 truncate">${a}</span><span class="tabular shrink-0">${b}</span></li>`).join('')}</ul>` : `<p class="mt-2 text-xs text-stone-500">${empty}</p>`}
+        <button type="button" data-rec-go="${go}" class="mt-2 text-xs font-semibold underline">Open</button></details>`;
+    const recent = [...tx].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 8);
+    root.innerHTML = `
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        ${tile('activity', '💸', `Entries in ${year}`, String(inY.length), `${fmt0(yIn)} in · ${fmt0(yOut)} out`, 'from-emerald-500 to-teal-600')}
+        ${tile('accounts', '🏦', 'Money available', fmt0(Accounts.total()), `${cashAccs.length} account${cashAccs.length === 1 ? '' : 's'}`, 'from-sky-600 to-indigo-600')}
+        ${tile('own', '📊', 'What I own minus owe', fmt0(nw.net), `own ${fmt0(nw.own)} · owe ${fmt0(nw.owe)}`, 'from-violet-600 to-fuchsia-600')}
+        ${tile('plan', '🔁', 'Bills & subscriptions', String(bills.length), bills.length ? `about ${fmt0(Bills.monthlyTotal())} a month` : 'none yet', 'from-amber-400 to-orange-600')}
+      </div>
+      <div class="mt-4 grid gap-4 lg:grid-cols-2">
+        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">Money in and out, last 12 months</figcaption><div class="h-56 mt-2"><canvas id="recChartFlow" aria-label="Money in and out by month" role="img"></canvas></div></figure>
+        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">Spending by category, ${year}</figcaption><div class="h-56 mt-2"><canvas id="recChartCats" aria-label="Spending by category this year" role="img"></canvas></div><p id="recCatsEmpty" class="hidden text-xs text-stone-500">No spending recorded this year yet.</p></figure>
+        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">Where your money is now</figcaption><div class="h-56 mt-2"><canvas id="recChartWhere" aria-label="Money in each account" role="img"></canvas></div></figure>
+        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">What I own minus what I owe, by month</figcaption><div class="h-56 mt-2"><canvas id="recChartNW" aria-label="Net worth by month" role="img"></canvas></div></figure>
+        ${bizs.length ? `<figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3 lg:col-span-2"><figcaption class="text-sm font-bold">Business sales and costs, last 12 months</figcaption><div class="h-56 mt-2"><canvas id="recChartBiz" aria-label="Business sales and costs by month" role="img"></canvas></div></figure>` : ''}
+      </div>
+      <h3 class="mt-5 mb-2 text-sm font-bold">Everything, by kind</h3>
+      <div class="grid gap-2 sm:grid-cols-2">
+        ${group('💸', 'Money entries', tx.length, recent.map((t) => [`${escapeHTML(prettyDate(t.date))} · ${escapeHTML(t.description || t.category || '')}`, `<span class="${Money.cash(t) > 0 ? 'text-emerald-600 dark:text-emerald-400' : Money.cash(t) < 0 ? 'text-rose-600 dark:text-rose-400' : ''}">${Money.cash(t) > 0 ? '+' : Money.cash(t) < 0 ? '−' : ''}${fmt(t.amount)}</span>`]), 'activity', 'Nothing recorded yet. Tell Tiffo what you spent or earned.')}
+        ${group('🏦', 'Accounts', cashAccs.length, cashAccs.map((a) => [`${Accounts.icon(a)} ${escapeHTML(a.name)}`, Accounts.foreign(a) ? `${fmtIn(Accounts.balance(a), Accounts.cur(a))}` : fmt(Accounts.balance(a))]), 'accounts', 'Just your cash so far.')}
+        ${group('💳', 'Cards & loans', owes.length, owes.map((a) => [`${Accounts.icon(a)} ${escapeHTML(a.name)}`, `owe ${fmt(Accounts.owedHome(a))}`]), 'accounts', 'No cards or loans added.')}
+        ${group('🔁', 'Bills & subscriptions', bills.length, [...bills].sort((a, b) => (a.nextDue || '').localeCompare(b.nextDue || '')).map((b) => [`${escapeHTML(b.name)} · next ${escapeHTML(prettyDate(b.nextDue || today))}`, b.amount ? `${b.variable ? '≈ ' : ''}${fmt(b.amount)}` : '—']), 'plan', 'No bills added.')}
+        ${group('🎯', 'Budgets', buds.length, buds.map((b) => [escapeHTML(b.category || b.name || 'Budget'), b.amount ? fmt(b.amount) : '']), 'plan', 'No budgets yet.')}
+        ${group('👥', 'Family & friends', Loans.people().length, Loans.people().map((p) => [escapeHTML(p.name), p.theyOwe ? `owes you ${fmt(p.theyOwe)}` : p.youOwe ? `you owe ${fmt(p.youOwe)}` : 'settled']), 'accounts', 'No money lent or borrowed.')}
+        ${group('📈', 'Investments & things I own', Invest.list().length + Assets.list().length, [...Invest.list().map((h) => [`📈 ${escapeHTML(h.name || h.symbol || 'Investment')}`, '']), ...Assets.list().map((a) => [`🏠 ${escapeHTML(a.name || 'Asset')}`, fmt(Assets.valueAt(a, today))])], 'own', 'No investments or assets added.')}
+        ${group('📝', 'Notes', notes.length, notes.slice(-6).reverse().map((n) => [escapeHTML((n.title || n.text || '').slice(0, 60)), escapeHTML(prettyDate((n.updatedAt ? toISODate(new Date(n.updatedAt)) : n.date) || today))]), 'tell', 'No notes yet.')}
+        ${group('▦', 'Sheets', sheets.length, sheets.map((x) => [escapeHTML(x.name || 'Sheet'), '']), 'sheets', 'No sheets yet.')}
+        ${group('📄', 'Documents', docs.length, docs.slice(-6).reverse().map((d) => [escapeHTML(d.name || d.title || d.result?.title || 'Document'), escapeHTML(prettyDate(d.date || today))]), 'docs', 'No saved documents.')}
+        ${bizs.map((b) => { const r = Biz.report(b.id, year + '-01-01', today); return group('💼', b.name, Biz.of('bizSales', b.id).length,
+          [['Sales this year', fmt(r.netSales)], ['Costs this year', fmt(round2(r.cogs + r.expenses))], ['Profit this year', fmt(r.netProfit)], ['Customers', String(Biz.of('bizCustomers', b.id).length)], ['Products & services', String(Biz.of('bizItems', b.id).length)]], 'biz:' + b.id, ''); }).join('')}
+      </div>`;
+    this.drawRecCharts(months, bizs);
+  },
+  drawRecCharts(months, bizs) {
+    for (const c of this._recCharts) { try { c.destroy(); } catch (e) {} } this._recCharts = [];
+    if (!window.Chart || Nav.page !== 'records' || !$('#recChartFlow')) return;
+    Charts.baseFont();
+    const css = (n) => Charts.css(n), pal = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => css('--s' + i)), grid = css('--grid');
+    const tx = Store.state.transactions || [], label = (ym) => new Date(ym + '-01T00:00:00').toLocaleDateString([], { month: 'short' });
+    const mk = (id, cfg, empty) => { const cv = $('#' + id); if (!cv) return;
+      // Nothing to show: a short sentence instead of an empty grid of ₱0 lines.
+      const has = cfg.data.datasets.some((d) => d.data.some((v) => Math.abs(+v || 0) > 0.004));
+      if (!has) { cv.parentElement.innerHTML = `<p class="h-full grid place-items-center text-center text-sm text-stone-500 dark:text-stone-400 px-4">${empty}</p>`; return; }
+      try { this._recCharts.push(new Chart(cv, cfg)); } catch (e) {} };
+    const money = { callbacks: { label: (c) => `${c.dataset.label ? c.dataset.label + ': ' : ''}${fmt(c.parsed.y ?? c.parsed)}` } };
+    const axes = { y: { beginAtZero: true, grid: { color: grid }, ticks: { callback: (v) => fmt0(v) } }, x: { grid: { display: false } } };
+    const base = { responsive: true, maintainAspectRatio: false, plugins: { tooltip: money } };
+    // 1. in and out by month
+    const inM = months.map((m) => round2(tx.filter((t) => t.date?.startsWith(m)).reduce((x, t) => x + Money.earn(t), 0)));
+    const outM = months.map((m) => round2(tx.filter((t) => t.date?.startsWith(m)).reduce((x, t) => x + Money.spend(t), 0)));
+    mk('recChartFlow', { type: 'bar', data: { labels: months.map(label), datasets: [{ label: 'Came in', data: inM, backgroundColor: css('--pos'), borderRadius: 4 }, { label: 'Went out', data: outM, backgroundColor: css('--spend'), borderRadius: 4 }] }, options: { ...base, scales: axes } }, 'Nothing came in or went out in the last 12 months yet. Tell Tiffo what you spent or earned.');
+    // 2. spending by category this year
+    const year = toISODate(new Date()).slice(0, 4), cats = {};
+    for (const t of tx) if (t.date?.startsWith(year) && Money.spend(t)) cats[t.category || 'Other'] = (cats[t.category || 'Other'] || 0) + Money.spend(t);
+    let ck = Object.keys(cats).filter((k) => cats[k] > 0).sort((a, b) => cats[b] - cats[a]);
+    if (ck.length > 8) { const rest = ck.slice(7).reduce((x, k) => x + cats[k], 0); ck = [...ck.slice(0, 7), 'Everything else']; cats['Everything else'] = rest; }
+    $('#recCatsEmpty')?.classList.toggle('hidden', ck.length > 0);
+    if (ck.length) mk('recChartCats', { type: 'doughnut', data: { labels: ck, datasets: [{ data: ck.map((k) => round2(cats[k])), backgroundColor: ck.map((k, i) => k === 'Everything else' ? css('--other') : pal[i % 8]), borderColor: css('--surface'), borderWidth: 2 }] },
+      options: { ...base, cutout: '58%', plugins: { legend: { position: 'right', labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: (c) => `${c.label}: ${fmt(c.parsed)}` } } } } }, '');
+    // 3. where the money is
+    const accs = Accounts.cashList().map((a) => ({ n: a.name, v: Accounts.home(a) ?? 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
+    mk('recChartWhere', { type: 'bar', data: { labels: accs.map((x) => x.n), datasets: [{ label: 'Balance', data: accs.map((x) => round2(x.v)), backgroundColor: accs.map((x, i) => pal[i % 8]), borderRadius: 6 }] },
+      options: { ...base, indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => fmt(c.parsed.x) } } }, scales: { x: { beginAtZero: true, grid: { color: grid }, ticks: { callback: (v) => fmt0(v) } }, y: { grid: { display: false } } } } }, 'No money in your accounts right now.');
+    // 4. net worth by month (only months Tiffo has records for)
+    const nw = NetWorth.series(12);
+    mk('recChartNW', { type: 'line', data: { labels: nw.map((x) => x.label), datasets: [{ label: 'Own minus owe', data: nw.map((x) => x.net), borderColor: css('--line'), backgroundColor: css('--line') + '33', fill: true, tension: 0.3, pointRadius: 3 }] },
+      options: { ...base, plugins: { legend: { display: false }, tooltip: money }, scales: { ...axes, y: { grid: { color: grid }, ticks: { callback: (v) => fmt0(v) } } } } }, 'Add your accounts, cards and what you own to see this grow month by month.');
+    // 5. business sales and costs
+    if (bizs.length && $('#recChartBiz')) {
+      const sets = []; bizs.slice(0, 3).forEach((b, i) => {
+        const rs = months.map((m) => { const [y, mo] = m.split('-').map(Number), end = toISODate(new Date(y, mo, 0)); return Biz.report(b.id, m + '-01', end); });
+        sets.push({ label: `${b.name}: sales`, data: rs.map((r) => r.netSales), backgroundColor: pal[(i * 2) % 8], borderRadius: 4 });
+        sets.push({ label: `${b.name}: costs`, data: rs.map((r) => round2(r.cogs + r.expenses)), backgroundColor: pal[(i * 2 + 1) % 8], borderRadius: 4 });
+      });
+      mk('recChartBiz', { type: 'bar', data: { labels: months.map(label), datasets: sets }, options: { ...base, scales: axes } }, 'No business sales or costs in the last 12 months yet.');
+    }
+  },
   renderRecords() {
     const sel = $('#recYear'), years = Records.years();
     const want = sel.value && years.includes(sel.value) ? sel.value : years[0];
@@ -13367,7 +13322,7 @@ const UI = {
         const from = v.from || Accounts.DEFAULT, group = uid(), made = [];
         if (Accounts.foreign(a) && Accounts.cur(Accounts.get(from)) !== Accounts.cur(a)) return `${a.name} is kept in ${Accounts.cur(a)}. Pay it from a ${Accounts.cur(a)} account here, or use “Move money between accounts”, which asks how much left your account and how much arrived.`;
         const ir = Accounts.foreign(a) ? Accounts.rateFor(Accounts.cur(a))?.rate : 1;
-        if (interest > 0 && !(ir > 0)) return `Tiffo needs a ${Accounts.cur(a)} rate to count the interest. Look one up under More → Settings → Also show totals in.`;
+        if (interest > 0 && !(ir > 0)) return `Tiffo needs a ${Accounts.cur(a)} rate to count the interest. Look one up under ⚙️ Settings → Also show totals in.`;
         if (principal > 0) made.push(this.recordTransfer(from, a.id, principal, v.date, `Payment · ${a.name}`));
         if (interest > 0) made.push(Store.addTransaction({ kind: 'expense', amount: round2(interest * ir), category: 'Interest & Fees', date: v.date, accountId: from, debtId: a.id, description: `Interest & fees · ${a.name}`, source: 'debt', ...(Accounts.foreign(a) ? { fx: { code: Accounts.cur(a), amount: interest, rate: +ir.toFixed(6), source: 'loan interest', date: v.date } } : {}) }));
         for (const t of made) { t.group = group; if (openPlan) t.planId = openPlan.id; }
@@ -13638,7 +13593,7 @@ const UI = {
     const home = ca === CURRENCY ? sent : cb === CURRENCY ? got : homePer(ca) ? round2(sent * homePer(ca)) : 0;
     const t = Store.addTransaction({ kind: 'transfer', amount: home, fromAccountId: from, toAccountId: to, accountId: from, date: d, category: 'Transfer', description: ca === cb ? `${A.name} → ${B.name}` : `Exchange ${A.name} → ${B.name}`, ex: { from: { code: ca, amount: sent }, to: { code: cb, amount: got }, rate: +(got / sent).toFixed(8) } });
     if (fee > 0) {
-      const per = homePer(ca); if (ca !== CURRENCY && !per) { Store.removeTransaction(t.id, true); return `Tiffo needs a ${ca} rate to count the fee. Look one up under More → Settings → Also show totals in, or type the fee in a ${CURRENCY} account.`; }
+      const per = homePer(ca); if (ca !== CURRENCY && !per) { Store.removeTransaction(t.id, true); return `Tiffo needs a ${ca} rate to count the fee. Look one up under ⚙️ Settings → Also show totals in, or type the fee in a ${CURRENCY} account.`; }
       const f = Store.addTransaction({ kind: 'expense', amount: round2(fee * per), category: 'Bank & Transfer Fees', accountId: from, date: d, description: `Exchange fee (${A.name} → ${B.name})`, ...(ca !== CURRENCY ? { fx: { code: ca, amount: round2(fee), rate: +per.toFixed(6), source: 'exchange', date: d } } : {}) });
       t.feeId = f.id; Store.save();
     }
@@ -14072,7 +14027,8 @@ const UI = {
       { page: 'home', el: '[data-nav="business"]', title: 'Business', text: 'If you run a small business: sales, stock, customers, suppliers, staff and reports, kept separate from your personal money.' },
       { page: 'home', el: '#searchBtn', title: 'Search everything', text: 'Find any record, person, account, bill, customer, product or invoice. On a computer, press / to search.' },
       { page: 'home', el: '#remBellBtn', title: 'Reminders bell', text: 'A red number means something is due.' },
-      { page: 'home', el: '[data-nav="more"]', title: 'More', text: 'Documents, yearly records, backup, settings (currency, day or night), choosing what you see, and this tour again.' },
+      { page: 'home', el: '[data-nav="records"]', title: 'Records', text: 'Everything you’ve recorded in one organized place, with colourful charts, documents and yearly totals.' },
+      { page: 'home', el: '#settingsBtn', title: 'Settings', text: 'Backup and restore, currency, day or night, choosing what you see, and this tour again.' },
       { page: 'tell', el: '#tellInput', title: 'Your turn!', text: `Try typing your first note now, like “Groceries ${fmt0(500)}”.`, last: true },
     ];
   },
@@ -14097,7 +14053,7 @@ const UI = {
     document.body.style.overflow = '';
     window.removeEventListener('resize', this._tourPos);
     try { LS.setItem('tiffo.tutorialSeen', '1'); } catch (e) {}
-    $('#newHereLink')?.classList.add('hidden');   // the tour is for first-timers; More → Take the tour reopens it
+    $('#newHereLink')?.classList.add('hidden');   // the tour is for first-timers; ⚙️ Settings → Take the tour reopens it
   },
   tourMove(d) {
     const steps = this.tourSteps();
@@ -14453,7 +14409,6 @@ const UI = {
     $('#addAssetBtn').addEventListener('click', () => this.assetForm());
     $('#addHoldingBtn').addEventListener('click', () => this.holdingForm());
     $('#addBillBtn').addEventListener('click', () => this.billForm());
-    $('#scamBtn').addEventListener('click', () => this.runScamCheck());
     this.bindLock();
     this.bindBiz();
     this.bindTell();
@@ -14493,13 +14448,20 @@ const UI = {
     });
     $('#polList').addEventListener('click', (e) => { const li = e.target.closest('[data-pol]'); const p = li && Policies.get(li.dataset.pol); if (p) this.policyView(p); });
     $('#recYear').addEventListener('change', () => this.renderRecords());
+    $('#recViewRoot').addEventListener('click', (e) => { const b = e.target.closest('[data-rec-go]'); if (!b) return; const g = b.dataset.recGo;
+      if (g === 'docs') return $('[data-tool="records"]').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (g.startsWith('biz:')) { Biz.setCurrent(g.slice(4)); this.bizTab = 'reports'; Nav.go('business'); return this.renderBiz(); }
+      Nav.go(g); });
     $('#recDocKind').addEventListener('change', () => this.renderRecords());
     $('#recCsvBtn').addEventListener('click', () => {
       const y = $('#recYear').value, csv = Records.csv(y);
       try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = `tiffo-records-${y}.csv`; document.body.appendChild(a); a.click(); a.remove(); toast(`⬇ Records for ${y} downloaded.`); }
       catch (err) { toast('This browser blocked the download.'); }
     });
-    $('#recDocs').addEventListener('click', (e) => { const li = e.target.closest('[data-rdoc]'); const d = li && (Store.state.documents || []).find((x) => x.id === li.dataset.rdoc); if (d && e.target.closest('.rdoc-open')) { this.renderDocResult(d.result, { thumb: d.thumb }); $('[data-tool="translator"]').scrollIntoView({ behavior: 'smooth' }); } });
+    $('#recDocs').addEventListener('click', (e) => { const li = e.target.closest('[data-rdoc]'); const d = li && (Store.state.documents || []).find((x) => x.id === li.dataset.rdoc); if (d && e.target.closest('.rdoc-open')) this.openDoc(d); });
+    $('#docViewerClose').addEventListener('click', () => $('#docViewer').classList.add('hidden'));
+    $('#docViewer').addEventListener('click', (e) => { if (e.target.id === 'docViewer') $('#docViewer').classList.add('hidden'); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#docViewer').classList.contains('hidden')) $('#docViewer').classList.add('hidden'); });
     $('#recDocs').addEventListener('change', (e) => { const sel = e.target.closest('.rdoc-kind'); const d = sel && (Store.state.documents || []).find((x) => x.id === sel.closest('[data-rdoc]').dataset.rdoc); if (d) { d.kind = sel.value; Store.save(); this.renderRecords(); } });
     this.bindRetire();
     $('#invList').addEventListener('click', (e) => { const li = e.target.closest('[data-hold]'); const h = li && Invest.get(li.dataset.hold); if (h) this.holdingView(h); });
@@ -14597,24 +14559,15 @@ const UI = {
     $('#alarmDone').addEventListener('click', () => this.closeAlarm('done'));
     document.addEventListener('pointerdown', () => Chime.unlock(), { once: true });
 
-    $('#fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) this.handleDocument(f); e.target.value = ''; });
+
 
     // Drag & drop anywhere on the page
     const dz = document.body;
     ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); $('#dropzone').classList.add('dropzone-active'); }));
     ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); if (ev === 'drop' || e.target === dz) $('#dropzone').classList.remove('dropzone-active'); }));
-    dz.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f) this.handleDocument(f); });
 
-    $('#sampleContractBtn').addEventListener('click', () => this.handleDocument(SAMPLES.contract));
-    $('#sampleReceiptBtn').addEventListener('click', () => this.handleDocument(SAMPLES.receipt));
-    $('#pasteToggle').addEventListener('click', () => { $('#pasteBox').classList.toggle('hidden'); $('#pasteText').focus(); });
-    $('#analyzePasteBtn').addEventListener('click', () => { const v = $('#pasteText').value.trim(); if (v.length < 20) return toast('Paste a bit more text first.'); this.handleDocument(v); });
 
-    $('#docHistory').addEventListener('click', (e) => {
-      const b = e.target.closest('.doc-hist'); if (!b) return;
-      const d = Store.state.documents.find((x) => x.id === b.dataset.doc);
-      if (d) this.renderDocResult(d.result, { thumb: d.thumb });
-    });
+
 
     // Ledger interactions (event delegation)
     $('#ledgerList').addEventListener('click', (e) => {
@@ -14660,7 +14613,7 @@ const UI = {
     $('#clearAllBtn').addEventListener('click', async () => {
       if (!(await this.requirePin('Enter your PIN to delete everything.'))) return;
       const n = Store.state.transactions.length;
-      if (!(await askConfirm(`Delete ALL ${n} entries, accounts, pockets, budgets and scans? Tip: download a backup first (More → Settings). You can undo this right after.`, 'Delete everything'))) return;
+      if (!(await askConfirm(`Delete ALL ${n} entries, accounts, pockets, budgets and scans? Tip: download a backup first (⚙️ Settings). You can undo this right after.`, 'Delete everything'))) return;
       Backup.safety();
       Store.state = { ...Store.blank(), currency: CURRENCY, settings: Store.state.settings }; Budgets.registerCategories();
       Store.save(); this.renderAll(); this.renderEmptyDoc(); toast('All data cleared.', { duration: 10000, action: undoSafety });

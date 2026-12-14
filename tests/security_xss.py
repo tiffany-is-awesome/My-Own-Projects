@@ -39,7 +39,7 @@ with sync_playwright() as p:
       Store.save();
     }""")
     shown = []
-    for page in ['home', 'activity', 'plan', 'money', 'more']:
+    for page in ['home', 'activity', 'plan', 'money', 'records', 'settings']:
         pg.evaluate(f"() => {{ Nav.go('{page}'); UI.renderAll(); }}"); pg.wait_for_timeout(150)
         shown.append(pg.evaluate("() => (document.body.innerText.match(/onerror=/g) || []).length"))
     # views and forms that show stored text

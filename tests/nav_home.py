@@ -25,7 +25,7 @@ with sync_playwright() as p:
       Store.state.budgets = [{ id: 'b1', category: 'Groceries', amount: 1000 }];
       Bills.list().push({ id: 'bl1', name: 'Meralco', amount: 2300, nextDue: '2026-12-10', active: true, kind: 'utility', freq: 'month' }); Store.save(); UI.renderAll(); Nav.go('home'); }""")
     # Navigation
-    check('phone bar', {'n': js("() => [...document.querySelectorAll('#bottomNav [data-nav]')].map(b => b.dataset.nav).join(',')")}, n='home,personal,tell,business,more')
+    check('phone bar', {'n': js("() => [...document.querySelectorAll('#bottomNav [data-nav]')].map(b => b.dataset.nav).join(',')")}, n='home,personal,tell,business,records')
     js("() => Nav.go('personal')")
     check('Personal opens its first tab, with the tab bar', {'p': js("() => Nav.page"), 'tabs': js("() => !document.getElementById('personalTabs').classList.contains('hidden')"), 'on': js("() => document.querySelector('#bottomNav [data-nav=\"personal\"]').getAttribute('aria-current')")}, p='activity', tabs=True, on='page')
     js("() => document.querySelector('[data-ptab=\"accounts\"]').click()")
@@ -34,7 +34,7 @@ with sync_playwright() as p:
     js("() => Nav.go('home')")
     check('tab bar hidden off Personal', {'h': js("() => document.getElementById('personalTabs').classList.contains('hidden')")}, h=True)
     where = lambda tool: js("(t) => Nav.OF[t]", tool)
-    check('cards in their new homes', {'ledger': where('ledger'), 'bills': where('bills'), 'accounts': where('accounts'), 'invest': where('invest'), 'household': where('household'), 'spending': where('spending')}, ledger='activity', bills='plan', accounts='accounts', invest='own', household='household', spending='reports')
+    check('cards in their new homes', {'ledger': where('ledger'), 'bills': where('bills'), 'accounts': where('accounts'), 'invest': where('invest'), 'household': where('household'), 'spending': where('spending')}, ledger='activity', bills='plan', accounts='accounts', invest='own', household='household', spending='records')
     # Home Today card
     txt = js("() => document.getElementById('todayRoot').innerText")
     check('Today: money, in, out, coming up, budgets', {'cash': '₱13,750' in txt, 'in': '₱5,000' in txt, 'out': '₱1,250' in txt, 'up': 'Meralco' in txt, 'bud': 'Groceries' in txt and '₱250 of ₱1,000' in txt}, cash=True, **{'in': True}, out=True, up=True, bud=True)
