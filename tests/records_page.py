@@ -1,6 +1,6 @@
 """Records page (was More and Reports): simple by default (three numbers, two charts, one table), More detail shows the rest: everything recorded, organized, with charts; Settings has its own page (⚙️ in the header);
 the document translator and Scam Check are gone; saved documents still open."""
-import sys, pathlib, json
+import sys, re, pathlib, json
 from playwright.sync_api import sync_playwright
 here = pathlib.Path(__file__).resolve().parent
 html = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else here.parent / 'tiffo.html').resolve()
@@ -48,7 +48,9 @@ with sync_playwright() as p:
     # 2. Three numbers, two charts
     js("() => { Nav.go('records'); UI.rec.period = 'month'; UI.renderRecView(); }"); pg.wait_for_timeout(80)
     txt = js("() => document.getElementById('recViewRoot').innerText")
-    check('this month: came in, went out, left over', {'in': 'Came in\n₱0' in txt, 'out': '₱2,150' in txt, 'left': '−₱2,150' in txt}, **{'in': True}, out=True, left=True)
+    check('this month: came in, went out, left over', {'in': bool(re.search(r'Came in\s*\S?\s*₱0\b', txt)), 'out': '₱2,150' in txt, 'left': '−₱2,150' in txt}, **{'in': True}, out=True, left=True)
+    vis2 = js("() => ({ spark: document.querySelectorAll('#recViewRoot polyline').length, acc: document.querySelectorAll('#recViewRoot figure')[2].querySelectorAll('li').length, top: document.querySelectorAll('#recViewRoot figure')[3].innerText })")
+    check('more visuals: sparklines, money-by-account bars, biggest spending', {'spark': vis2['spark'], 'acc': vis2['acc'], 'top': 'Biggest spending' in vis2['top'] and 'Groceries' in vis2['top']}, spark=3, acc=2, top=True)
     js("() => document.querySelector('[data-rec-per=\"all\"]').click()"); pg.wait_for_timeout(60)
     txt = js("() => document.getElementById('recViewRoot').innerText")
     check('everything: the salary counts', {'in': '₱30,000' in txt, 'left': '₱27,850' in txt}, **{'in': True}, left=True)
@@ -78,6 +80,16 @@ with sync_playwright() as p:
     js("() => document.querySelector('#recTable [data-rs-sheet]').click()"); pg.wait_for_timeout(120)
     sh = js("() => { const s = Sheets.list().at(-1); return { src: s.tabs[0].links?.[0]?.src, page: Nav.page, cells: Object.keys(s.tabs[0].cells).length }; }")
     check('Open in Sheets makes a live linked table (no copies)', {'made': js("() => Sheets.list().length") - n0, **sh}, made=1, src='sales', page='sheets', cells=0)
+    # 3b. Adding Tiffo records inside a sheet lays itself out neatly
+    js("""() => { const sh = Sheets.create({ name: 'My Stuff', ws: 'personal' }); sh.tabs[0].cells['A1'] = { v: 'Category' }; sh.tabs[0].cells['B1'] = { v: 'Budget' }; Sheets.save(sh); Nav.go('sheets'); UI.shOpen(sh.id); UI.sh.sel = { c: 1, r: 1, c2: 1, r2: 1 }; UI.shLinkForm(); }""")
+    pg.wait_for_timeout(60)
+    d = js("() => ({ where: document.getElementById('fm_where')?.value, src: document.getElementById('fm_src')?.value })")
+    check('busy tab: defaults to its own new tab, spending by category', d, where='tab', src='bycat')
+    js("() => document.getElementById('fmSave').click()"); pg.wait_for_timeout(100)
+    t = js("() => { const s = UI.shSheet(), t = UI.shTab(); return { tabs: s.tabs.map(x => x.name), at: [t.links[0].c, t.links[0].r], frozen: t.freezeR, widths: Object.keys(t.colW || {}).length, old: Object.keys(s.tabs[0].cells).length }; }")
+    check('new tab, table at A1, header frozen, columns sized, old tab untouched', t, tabs=['Sheet1', 'Spending by category'], at=[0, 0], frozen=1, widths=5, old=2)
+    rows = js("() => SheetLinks.SOURCES.bycat.rows({ period: 'all' }).map(r => r.vals[0] + ':' + r.vals[1])")
+    check('categories make themselves, biggest first', {'rows': rows}, rows=['Groceries:1800', 'Food:350'])
     # 4. Removed features are gone, saved documents still open
     check('translator and Scam Check removed', {'tr': js("() => !!document.querySelector('[data-tool=\"translator\"],[data-tool=\"scam\"]')"), 'eng': js("() => typeof ScamCheck")}, tr=False, eng='undefined')
     js("() => { Nav.go('records'); UI.renderRecords(); }"); pg.wait_for_timeout(60)

@@ -6071,7 +6071,7 @@ const SheetsUI = {
     root.innerHTML = `<div class="flex flex-wrap items-center gap-2"><button type="button" data-sh-back class="rounded-lg px-2 py-1 text-sm font-semibold hover:bg-stone-100 dark:hover:bg-stone-800">← Sheets</button>
         <button type="button" data-sh-details class="min-w-0 text-left font-bold text-lg truncate max-w-[60vw]">${escapeHTML(s.name)}</button><span class="text-[11px] rounded-full px-2 py-0.5 bg-stone-100 dark:bg-stone-800">${escapeHTML(Sheets.wsName(s.ws))}</span>
         <span id="shStatus" role="status" class="ml-auto text-xs text-stone-500">Saved on this device</span>
-        ${sel('shFileMenu', 'File', [['link', 'Show Tiffo records here…'], ['csvtab', 'Import a CSV or Excel file as new tabs'], ['xlsx', 'Download as Excel (.xlsx)'], ['csv', 'Download this tab as CSV'], ['history', 'Version history'], ['print', 'Print or save as PDF'], ['dup', 'Duplicate this sheet'], ['help', 'Supported formulas']])}</div>
+        ${sel('shFileMenu', 'File', [['link', 'Add Tiffo records (fills itself)…'], ['csvtab', 'Import a CSV or Excel file as new tabs'], ['xlsx', 'Download as Excel (.xlsx)'], ['csv', 'Download this tab as CSV'], ['history', 'Version history'], ['print', 'Print or save as PDF'], ['dup', 'Duplicate this sheet'], ['help', 'Supported formulas']])}</div>
       <div class="mt-2 flex gap-0.5 overflow-x-auto pb-1 items-center border-y border-stone-100 dark:border-stone-800 py-1" role="toolbar" aria-label="Formatting">
         ${btn('data-sh-cmd="undo"', '↶', 'Undo (Ctrl+Z)')}${btn('data-sh-cmd="redo"', '↷', 'Redo (Ctrl+Y)')}<span class="w-px h-5 bg-stone-200 dark:bg-stone-700 mx-1"></span>
         ${btn('data-sh-cmd="b"', '<b>B</b>', 'Bold (Ctrl+B)')}${btn('data-sh-cmd="i"', '<i>I</i>', 'Italic (Ctrl+I)')}${btn('data-sh-cmd="u"', '<u>U</u>', 'Underline (Ctrl+U)')}
@@ -6555,6 +6555,12 @@ const SheetLinks = {
           .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0))
           .map((t) => ({ id: t.id, vals: [SheetLinks.D(t.date), t.description || '', t.category || '', KINDS[Money.kind(t)]?.label || '', Accounts.get(Accounts.idOf(t))?.name || '', round2((KINDS[Money.kind(t)]?.dir || 0) < 0 ? -t.amount : t.amount), ...(l.orig ? [t.fx ? ((KINDS[Money.kind(t)]?.dir || 0) < 0 ? -t.fx.amount : t.fx.amount) : null, t.fx?.code || ''] : [])] })); },
       open(id) { if (!Store.state.transactions.some((t) => t.id === id)) return toast('That record no longer exists.'); Nav.go('activity'); UI.editEntry(id); } },
+    bycat: { label: 'Spending by category (sorts itself)', scope: 'personal', dated: true, cols: [['Category'], ['Spent', 'currency'], ['Budget', 'currency'], ['Left', 'currency'], ['Entries', 'number0']],
+      rows(l) { const by = {}, mon = Budgets.month(); for (const t of Store.state.transactions) { const v = Money.spend(t); if (!v || !SheetLinks.inRange(l, t.date)) continue; const c = t.category || 'Other'; (by[c] ||= { s: 0, n: 0 }); by[c].s += v; by[c].n++; }
+        for (const b of Store.state.budgets || []) by[b.category] ||= { s: 0, n: 0 };
+        const bud = (c) => { const b = (Store.state.budgets || []).find((x) => x.category === c); return b ? Budgets.stats(b, mon).limit : null; };
+        return Object.keys(by).sort((a, b) => by[b].s - by[a].s).map((c) => { const lim = bud(c); return { id: c, vals: [c, round2(by[c].s), lim, lim != null ? round2(lim - by[c].s) : null, by[c].n] }; }); },
+      open() { Nav.go('plan'); } },
     accounts: { label: 'Accounts, cards and loans', scope: 'personal', cols: [['Account'], ['Type'], ['Balance in its currency', 'number'], ['Currency'], ['In record currency', 'currency'], ['Money I have or owe']],
       rows() { return Accounts.list().map((a) => ({ id: a.id, vals: [a.name, (ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.other).label || a.type, Accounts.balance(a), Accounts.cur(a), Accounts.owes(a) ? Accounts.balance(a) : Accounts.home(a), Accounts.owes(a) ? 'Owe' : a.notMine ? 'Not mine' : 'Have'] })); },
       open(id) { const a = Accounts.get(id); if (!a) return toast('That account no longer exists.'); Nav.go('accounts'); UI.accountForm(a); } },
@@ -6586,6 +6592,11 @@ const SheetLinks = {
       rows(l, biz) { const sales = Biz.of('bizSales', biz); return Biz.of('bizCustomers', biz).map((c) => ({ id: c.id, vals: [c.name, c.phone || '', round2(sales.filter((s) => s.customerId === c.id).reduce((a, s) => a + Biz.dueOn(s), 0))] })); },
       open(id, biz) { SheetLinks.goBiz(biz, 'customers', () => { const x = Biz.find('bizCustomers', id); if (x) UI.bizCustomerForm?.(x); }); } },
   },
+  /** Column widths that fit a table's headings and values (px), so it reads neatly without dragging columns. */
+  fitWidths(sheet, tab, l) { const cols = this.colsOf(l), w = cols.map(([h]) => h.length);
+    let rows = []; try { rows = this.allowed(sheet).includes(l.src) ? this.SOURCES[l.src].rows(l, sheet.ws) : []; } catch (e) {}
+    for (const r of rows.slice(0, 300)) r.vals.forEach((v, j) => { const f = cols[j]?.[1], n = v == null ? 0 : f === 'date' ? 12 : f === 'currency' ? fmt(v).length : String(v).length; if (n > w[j]) w[j] = n; });
+    const out = {}; w.forEach((n, j) => { out[l.c + j] = Math.max(80, Math.min(280, Math.round(n * 8 + 28))); }); return out; },
   colsOf(l) { const src = this.SOURCES[l.src]; return src ? [...src.cols, ...(l.orig && src.extra ? src.extra : [])] : []; },
   goBiz(biz, tab, then) { if (!Biz.get(biz)) return toast('That business no longer exists.'); Biz.setCurrent(biz); UI.bizTab = tab; Nav.go('business'); UI.renderBiz(); then?.(); },
   /** Which sources a sheet may use. */
@@ -6601,7 +6612,7 @@ const SheetLinks = {
     const ok = this.allowed(sheet).includes(l.src), rows = ok ? src.rows(l, sheet.ws) : [];
     const fmtOf = (f) => (f === 'number0' ? { n: 'number', d: 0 } : f ? { n: f } : undefined);
     const cols = this.colsOf(l);
-    cols.forEach(([h], j) => out.set(SheetFx.key(l.c + j, l.r), { v: h, fmt: { b: true, bg: '#e0f2fe' }, link: { t: l.id, head: true } }));
+    cols.forEach(([h], j) => out.set(SheetFx.key(l.c + j, l.r), { v: h, fmt: { b: true, bg: '#0f766e', color: '#ffffff' }, link: { t: l.id, head: true } }));
     if (!ok) { out.set(SheetFx.key(l.c, l.r + 1), { v: 'This sheet can’t show that data here.', link: { t: l.id } }); return out; }
     rows.forEach((row, i) => row.vals.forEach((v, j) => out.set(SheetFx.key(l.c + j, l.r + 1 + i), { v: v === '' ? null : v, fmt: fmtOf(cols[j]?.[1]), link: { t: l.id, id: row.id } })));
     if (!rows.length) out.set(SheetFx.key(l.c, l.r + 1), { v: 'Nothing yet', fmt: { i: true, color: '#78716c' }, link: { t: l.id } });
@@ -6644,8 +6655,10 @@ const SheetLinksUI = {
     const s = this.shSheet(), tab = this.shTab(), ok = SheetLinks.allowed(s);
     if (!ok.length) return toast(Sheets.staff() ? 'Your role can’t show Tiffo records in a sheet.' : 'This sheet’s business no longer exists.');
     const at = l ? { c: l.c, r: l.r } : { c: Math.min(this.sh.sel.c, this.sh.sel.c2), r: Math.min(this.sh.sel.r, this.sh.sel.r2) };
-    this.form({ title: l ? 'Linked Tiffo data' : 'Show Tiffo records here', sub: `A read-only table at ${SheetFx.key(at.c, at.r)} that updates when your records change. Editing the sheet never changes a record.`, fields: [
-      { id: 'src', label: 'Show', type: 'select', value: l?.src || ok[0], options: ok.map((k) => [k, SheetLinks.SOURCES[k].label]) },
+    const busy = Object.values(tab.cells || {}).some((c) => (c?.v ?? '') !== '') || (tab.links || []).length > 0;
+    this.form({ title: l ? 'Linked Tiffo data' : 'Add Tiffo records', sub: 'A neat, read-only table that fills itself from your records and keeps itself up to date. Editing the sheet never changes a record.', fields: [
+      { id: 'src', label: 'Show', type: 'select', value: l?.src || (ok.includes('bycat') ? 'bycat' : ok[0]), options: ok.map((k) => [k, SheetLinks.SOURCES[k].label]) },
+      ...(l ? [] : [{ id: 'where', label: 'Where', type: 'select', value: busy ? 'tab' : 'here', options: [['tab', 'On its own new tab (neatest)'], ['here', busy ? `Here, starting at ${SheetFx.key(at.c, at.r)}` : 'On this tab']] }]),
       { id: 'period', label: 'Dates (for transactions, sales and expenses)', type: 'select', value: l?.period || 'month', options: SheetLinks.PERIODS },
       { id: 'from', label: 'From', type: 'date', value: l?.from || '', advanced: true }, { id: 'to', label: 'To', type: 'date', value: l?.to || '', advanced: true },
       { id: 'kind', label: 'Only', type: 'select', value: l?.kind || '', options: [['', 'Everything'], ['spend', 'Spending (transactions)'], ['earn', 'Income (transactions)'], ['unpaid', 'Unpaid (sales)']], advanced: true },
@@ -6655,13 +6668,20 @@ const SheetLinksUI = {
       onSave: (v) => {
         if (!ok.includes(v.src)) return 'Pick something to show.';
         if (v.period === 'custom' && v.from && v.to && v.from > v.to) return '“From” is after “To”.';
-        const def = { id: l?.id || uid(), src: v.src, c: at.c, r: at.r, ...((l ? l.orig : Store.state.transactions.some((t) => t.fx)) ? { orig: true } : {}), period: v.period, from: v.from || '', to: v.to || '', kind: v.kind || '', cat: String(v.cat || '').trim().slice(0, 40) };
+        let tab = this.shTab(), at2 = at;
+        if (!l && v.where === 'tab') {   // a fresh tab named after what it shows, table at A1
+          const name0 = SheetLinks.SOURCES[v.src].label.replace(/\s*\(.*\)$/, '').slice(0, 30); let name = name0, n = 2; while (s.tabs.some((t) => t.name.toLowerCase() === name.toLowerCase())) name = `${name0} ${n++}`;
+          const nt = Sheets.blankTab(name); this.shDo(() => { s.tabs.push(nt); s.active = s.tabs.length - 1; }, { all: true }); this._shBookFor = null; tab = nt; at2 = { c: 0, r: 0 };
+        } else if (!l && !busy) at2 = { c: 0, r: 0 };   // an empty tab: start at the top-left
+        const def = { id: l?.id || uid(), src: v.src, c: at2.c, r: at2.r, ...((l ? l.orig : Store.state.transactions.some((t) => t.fx)) ? { orig: true } : {}), period: v.period, from: v.from || '', to: v.to || '', kind: v.kind || '', cat: String(v.cat || '').trim().slice(0, 40) };
         const cells = SheetLinks.build(s, tab, def), others = new Map(); for (const x of tab.links || []) if (x.id !== def.id) for (const [k] of SheetLinks.build(s, tab, x)) others.set(k, 1);
         const typed = [...cells.keys()].filter((k) => (tab.cells[k]?.v ?? '') !== ''), clash = [...cells.keys()].some((k) => others.has(k));
         if (clash) return 'That would overlap another linked table. Pick an empty spot.';
         if (typed.length) return `There are typed cells in the way (${typed.slice(0, 3).join(', ')}${typed.length > 3 ? '…' : ''}). Pick an empty spot, or move them first.`;
-        this.shDo(() => { tab.links = [...(tab.links || []).filter((x) => x.id !== def.id), def]; const w = SheetLinks.colsOf(def).length; if (def.c + w >= tab.cols) tab.cols = Math.min(SheetFx.MAX_COLS, def.c + w + 2); });
-        this._shOv = null; this.shDirty(); this.shDrawGrid(); this.shSyncBar();
+        this.shDo(() => { tab.links = [...(tab.links || []).filter((x) => x.id !== def.id), def]; const w = SheetLinks.colsOf(def).length; if (def.c + w >= tab.cols) tab.cols = Math.min(SheetFx.MAX_COLS, def.c + w + 2);
+          if (!l) { Object.assign((tab.colW ||= {}), SheetLinks.fitWidths(s, tab, def)); if (def.r === 0 && def.c === 0) tab.freezeR = 1; } });
+        this._shOv = null; this.sh.sel = { c: def.c, r: def.r, c2: def.c, r2: def.r }; this.shDirty(); this.shDrawTabs?.(); this.shDrawGrid(); this.shSyncBar();
+        if (!l) toast(`✓ Added ${SheetLinks.SOURCES[def.src].label.replace(/\s*\(.*\)$/, '').toLowerCase()}${v.where === 'tab' ? ' on its own tab' : ''}. It updates itself.`);
       } });
   },
   shOpenLink() {
@@ -6797,7 +6817,8 @@ const SheetTemplates = {
   },
   money: { n: 'currency' },
   LIST: [
-    { id: 'budget', group: 'Personal', label: 'Monthly budget', scope: 'personal', build() { const cats = ['Food', 'Transport', 'Bills', 'Load and internet', 'Fun']; const S = SheetTemplates; return [S.tab('Budget', [['Category', 'Budget', 'Spent (from Tiffo)', 'Left'], ...cats.map((c, i) => [c, '', `=TIFFO("spent",A${i + 2})`, `=B${i + 2}-C${i + 2}`]), ['Total', `=SUM(B2:B${cats.length + 1})`, `=SUM(C2:C${cats.length + 1})`, `=SUM(D2:D${cats.length + 1})`]], { w: { A: 160, B: 110, C: 150, D: 110 }, fmt: { B: S.money, C: S.money, D: S.money }, bold: [0, cats.length + 1] })]; } },
+    { id: 'budget', group: 'Personal', label: 'Monthly budget', scope: 'personal', build() { const t = Sheets.blankTab('This month'); t.links = [{ id: uid(), src: 'bycat', c: 0, r: 0, period: 'month', from: '', to: '', kind: '', cat: '' }]; t.freezeR = 1; t.colW = { 0: 170, 1: 120, 2: 120, 3: 120, 4: 90 };
+      t.cells[SheetFx.key(6, 0)] = { v: 'Categories fill themselves from what you record. Set budgets in Tiffo, e.g. tell Tiffo “Budget ₱5,000 for food”.', fmt: { i: true, color: '#78716c' } }; return [t]; } },
     { id: 'annual', group: 'Personal', label: 'Annual budget', scope: 'personal', build() { const S = SheetTemplates, y = new Date().getFullYear(), m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return [S.tab(`Budget ${y}`, [['Month', 'Budget', 'Spent (from Tiffo)', 'Earned (from Tiffo)', 'Left'], ...m.map((x, i) => [x, '', `=TIFFO("spent","","${y}-${String(i + 1).padStart(2, '0')}")`, `=TIFFO("earned","","${y}-${String(i + 1).padStart(2, '0')}")`, `=B${i + 2}-C${i + 2}`]), ['Total', '=SUM(B2:B13)', '=SUM(C2:C13)', '=SUM(D2:D13)', '=SUM(E2:E13)']], { w: { A: 90, B: 110, C: 150, D: 160, E: 110 }, fmt: { B: S.money, C: S.money, D: S.money, E: S.money }, bold: [0, 13] })]; } },
     { id: 'household', group: 'Personal', label: 'Household expense tracker', scope: 'personal', build() { const S = SheetTemplates; return [S.tab('Expenses', [[], [], [], [], [], [], [], [], ['', '', '', '', '', '', '', 'Category', 'Spent this month'], ...['Food', 'Transport', 'Bills', 'Household'].map((c, i) => ['', '', '', '', '', '', '', c, `=TIFFO("spent",H${i + 10})`])], { w: { B: 160, H: 130, I: 130 }, fmt: { I: S.money }, bold: [8], freeze: 1, links: [{ src: 'transactions', c: 0, r: 0, kind: 'spend' }] })]; } },
     { id: 'savings', group: 'Personal', label: 'Savings planner', scope: 'personal', build() { const S = SheetTemplates; return [S.tab('Savings', [['Goal', 'Target', 'Saved so far', 'Save each month', 'Months to go'], ['Emergency fund', '30000', '5000', '2500', '=IF(D2>0,ROUNDUP(MAX(B2-C2,0)/D2,0),"")'], ['', '', '', '', '=IF(D3>0,ROUNDUP(MAX(B3-C3,0)/D3,0),"")'], ['', '', '', '', '=IF(D4>0,ROUNDUP(MAX(B4-C4,0)/D4,0),"")']], { w: { A: 160, B: 110, C: 120, D: 130, E: 110 }, fmt: { B: S.money, C: S.money, D: S.money } })]; } },
@@ -12745,7 +12766,7 @@ const UI = {
   recRange() { const p = this.rec.period, t = new Date(), y = t.getFullYear(), m = t.getMonth(), iso = (d) => toISODate(d);
     return p === 'month' ? [iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0))] : p === 'year' ? [`${y}-01-01`, `${y}-12-31`] : ['0000-01-01', '9999-12-31']; },
   recTabs() {
-    const T = [['money', 'Money in & out'], ['accounts', 'Accounts & cards'], ['bills', 'Bills'], ['budgets', 'Budgets'], ['people', 'Family & friends'], ['own', 'What I own']].map(([k, l]) => ({ k, l, biz: null }));
+    const T = [['money', '💸 Money in & out'], ['accounts', '🏦 Accounts & cards'], ['bills', '🔁 Bills'], ['budgets', '🎯 Budgets'], ['people', '👥 Family & friends'], ['own', '📈 What I own']].map(([k, l]) => ({ k, l, biz: null }));
     for (const b of typeof Biz !== 'undefined' ? Biz.list() : []) T.push({ k: 'biz', l: '💼 ' + b.name, biz: b.id });
     return T;
   },
@@ -12776,20 +12797,26 @@ const UI = {
     const R = this.rec, [from, to] = this.recRange(), tx = (Store.state.transactions || []).filter((t) => t.date >= from && t.date <= to);
     const came = round2(tx.reduce((x, t) => x + Money.earn(t), 0)), went = round2(tx.reduce((x, t) => x + Money.spend(t), 0)), left = round2(came - went);
     const PER = [['month', 'This month'], ['year', 'This year'], ['all', 'Everything']], detail = !!Store.state.settings?.recDetail;
-    const big = (label, v, cls, sub) => `<div class="rounded-xl p-3 ${cls}"><div class="text-xs font-semibold opacity-90">${label}</div><div class="text-2xl font-extrabold tabular leading-tight">${v}</div>${sub ? `<div class="text-[11px] opacity-80">${sub}</div>` : ''}</div>`;
+    const all = Store.state.transactions || [], m6 = []; { const d = new Date(); for (let k = 5; k >= 0; k--) m6.push(toISODate(new Date(d.getFullYear(), d.getMonth() - k, 1)).slice(0, 7)); }
+    const per = (f) => m6.map((m) => all.filter((t) => t.date?.startsWith(m)).reduce((x, t) => x + f(t), 0));
+    const spark = (vals) => { const mx = Math.max(...vals.map(Math.abs), 1), w = 80, h = 22, pts = vals.map((v, i) => `${(i / (vals.length - 1)) * w},${h - 2 - (Math.max(0, v) / mx) * (h - 4)}`).join(' ');
+      return `<svg viewBox="0 0 ${w} ${h}" class="w-20 h-6 mt-1 opacity-90" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
+    const big = (icon, label, v, cls, sub, sp) => `<div class="rounded-xl p-3 ${cls} shadow-sm"><div class="flex items-center justify-between gap-1"><span class="text-xs font-semibold opacity-90">${label}</span><span class="h-7 w-7 rounded-full bg-white/20 grid place-items-center text-sm" aria-hidden="true">${icon}</span></div><div class="text-2xl font-extrabold tabular leading-tight">${v}</div>${sub ? `<div class="text-[11px] opacity-80">${sub}</div>` : ''}${sp ? spark(sp) : ''}</div>`;
     root.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="font-bold text-lg">Records</h2>
         <div class="inline-flex rounded-xl bg-stone-100 dark:bg-stone-800 p-1 text-sm font-semibold" role="group" aria-label="Which dates">${PER.map(([k, l]) => `<button type="button" data-rec-per="${k}" aria-pressed="${R.period === k}" class="rounded-lg px-3 py-1.5 ${R.period === k ? 'bg-white dark:bg-stone-950 shadow-sm' : 'text-stone-500'}">${l}</button>`).join('')}</div>
       </div>
       <div class="mt-3 grid grid-cols-3 gap-2 text-white">
-        ${big('Came in', fmt0(came), 'bg-gradient-to-br from-emerald-500 to-teal-600')}
-        ${big('Went out', fmt0(went), 'bg-gradient-to-br from-amber-400 to-orange-600')}
-        ${big('Left over', (left < 0 ? '−' : '') + fmt0(Math.abs(left)), left < 0 ? 'bg-gradient-to-br from-rose-500 to-rose-700' : 'bg-gradient-to-br from-sky-600 to-indigo-600', `${fmt0(Accounts.total())} available now`)}
+        ${big('↗', 'Came in', fmt0(came), 'bg-gradient-to-br from-emerald-500 to-teal-600', '', per((t) => Money.earn(t)))}
+        ${big('↘', 'Went out', fmt0(went), 'bg-gradient-to-br from-amber-400 to-orange-600', '', per((t) => Money.spend(t)))}
+        ${big('=', 'Left over', (left < 0 ? '−' : '') + fmt0(Math.abs(left)), left < 0 ? 'bg-gradient-to-br from-rose-500 to-rose-700' : 'bg-gradient-to-br from-sky-600 to-indigo-600', `${fmt0(Accounts.total())} available now`, per((t) => Money.earn(t) - Money.spend(t)))}
       </div>
       <div class="mt-3 grid gap-3 sm:grid-cols-2">
         <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">In and out, by month</figcaption><div class="h-48 mt-1"><canvas id="recChartFlow" role="img" aria-label="Money in and out by month"></canvas></div></figure>
         <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">Where it went</figcaption><div class="h-48 mt-1"><canvas id="recChartCats" role="img" aria-label="Spending by category"></canvas></div></figure>
+        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">Where your money is</figcaption>${this.recBarsAccounts()}</figure>
+        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">${(Store.state.budgets || []).length ? 'Budgets this month' : 'Biggest spending'}</figcaption>${(Store.state.budgets || []).length ? this.recBarsBudgets() : this.recBarsTop(tx)}</figure>
       </div>
       <div id="recTable" class="mt-4"></div>
       <div class="mt-4 border-t border-stone-100 dark:border-stone-800 pt-3 text-center">
@@ -12797,6 +12824,28 @@ const UI = {
       </div>`;
     this.renderRecTable();
     this.drawRecCharts();
+  },
+  recPal() { return [1, 2, 3, 4, 5, 6, 7, 8].map((i) => Charts.css('--s' + i)); },
+  recBar(label, value, max, color, right, sub = '') {
+    const w = max > 0 ? Math.max(2, Math.round((Math.abs(value) / max) * 100)) : 0;
+    return `<li class="py-1"><div class="flex justify-between gap-2 text-sm"><span class="min-w-0 truncate">${label}</span><span class="tabular font-semibold shrink-0">${right}</span></div>
+      <div class="mt-1 h-2.5 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden"><div class="h-full rounded-full" style="width:${w}%;background:${color}"></div></div>${sub ? `<div class="text-[11px] text-stone-500 mt-0.5">${sub}</div>` : ''}</li>`;
+  },
+  recBarsAccounts() {
+    const pal = this.recPal(), a = Accounts.cashList().map((x) => ({ x, v: Accounts.home(x) ?? 0 })).filter((r) => r.v > 0).sort((p, q) => q.v - p.v).slice(0, 6);
+    if (!a.length) return '<p class="mt-6 text-center text-sm text-stone-500">No money in your accounts yet.</p>';
+    const mx = a[0].v; return `<ul class="mt-2">${a.map((r, i) => this.recBar(`${Accounts.icon(r.x)} ${escapeHTML(r.x.name)}`, r.v, mx, pal[i % 8], fmt0(r.v))).join('')}</ul>`;
+  },
+  recBarsTop(tx) {
+    const pal = this.recPal(), c = {}; for (const t of tx) if (Money.spend(t)) c[t.category || 'Other'] = (c[t.category || 'Other'] || 0) + Money.spend(t);
+    const k = Object.keys(c).filter((x) => c[x] > 0).sort((a, b) => c[b] - c[a]).slice(0, 5);
+    if (!k.length) return '<p class="mt-6 text-center text-sm text-stone-500">No spending in these dates.</p>';
+    return `<ul class="mt-2">${k.map((x, i) => this.recBar(`${CATEGORIES[x]?.icon || '•'} ${escapeHTML(x)}`, c[x], c[k[0]], pal[i], fmt0(c[x]))).join('')}</ul>`;
+  },
+  recBarsBudgets() {
+    const mon = Budgets.month(), rows = (Store.state.budgets || []).map((b) => ({ b, s: Budgets.stats(b, mon) })).sort((p, q) => q.s.pct - p.s.pct).slice(0, 6);
+    return `<ul class="mt-2">${rows.map(({ b, s }) => { const pct = Math.round(s.pct * 100), col = s.pct >= 1 ? Charts.css('--neg') : s.pct >= 0.8 ? Charts.css('--s4') : Charts.css('--pos');
+      return this.recBar(`${CATEGORIES[b.category]?.icon || '🎯'} ${escapeHTML(b.category)}`, Math.min(s.spent, s.limit || s.spent), s.limit || s.spent || 1, col, `${pct}%`, `${fmt0(s.spent)} of ${fmt0(s.limit)}${s.left < 0 ? ` · ${fmt0(-s.left)} over` : ` · ${fmt0(s.left)} left`}`); }).join('')}</ul>`;
   },
   renderRecTable() {
     const box = $('#recTable'); if (!box) return;
@@ -12808,7 +12857,15 @@ const UI = {
     else if (dated) rows.reverse();
     const shown = rows.slice(0, R.limit), num = (f) => f === 'currency' || f === 'number' || f === 'number0';
     const sums = cols.map(([, f], j) => num(f) ? round2(rows.reduce((x, r) => x + (+r.vals[j] || 0), 0)) : null), amt = R.tab === 'money' ? cols.findIndex(([h]) => h === 'Amount') : -1;
-    const chip = (on, attrs, label) => `<button type="button" ${attrs} aria-pressed="${on}" class="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${on ? 'bg-teal-700 text-white' : 'bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700'}">${escapeHTML(label)}</button>`;
+    const catCol = cols.findIndex(([h]) => h === 'Category'), pal = this.recPal(), catColor = (c) => { let h = 0; for (const ch of String(c)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return pal[h % 8]; };
+    const firstMoney = cols.findIndex(([, f]) => f === 'currency'), barCol = amt >= 0 ? amt : firstMoney, barMax = barCol >= 0 ? Math.max(1, ...shown.map((r) => Math.abs(+r.vals[barCol] || 0))) : 1;
+    const cellHTML = (v, j) => { const f = cols[j]?.[1];
+      if (j === catCol && v) return `<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style="background:${catColor(v)}22;color:${catColor(v)}">${CATEGORIES[v]?.icon || '●'} ${escapeHTML(String(v))}</span>`;
+      if (j === barCol && typeof v === 'number') { const w = Math.round((Math.abs(v) / barMax) * 100), col = j === amt ? (v < 0 ? Charts.css('--neg') : Charts.css('--pos')) : pal[0];
+        return `<span class="relative inline-block min-w-[6rem]"><span class="absolute inset-y-0 right-0 rounded" style="width:${w}%;background:${col}26"></span><span class="relative px-1">${this.recCell(v, f)}</span></span>`; }
+      return this.recCell(v, f); };
+    const CH = ['bg-emerald-600', 'bg-sky-600', 'bg-amber-600', 'bg-orange-500', 'bg-fuchsia-600', 'bg-violet-600', 'bg-teal-700', 'bg-rose-600'];
+    let ci = 0; const chip = (on, attrs, label) => { const c = CH[ci++ % CH.length]; return `<button type="button" ${attrs} aria-pressed="${on}" class="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${on ? `${c} text-white shadow-sm` : 'bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700'}">${escapeHTML(label)}</button>`; };
     box.innerHTML = `
       <div class="flex gap-1.5 overflow-x-auto pb-1 scroll-thin" aria-label="What to list">${tabs.map((t) => chip(t.k === R.tab && (t.k !== 'biz' || t.biz === R.biz), `data-rec-tab="${t.k}" data-rec-biz="${t.biz || ''}"`, t.l)).join('')}</div>
       ${R.tab === 'biz' ? `<div class="flex gap-1.5 mt-1.5">${[['sales', 'Sales'], ['expenses', 'Expenses'], ['products', 'Products'], ['customers', 'Customers']].map(([k, l]) => `<button type="button" data-rec-sub="${k}" class="rounded-lg px-2.5 py-1 text-xs font-semibold border ${R.sub === k ? 'border-teal-600 text-teal-700 dark:text-teal-300' : 'border-stone-200 dark:border-stone-700 text-stone-500'}">${l}</button>`).join('')}</div>` : ''}
@@ -12817,7 +12874,7 @@ const UI = {
         <table class="w-full text-sm">
           <thead class="sticky top-0 z-[1]"><tr>${cols.map(([h, f], j) => `<th scope="col" class="bg-stone-50 dark:bg-stone-800 px-3 py-2 font-semibold text-stone-600 dark:text-stone-300 whitespace-nowrap ${num(f) ? 'text-right' : 'text-left'}"><button type="button" data-rs-sort="${j}">${escapeHTML(h)}${R.sort?.i === j ? (R.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
           <tbody>${shown.length ? shown.map((r) => `<tr data-rs-row="${escapeHTML(String(r.id))}" tabindex="0" class="cursor-pointer border-t border-stone-100 dark:border-stone-800 hover:bg-teal-50 dark:hover:bg-teal-950/40">${r.vals.map((v, j) => { const f = cols[j]?.[1], m = j === amt && typeof v === 'number';
-              return `<td class="px-3 py-2 whitespace-nowrap max-w-[14rem] truncate ${num(f) ? 'text-right tabular' : ''} ${m ? (v < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400') : ''}">${this.recCell(v, f)}</td>`; }).join('')}</tr>`).join('')
+              return `<td class="px-3 py-2 whitespace-nowrap max-w-[14rem] truncate ${num(f) ? 'text-right tabular' : ''} ${m ? (v < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400') : ''}">${cellHTML(v, j)}</td>`; }).join('')}</tr>`).join('')
             : `<tr><td colspan="${cols.length || 1}" class="px-3 py-8 text-center text-stone-500">${q ? 'Nothing matches that search.' : 'Nothing here yet.'}</td></tr>`}</tbody>
           ${rows.length && sums.some((x) => x != null) ? `<tfoot><tr class="border-t-2 border-stone-200 dark:border-stone-700">${sums.map((x, j) => `<td class="px-3 py-2 font-bold whitespace-nowrap ${x != null ? 'text-right tabular' : ''}">${j === 0 && x == null ? `Total · ${rows.length}` : x != null ? this.recCell(x, cols[j][1]) : ''}</td>`).join('')}</tr></tfoot>` : ''}
         </table>
@@ -12879,6 +12936,7 @@ const UI = {
     const t = Sheets.blankTab(src.label), l = { id: uid(), src: key, c: 0, r: 0, period: src.dated ? per : 'all', from: '', to: '', kind: '', cat: '', ...(key === 'transactions' && Store.state.transactions.some((x) => x.fx) ? { orig: true } : {}) };
     t.links = [l]; t.freezeR = 1; t.cols = Math.max(t.cols, SheetLinks.colsOf(l).length + 2);
     const sh = Sheets.create({ name: src.label, ws: R.tab === 'biz' ? R.biz : 'personal', tabs: [t] });
+    t.colW = SheetLinks.fitWidths(sh, t, l); Sheets.save(sh);
     Nav.go('sheets'); this.shOpen?.(sh.id); toast('▦ Made a sheet with a live table of these records. Add your own notes and formulas around it.');
   },
   renderRecords() {
