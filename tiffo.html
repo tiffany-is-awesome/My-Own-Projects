@@ -6058,6 +6058,9 @@ const SheetsUI = {
   },
   shOpen(id) {
     const s = Sheets.get(id); if (!s) return toast('That sheet no longer exists.');
+    { const before = JSON.stringify(s.tabs.map((t) => [t.links, t.colW, t.freezeR])), moved = SheetLinks.tidy(s);
+      if (JSON.stringify(s.tabs.map((t) => [t.links, t.colW, t.freezeR])) !== before) Sheets.save(s);
+      if (moved.length) setTimeout(() => toast(`✨ Tidied: the Tiffo table${moved.length > 1 ? 's' : ''} moved to ${moved.map((n) => `“${n}”`).join(', ')}, ${moved.length > 1 ? 'each on its own tab' : 'its own tab'}, so nothing overlaps.`, { duration: 7000 }), 300); }
     this.sh = { id, sel: { c: 0, r: 0, c2: 0, r2: 0 }, edit: null }; if (!this.shVersions(id).length && Object.keys(s.tabs[0]?.cells || {}).length) { this.shSnapshot(s, true, 'Opened'); Store.save(); }
     if (Nav.page !== 'sheets') Nav.go('sheets'); else this.renderSheets();
     this.shOfferDraft(s);
@@ -6597,6 +6600,33 @@ const SheetLinks = {
     let rows = []; try { rows = this.allowed(sheet).includes(l.src) ? this.SOURCES[l.src].rows(l, sheet.ws) : []; } catch (e) {}
     for (const r of rows.slice(0, 300)) r.vals.forEach((v, j) => { const f = cols[j]?.[1], n = v == null ? 0 : f === 'date' ? 12 : f === 'currency' ? fmt(v).length : String(v).length; if (n > w[j]) w[j] = n; });
     const out = {}; w.forEach((n, j) => { out[l.c + j] = Math.max(80, Math.min(280, Math.round(n * 8 + 28))); }); return out; },
+  /** Keep linked tables neat by themselves: a table squeezed under typed cells moves to its own tab at A1;
+   *  every linked table gets its heading row frozen (when it starts at the top) and columns wide enough to read. Returns what moved. */
+  tidy(sheet) {
+    const moved = [];
+    for (const tab of [...sheet.tabs]) {
+      for (const l of [...(tab.links || [])]) {
+        const w = this.colsOf(l).length, typed = (c, r) => (tab.cells[SheetFx.key(c, r)]?.v ?? '') !== '';
+        let crowded = false;   // typed cells right above the table's headings, or right beside its first rows
+        for (let j = 0; j < w && !crowded; j++) if (l.r > 0 && typed(l.c + j, l.r - 1)) crowded = true;
+        for (let r = l.r; r < l.r + 3 && !crowded; r++) if ((l.c > 0 && typed(l.c - 1, r)) || typed(l.c + w, r)) crowded = true;
+        if (crowded) {
+          const name0 = (this.SOURCES[l.src]?.label || 'Tiffo records').replace(/\s*\(.*\)$/, '').slice(0, 30); let name = name0, n = 2;
+          while (sheet.tabs.some((t) => t.name.toLowerCase() === name.toLowerCase())) name = `${name0} ${n++}`;
+          const nt = Sheets.blankTab(name); tab.links = tab.links.filter((x) => x !== l); Object.assign(l, { c: 0, r: 0 }); nt.links = [l]; sheet.tabs.push(nt); moved.push(name);
+          this.neaten(sheet, nt, l);
+        } else this.neaten(sheet, tab, l);
+      }
+    }
+    return moved;
+  },
+  /** Frozen heading row at the top; columns grow to fit (never shrink a column you widened). */
+  neaten(sheet, tab, l) {
+    if (l.r === 0 && !tab.freezeR) tab.freezeR = 1;
+    const fit = this.fitWidths(sheet, tab, l), cw = (tab.colW ||= {});
+    for (const [c, px] of Object.entries(fit)) if (!(cw[c] >= px)) cw[c] = px;
+    const w = this.colsOf(l).length; if (l.c + w >= tab.cols) tab.cols = Math.min(SheetFx.MAX_COLS, l.c + w + 2);
+  },
   colsOf(l) { const src = this.SOURCES[l.src]; return src ? [...src.cols, ...(l.orig && src.extra ? src.extra : [])] : []; },
   goBiz(biz, tab, then) { if (!Biz.get(biz)) return toast('That business no longer exists.'); Biz.setCurrent(biz); UI.bizTab = tab; Nav.go('business'); UI.renderBiz(); then?.(); },
   /** Which sources a sheet may use. */
@@ -6610,9 +6640,9 @@ const SheetLinks = {
   build(sheet, tab, l) {
     const src = this.SOURCES[l.src], out = new Map(); if (!src) return out;
     const ok = this.allowed(sheet).includes(l.src), rows = ok ? src.rows(l, sheet.ws) : [];
-    const fmtOf = (f) => (f === 'number0' ? { n: 'number', d: 0 } : f ? { n: f } : undefined);
+    const fmtOf = (f) => (f === 'number0' ? { n: 'number', d: 0 } : f === 'date' ? { n: 'date', align: 'left' } : f ? { n: f } : undefined);
     const cols = this.colsOf(l);
-    cols.forEach(([h], j) => out.set(SheetFx.key(l.c + j, l.r), { v: h, fmt: { b: true, bg: '#0f766e', color: '#ffffff' }, link: { t: l.id, head: true } }));
+    cols.forEach(([h, f], j) => out.set(SheetFx.key(l.c + j, l.r), { v: h, fmt: { b: true, bg: '#0f766e', color: '#ffffff', align: f && f !== 'date' ? 'right' : 'left' }, link: { t: l.id, head: true } }));
     if (!ok) { out.set(SheetFx.key(l.c, l.r + 1), { v: 'This sheet can’t show that data here.', link: { t: l.id } }); return out; }
     rows.forEach((row, i) => row.vals.forEach((v, j) => out.set(SheetFx.key(l.c + j, l.r + 1 + i), { v: v === '' ? null : v, fmt: fmtOf(cols[j]?.[1]), link: { t: l.id, id: row.id } })));
     if (!rows.length) out.set(SheetFx.key(l.c, l.r + 1), { v: 'Nothing yet', fmt: { i: true, color: '#78716c' }, link: { t: l.id } });
@@ -6681,6 +6711,7 @@ const SheetLinksUI = {
         this.shDo(() => { tab.links = [...(tab.links || []).filter((x) => x.id !== def.id), def]; const w = SheetLinks.colsOf(def).length; if (def.c + w >= tab.cols) tab.cols = Math.min(SheetFx.MAX_COLS, def.c + w + 2);
           if (!l) { Object.assign((tab.colW ||= {}), SheetLinks.fitWidths(s, tab, def)); if (def.r === 0 && def.c === 0) tab.freezeR = 1; } });
         this._shOv = null; this.sh.sel = { c: def.c, r: def.r, c2: def.c, r2: def.r }; this.shDirty(); this.shDrawTabs?.(); this.shDrawGrid(); this.shSyncBar();
+        { const mv = SheetLinks.tidy(s); if (mv.length) { s.active = s.tabs.length - 1; this._shBookFor = null; this._shOv = null; this.sh.sel = { c: 0, r: 0, c2: 0, r2: 0 }; Sheets.save(s); this.shDrawTabs?.(); this.shDrawGrid(); this.shSyncBar(); } }
         if (!l) toast(`✓ Added ${SheetLinks.SOURCES[def.src].label.replace(/\s*\(.*\)$/, '').toLowerCase()}${v.where === 'tab' ? ' on its own tab' : ''}. It updates itself.`);
       } });
   },
