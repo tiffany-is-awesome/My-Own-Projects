@@ -90,6 +90,15 @@ with sync_playwright() as p:
     check('new tab, table at A1, header frozen, columns sized, old tab untouched', t, tabs=['Sheet1', 'Spending by category'], at=[0, 0], frozen=1, widths=5, old=2)
     rows = js("() => SheetLinks.SOURCES.bycat.rows({ period: 'all' }).map(r => r.vals[0] + ':' + r.vals[1])")
     check('categories make themselves, biggest first', {'rows': rows}, rows=['Groceries:1800', 'Food:350'])
+    # 3c. An old, crowded table (like a budget template with a table dropped in at B2) tidies itself when opened
+    js("""() => { const sh = Sheets.create({ name: 'Old Stuff', ws: 'personal' }), t = sh.tabs[0];
+      ['Category', 'Budget', 'Spent (from Tiffo)', 'Left'].forEach((h, i) => t.cells[SheetFx.key(i, 0)] = { v: h });
+      t.links = [{ id: 'old1', src: 'transactions', c: 1, r: 1, period: 'all', from: '', to: '', kind: '', cat: '' }]; Sheets.save(sh); window.__old = sh.id; Nav.go('sheets'); UI.shOpen(sh.id); }""")
+    pg.wait_for_timeout(500)
+    t = js("() => { const s = Sheets.get(window.__old); return { tabs: s.tabs.map(x => x.name), first: s.tabs[0].links?.length || 0, at: s.tabs[1] ? [s.tabs[1].links[0].c, s.tabs[1].links[0].r] : null, frozen: s.tabs[1]?.freezeR, typed: Object.keys(s.tabs[0].cells).length, toast: document.getElementById('toasts').innerText.includes('Tidied') }; }")
+    check('crowded table moves itself to its own tab at A1, typed cells kept', t, tabs=['Sheet1', 'Transactions'], first=0, at=[0, 0], frozen=1, typed=4, toast=True)
+    al = js("() => { const s = Sheets.get(window.__old), c = SheetLinks.build(s, s.tabs[1], s.tabs[1].links[0]); return [c.get('A1').fmt.align, c.get('F1').fmt.align, c.get('A2')?.fmt?.align]; }")
+    check('headings line up with their columns', {'al': al}, al=['left', 'right', 'left'])
     # 4. Removed features are gone, saved documents still open
     check('translator and Scam Check removed', {'tr': js("() => !!document.querySelector('[data-tool=\"translator\"],[data-tool=\"scam\"]')"), 'eng': js("() => typeof ScamCheck")}, tr=False, eng='undefined')
     js("() => { Nav.go('records'); UI.renderRecords(); }"); pg.wait_for_timeout(60)
