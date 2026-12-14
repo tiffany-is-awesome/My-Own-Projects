@@ -25,7 +25,7 @@ with sync_playwright() as p:
       Store.state.budgets = [{ id: 'b1', category: 'Groceries', amount: 1000 }];
       Bills.list().push({ id: 'bl1', name: 'Meralco', amount: 2300, nextDue: '2026-12-10', active: true, kind: 'utility', freq: 'month' }); Store.save(); UI.renderAll(); Nav.go('home'); }""")
     # Navigation
-    check('phone bar', {'n': js("() => [...document.querySelectorAll('#bottomNav [data-nav]')].map(b => b.dataset.nav).join(',')")}, n='home,personal,tell,business,more')
+    check('phone bar', {'n': js("() => [...document.querySelectorAll('#bottomNav [data-nav]')].map(b => b.dataset.nav).join(',')")}, n='home,personal,tell,business,records')
     js("() => Nav.go('personal')")
     check('Personal opens its first tab, with the tab bar', {'p': js("() => Nav.page"), 'tabs': js("() => !document.getElementById('personalTabs').classList.contains('hidden')"), 'on': js("() => document.querySelector('#bottomNav [data-nav=\"personal\"]').getAttribute('aria-current')")}, p='activity', tabs=True, on='page')
     js("() => document.querySelector('[data-ptab=\"accounts\"]').click()")

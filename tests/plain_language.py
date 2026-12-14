@@ -24,7 +24,7 @@ with sync_playwright() as p:
     check('section names use everyday words', {'nw': js("() => document.querySelector('[data-tool=\"networth\"]').dataset.toolName"), 'led': js("() => document.querySelector('[data-tool=\"ledger\"]').dataset.toolName")}, nw='📊 What I own minus what I owe', led='📒 All entries')
     js("() => Nav.go('reports')")
     check('Reports: plain words first, the term after', {'t': 'What I own minus what I owe · net worth' in js("() => document.getElementById('replinksRoot').innerText")}, t=True)
-    js("() => Nav.go('more')")
+    js("() => Nav.go('settings')")
     js("() => document.querySelector('#morelinksRoot [data-today-go=\"words\"]').click()"); pg.wait_for_timeout(50)
     page = js("() => document.getElementById('formModal').innerText")
     check('Words Tiffo uses', {'title': 'Words Tiffo uses' in page, 'n': all(t in page for t in ['Net worth', 'Receivables', 'Cost of goods sold (COGS)', 'Gross margin', 'FIFO', 'Principal', 'Depreciation', 'Reconciliation'])}, title=True, n=True)

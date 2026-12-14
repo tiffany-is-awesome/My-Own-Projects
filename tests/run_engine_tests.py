@@ -369,17 +369,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(50)
     check('no code injection from imports', {'img': pg.evaluate("document.querySelectorAll('#ledgerList img').length"), 'pwned': 1 if pg.evaluate("!!window.__pwned") else 0}, img=0, pwned=0)
 
-    # 41. Scam Check finds warning signs, never calls something safe
-    samples = {'GCash: Your account will be suspended within 24 hours. Verify at gcash-verify.top and enter the 6-digit OTP.': 'high',
-               'Congratulations! You won P50,000. To claim pay the processing fee to this GCash number.': 'high',
-               'Earn 5% per day guaranteed! No risk.': 'high',
-               'Na-wrong send ko po sa inyo 2,000, pakibalik po.': 'some',
-               'BDO: Your statement for November is now available in the BDO app.': 'none',
-               'Meeting moved to 3pm tomorrow.': 'none'}
-    got = {t: pg.evaluate("t => ScamCheck.check(t).verdict", t) for t in samples}
-    check('scam check verdicts', {'right': sum(1 for t in samples if got[t] == samples[t])}, right=len(samples))
-    pg.evaluate("Nav.go('more')"); pg.evaluate("document.getElementById('scamInput').value='Meeting moved to 3pm tomorrow.'; UI.runScamCheck()")
-    check('no "safe" verdict wording', {'notsafe': 1 if 'does NOT mean it’s safe' in pg.inner_text('#scamResult') else 0}, notsafe=1)
+    # 41. (Scam Check was removed at the owner's request, Dec 2026.)
 
     # 42. Unusual amounts ask first; cash shortfall is warned
     reset(5000)
