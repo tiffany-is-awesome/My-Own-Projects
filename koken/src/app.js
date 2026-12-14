@@ -234,7 +234,7 @@ function renderCookView() {
   if (saved) renderSaved(); else renderCook();
 }
 function setTab(t, keepScroll) {
-  const asked = t;
+  const asked = t; if (asked === "rescue") S.ui.rescueOpen = true;
   if (asked === "saved" || asked === "cookbooks") S.ui.cookView = "saved";
   if (asked === "cook" || asked === "studio") S.ui.cookView = "recipes";
   if (TAB_ALIAS[t]) t = TAB_ALIAS[t];
@@ -281,8 +281,9 @@ function renderHome() {
   const items = S.pantry.map(p => ({ p, f: fr(p) }));
   const check = items.filter(x => x.f.group === "check");
   $("#homeAlert").innerHTML = check.length ? `<button class="alert" data-act="tab" data-tab="rescue">${icon("stop")}<b>${check.length} food${check.length > 1 ? "s" : ""} may not be safe to eat.</b> See what to do in My kitchen →</button>` : "";
-  const urgent = items.filter(x => x.f.group === "first" || x.f.group === "soon").sort((a, b) => (a.f.daysLeft ?? 99) - (b.f.daysLeft ?? 99)).slice(0, 6);
-  $("#homeUse").innerHTML = urgent.length ? `<ul class="uselist">${urgent.map(({ p, f }) => `<li><button class="rowbtn plain" data-act="rescue-item" data-id="${p.id}">${foodArt(p)}<span class="ul-t"><span><b>${esc(p.name)}</b> <span class="muted">${esc(amountLabel(p))}</span></span><small>${esc(f.note)}</small></span>${freshBadge(f)}</button></li>`).join("")}</ul>`
+  const urgent = items.filter(x => x.f.group === "first" || x.f.group === "soon").sort((a, b) => (a.f.daysLeft ?? 99) - (b.f.daysLeft ?? 99));
+  const moreUrgent = Math.max(0, urgent.length - 3); urgent.splice(3);
+  $("#homeUse").innerHTML = urgent.length ? `<ul class="uselist">${urgent.map(({ p, f }) => `<li><button class="rowbtn plain" data-act="rescue-item" data-id="${p.id}">${foodArt(p)}<span class="ul-t"><span><b>${esc(p.name)}</b> <span class="muted">${esc(amountLabel(p))}</span></span><small>${esc(f.note)}</small></span>${freshBadge(f)}</button></li>`).join("")}</ul>` + (moreUrgent ? `<button class="linkbtn more-link" data-act="tab" data-tab="rescue">${moreUrgent} more in your kitchen →</button>` : "")
     : S.pantry.length ? emptyState("basket", "Nothing urgent", "Your kitchen is in good shape. Nothing needs using in the next few days.")
     : emptyState("fridge", "Your kitchen is empty", "Add the food you have and I'll show what to use first.", `<button class="btn primary" data-act="tab" data-tab="kitchen">Add food</button>`);
   const cooking = S.cooking && getRecipe(S.cooking.rid);
@@ -294,15 +295,15 @@ function renderHome() {
   const pick = ranked[0];
   $("#homePick").innerHTML = pick ? `<div class="pick-hero"><canvas width="240" height="300" id="homePickCanvas" aria-hidden="true"></canvas>
       <div><span class="label">${esc(pick.recipe.cuisine)} · ${pick.recipe.prep + pick.recipe.cook} min · ${esc(pick.recipe.difficulty || "Easy")}</span>
-      <h3>${esc(pick.recipe.title)}</h3><p>${esc(pick.recipe.desc)}</p>
+      <h3>${esc(pick.recipe.title)}</h3>
       <p class="why">${whyLine(pick)}</p>
       <button class="btn primary" data-act="open-recipe" data-id="${esc(pick.recipe.id)}">Cook this</button></div></div>`
     : `<p class="muted">Add a few foods and I'll suggest something.</p>`;
   if (pick) paint($("#homePickCanvas"), pick.recipe);
   const row = (m, pre = "") => `<li><button class="rowbtn" data-act="open-recipe" data-id="${esc(m.recipe.id)}"><b>${pre}${esc(m.recipe.title)}</b><span>${m.recipe.prep + m.recipe.cook} min · uses ${m.usedCount} of your foods${m.urgentUsed.length ? " · saves " + m.urgentUsed.length + " that need using" : ""}</span></button></li>`;
-  $("#homeQuick").innerHTML = ranked.length > 1 || drink ? `<ul class="quicklist">${ranked.slice(1, 4).map(m => row(m)).join("")}${drink ? row(drink, "Drink: ") : ""}</ul>` : `<p class="muted">More ideas appear as you add food.</p>`;
+  if ($("#homeQuick")) $("#homeQuick").innerHTML = ranked.length > 1 || drink ? `<ul class="quicklist">${ranked.slice(1, 4).map(m => row(m)).join("")}${drink ? row(drink, "Drink: ") : ""}</ul>` : `<p class="muted">More ideas appear as you add food.</p>`;
   const meals = S.history.length, used = S.history.reduce((n, h) => n + (h.used || []).length, 0);
-  $("#hProg").textContent = meals ? "Recently cooked" : "How it works";
+  $("#hProg").textContent = "Recently cooked"; $("#homeProgCard").hidden = !meals;
   $("#homeProgress").innerHTML = meals
     ? `<ul class="quicklist">${S.history.slice(-3).reverse().map(h => `<li><button class="rowbtn" data-act="open-recipe" data-id="${esc(h.rid || "")}"${getRecipe(h.rid) ? "" : " disabled"}><b>${esc(h.title)}</b><span>${E.prettyDate(E.todayISO(new Date(h.at)))} · ${h.servings} serving${h.servings > 1 ? "s" : ""} · cook again</span></button></li>`).join("")}</ul>
        <p class="muted small">${meals} meal${meals > 1 ? "s" : ""} cooked from your kitchen, ${used} food${used === 1 ? "" : "s"} used up.</p>`
@@ -366,7 +367,7 @@ function renderKitchen() {
   }
   $("#kitchenList").innerHTML = html;
   S.ui.fresh = null;
-  $("#kitchenWelcome").innerHTML = !S.pantry.length || (S.sample && !S.ui.welcomeDone) ? `<div class="welcome">${ill("basket")}<div><h2>Welcome to your kitchen</h2><p>Add the food you have and Koken shows what to use first and what you can cook. Pick any way to start:</p>${S.sample ? `<p class="small">Right now you're looking at an <b>example kitchen</b>. <button class="btn small" data-act="clear-sample">Empty it and add my own food</button></p>` : ""}
+  $("#kitchenWelcome").innerHTML = !S.pantry.length ? `<div class="welcome">${ill("basket")}<div><h2>Welcome to your kitchen</h2><p>Add the food you have and Koken shows what to use first and what you can cook. Pick any way to start:</p>${S.sample ? `<p class="small">Right now you're looking at an <b>example kitchen</b>. <button class="btn small" data-act="clear-sample">Empty it and add my own food</button></p>` : ""}
     <div class="ways"><button class="way" data-act="focus-add">${icon("list")}<b>Type several at once</b><small>“2 tomatoes, 1 onion, leftover rice”</small></button>
     <button class="way" data-act="item-new">${icon("plus")}<b>Add one with details</b><small>Amount, place and dates</small></button>
     <button class="way" data-act="scan-photo">${icon("camera")}<b>Scan a photo</b><small>${scanAvailable() ? "Uses the free AI; you confirm everything" : "Needs the free AI"}</small></button>
@@ -376,6 +377,7 @@ function renderKitchen() {
     <div class="ways"><button class="way" data-act="cook-today">${icon("pot")}<b>Find a recipe</b></button><button class="way" data-act="tab" data-tab="rescue">${icon("rescue")}<b>Use food that needs attention</b></button>
     <button class="way" data-act="one-mode">${icon("spark")}<b>Explore one ingredient</b></button><button class="way" data-act="tab" data-tab="plan">${icon("calendar")}<b>Plan several meals</b></button></div></div>` : "";
   $("#staples").innerHTML = basicChips() + addBasicForm("stAdd");
+  { const n = basicKeys().length, c = $("#basicsCount"); if (c) c.textContent = n ? `${n} basic${n === 1 ? "" : "s"}` : "none yet"; }
   renderNavCounts(); renderCookbar();
 }
 /* Which basics do you have? Nothing is assumed until the person ticks it. */
@@ -661,7 +663,15 @@ function renderIdeas() {
   document.querySelectorAll(".pick[data-act=pick]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === S.ui.currentId)));
   renderDetail();
 }
+/* phones: show the recipe list, or one recipe on its own; desktop shows both side by side as before */
+function markDetailOpen() {
+  const cm = $("#cookMain"); if (!cm) return;
+  const on = !!(S.ui.detailOpen && S.ui.currentId);
+  cm.classList.toggle("detail-open", on);
+  if (on && matchMedia("(max-width:820px)").matches) requestAnimationFrame(() => window.scrollTo({ top: 0 }));
+}
 function renderDetail() {
+  markDetailOpen();
   const box = $("#detail"); const r = S.ui.currentId && getRecipe(S.ui.currentId);
   if (!r) { box.innerHTML = `<div class="empty">Pick a recipe on the left.</div>`; return; }
   const m = match(r);
@@ -684,7 +694,7 @@ function renderDetail() {
     return `<li><div><span class="iname">${esc(l.sub ? l.name : (l.ing.any ? l.ing.label || l.name : l.name))}</span> <span class="amt">${amount}</span>${l.ing.note ? `<span class="inote">${esc(l.ing.note)}</span>` : ""}${have ? `<span class="inote">From: ${esc(have)}</span>` : ""}${short}${sw}</div>${tag}</li>`;
   };
   const safety = E.safetyNotes(m);
-  box.innerHTML = `
+  box.innerHTML = `<button class="linkbtn detail-back" data-act="detail-back">${icon("left")}All recipes</button>
     <div class="detail-top">
       <div><div class="frame"><canvas id="plate" width="480" height="600" aria-label="Illustration of ${esc(r.title)}"></canvas></div>${PHOTOS[r.id] ? `<p class="photo-credit">${PHOTOS[r.id].page ? `<a href="${esc(PHOTOS[r.id].page)}" target="_blank" rel="noopener">${esc(PHOTOS[r.id].credit || "")}</a>` : esc(PHOTOS[r.id].credit || "")}${PHOTOS[r.id].ai ? " · AI-generated image" : ""}</p>` : AIPhoto.caption(r)}</div>
       <div class="detail-head">
@@ -983,7 +993,7 @@ document.addEventListener("click", e => {
   if (e.target.id === "authModal") { closeAuth(); return; }
   if (!t) return;
   const act = t.dataset.act;
-  if (act === "tab") { e.preventDefault(); setTab(t.dataset.tab); return; }
+  if (act === "tab") { e.preventDefault(); if (t.dataset.tab === "cook") S.ui.detailOpen = false; setTab(t.dataset.tab); return; }
   if (act === "ai-info") { openAiInfo(); return; }
   if (act === "puter-connect") { t.disabled = true; t.textContent = "Waiting for Puter…";
     Cloud.signIn().then(() => { if (!$("#authBox [data-act=merge-yes]")) closeAuth(); celebrate(); toast(Cloud.user ? `Signed in as ${Cloud.user.name}. Your kitchen is saved to your account and the free AI is on.` : "The free AI is on. Saving your kitchen to your account didn't work yet; it stays saved on this device."); renderAiStatus(); const f = S.afterPuter; S.afterPuter = null; if (f) f(); })
@@ -994,9 +1004,9 @@ document.addEventListener("click", e => {
   if (act === "auth-close") { closeAuth(); return; }
   if (act === "sign-out") { closeAuth(); Cloud.signOut().then(() => toast("Signed out.")); return; }
   switch (act) {
-    case "cook-today": S.ui.mode = "urgent"; S.ui.focus = []; S.ui.currentId = null; S.prefs.kind = "meals"; setTab("cook"); break;
+    case "cook-today": S.ui.detailOpen = false; S.ui.mode = "urgent"; S.ui.focus = []; S.ui.currentId = null; S.prefs.kind = "meals"; setTab("cook"); break;
     case "go-check": S.ui.sort = "fresh"; S.ui.loc = "all"; setTab("kitchen"); break;
-    case "open-recipe": S.ui.currentId = t.dataset.id; S.ui.mode = "urgent"; S.ui.focus = []; { const rr = getRecipe(t.dataset.id); if (rr) S.prefs.kind = rr.kind === "drink" ? "drinks" : "meals"; } setTab("cook"); { const f = document.querySelector(`.pick[data-id="${t.dataset.id}"]`); if (f) f.scrollIntoView({ block: "nearest" }); } break;
+    case "open-recipe": S.ui.detailOpen = true; S.ui.currentId = t.dataset.id; S.ui.mode = "urgent"; S.ui.focus = []; { const rr = getRecipe(t.dataset.id); if (rr) S.prefs.kind = rr.kind === "drink" ? "drinks" : "meals"; } setTab("cook"); { const f = document.querySelector(`.pick[data-id="${t.dataset.id}"]`); if (f) f.scrollIntoView({ block: "nearest" }); } break;
     case "keep-example": {
       const bk = S.ui.exampleBackup; if (!bk) break;
       const mine = new Set(S.pantry.map(p => p.id));
@@ -1039,7 +1049,7 @@ document.addEventListener("click", e => {
       if (v <= 0) { S.pantry = S.pantry.filter(x => x !== p); toast(`${p.name} marked as used up and removed. Add it again when you buy more.`); }
       else { p.qty = v; p.unit = "pack"; toast(`${p.name}: ${levelWord(v).toLowerCase()} ${containerWord(p.key)} left.`); }
       persist(); closeAuth(); rerender(); renderNavCounts(); break; }
-    case "rescue-item": S.ui.rescueId = t.dataset.id; if (S.tab === "kitchen") { RENDER.kitchen(); requestAnimationFrame(() => $("#rescueWrap").scrollIntoView({ block: "start", behavior: "smooth" })); } else setTab("rescue"); break;
+    case "rescue-item": S.ui.rescueId = t.dataset.id; S.ui.rescueOpen = true; if (S.tab === "kitchen") { RENDER.kitchen(); requestAnimationFrame(() => $("#rescueWrap").scrollIntoView({ block: "start", behavior: "smooth" })); } else setTab("rescue"); break;
     case "cook-view": S.ui.cookView = t.dataset.v === "saved" ? "saved" : "recipes"; history.replaceState(null, "", "#" + (S.ui.cookView === "saved" ? "saved" : "cook")); renderCookView(); break;
     case "focus-add": { const q = $("#qaText"); if (q) { q.focus(); q.scrollIntoView({ behavior: "smooth", block: "center" }); } break; }
     case "basics-done": S.prefs.staplesChosen = true; persist(); rerender(); toast(S.staples.length ? `Got it: ${S.staples.length} basic${S.staples.length > 1 ? "s" : ""} recipes can count on.` : "Got it: recipes will only use the food you've added."); break;
@@ -1052,6 +1062,8 @@ document.addEventListener("click", e => {
       toast(`Removed ${name} from your basics.`); break;
     }
     case "photo-remove": S.ui.photoDraft = { remove: true }; refreshPhotoField(); break;
+    case "rescue-toggle": S.ui.rescueOpen = !S.ui.rescueOpen; renderRescue(); afterRescuePaint(); if (S.ui.rescueOpen) requestAnimationFrame(() => $("#rescueWrap").scrollIntoView({ block: "start", behavior: "smooth" })); break;
+    case "detail-back": S.ui.detailOpen = false; markDetailOpen(); requestAnimationFrame(() => { const f = document.querySelector(`.pick[data-id="${S.ui.currentId}"]`); (f || $("#cookMain")).scrollIntoView({ block: "center" }); }); break;
     case "tour": Tour.open(0); break;
     case "tour-next": Tour.move(1); break;
     case "tour-back": Tour.move(-1); break;
@@ -1068,7 +1080,7 @@ document.addEventListener("click", e => {
     case "rserv": { const r = getRecipe(S.ui.currentId); const cur = match(r).servings; const n = Math.max(1, Math.min(12, cur + +t.dataset.d)); const test = E.matchRecipe(r, S.pantry, S.staples, opts({ servings: n }));
       if (!test.ok) { toast(`You don't have enough for ${n} servings.`); break; } S.ui.servingsOverride[r.id] = n; renderDetail(); break; }
     case "prefs": openPrefs(); break;
-    case "pick": S.ui.currentId = t.dataset.id; document.querySelectorAll(".pick[data-act=pick]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === S.ui.currentId))); renderDetail();
+    case "pick": S.ui.detailOpen = true; S.ui.currentId = t.dataset.id; document.querySelectorAll(".pick[data-act=pick]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === S.ui.currentId))); renderDetail();
       if (window.innerWidth < 860) $("#detail").scrollIntoView({ behavior: "smooth", block: "start" }); break;
     case "cooked": openCooked(); break;
     case "feedback": openFeedback(); break;
@@ -1093,7 +1105,7 @@ document.addEventListener("click", e => {
       S.ui.confirmDel = null; S.ui.savedCol = null; persist(); renderSaved();
       toast(moved ? `Deleted “${c}”. Its ${moved} recipe${moved === 1 ? " is" : "s are"} still saved, under Unsorted.` : `Deleted “${c}”.`); break;
     }
-    case "open-saved": { const z = S.saved.find(x => x.id === t.dataset.id); const r = z && savedRecipe(z); if (r) { if (r.ai && !S.ui.aiRecipes.some(x => x.id === r.id)) S.ui.aiRecipes.push(r); S.ui.currentId = r.id; S.ui.mode = "most"; S.ui.focus = []; setTab("cook"); } break; }
+    case "open-saved": { const z = S.saved.find(x => x.id === t.dataset.id); const r = z && savedRecipe(z); if (r) { if (r.ai && !S.ui.aiRecipes.some(x => x.id === r.id)) S.ui.aiRecipes.push(r); S.ui.currentId = r.id; S.ui.detailOpen = true; S.ui.mode = "most"; S.ui.focus = []; setTab("cook"); } break; }
     case "unsave": if (t.dataset.confirm) { S.saved = S.saved.filter(z => z.id !== t.dataset.id); S.week = S.week.filter(w => w !== t.dataset.id); persist(); renderSaved(); toast("Removed from saved."); } else { t.dataset.confirm = "1"; t.textContent = "Tap again"; } break;
     case "copy": navigator.clipboard.writeText(S.ui.listText || "").then(() => toast("Copied."), () => toast("Couldn't copy.")); break;
   }

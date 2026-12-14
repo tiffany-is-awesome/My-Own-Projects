@@ -192,9 +192,16 @@ function renderRescue() {
   const wrap = $("#rescueWrap");
   if (!list.length) { $("#rescueBody").innerHTML = ""; if (wrap) wrap.hidden = true; return; }
   if (wrap) wrap.hidden = false;
+  // folded to one line until you ask for it
+  const unsafe = list.filter(x => x.f.group === "check").length, n = list.length;
+  wrap.classList.toggle("open", !!S.ui.rescueOpen);
+  if (!S.ui.rescueOpen) {
+    $("#rescueBody").innerHTML = `<button class="rescue-bar${unsafe ? " bad" : ""}" data-act="rescue-toggle" aria-expanded="false" aria-controls="rescueBody">${icon(unsafe ? "stop" : "alert")}<span><b>${unsafe ? `${unsafe} food${unsafe > 1 ? "s" : ""} may not be safe` : `${n} food${n > 1 ? "s" : ""} need${n > 1 ? "" : "s"} using soon`}</b>${unsafe && n > unsafe ? ` · ${n - unsafe} more to use soon` : ""}</span><span class="rb-go">Show me how ${icon("right")}</span></button>`;
+    return;
+  }
   if (!S.ui.rescueId || !list.some(x => x.p.id === S.ui.rescueId)) S.ui.rescueId = list[0].p.id;
   const sel = list.find(x => x.p.id === S.ui.rescueId);
-  $("#rescueBody").innerHTML = `<div class="rescue-layout">
+  $("#rescueBody").innerHTML = `<button class="linkbtn rescue-hide" data-act="rescue-toggle" aria-expanded="true">${icon("close")}Hide</button><div class="rescue-layout">
     <div class="rescue-list" role="list" aria-label="Food that needs attention">${list.map(({ p, f }) => `<button role="listitem" class="rs-item${p.id === sel.p.id ? " on" : ""}" data-act="rs-pick" data-id="${p.id}" aria-pressed="${p.id === sel.p.id}">
       ${foodArt(p)}<span class="rs-txt"><b>${esc(p.name)}</b><small>${esc(amountLabel(p))} · ${esc(E.LOCS[p.loc])}</small></span>${freshBadge(f)}</button>`).join("")}</div>
     <div class="rescue-panel" id="rescuePanel" aria-live="polite">${rescuePanel(sel.p, sel.f)}</div></div>`;
@@ -340,8 +347,8 @@ function renderPlan() {
     const day = S.plan.days[d] || {};
     const isToday = d === E.todayISO();
     return `<section class="plan-day${isToday ? " today" : ""}"><div class="pd-head"><h2>${isToday ? "Today" : esc(new Date(E.parseISO(d)).toLocaleDateString(undefined, { weekday: "long" }))}</h2><span class="muted small">${esc(E.prettyDate(d))}</span></div>
-      ${SLOTS.map(([k, label]) => `<div class="slot"><span class="slot-name">${label}</span><div class="slot-items">${(day[k] || []).map(e => planEntry(d, k, e, sim.status[e.id] || {})).join("")}
-        <button class="slot-add" data-act="pl-add" data-d="${d}" data-k="${k}" aria-label="Add ${label.toLowerCase()} on ${esc(E.prettyDate(d))}">${icon("plus")}<span>Add</span></button></div></div>`).join("")}</section>`;
+      ${SLOTS.filter(([k]) => k === "l" || k === "d" || (day[k] || []).length || (S.ui.extraSlots || {})[d]).map(([k, label]) => `<div class="slot"><span class="slot-name">${label}</span><div class="slot-items">${(day[k] || []).map(e => planEntry(d, k, e, sim.status[e.id] || {})).join("")}
+        <button class="slot-add" data-act="pl-add" data-d="${d}" data-k="${k}" aria-label="Add ${label.toLowerCase()} on ${esc(E.prettyDate(d))}">${icon("plus")}<span>Add</span></button></div></div>`).join("")}${SLOTS.some(([k]) => (k === "b" || k === "s") && !(day[k] || []).length) && !(S.ui.extraSlots || {})[d] ? `<button class="linkbtn more-slots" data-act="pl-more" data-d="${d}">${icon("plus")}Breakfast or snack</button>` : ""}</section>`;
   }).join("");
   document.querySelectorAll("#planDays canvas[data-pthumb]").forEach(cv => paint(cv, getRecipe(cv.dataset.pthumb)));
 }
@@ -404,6 +411,7 @@ function planAct(act, t) {
       const rep = S.ui.pick.replace && planDay(d)[k].find(e => e.id === S.ui.pick.replace);
       if (rep) { const was = (getRecipe(rep.rid) || {}).title || "the old meal"; rep.rid = r.id; rep.done = false; persist(); closeAuth(); renderPlan(); toast(`Swapped ${was} for ${r.title}. The shopping list now follows the new plan.`); }
       else { planDay(d)[k].push({ id: uid(), rid: r.id, sv: S.prefs.servings || r.serves }); persist(); closeAuth(); renderPlan(); toast(`${r.title} planned for ${E.prettyDate(d)}.`); } requestAnimationFrame(() => sparkle([...document.querySelectorAll(`.pe-open[data-d="${d}"][data-k="${k}"]`)].pop(), 5)); return true; }
+    case "pl-more": S.ui.extraSlots = { ...(S.ui.extraSlots || {}), [t.dataset.d]: true }; renderPlan(); return true;
     case "pl-swap": openPlanPicker(t.dataset.d, t.dataset.k, t.dataset.id); return true;
     case "pl-del": if (list) { day[t.dataset.k] = list.filter(e => e.id !== t.dataset.id); persist(); renderPlan(); } return true;
     case "pl-sv": if (list) { const e = list.find(x => x.id === t.dataset.id); if (e) { e.sv = Math.max(1, Math.min(20, e.sv + Number(t.dataset.v))); persist(); renderPlan(); } } return true;
