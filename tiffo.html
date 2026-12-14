@@ -238,6 +238,15 @@
         </div>
         <div id="recViewRoot"></div>
       </section>
+      <section data-tool="recsheets" data-tool-name="📋 Record sheets" data-tool-nocollapse class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div class="flex items-center gap-3">
+            <span class="h-9 w-9 rounded-xl grid place-items-center text-lg bg-gradient-to-br from-sky-600 to-teal-600 text-white" aria-hidden="true">📋</span>
+            <div><h2 class="font-bold text-lg leading-tight">Record sheets</h2><p class="text-xs text-stone-500 dark:text-stone-400">Every record in rows, by kind. Sort, search, download, or open it as a live sheet. Tap a row to open that record.</p></div>
+          </div>
+        </div>
+        <div id="recSheetRoot"></div>
+      </section>
       <section data-tool="summary" data-tool-name="📅 Monthly summary" data-tool-nocollapse class="grid grid-cols-3 gap-3">
         <div class="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/60 p-4">
           <div class="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300"><span class="h-5 w-5 rounded-md bg-emerald-500 text-white grid place-items-center text-[11px]">↗</span>In · this month</div>
@@ -9278,7 +9287,7 @@ const Nav = {
   // Which page each card lives on.
   OF: { today: 'home', glance: 'home', categories: 'home', balance: 'home', ledger: 'activity', budgets: 'plan', reminders: 'plan', timeline: 'plan', bills: 'plan', insurance: 'plan',
     accounts: 'accounts', debts: 'accounts', loans: 'accounts', pockets: 'accounts', networth: 'own', invest: 'own', retire: 'own', household: 'household',
-    summary: 'records', spending: 'records', profit: 'records', replinks: 'records', recview: 'records', records: 'records', settings: 'settings', morelinks: 'settings', biz: 'business', tell: 'tell', notes: 'tell', sheets: 'sheets' },
+    summary: 'records', spending: 'records', profit: 'records', replinks: 'records', recview: 'records', recsheets: 'records', records: 'records', settings: 'settings', morelinks: 'settings', biz: 'business', tell: 'tell', notes: 'tell', sheets: 'sheets' },
   isPersonal(p = this.page) { return this.PERSONAL.some(([k]) => k === p); },
   page: 'home',
   pageOf(el) { return this.OF[el.dataset.tool] || 'settings'; },
@@ -9585,7 +9594,7 @@ const UI = {
 
   renderAll() {
     // Each card draws on its own, so one problem never blanks out the rest of the app.
-    for (const f of [() => this.renderBalance(), () => this.renderLedger(), () => Charts.render(), () => this.renderDocHistory(), () => this.renderRecView(), () => this.renderReminders(),
+    for (const f of [() => this.renderBalance(), () => this.renderLedger(), () => Charts.render(), () => this.renderDocHistory(), () => this.renderRecView(), () => this.renderRecSheet(), () => this.renderReminders(),
       () => this.renderBudgets(), () => this.renderPockets(), () => this.renderAccounts(), () => this.renderLoans?.(), () => this.renderDebts(), () => this.renderNetWorth(), () => this.renderInvest(), () => this.renderRetire(), () => this.renderTimeline(), () => this.renderBills(), () => this.renderPolicies(), () => this.renderRecords(), () => this.renderHousehold(), () => this.renderGlance(), () => this.renderLockStatus(), () => this.renderSyncStatus(), () => this.renderBiz(), () => this.renderTell(), () => this.renderToday(), () => this.renderReplinks(), () => this.renderMorelinks(), () => this.renderNotes(), () => this.renderSheetsIfIdle()]) {
       try { f(); } catch (e) { console.error('Render problem', e); }
     }
@@ -12836,6 +12845,96 @@ const UI = {
       mk('recChartBiz', { type: 'bar', data: { labels: months.map(label), datasets: sets }, options: { ...base, scales: axes } }, 'No business sales or costs in the last 12 months yet.');
     }
   },
+  /* ---------- Record sheets: every record in rows (read-only; tap a row to open it) ---------- */
+  recSheet: { tab: 'transactions', biz: null, q: '', period: 'year', sort: null, limit: 200 },
+  recSheetTabs() {
+    const T = [['transactions', '💸 Money entries', 'emerald'], ['accounts', '🏦 Accounts, cards & loans', 'sky'], ['bills', '🔁 Bills', 'amber'], ['budgets', '🎯 Budgets', 'orange'],
+      ['people', '👥 Family & friends', 'fuchsia'], ['pockets', '👛 Pockets', 'teal'], ['investments', '📈 Investments', 'violet'], ['assets', '🏠 Things I own', 'rose']].map(([k, l, c]) => ({ k, l, c, biz: null }));
+    const bizs = typeof Biz !== 'undefined' ? Biz.list() : [];
+    for (const b of bizs) for (const [k, l, c] of [['sales', 'Sales', 'emerald'], ['expenses', 'Expenses', 'rose'], ['products', 'Products', 'sky'], ['customers', 'Customers', 'violet']]) T.push({ k, l: `💼 ${b.name}: ${l}`, c, biz: b.id });
+    return T;
+  },
+  recSheetData() {
+    const R = this.recSheet;
+    if (R.tab === 'people') return { cols: [['Person'], ['Owes you', 'currency'], ['You owe', 'currency'], ['Status']], dated: false,
+      rows: Loans.people().map((p) => ({ id: p.key, vals: [p.name, p.theyOwe || 0, p.youOwe || 0, p.theyOwe && p.youOwe ? 'Both ways' : p.theyOwe ? 'Owes you' : p.youOwe ? 'You owe' : 'Settled'] })), open: (id) => { Nav.go('accounts'); UI.personView(id); } };
+    const src = SheetLinks.SOURCES[R.tab]; if (!src) return { cols: [], rows: [], dated: false, open: () => {} };
+    const l = { src: R.tab, period: R.period, from: '', to: '', kind: '', cat: '' };
+    let rows = []; try { rows = src.rows(l, R.biz); } catch (e) { rows = []; }
+    return { cols: SheetLinks.colsOf(l), rows, dated: !!src.dated, open: (id) => src.open(id, R.biz) };
+  },
+  recCell(v, f) {
+    if (v == null || v === '') return '';
+    if (f === 'date' && typeof v === 'number') { const d = SheetFx.fromSerial(v); return prettyDate(`${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`); }
+    if (f === 'currency') return fmt(v);
+    if (f === 'number0') return Math.round(v).toLocaleString();
+    if (f === 'number') return (+v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+    return escapeHTML(String(v));
+  },
+  renderRecSheet() {
+    const root = $('#recSheetRoot'); if (!root) return;
+    const R = this.recSheet, tabs = this.recSheetTabs();
+    if (!tabs.some((t) => t.k === R.tab && t.biz === R.biz)) { R.tab = 'transactions'; R.biz = null; }
+    const cur = tabs.find((t) => t.k === R.tab && t.biz === R.biz), { cols, rows: all, dated } = this.recSheetData();
+    const q = R.q.trim().toLowerCase();
+    let rows = q ? all.filter((r) => r.vals.some((v, j) => String(cols[j]?.[1] === 'date' ? this.recCell(v, 'date') : v ?? '').toLowerCase().includes(q))) : all.slice();
+    if (R.sort && R.sort.i < cols.length) { const { i, dir } = R.sort; rows.sort((a, b) => { const x = a.vals[i], y = b.vals[i]; if (x == null || x === '') return 1; if (y == null || y === '') return -1; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * dir; }); }
+    else if (dated) rows.reverse();   // newest first
+    const shown = rows.slice(0, R.limit), sums = cols.map(([, f], j) => (f === 'currency' || f === 'number' || f === 'number0') ? round2(rows.reduce((x, r) => x + (+r.vals[j] || 0), 0)) : null);
+    const C = { emerald: 'bg-emerald-600', sky: 'bg-sky-600', amber: 'bg-amber-600', orange: 'bg-orange-400', fuchsia: 'bg-fuchsia-600', teal: 'bg-teal-600', violet: 'bg-violet-600', rose: 'bg-rose-600' };
+    const amountCol = R.tab === 'transactions' ? cols.findIndex(([h]) => h === 'Amount') : -1;
+    root.innerHTML = `
+      <div class="flex gap-1.5 overflow-x-auto pb-2 scroll-thin" role="tablist" aria-label="Kinds of records">${tabs.map((t) => { const on = t.k === R.tab && t.biz === R.biz;
+        return `<button type="button" role="tab" aria-selected="${on}" data-rs-tab="${t.k}" data-rs-biz="${t.biz || ''}" class="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border ${on ? `${C[t.c]} text-white border-transparent` : 'border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'}">${escapeHTML(t.l)}</button>`; }).join('')}</div>
+      <div class="flex flex-wrap items-center gap-2 mt-1">
+        <label class="sr-only" for="rsSearch">Search these records</label><input id="rsSearch" type="search" value="${escapeHTML(R.q)}" placeholder="Search ${escapeHTML((cur?.l || '').replace(/^\S+\s/, ''))}…" class="flex-1 min-w-[12rem] rounded-lg border border-stone-200 dark:border-stone-700 bg-transparent px-3 py-1.5 text-sm" />
+        ${dated ? `<label class="sr-only" for="rsPeriod">Dates</label><select id="rsPeriod" class="rounded-lg border border-stone-200 dark:border-stone-700 bg-transparent px-2 py-1.5 text-sm font-semibold">${SheetLinks.PERIODS.filter(([k]) => k !== 'custom').map(([k, l]) => `<option value="${k}" ${k === R.period ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
+        <button type="button" data-rs-csv class="rounded-lg border border-stone-200 dark:border-stone-700 px-3 py-1.5 text-sm font-semibold hover:bg-stone-100 dark:hover:bg-stone-800">⬇ CSV</button>
+        ${R.tab !== 'people' ? `<button type="button" data-rs-sheet class="rounded-lg bg-teal-700 hover:bg-teal-800 text-white px-3 py-1.5 text-sm font-semibold">▦ Open as a sheet</button>` : ''}
+      </div>
+      <div class="mt-2 text-xs text-stone-500 dark:text-stone-400">${rows.length} ${rows.length === 1 ? 'row' : 'rows'}${q ? ` matching “${escapeHTML(R.q)}”` : ''}${rows.length > shown.length ? ` · showing the first ${shown.length}` : ''}</div>
+      <div class="mt-1 overflow-x-auto rounded-xl border border-stone-200 dark:border-stone-800 max-h-[520px] overflow-y-auto scroll-thin">
+        <table class="w-full text-sm">
+          <thead class="sticky top-0 z-[1]"><tr>${cols.map(([h, f], j) => { const on = R.sort?.i === j;
+            return `<th scope="col" class="bg-sky-50 dark:bg-sky-950 text-left ${f && f !== 'date' ? 'text-right' : ''} px-3 py-2 font-bold text-sky-900 dark:text-sky-200 whitespace-nowrap border-b border-stone-200 dark:border-stone-800"><button type="button" data-rs-sort="${j}" class="hover:underline" aria-label="Sort by ${escapeHTML(h)}">${escapeHTML(h)} ${on ? (R.sort.dir > 0 ? '▲' : '▼') : '<span class="opacity-30">↕</span>'}</button></th>`; }).join('')}</tr></thead>
+          <tbody>${shown.length ? shown.map((r, i) => `<tr data-rs-row="${escapeHTML(String(r.id))}" tabindex="0" class="cursor-pointer ${i % 2 ? 'bg-stone-50/60 dark:bg-stone-800/30' : ''} hover:bg-teal-50 dark:hover:bg-teal-950/40">${r.vals.map((v, j) => { const f = cols[j]?.[1], money = j === amountCol && typeof v === 'number';
+              return `<td class="px-3 py-1.5 border-b border-stone-100 dark:border-stone-800 ${f && f !== 'date' ? 'text-right tabular' : ''} ${j === 0 ? 'font-semibold' : ''} whitespace-nowrap max-w-[16rem] truncate ${money ? (v < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400') : ''}">${this.recCell(v, f)}</td>`; }).join('')}</tr>`).join('')
+            : `<tr><td colspan="${cols.length || 1}" class="px-3 py-6 text-center text-stone-500">${q ? 'Nothing matches that search.' : 'Nothing recorded here yet.'}</td></tr>`}</tbody>
+          ${sums.some((x) => x != null) && rows.length ? `<tfoot class="sticky bottom-0"><tr>${sums.map((x, j) => `<td class="bg-stone-100 dark:bg-stone-800 px-3 py-2 font-bold whitespace-nowrap ${x != null ? 'text-right tabular' : ''}">${j === 0 && x == null ? 'Total' : x != null ? this.recCell(x, cols[j][1] === 'number0' ? 'number0' : cols[j][1]) : ''}</td>`).join('')}</tr></tfoot>` : ''}
+        </table>
+      </div>
+      ${rows.length > shown.length ? `<div class="mt-2 text-center"><button type="button" data-rs-more class="text-sm font-semibold underline">Show 200 more</button></div>` : ''}
+      <p class="mt-2 text-[11px] text-stone-400">Read-only: these rows are your real records. Tap one to see or correct it. “Open as a sheet” makes a live linked table in Sheets that you can add your own formulas around.</p>`;
+  },
+  bindRecSheet() {
+    const root = $('#recSheetRoot'); if (!root) return;
+    const R = this.recSheet;
+    root.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-rs-tab]'); if (t) { R.tab = t.dataset.rsTab; R.biz = t.dataset.rsBiz || null; R.sort = null; R.q = ''; R.limit = 200; return this.renderRecSheet(); }
+      const so = e.target.closest('[data-rs-sort]'); if (so) { const i = +so.dataset.rsSort; R.sort = R.sort?.i === i ? (R.sort.dir > 0 ? { i, dir: -1 } : null) : { i, dir: 1 }; return this.renderRecSheet(); }
+      if (e.target.closest('[data-rs-more]')) { R.limit += 200; return this.renderRecSheet(); }
+      if (e.target.closest('[data-rs-csv]')) return this.recSheetCSV();
+      if (e.target.closest('[data-rs-sheet]')) return this.recSheetToSheet();
+      const row = e.target.closest('[data-rs-row]'); if (row) this.recSheetData().open(row.dataset.rsRow);
+    });
+    root.addEventListener('keydown', (e) => { const row = e.target.closest('[data-rs-row]'); if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.recSheetData().open(row.dataset.rsRow); } });
+    root.addEventListener('input', (e) => { if (e.target.id !== 'rsSearch') return; R.q = e.target.value; R.limit = 200; const pos = e.target.selectionStart; this.renderRecSheet(); const n = $('#rsSearch'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} });
+    root.addEventListener('change', (e) => { if (e.target.id === 'rsPeriod') { R.period = e.target.value; R.limit = 200; this.renderRecSheet(); } });
+  },
+  recSheetCSV() {
+    const { cols, rows } = this.recSheetData(), R = this.recSheet, tab = this.recSheetTabs().find((t) => t.k === R.tab && t.biz === R.biz);
+    const cell = (v, f) => { if (v == null) return ''; if (f === 'date' && typeof v === 'number') { const d = SheetFx.fromSerial(v); v = `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`; } const t = String(v); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${(/^[=+\-@]/.test(t) && typeof v !== 'number' ? "'" : '') + t.replace(/"/g, '""')}"` : t; };
+    const csv = [cols.map(([h]) => cell(h)).join(','), ...rows.map((r) => r.vals.map((v, j) => cell(v, cols[j]?.[1])).join(','))].join('\n');
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })); a.download = `tiffo-${(tab?.l || R.tab).replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase()}-${toISODate(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove(); toast('⬇ Downloaded.'); }
+    catch (e) { toast('Couldn’t download here. Open the app in its own browser tab and try again.'); }
+  },
+  recSheetToSheet() {
+    const R = this.recSheet, tab = this.recSheetTabs().find((t) => t.k === R.tab && t.biz === R.biz), src = SheetLinks.SOURCES[R.tab]; if (!src) return;
+    const t = Sheets.blankTab(src.label), l = { id: uid(), src: R.tab, c: 0, r: 0, period: src.dated ? R.period : 'all', from: '', to: '', kind: '', cat: '', ...(Store.state.transactions.some((x) => x.fx) && R.tab === 'transactions' ? { orig: true } : {}) };
+    t.links = [l]; t.freezeR = 1; t.cols = Math.max(t.cols, SheetLinks.colsOf(l).length + 2);
+    const sh = Sheets.create({ name: (tab?.l || src.label).replace(/^\S+\s/, ''), ws: R.biz || 'personal', tabs: [t] });
+    Nav.go('sheets'); this.shOpen?.(sh.id); toast('▦ Made a sheet with a live table of these records. Add your own notes and formulas around it.');
+  },
   renderRecords() {
     const sel = $('#recYear'), years = Records.years();
     const want = sel.value && years.includes(sel.value) ? sel.value : years[0];
@@ -14448,6 +14547,7 @@ const UI = {
     });
     $('#polList').addEventListener('click', (e) => { const li = e.target.closest('[data-pol]'); const p = li && Policies.get(li.dataset.pol); if (p) this.policyView(p); });
     $('#recYear').addEventListener('change', () => this.renderRecords());
+    this.bindRecSheet();
     $('#recViewRoot').addEventListener('click', (e) => { const b = e.target.closest('[data-rec-go]'); if (!b) return; const g = b.dataset.recGo;
       if (g === 'docs') return $('[data-tool="records"]').scrollIntoView({ behavior: 'smooth', block: 'start' });
       if (g.startsWith('biz:')) { Biz.setCurrent(g.slice(4)); this.bizTab = 'reports'; Nav.go('business'); return this.renderBiz(); }
