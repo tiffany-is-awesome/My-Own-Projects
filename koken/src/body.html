@@ -136,9 +136,9 @@
         <h1>Cook something</h1>
         <p>Dependable recipes made only from what's in your kitchen. Taste comes first, then using up what needs using.</p>
       </div>
-      <div class="seg cook-switch" role="tablist" aria-label="Recipes or saved recipes">
+      <div class="seg cook-switch" role="tablist" aria-label="Recipes or cookbooks">
         <button role="tab" id="tabRecipes" data-act="cook-view" data-v="recipes" aria-controls="cookMain">Recipes</button>
-        <button role="tab" id="tabSaved" data-act="cook-view" data-v="saved" aria-controls="cookSaved">Saved <span class="count" id="navSaved"></span></button>
+        <button role="tab" id="tabSaved" data-act="cook-view" data-v="saved" aria-controls="cookSaved">Cookbooks <span class="count" id="navSaved"></span></button>
       </div>
     </div>
     <div id="cookMain" role="tabpanel" aria-labelledby="tabRecipes">
@@ -152,14 +152,16 @@
     <div id="cookSaved" role="tabpanel" aria-labelledby="tabSaved" hidden>
     <div class="books">
       <div>
+        <div class="shelf" id="shelf" role="list" aria-label="Your cookbooks"></div>
+        <div class="book-head" id="bookHead" hidden></div>
         <div class="savedbar">
-          <label class="sr" for="savedSearch">Search saved recipes</label>
-          <input type="search" id="savedSearch" placeholder="Search saved recipes">
+          <label class="sr" for="savedSearch">Search this cookbook</label>
+          <input type="search" id="savedSearch" placeholder="Search this cookbook">
           <select id="savedSort" aria-label="Sort saved recipes">
             <option value="new">Newest first</option><option value="ready">Ready to cook first</option><option value="quick">Quickest first</option><option value="az">A to Z</option>
           </select>
         </div>
-        <div class="filters colfilters" id="colFilters" role="group" aria-label="Collections"></div>
+        <div class="filters colfilters" id="colFilters" hidden></div>
         <div class="rgrid" id="savedGrid"></div>
       </div>
       <aside class="list" id="weekPanel"></aside>

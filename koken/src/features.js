@@ -12,6 +12,7 @@ const IC = {
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6"/>',
   rescue: '<path d="M12 20.5c-4.8-2.8-8-6.2-8-10A4.4 4.4 0 0 1 12 8a4.4 4.4 0 0 1 8 2.5c0 3.8-3.2 7.2-8 10z"/><path d="M12 11.5v5M9.5 14h5"/>',
   bookmark: '<path d="M7 4h10v16l-5-3.8L7 20z"/>',
+  book: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7.5h6"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/>',
   alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.3"/>',

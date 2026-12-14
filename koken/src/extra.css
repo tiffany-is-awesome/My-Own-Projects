@@ -777,3 +777,72 @@ svg.mi-swing{transform-origin:50% 10%;animation:miSwing .6s cubic-bezier(.33,0,.
 @keyframes miBump{0%,100%{transform:none}45%{transform:scale(1.18)}}
 .btn:active,button.chip:active,label.chip:active,.iconbtn:active{transform:scale(.985)}
 .btn,button.chip,label.chip,.iconbtn{transition:transform .18s ease}
+
+/* ---------- Cookbooks: a cozy shelf of cloth-bound books ---------- */
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:40px 24px;padding:10px 6px 26px}
+.shelf[hidden]{display:none}
+/* each row stands on a wooden plank with a little grain */
+.shelf > [role=listitem]{position:relative}
+.shelf > [role=listitem]::after{content:"";position:absolute;left:-13px;right:-13px;bottom:-15px;height:11px;z-index:0;background-attachment:fixed,scroll;
+  background:repeating-linear-gradient(90deg,rgba(0,0,0,.08) 0 1px,transparent 1px 23px,rgba(255,235,200,.06) 23px 24px,transparent 24px 41px),linear-gradient(#8A6439,#6A4A28 70%,#553B1F);
+  box-shadow:0 5px 6px -2px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,220,170,.25)}
+.cookbook{position:relative;z-index:1;display:flex;width:100%;aspect-ratio:3/4;padding:0;border:0;cursor:pointer;text-align:left;font:inherit;color:#F7F1E3;
+  border-radius:3px 11px 11px 3px;
+  background:
+    radial-gradient(120% 70% at 20% 0%,rgba(255,236,200,.16),transparent 60%),             /* lamplight on the cover */
+    repeating-linear-gradient(0deg,rgba(255,255,255,.045) 0 1px,transparent 1px 3px),          /* linen weave */
+    repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 1px,transparent 1px 3px),
+    linear-gradient(100deg,rgba(0,0,0,.22),transparent 18%,transparent 82%,rgba(0,0,0,.14)),
+    var(--cloth,#6A8A5A);
+  box-shadow:3px 1px 0 -1px #F3EADA,5px 2px 0 -2px #E2D6BE,7px 3px 0 -3px #CFC2A6,0 12px 20px rgba(0,0,0,.38),0 2px 3px rgba(0,0,0,.3),inset 0 0 0 1px rgba(0,0,0,.18);
+  transform-origin:50% 100%;transition:transform .4s cubic-bezier(.33,0,.2,1),box-shadow .4s cubic-bezier(.33,0,.2,1)}
+.cookbook:hover,.cookbook:focus-visible{transform:translateY(-5px) rotate(-1.2deg);box-shadow:3px 1px 0 -1px #F3EADA,5px 2px 0 -2px #E2D6BE,7px 3px 0 -3px #CFC2A6,0 20px 28px rgba(0,0,0,.42),0 2px 3px rgba(0,0,0,.3),inset 0 0 0 1px rgba(0,0,0,.18)}
+.cookbook:focus-visible{outline:3px solid var(--accent);outline-offset:5px}
+/* spine with raised bands and a soft crease */
+.cb-spine{width:15px;flex:0 0 15px;border-radius:3px 0 0 3px;position:relative;
+  background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(0,0,0,.12) 55%,rgba(255,255,255,.1) 80%,rgba(0,0,0,.25));box-shadow:inset -1px 0 0 rgba(0,0,0,.3)}
+.cb-spine::before,.cb-spine::after{content:"";position:absolute;left:0;right:0;height:5px;border-radius:2px;
+  background:linear-gradient(rgba(255,255,255,.18),rgba(0,0,0,.25));box-shadow:0 1px 1px rgba(0,0,0,.3)}
+.cb-spine::before{top:11%}.cb-spine::after{bottom:11%}
+/* the cover, with a stitched border like a hand-bound book */
+.cb-cover{flex:1;display:flex;flex-direction:column;align-items:center;gap:9px;padding:13px 13px 15px 11px;min-width:0;position:relative}
+.cb-cover::before{content:"";position:absolute;inset:6px 6px 6px 4px;border:1.5px dashed rgba(247,236,214,.42);border-radius:3px 8px 8px 3px;pointer-events:none}
+/* the recipe photo, printed with a white border and tucked in with photo corners */
+.cb-pic{position:relative;width:88%;flex:1;min-height:0;border-radius:3px;background:#FBF6EA;padding:5px 5px 5px;box-shadow:0 3px 7px rgba(0,0,0,.4);
+  transform:rotate(var(--tilt,0deg));display:flex;align-items:center;justify-content:center}
+.cb-pic canvas,.cb-pic img{width:100%;height:100%;object-fit:cover;display:block;border-radius:1px}
+.pc{position:absolute;width:13px;height:13px;background:#2A2A26;opacity:.85}
+.pc.tl{left:-3px;top:-3px;clip-path:polygon(0 0,100% 0,0 100%)}
+.pc.tr{right:-3px;top:-3px;clip-path:polygon(0 0,100% 0,100% 100%)}
+.pc.bl{left:-3px;bottom:-3px;clip-path:polygon(0 0,0 100%,100% 100%)}
+.pc.br{right:-3px;bottom:-3px;clip-path:polygon(100% 0,100% 100%,0 100%)}
+.cb-empty{color:#9A8E72;display:flex;align-items:center;justify-content:center;width:100%;height:100%}.cb-empty .ic{width:40px;height:40px}
+/* title stamped straight onto the cloth in gold foil (no label) */
+.cb-plate{width:96%;text-align:center;padding:2px 4px 4px}
+.cb-title{font-family:var(--display);font-weight:700;font-size:16px;line-height:1.2;letter-spacing:.01em;
+  background:linear-gradient(180deg,#FBE7A6 0%,#E2B858 45%,#B88A2E 75%,#F2D27E 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(0,0,0,.45));overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cb-count{display:block;font-size:12px;color:rgba(247,236,214,.82);margin-top:2px;text-shadow:0 1px 1px rgba(0,0,0,.4)}
+/* a ribbon bookmark hanging from the bottom */
+.cb-ribbon{position:absolute;right:22%;bottom:-13px;width:10px;height:24px;background:linear-gradient(90deg,rgba(0,0,0,.15),transparent 40%,rgba(0,0,0,.12)),var(--ribbon,#C8553D);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);box-shadow:0 2px 2px rgba(0,0,0,.25);z-index:2}
+.new-book{align-items:center;justify-content:center;flex-direction:column;gap:8px;background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px),rgba(244,238,223,.04);border:2px dashed rgba(244,238,223,.28);box-shadow:none;color:var(--muted)}
+.new-book:hover{color:var(--ink);border-color:var(--accent);box-shadow:none}
+.new-book .ic{width:28px;height:28px}
+.new-book.open{cursor:default;padding:14px;gap:10px;align-items:stretch;color:var(--ink);transform:none}
+.new-book.open label{font-size:14px}
+.nb-btns{display:flex;gap:6px;flex-wrap:wrap}
+/* an open book: its name with a cloth swatch, rename / delete */
+.book-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:0 0 16px}
+.book-head[hidden]{display:none}
+.book-back{display:inline-flex;align-items:center;gap:4px;font-weight:700}
+.bh-title{display:flex;align-items:baseline;gap:10px;flex:1;min-width:0}
+.bh-title h2{margin:0;font-size:1.5rem}
+.bh-swatch{width:14px;height:20px;border-radius:2px 4px 4px 2px;background:var(--cloth);align-self:center;box-shadow:2px 0 0 -1px #EFE6D2}
+.bh-actions{display:flex;gap:8px}
+.btn.danger{color:var(--urgent);border-color:var(--urgent-line)}
+.rename-book{display:flex;gap:8px;flex:1;min-width:0;flex-wrap:wrap}
+.rename-book input{flex:1 1 160px;min-width:0}
+@media (max-width:520px){.shelf{grid-template-columns:repeat(2,1fr);gap:38px 18px}.cb-title{font-size:14px}
+  .bh-title{flex-basis:100%;order:2}.book-back{order:1}.bh-actions{order:3}.rename-book{order:2;flex-basis:100%}}
+@media (prefers-reduced-motion:reduce){.cookbook{transition:none}.cookbook:hover,.cookbook:focus-visible{transform:none}}

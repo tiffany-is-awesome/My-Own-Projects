@@ -11,7 +11,7 @@ const Tour = (() => {
     { tab: "cook", el: "#detail", title: "Open a recipe", text: "Change the servings, see swaps, then press Start cooking for a step-by-step mode with timers. When you're done, “I made this” takes what you used out of your kitchen." },
     { tab: "plan", el: "#planTools", title: "Plan your meals", text: "Fill the week from your kitchen, see what you'd run short of, and get a shopping list of only the missing things." },
     { tab: "kitchen", el: "#rescueWrap", title: "Use these soon", text: "Food close to its date shows up at the top of your kitchen, with quick ways to use it, freeze it or keep it longer." },
-    { tab: "cook", el: "#tabSaved", title: "Saved recipes", text: "Recipes you keep are one tap away here in Cook, sorted into your own collections." },
+    { tab: "cook", el: "#tabSaved", title: "Cookbooks", text: "Save recipes into your own cookbooks, like folders. Each one sits on your shelf with a picture of a recipe from inside on its cover." },
     { tab: "home", el: "#aiStatus", title: "The free AI (optional)", text: "Sign in with Puter for AI recipe ideas, scanning, realistic dish photos and syncing your kitchen to other devices. Everything else works without it, even offline." },
     { tab: "kitchen", el: "#quickAdd", title: "Your turn!", text: "Type a few things you have now, like “4 eggs, bread, cheese”.", last: true },
   ];

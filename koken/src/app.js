@@ -705,9 +705,9 @@ function renderDetail() {
           <button class="btn" data-act="cooked">${icon("check")}I made this</button>
           <button class="btn" data-act="feedback">${icon("star")}How did it go?</button>
           <div class="save-wrap">${isSaved(r) ? `<button class="btn saved" data-act="save-open">✓ Saved</button>` : `<button class="btn" data-act="save-quick">Save recipe</button>`}
-            <div class="pop" id="savePop" hidden><span class="label">Put it in a collection</span>
+            <div class="pop" id="savePop" hidden><span class="label">Put it in a cookbook</span>
               ${S.collections.map(cn => `<button class="opt" data-act="save-to" data-col="${esc(cn)}">${esc(cn)}</button>`).join("")}
-              <form id="popNew"><input type="text" id="popNewName" placeholder="New collection" aria-label="New collection name" required><button class="btn small" type="submit">Add</button></form>
+              <form id="popNew"><input type="text" id="popNewName" placeholder="New cookbook" aria-label="New cookbook name" required><button class="btn small" type="submit">Add</button></form>
               <button class="opt" data-act="unsave-current" style="color:var(--urgent)">Remove from saved</button></div></div>
         </div>
       </div>
@@ -891,11 +891,49 @@ function saveCurrent(col) {
   else S.saved.push(r.ai ? { id: uid(), recipe: r, col: col || "", at: Date.now() } : { id: uid(), rid: r.id, col: col || "", at: Date.now() });
   persist(); renderDetail(); renderNavCounts();
   document.querySelectorAll(".pick[data-act=pick]").forEach(b => { if (b.dataset.id === r.id && !b.querySelector(".savedmark")) b.querySelector(".label").insertAdjacentHTML("beforeend", ' · <span class="savedmark">Saved</span>'); });
-  toast(col ? `Saved to ${col}.` : "Saved. Find it under Saved.");
+  toast(col ? `Saved to ${col}.` : "Saved. Find it in Cookbooks.");
   requestAnimationFrame(() => { sparkle("#detail .btn.saved, #detail .save-wrap", 5); sparkle("#navSaved", 3); });
 }
+/* ---------- Cookbooks: folders for your recipes, shown as a shelf of books; tap one to open it ---------- */
+// warm, well-loved cloth colours (sage, brick, mustard, denim, plum, rust, teal, olive) and a ribbon to go with each
+const CLOTH = [["#6A8A5A", "#C8553D"], ["#9E4A3C", "#E2B04A"], ["#B48A3A", "#7A3B2E"], ["#4A6A84", "#D9A441"], ["#7B5470", "#E9C46A"], ["#A0603A", "#4F7A5A"], ["#4E7570", "#D96C4F"], ["#77803F", "#B5473A"]];
+function clothPair(name) { if (name === "all") return ["#456E4E", "#D9A441"]; if (name === "") return ["#7A6E5C", "#B5473A"]; let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return CLOTH[h % CLOTH.length]; }
+function clothFor(name) { return clothPair(name)[0]; }
+function bookName(c) { return c === "all" ? "All saved recipes" : c === "" ? "Unsorted" : c; }
+function inBook(c) { return S.saved.filter(z => (c === "all" ? true : c === "" ? !z.col : z.col === c) && savedRecipe(z)).sort((x, y) => (y.at || 0) - (x.at || 0)); }
+function renderShelf() {
+  const books = ["all", ...(inBook("").length ? [""] : []), ...S.collections];
+  $("#shelf").innerHTML = books.map(c => {
+    const list = inBook(c), cover = list[0], n = list.length;
+    const [cloth, ribbon] = clothPair(c), tilt = ((n * 7 + c.length * 3) % 5 - 2) * .8; // each photo tucked in at its own slight angle
+    return `<div role="listitem"><button class="cookbook" data-act="book-open" data-c="${esc(c)}" style="--cloth:${cloth};--ribbon:${ribbon};--tilt:${tilt}deg" aria-label="Open ${esc(bookName(c))}, ${n} recipe${n === 1 ? "" : "s"}">
+      <span class="cb-spine" aria-hidden="true"></span>
+      <span class="cb-cover"><span class="cb-pic">${cover ? `<canvas class="cb-img" width="400" height="500" data-cover="${cover.id}" aria-hidden="true"></canvas>` : `<span class="cb-empty">${icon("book")}</span>`}<i class="pc tl"></i><i class="pc tr"></i><i class="pc bl"></i><i class="pc br"></i></span>
+      <span class="cb-plate"><span class="cb-title">${esc(bookName(c))}</span><span class="cb-count">${n ? `${n} recipe${n === 1 ? "" : "s"}` : "Empty"}</span></span></span>
+      <span class="cb-ribbon" aria-hidden="true"></span></button></div>`;
+  }).join("") + `<div role="listitem">${S.ui.addingCol
+      ? `<form id="newCol" class="cookbook new-book open"><label for="newColName">Name your new cookbook</label><input type="text" id="newColName" placeholder="e.g. Sunday lunches" maxlength="40" required><span class="nb-btns"><button class="btn small primary" type="submit">Create</button><button class="btn small" type="button" data-act="col-cancel">Cancel</button></span></form>`
+      : `<button class="cookbook new-book" data-act="col-new">${icon("plus")}<span>New cookbook</span></button>`}</div>`;
+  document.querySelectorAll("canvas[data-cover]").forEach(cv => { const z = S.saved.find(x => x.id === cv.dataset.cover); if (z) paint(cv, savedRecipe(z)); });
+  if (S.ui.addingCol) { const f = $("#newColName"); f && f.focus(); }
+}
+function renderBookHead() {
+  const c = S.ui.savedCol, n = inBook(c).length, mine = c !== "all" && c !== "";
+  $("#bookHead").style.setProperty("--cloth", clothFor(c));
+  $("#bookHead").innerHTML = `<button class="linkbtn book-back" data-act="book-shelf">${icon("left")}All cookbooks</button>
+    ${S.ui.renaming ? `<form id="renameBook" class="rename-book"><label class="sr" for="renameName">New name</label><input type="text" id="renameName" value="${esc(c)}" maxlength="40" required><button class="btn small primary" type="submit">Rename</button><button class="btn small" type="button" data-act="book-rename-cancel">Cancel</button></form>`
+      : `<div class="bh-title"><span class="bh-swatch" aria-hidden="true"></span><h2>${esc(bookName(c))}</h2><span class="muted">${n} recipe${n === 1 ? "" : "s"}</span></div>`}
+    ${mine && !S.ui.renaming ? `<div class="bh-actions"><button class="btn small" data-act="book-rename">Rename</button><button class="btn small danger" data-act="book-delete">${S.ui.confirmDel === c ? "Tap again to delete" : "Delete cookbook"}</button></div>` : ""}`;
+  if (S.ui.renaming) { const f = $("#renameName"); f && f.focus(); }
+}
 function renderSaved() {
-  S.ui.savedCol = S.ui.savedCol ?? "all"; S.ui.savedSort = S.ui.savedSort || "new"; S.ui.savedQ = S.ui.savedQ || "";
+  if (S.ui.savedCol !== null && S.ui.savedCol !== undefined && S.ui.savedCol !== "all" && S.ui.savedCol !== "" && !S.collections.includes(S.ui.savedCol)) S.ui.savedCol = null;
+  const onShelf = S.ui.savedCol === null || S.ui.savedCol === undefined;
+  $("#shelf").hidden = !onShelf; $("#bookHead").hidden = onShelf;
+  document.querySelector("#cookSaved .savedbar").hidden = onShelf; $("#savedGrid").hidden = onShelf;
+  if (onShelf) { renderShelf(); renderWeek(); renderNavCounts(); return; }
+  renderBookHead();
+  S.ui.savedSort = S.ui.savedSort || "new"; S.ui.savedQ = S.ui.savedQ || "";
   const cols = S.collections, count = c => S.saved.filter(z => c === "all" ? true : c === "" ? !z.col : z.col === c).length;
   $("#colFilters").innerHTML = [["all", "All"], ...(count("") ? [["", "Unsorted"]] : []), ...cols.map(c => [c, c])]
     .map(([k, l]) => `<button data-act="col-filter" data-c="${esc(k)}" aria-pressed="${S.ui.savedCol === k}">${esc(l)} <span class="mono muted">${count(k)}</span></button>`).join("")
@@ -912,10 +950,10 @@ function renderSaved() {
   $("#savedGrid").innerHTML = list.length ? list.map(({ z, r, m }) => `<div class="rcard"><canvas width="400" height="500" data-thumb="${z.id}" aria-hidden="true"></canvas>
       <div class="body"><span class="label">${esc(r.cuisine)} · ${r.prep + r.cook} min · ${styleLabel(r)}</span><strong>${esc(r.title)}</strong>
       <span class="status-line" style="color:${m.ok ? "var(--accent)" : "var(--urgent)"}">${m.ok ? "Ready to cook from your kitchen" : "Missing now: " + esc(m.missing.join(", "))}</span>
-      <select data-move="${z.id}" aria-label="Collection for ${esc(r.title)}"><option value="">Unsorted</option>${cols.map(c => `<option${z.col === c ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
+      <select data-move="${z.id}" aria-label="Cookbook for ${esc(r.title)}"><option value="">Unsorted</option>${cols.map(c => `<option${z.col === c ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
       <div class="actions"><label class="wk"><input type="checkbox" data-week="${z.id}" ${S.week.includes(z.id) ? "checked" : ""}>This week</label>
       <span style="flex:1"></span>${m.ok ? `<button class="btn small primary" data-act="open-saved" data-id="${z.id}">Cook</button>` : ""}<button class="btn small" data-act="unsave" data-id="${z.id}" aria-label="Remove ${esc(r.title)} from saved">Remove</button></div></div></div>`).join("")
-    : `<div class="empty" style="grid-column:1/-1">${S.saved.length ? "No saved recipes match. Try another search or collection." : "Nothing saved yet. Tap “Save recipe” on any dish in Cook something."}</div>`;
+    : `<div class="empty" style="grid-column:1/-1">${S.ui.savedQ ? "No recipes in this cookbook match your search." : S.saved.length ? (S.ui.savedCol === "all" ? "Nothing saved yet." : "This cookbook is empty. Save a recipe in Cook and choose this cookbook, or move one here from another.") : "Nothing saved yet. Tap “Save recipe” on any dish in Cook."}</div>`;
   document.querySelectorAll("canvas[data-thumb]").forEach(cv => { const z = S.saved.find(x => x.id === cv.dataset.thumb); if (z) paint(cv, savedRecipe(z)); });
   renderWeek(); renderNavCounts();
 }
@@ -1034,12 +1072,24 @@ document.addEventListener("click", e => {
     case "rv-remove": { const row = document.querySelector(`.rv[data-i="${t.dataset.i}"]`); if (row) row.hidden = true; break; }
     case "ai-more": askAIMore(); break;
     case "rescue": rescue(t.dataset.p); break;
-    case "save-quick": saveCurrent(""); break;
+    case "save-quick": saveCurrent(""); requestAnimationFrame(() => { const p = $("#savePop"); if (p && S.collections.length) { p.hidden = false; const l = p.querySelector(".label"); if (l) l.textContent = "Saved! Put it in a cookbook?"; } }); break;
     case "save-open": { const p = $("#savePop"); p.hidden = !p.hidden; break; }
     case "save-to": saveCurrent(t.dataset.col); break;
     case "unsave-current": { const ex = isSaved(getRecipe(S.ui.currentId)); if (ex) { S.saved = S.saved.filter(z => z !== ex); S.week = S.week.filter(w => w !== ex.id); persist(); renderDetail(); renderNavCounts(); toast("Removed from saved."); } break; }
-    case "col-filter": S.ui.savedCol = t.dataset.c; renderSaved(); break;
+    case "col-filter": case "book-open": S.ui.savedCol = t.dataset.c; S.ui.savedQ = ""; S.ui.renaming = false; S.ui.confirmDel = null; renderSaved(); window.scrollTo({ top: 0 }); break;
+    case "book-shelf": S.ui.savedCol = null; S.ui.renaming = false; S.ui.confirmDel = null; renderSaved(); break;
     case "col-new": S.ui.addingCol = true; renderSaved(); break;
+    case "col-cancel": S.ui.addingCol = false; renderSaved(); break;
+    case "book-rename": S.ui.renaming = true; S.ui.confirmDel = null; renderSaved(); break;
+    case "book-rename-cancel": S.ui.renaming = false; renderSaved(); break;
+    case "book-delete": {
+      const c = S.ui.savedCol; if (!S.collections.includes(c)) break;
+      if (S.ui.confirmDel !== c) { S.ui.confirmDel = c; renderBookHead(); break; }
+      const moved = S.saved.filter(z => z.col === c).length;
+      S.saved.forEach(z => { if (z.col === c) z.col = ""; }); S.collections = S.collections.filter(x => x !== c);
+      S.ui.confirmDel = null; S.ui.savedCol = null; persist(); renderSaved();
+      toast(moved ? `Deleted “${c}”. Its ${moved} recipe${moved === 1 ? " is" : "s are"} still saved, under Unsorted.` : `Deleted “${c}”.`); break;
+    }
     case "open-saved": { const z = S.saved.find(x => x.id === t.dataset.id); const r = z && savedRecipe(z); if (r) { if (r.ai && !S.ui.aiRecipes.some(x => x.id === r.id)) S.ui.aiRecipes.push(r); S.ui.currentId = r.id; S.ui.mode = "most"; S.ui.focus = []; setTab("cook"); } break; }
     case "unsave": if (t.dataset.confirm) { S.saved = S.saved.filter(z => z.id !== t.dataset.id); S.week = S.week.filter(w => w !== t.dataset.id); persist(); renderSaved(); toast("Removed from saved."); } else { t.dataset.confirm = "1"; t.textContent = "Tap again"; } break;
     case "copy": navigator.clipboard.writeText(S.ui.listText || "").then(() => toast("Copied."), () => toast("Couldn't copy.")); break;
@@ -1065,7 +1115,12 @@ document.addEventListener("submit", e => {
   if (id === "reviewForm") { submitReview(); return; }
   if (id === "feedbackForm") { submitFeedback(); return; }
   if (id === "prefsForm") { S.prefs.diet = [...document.querySelectorAll('input[name="diet"]:checked')].map(x => x.value); S.prefs.equipment = [...document.querySelectorAll('input[name="equip"]:checked')].map(x => x.value); persist(); closeAuth(); renderCook(); return; }
-  if (id === "newCol") { const n = $("#newColName").value.trim(); if (n && !S.collections.includes(n)) { S.collections.push(n); persist(); } S.ui.addingCol = false; if (n) S.ui.savedCol = n; renderSaved(); return; }
+  if (id === "newCol") { const n = $("#newColName").value.trim().slice(0, 40); if (!n) return; if (!S.collections.includes(n) && n !== "Unsorted") { S.collections.push(n); persist(); toast(`Made a new cookbook: “${n}”.`); } S.ui.addingCol = false; renderSaved(); return; }
+  if (id === "renameBook") {
+    const old = S.ui.savedCol, n = $("#renameName").value.trim().slice(0, 40);
+    if (n && n !== old) { if (S.collections.includes(n)) { toast(`You already have a cookbook called “${n}”.`); return; }
+      S.collections = S.collections.map(c => c === old ? n : c); S.saved.forEach(z => { if (z.col === old) z.col = n; }); S.ui.savedCol = n; persist(); toast(`Renamed to “${n}”.`); }
+    S.ui.renaming = false; renderSaved(); return; }
   if (id === "popNew") { const n = $("#popNewName").value.trim(); if (n) { if (!S.collections.includes(n)) S.collections.push(n); saveCurrent(n); } return; }
 });
 document.addEventListener("change", e => {

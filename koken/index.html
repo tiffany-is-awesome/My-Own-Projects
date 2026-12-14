@@ -1103,6 +1103,75 @@ svg.mi-swing{transform-origin:50% 10%;animation:miSwing .6s cubic-bezier(.33,0,.
 .btn:active,button.chip:active,label.chip:active,.iconbtn:active{transform:scale(.985)}
 .btn,button.chip,label.chip,.iconbtn{transition:transform .18s ease}
 
+/* ---------- Cookbooks: a cozy shelf of cloth-bound books ---------- */
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:40px 24px;padding:10px 6px 26px}
+.shelf[hidden]{display:none}
+/* each row stands on a wooden plank with a little grain */
+.shelf > [role=listitem]{position:relative}
+.shelf > [role=listitem]::after{content:"";position:absolute;left:-13px;right:-13px;bottom:-15px;height:11px;z-index:0;background-attachment:fixed,scroll;
+  background:repeating-linear-gradient(90deg,rgba(0,0,0,.08) 0 1px,transparent 1px 23px,rgba(255,235,200,.06) 23px 24px,transparent 24px 41px),linear-gradient(#8A6439,#6A4A28 70%,#553B1F);
+  box-shadow:0 5px 6px -2px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,220,170,.25)}
+.cookbook{position:relative;z-index:1;display:flex;width:100%;aspect-ratio:3/4;padding:0;border:0;cursor:pointer;text-align:left;font:inherit;color:#F7F1E3;
+  border-radius:3px 11px 11px 3px;
+  background:
+    radial-gradient(120% 70% at 20% 0%,rgba(255,236,200,.16),transparent 60%),             /* lamplight on the cover */
+    repeating-linear-gradient(0deg,rgba(255,255,255,.045) 0 1px,transparent 1px 3px),          /* linen weave */
+    repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 1px,transparent 1px 3px),
+    linear-gradient(100deg,rgba(0,0,0,.22),transparent 18%,transparent 82%,rgba(0,0,0,.14)),
+    var(--cloth,#6A8A5A);
+  box-shadow:3px 1px 0 -1px #F3EADA,5px 2px 0 -2px #E2D6BE,7px 3px 0 -3px #CFC2A6,0 12px 20px rgba(0,0,0,.38),0 2px 3px rgba(0,0,0,.3),inset 0 0 0 1px rgba(0,0,0,.18);
+  transform-origin:50% 100%;transition:transform .4s cubic-bezier(.33,0,.2,1),box-shadow .4s cubic-bezier(.33,0,.2,1)}
+.cookbook:hover,.cookbook:focus-visible{transform:translateY(-5px) rotate(-1.2deg);box-shadow:3px 1px 0 -1px #F3EADA,5px 2px 0 -2px #E2D6BE,7px 3px 0 -3px #CFC2A6,0 20px 28px rgba(0,0,0,.42),0 2px 3px rgba(0,0,0,.3),inset 0 0 0 1px rgba(0,0,0,.18)}
+.cookbook:focus-visible{outline:3px solid var(--accent);outline-offset:5px}
+/* spine with raised bands and a soft crease */
+.cb-spine{width:15px;flex:0 0 15px;border-radius:3px 0 0 3px;position:relative;
+  background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(0,0,0,.12) 55%,rgba(255,255,255,.1) 80%,rgba(0,0,0,.25));box-shadow:inset -1px 0 0 rgba(0,0,0,.3)}
+.cb-spine::before,.cb-spine::after{content:"";position:absolute;left:0;right:0;height:5px;border-radius:2px;
+  background:linear-gradient(rgba(255,255,255,.18),rgba(0,0,0,.25));box-shadow:0 1px 1px rgba(0,0,0,.3)}
+.cb-spine::before{top:11%}.cb-spine::after{bottom:11%}
+/* the cover, with a stitched border like a hand-bound book */
+.cb-cover{flex:1;display:flex;flex-direction:column;align-items:center;gap:9px;padding:13px 13px 15px 11px;min-width:0;position:relative}
+.cb-cover::before{content:"";position:absolute;inset:6px 6px 6px 4px;border:1.5px dashed rgba(247,236,214,.42);border-radius:3px 8px 8px 3px;pointer-events:none}
+/* the recipe photo, printed with a white border and tucked in with photo corners */
+.cb-pic{position:relative;width:88%;flex:1;min-height:0;border-radius:3px;background:#FBF6EA;padding:5px 5px 5px;box-shadow:0 3px 7px rgba(0,0,0,.4);
+  transform:rotate(var(--tilt,0deg));display:flex;align-items:center;justify-content:center}
+.cb-pic canvas,.cb-pic img{width:100%;height:100%;object-fit:cover;display:block;border-radius:1px}
+.pc{position:absolute;width:13px;height:13px;background:#2A2A26;opacity:.85}
+.pc.tl{left:-3px;top:-3px;clip-path:polygon(0 0,100% 0,0 100%)}
+.pc.tr{right:-3px;top:-3px;clip-path:polygon(0 0,100% 0,100% 100%)}
+.pc.bl{left:-3px;bottom:-3px;clip-path:polygon(0 0,0 100%,100% 100%)}
+.pc.br{right:-3px;bottom:-3px;clip-path:polygon(100% 0,100% 100%,0 100%)}
+.cb-empty{color:#9A8E72;display:flex;align-items:center;justify-content:center;width:100%;height:100%}.cb-empty .ic{width:40px;height:40px}
+/* title stamped straight onto the cloth in gold foil (no label) */
+.cb-plate{width:96%;text-align:center;padding:2px 4px 4px}
+.cb-title{font-family:var(--display);font-weight:700;font-size:16px;line-height:1.2;letter-spacing:.01em;
+  background:linear-gradient(180deg,#FBE7A6 0%,#E2B858 45%,#B88A2E 75%,#F2D27E 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(0,0,0,.45));overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cb-count{display:block;font-size:12px;color:rgba(247,236,214,.82);margin-top:2px;text-shadow:0 1px 1px rgba(0,0,0,.4)}
+/* a ribbon bookmark hanging from the bottom */
+.cb-ribbon{position:absolute;right:22%;bottom:-13px;width:10px;height:24px;background:linear-gradient(90deg,rgba(0,0,0,.15),transparent 40%,rgba(0,0,0,.12)),var(--ribbon,#C8553D);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);box-shadow:0 2px 2px rgba(0,0,0,.25);z-index:2}
+.new-book{align-items:center;justify-content:center;flex-direction:column;gap:8px;background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px),rgba(244,238,223,.04);border:2px dashed rgba(244,238,223,.28);box-shadow:none;color:var(--muted)}
+.new-book:hover{color:var(--ink);border-color:var(--accent);box-shadow:none}
+.new-book .ic{width:28px;height:28px}
+.new-book.open{cursor:default;padding:14px;gap:10px;align-items:stretch;color:var(--ink);transform:none}
+.new-book.open label{font-size:14px}
+.nb-btns{display:flex;gap:6px;flex-wrap:wrap}
+/* an open book: its name with a cloth swatch, rename / delete */
+.book-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:0 0 16px}
+.book-head[hidden]{display:none}
+.book-back{display:inline-flex;align-items:center;gap:4px;font-weight:700}
+.bh-title{display:flex;align-items:baseline;gap:10px;flex:1;min-width:0}
+.bh-title h2{margin:0;font-size:1.5rem}
+.bh-swatch{width:14px;height:20px;border-radius:2px 4px 4px 2px;background:var(--cloth);align-self:center;box-shadow:2px 0 0 -1px #EFE6D2}
+.bh-actions{display:flex;gap:8px}
+.btn.danger{color:var(--urgent);border-color:var(--urgent-line)}
+.rename-book{display:flex;gap:8px;flex:1;min-width:0;flex-wrap:wrap}
+.rename-book input{flex:1 1 160px;min-width:0}
+@media (max-width:520px){.shelf{grid-template-columns:repeat(2,1fr);gap:38px 18px}.cb-title{font-size:14px}
+  .bh-title{flex-basis:100%;order:2}.book-back{order:1}.bh-actions{order:3}.rename-book{order:2;flex-basis:100%}}
+@media (prefers-reduced-motion:reduce){.cookbook{transition:none}.cookbook:hover,.cookbook:focus-visible{transform:none}}
+
 </style>
 </head>
 <body>
@@ -1244,9 +1313,9 @@ svg.mi-swing{transform-origin:50% 10%;animation:miSwing .6s cubic-bezier(.33,0,.
         <h1>Cook something</h1>
         <p>Dependable recipes made only from what's in your kitchen. Taste comes first, then using up what needs using.</p>
       </div>
-      <div class="seg cook-switch" role="tablist" aria-label="Recipes or saved recipes">
+      <div class="seg cook-switch" role="tablist" aria-label="Recipes or cookbooks">
         <button role="tab" id="tabRecipes" data-act="cook-view" data-v="recipes" aria-controls="cookMain">Recipes</button>
-        <button role="tab" id="tabSaved" data-act="cook-view" data-v="saved" aria-controls="cookSaved">Saved <span class="count" id="navSaved"></span></button>
+        <button role="tab" id="tabSaved" data-act="cook-view" data-v="saved" aria-controls="cookSaved">Cookbooks <span class="count" id="navSaved"></span></button>
       </div>
     </div>
     <div id="cookMain" role="tabpanel" aria-labelledby="tabRecipes">
@@ -1260,14 +1329,16 @@ svg.mi-swing{transform-origin:50% 10%;animation:miSwing .6s cubic-bezier(.33,0,.
     <div id="cookSaved" role="tabpanel" aria-labelledby="tabSaved" hidden>
     <div class="books">
       <div>
+        <div class="shelf" id="shelf" role="list" aria-label="Your cookbooks"></div>
+        <div class="book-head" id="bookHead" hidden></div>
         <div class="savedbar">
-          <label class="sr" for="savedSearch">Search saved recipes</label>
-          <input type="search" id="savedSearch" placeholder="Search saved recipes">
+          <label class="sr" for="savedSearch">Search this cookbook</label>
+          <input type="search" id="savedSearch" placeholder="Search this cookbook">
           <select id="savedSort" aria-label="Sort saved recipes">
             <option value="new">Newest first</option><option value="ready">Ready to cook first</option><option value="quick">Quickest first</option><option value="az">A to Z</option>
           </select>
         </div>
-        <div class="filters colfilters" id="colFilters" role="group" aria-label="Collections"></div>
+        <div class="filters colfilters" id="colFilters" hidden></div>
         <div class="rgrid" id="savedGrid"></div>
       </div>
       <aside class="list" id="weekPanel"></aside>
@@ -4640,9 +4711,9 @@ function renderDetail() {
           <button class="btn" data-act="cooked">${icon("check")}I made this</button>
           <button class="btn" data-act="feedback">${icon("star")}How did it go?</button>
           <div class="save-wrap">${isSaved(r) ? `<button class="btn saved" data-act="save-open">✓ Saved</button>` : `<button class="btn" data-act="save-quick">Save recipe</button>`}
-            <div class="pop" id="savePop" hidden><span class="label">Put it in a collection</span>
+            <div class="pop" id="savePop" hidden><span class="label">Put it in a cookbook</span>
               ${S.collections.map(cn => `<button class="opt" data-act="save-to" data-col="${esc(cn)}">${esc(cn)}</button>`).join("")}
-              <form id="popNew"><input type="text" id="popNewName" placeholder="New collection" aria-label="New collection name" required><button class="btn small" type="submit">Add</button></form>
+              <form id="popNew"><input type="text" id="popNewName" placeholder="New cookbook" aria-label="New cookbook name" required><button class="btn small" type="submit">Add</button></form>
               <button class="opt" data-act="unsave-current" style="color:var(--urgent)">Remove from saved</button></div></div>
         </div>
       </div>
@@ -4850,11 +4921,53 @@ function saveCurrent(col) {
   document.querySelectorAll(".pick[data-act=pick]").forEach(b => { if (b.dataset.id === r.id && !b.querySelector(
     ".savedmark")) b.querySelector(".label").insertAdjacentHTML("beforeend", 
     ' · <span class="savedmark">Saved</span>'); });
-  toast(col ? `Saved to ${col}.` : "Saved. Find it under Saved.");
+  toast(col ? `Saved to ${col}.` : "Saved. Find it in Cookbooks.");
   requestAnimationFrame(() => { sparkle("#detail .btn.saved, #detail .save-wrap", 5); sparkle("#navSaved", 3); });
 }
+/* ---------- Cookbooks: folders for your recipes, shown as a shelf of books; tap one to open it ---------- */
+// warm, well-loved cloth colours (sage, brick, mustard, denim, plum, rust, teal, olive) and a ribbon to go with each
+const CLOTH = [["#6A8A5A", "#C8553D"], ["#9E4A3C", "#E2B04A"], ["#B48A3A", "#7A3B2E"], ["#4A6A84", "#D9A441"], [
+  "#7B5470", "#E9C46A"], ["#A0603A", "#4F7A5A"], ["#4E7570", "#D96C4F"], ["#77803F", "#B5473A"]];
+function clothPair(name) { if (name === "all") return ["#456E4E", "#D9A441"]; if (name === "") return ["#7A6E5C", 
+  "#B5473A"]; let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return CLOTH[h % CLOTH.length]; }
+function clothFor(name) { return clothPair(name)[0]; }
+function bookName(c) { return c === "all" ? "All saved recipes" : c === "" ? "Unsorted" : c; }
+function inBook(c) { return S.saved.filter(z => (c === "all" ? true : c === "" ? !z.col : z.col === c) && savedRecipe(z)).sort((x, y) => (y.at || 0) - (x.at || 0)); }
+function renderShelf() {
+  const books = ["all", ...(inBook("").length ? [""] : []), ...S.collections];
+  $("#shelf").innerHTML = books.map(c => {
+    const list = inBook(c), cover = list[0], n = list.length;
+    const [cloth, ribbon] = clothPair(c), tilt = ((n * 7 + c.length * 3) % 5 - 2) * .8; // each photo tucked in at its own slight angle
+    return `<div role="listitem"><button class="cookbook" data-act="book-open" data-c="${esc(c)}" style="--cloth:${cloth};--ribbon:${ribbon};--tilt:${tilt}deg" aria-label="Open ${esc(bookName(c))}, ${n} recipe${n === 1 ? "" : "s"}">
+      <span class="cb-spine" aria-hidden="true"></span>
+      <span class="cb-cover"><span class="cb-pic">${cover ? `<canvas class="cb-img" width="400" height="500" data-cover="${cover.id}" aria-hidden="true"></canvas>` : `<span class="cb-empty">${icon("book")}</span>`}<i class="pc tl"></i><i class="pc tr"></i><i class="pc bl"></i><i class="pc br"></i></span>
+      <span class="cb-plate"><span class="cb-title">${esc(bookName(c))}</span><span class="cb-count">${n ? `${n} recipe${n === 1 ? "" : "s"}` : 
+        "Empty"}</span></span></span>
+      <span class="cb-ribbon" aria-hidden="true"></span></button></div>`;
+  }).join("") + `<div role="listitem">${S.ui.addingCol
+      ? `<form id="newCol" class="cookbook new-book open"><label for="newColName">Name your new cookbook</label><input type="text" id="newColName" placeholder="e.g. Sunday lunches" maxlength="40" required><span class="nb-btns"><button class="btn small primary" type="submit">Create</button><button class="btn small" type="button" data-act="col-cancel">Cancel</button></span></form>`
+      : `<button class="cookbook new-book" data-act="col-new">${icon("plus")}<span>New cookbook</span></button>`}</div>`;
+  document.querySelectorAll("canvas[data-cover]").forEach(cv => { const z = S.saved.find(x => x.id === cv.dataset.cover); if (z) paint(cv, savedRecipe(z)); });
+  if (S.ui.addingCol) { const f = $("#newColName"); f && f.focus(); }
+}
+function renderBookHead() {
+  const c = S.ui.savedCol, n = inBook(c).length, mine = c !== "all" && c !== "";
+  $("#bookHead").style.setProperty("--cloth", clothFor(c));
+  $("#bookHead").innerHTML = `<button class="linkbtn book-back" data-act="book-shelf">${icon("left")}All cookbooks</button>
+    ${S.ui.renaming ? `<form id="renameBook" class="rename-book"><label class="sr" for="renameName">New name</label><input type="text" id="renameName" value="${esc(c)}" maxlength="40" required><button class="btn small primary" type="submit">Rename</button><button class="btn small" type="button" data-act="book-rename-cancel">Cancel</button></form>`
+      : `<div class="bh-title"><span class="bh-swatch" aria-hidden="true"></span><h2>${esc(bookName(c))}</h2><span class="muted">${n} recipe${n === 1 ? "" : "s"}</span></div>`}
+    ${mine && !S.ui.renaming ? `<div class="bh-actions"><button class="btn small" data-act="book-rename">Rename</button><button class="btn small danger" data-act="book-delete">${S.ui.confirmDel === c ? 
+      "Tap again to delete" : "Delete cookbook"}</button></div>` : ""}`;
+  if (S.ui.renaming) { const f = $("#renameName"); f && f.focus(); }
+}
 function renderSaved() {
-  S.ui.savedCol = S.ui.savedCol ?? "all"; S.ui.savedSort = S.ui.savedSort || "new"; S.ui.savedQ = S.ui.savedQ || "";
+  if (S.ui.savedCol !== null && S.ui.savedCol !== undefined && S.ui.savedCol !== "all" && S.ui.savedCol !== "" && !S.collections.includes(S.ui.savedCol)) S.ui.savedCol = null;
+  const onShelf = S.ui.savedCol === null || S.ui.savedCol === undefined;
+  $("#shelf").hidden = !onShelf; $("#bookHead").hidden = onShelf;
+  document.querySelector("#cookSaved .savedbar").hidden = onShelf; $("#savedGrid").hidden = onShelf;
+  if (onShelf) { renderShelf(); renderWeek(); renderNavCounts(); return; }
+  renderBookHead();
+  S.ui.savedSort = S.ui.savedSort || "new"; S.ui.savedQ = S.ui.savedQ || "";
   const cols = S.collections, count = c => S.saved.filter(z => c === "all" ? true : c === "" ? !z.col : z.col === c).length;
   $("#colFilters").innerHTML = [["all", "All"], ...(count("") ? [["", "Unsorted"]] : []), ...cols.map(c => [c, c])]
     .map(([k, l]) => `<button data-act="col-filter" data-c="${esc(k)}" aria-pressed="${S.ui.savedCol === k}">${esc(l)} <span class="mono muted">${count(k)}</span></button>`).join("")
@@ -4872,14 +4985,16 @@ function renderSaved() {
       <div class="body"><span class="label">${esc(r.cuisine)} · ${r.prep + r.cook} min · ${styleLabel(r)}</span><strong>${esc(r.title)}</strong>
       <span class="status-line" style="color:${m.ok ? "var(--accent)" : "var(--urgent)"}">${m.ok ? 
         "Ready to cook from your kitchen" : "Missing now: " + esc(m.missing.join(", "))}</span>
-      <select data-move="${z.id}" aria-label="Collection for ${esc(r.title)}"><option value="">Unsorted</option>${cols.map(c => `<option${z.col === c ? 
+      <select data-move="${z.id}" aria-label="Cookbook for ${esc(r.title)}"><option value="">Unsorted</option>${cols.map(c => `<option${z.col === c ? 
         " selected" : ""}>${esc(c)}</option>`).join("")}</select>
       <div class="actions"><label class="wk"><input type="checkbox" data-week="${z.id}" ${S.week.includes(z.id) ? 
         "checked" : ""}>This week</label>
       <span style="flex:1"></span>${m.ok ? `<button class="btn small primary" data-act="open-saved" data-id="${z.id}">Cook</button>` : ""}<button class="btn small" data-act="unsave" data-id="${z.id}" aria-label="Remove ${esc(r.title)} from saved">Remove</button></div></div></div>`).join("")
-    : `<div class="empty" style="grid-column:1/-1">${S.saved.length ? 
-      "No saved recipes match. Try another search or collection." : 
-      "Nothing saved yet. Tap “Save recipe” on any dish in Cook something."}</div>`;
+    : `<div class="empty" style="grid-column:1/-1">${S.ui.savedQ ? 
+      "No recipes in this cookbook match your search." : S.saved.length ? (S.ui.savedCol === "all" ? 
+      "Nothing saved yet." : ("This cookbook is empty. Save a recipe in Cook and choose this cookbook, or move one " +
+      "here from another.")) : 
+      "Nothing saved yet. Tap “Save recipe” on any dish in Cook."}</div>`;
   document.querySelectorAll("canvas[data-thumb]").forEach(cv => { const z = S.saved.find(x => x.id === cv.dataset.thumb); if (z) paint(cv, savedRecipe(z)); });
   renderWeek(); renderNavCounts();
 }
@@ -5018,13 +5133,26 @@ document.addEventListener("click", e => {
     case "rv-remove": { const row = document.querySelector(`.rv[data-i="${t.dataset.i}"]`); if (row) row.hidden = true; break; }
     case "ai-more": askAIMore(); break;
     case "rescue": rescue(t.dataset.p); break;
-    case "save-quick": saveCurrent(""); break;
+    case "save-quick": saveCurrent(""); requestAnimationFrame(() => { const p = $("#savePop"); if (p && S.collections.length) { p.hidden = false; const l = p.querySelector(
+      ".label"); if (l) l.textContent = "Saved! Put it in a cookbook?"; } }); break;
     case "save-open": { const p = $("#savePop"); p.hidden = !p.hidden; break; }
     case "save-to": saveCurrent(t.dataset.col); break;
     case "unsave-current": { const ex = isSaved(getRecipe(S.ui.currentId)); if (ex) { S.saved = S.saved.filter(z => z !== ex); S.week = S.week.filter(w => w !== ex.id); persist(); renderDetail(); renderNavCounts(); toast(
       "Removed from saved."); } break; }
-    case "col-filter": S.ui.savedCol = t.dataset.c; renderSaved(); break;
+    case "col-filter": case "book-open": S.ui.savedCol = t.dataset.c; S.ui.savedQ = ""; S.ui.renaming = false; S.ui.confirmDel = null; renderSaved(); window.scrollTo({ top: 0 }); break;
+    case "book-shelf": S.ui.savedCol = null; S.ui.renaming = false; S.ui.confirmDel = null; renderSaved(); break;
     case "col-new": S.ui.addingCol = true; renderSaved(); break;
+    case "col-cancel": S.ui.addingCol = false; renderSaved(); break;
+    case "book-rename": S.ui.renaming = true; S.ui.confirmDel = null; renderSaved(); break;
+    case "book-rename-cancel": S.ui.renaming = false; renderSaved(); break;
+    case "book-delete": {
+      const c = S.ui.savedCol; if (!S.collections.includes(c)) break;
+      if (S.ui.confirmDel !== c) { S.ui.confirmDel = c; renderBookHead(); break; }
+      const moved = S.saved.filter(z => z.col === c).length;
+      S.saved.forEach(z => { if (z.col === c) z.col = ""; }); S.collections = S.collections.filter(x => x !== c);
+      S.ui.confirmDel = null; S.ui.savedCol = null; persist(); renderSaved();
+      toast(moved ? `Deleted “${c}”. Its ${moved} recipe${moved === 1 ? " is" : "s are"} still saved, under Unsorted.` : `Deleted “${c}”.`); break;
+    }
     case "open-saved": { const z = S.saved.find(x => x.id === t.dataset.id); const r = z && savedRecipe(z); if (r) { if (r.ai && !S.ui.aiRecipes.some(x => x.id === r.id)) S.ui.aiRecipes.push(r); S.ui.currentId = r.id; S.ui.mode = "most"; S.ui.focus = []; setTab("cook"); } break; }
     case "unsave": if (t.dataset.confirm) { S.saved = S.saved.filter(z => z.id !== t.dataset.id); S.week = S.week.filter(w => w !== t.dataset.id); persist(); renderSaved(); toast(
       "Removed from saved."); } else { t.dataset.confirm = "1"; t.textContent = "Tap again"; } break;
@@ -5054,7 +5182,13 @@ document.addEventListener("submit", e => {
   if (id === "feedbackForm") { submitFeedback(); return; }
   if (id === "prefsForm") { S.prefs.diet = [...document.querySelectorAll('input[name="diet"]:checked')].map(x => x.value); S.prefs.equipment = [...document.querySelectorAll(
     'input[name="equip"]:checked')].map(x => x.value); persist(); closeAuth(); renderCook(); return; }
-  if (id === "newCol") { const n = $("#newColName").value.trim(); if (n && !S.collections.includes(n)) { S.collections.push(n); persist(); } S.ui.addingCol = false; if (n) S.ui.savedCol = n; renderSaved(); return; }
+  if (id === "newCol") { const n = $("#newColName").value.trim().slice(0, 40); if (!n) return; if (!S.collections.includes(n) && n !== 
+    "Unsorted") { S.collections.push(n); persist(); toast(`Made a new cookbook: “${n}”.`); } S.ui.addingCol = false; renderSaved(); return; }
+  if (id === "renameBook") {
+    const old = S.ui.savedCol, n = $("#renameName").value.trim().slice(0, 40);
+    if (n && n !== old) { if (S.collections.includes(n)) { toast(`You already have a cookbook called “${n}”.`); return; }
+      S.collections = S.collections.map(c => c === old ? n : c); S.saved.forEach(z => { if (z.col === old) z.col = n; }); S.ui.savedCol = n; persist(); toast(`Renamed to “${n}”.`); }
+    S.ui.renaming = false; renderSaved(); return; }
   if (id === "popNew") { const n = $("#popNewName").value.trim(); if (n) { if (!S.collections.includes(n)) S.collections.push(n); saveCurrent(n); } return; }
 });
 document.addEventListener("change", e => {
@@ -5951,8 +6085,9 @@ const Tour = (() => {
     { tab: "kitchen", el: "#rescueWrap", title: "Use these soon", text: 
       ("Food close to its date shows up at the top of your kitchen, with quick ways to use " +
       "it, freeze it or keep it longer.") },
-    { tab: "cook", el: "#tabSaved", title: "Saved recipes", text: 
-      "Recipes you keep are one tap away here in Cook, sorted into your own collections." },
+    { tab: "cook", el: "#tabSaved", title: "Cookbooks", text: 
+      ("Save recipes into your own cookbooks, like folders. Each one sits on your shelf " +
+      "with a picture of a recipe from inside on its cover.") },
     { tab: "home", el: "#aiStatus", title: "The free AI (optional)", text: 
       ("Sign in with Puter for AI recipe ideas, scanning, realistic dish photos and syncing " +
       "your kitchen to other devices. Everything else works without it, even offline.") },
@@ -6048,6 +6183,8 @@ const IC = {
   rescue: ("<path d=\"M12 20.5c-4.8-2.8-8-6.2-8-10A4.4 4.4 0 0 1 12 8a4.4 4.4 0 0 1 8 2.5c0 3.8-" +
     "3.2 7.2-8 10z\"/><path d=\"M12 11.5v5M9.5 14h5\"/>"),
   bookmark: '<path d="M7 4h10v16l-5-3.8L7 20z"/>',
+  book: ("<path d=\"M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z\"/><path " +
+    "d=\"M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3\"/><path d=\"M9 7.5h6\"/>"),
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/>',
   alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.3"/>',
