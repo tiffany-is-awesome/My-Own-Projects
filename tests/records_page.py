@@ -1,4 +1,4 @@
-"""Records page (was More): everything recorded, organized, with charts; Settings has its own page (⚙️ in the header);
+"""Records page (was More, and now includes Reports): everything recorded, organized, with charts; Settings has its own page (⚙️ in the header);
 the document translator and Scam Check are gone; saved documents still open."""
 import sys, pathlib, json
 from playwright.sync_api import sync_playwright
@@ -42,6 +42,9 @@ with sync_playwright() as p:
     check('⚙️ opens Settings with backup and everything else', {'page': js("() => Nav.page"), 'on': on, 'tip': js("() => !document.getElementById('tipCard').classList.contains('page-off')")}, page='settings', on=[False, False, True, True], tip=True)
     js("() => { history.replaceState(null, '', '#more'); Nav.read(); }")
     check('old #more links open Records', {'p': js("() => Nav.page")}, p='records')
+    js("() => { history.replaceState(null, '', '#reports'); Nav.read(); Nav.go(Nav.page); }"); pg.wait_for_timeout(60)
+    on = js("() => ['recview', 'summary', 'spending', 'profit', 'records'].map(t => !document.querySelector(`[data-tool=\"${t}\"]`).classList.contains('hidden'))")
+    check('Reports and Records are one page', {'p': js("() => Nav.page"), 'on': on, 'tab': js("() => !!document.querySelector('[data-nav=\"reports\"]')")}, p='records', on=[True, True, True, True, True], tab=False)
     # 2. Records content
     js("() => Nav.go('records')"); pg.wait_for_timeout(80)
     txt = js("() => document.getElementById('recViewRoot').innerText")
