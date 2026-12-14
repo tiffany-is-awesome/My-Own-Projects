@@ -884,6 +884,9 @@ function aiToRecipe(x) {
    ===================================================================== */
 const isSaved = r => r && S.saved.find(z => (z.rid && z.rid === r.id) || (z.recipe && (z.recipe.id === r.id || z.recipe.title === r.title)));
 const savedRecipe = z => z.rid ? LIB.find(r => r.id === z.rid) : z.recipe;
+/* keep the cookbook menu on screen: open it leftwards when there's no room on the right */
+function fitPop(p) { if (!p || p.hidden) return; p.style.left = ""; p.style.right = ""; if (getComputedStyle(p).position === "fixed") return;
+  const r = p.getBoundingClientRect(); if (r.right > innerWidth - 8) { p.style.left = "auto"; p.style.right = "0"; } }
 function saveCurrent(col) {
   const r = getRecipe(S.ui.currentId); if (!r) return;
   const ex = isSaved(r);
@@ -1072,8 +1075,8 @@ document.addEventListener("click", e => {
     case "rv-remove": { const row = document.querySelector(`.rv[data-i="${t.dataset.i}"]`); if (row) row.hidden = true; break; }
     case "ai-more": askAIMore(); break;
     case "rescue": rescue(t.dataset.p); break;
-    case "save-quick": saveCurrent(""); requestAnimationFrame(() => { const p = $("#savePop"); if (p && S.collections.length) { p.hidden = false; const l = p.querySelector(".label"); if (l) l.textContent = "Saved! Put it in a cookbook?"; } }); break;
-    case "save-open": { const p = $("#savePop"); p.hidden = !p.hidden; break; }
+    case "save-quick": saveCurrent(""); requestAnimationFrame(() => { const p = $("#savePop"); if (p && S.collections.length) { p.hidden = false; fitPop(p); const l = p.querySelector(".label"); if (l) l.textContent = "Saved! Put it in a cookbook?"; } }); break;
+    case "save-open": { const p = $("#savePop"); p.hidden = !p.hidden; fitPop(p); break; }
     case "save-to": saveCurrent(t.dataset.col); break;
     case "unsave-current": { const ex = isSaved(getRecipe(S.ui.currentId)); if (ex) { S.saved = S.saved.filter(z => z !== ex); S.week = S.week.filter(w => w !== ex.id); persist(); renderDetail(); renderNavCounts(); toast("Removed from saved."); } break; }
     case "col-filter": case "book-open": S.ui.savedCol = t.dataset.c; S.ui.savedQ = ""; S.ui.renaming = false; S.ui.confirmDel = null; renderSaved(); window.scrollTo({ top: 0 }); break;
