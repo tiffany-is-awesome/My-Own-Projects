@@ -25,6 +25,7 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Clear').click(); pg.wait_for_timeout(200)
     pg.get_by_role('button', name='+ Add clothes').first.click(); pg.get_by_role('button', name='Add without a photo').click()
     pg.locator('.item-form input.input').first.fill('Grey Wool Socks')
+    pg.locator('.more-details > summary').click()  # where it's kept is an optional detail
     pg.locator('.item-form select[aria-label="Where it\'s kept"]').select_option('__new')
     pg.get_by_placeholder('e.g. Hallway cabinet').fill('Lola\'s house'); pg.locator('.item-form').get_by_role('button', name='Add', exact=True).click(); pg.wait_for_timeout(200)
     pg.get_by_role('button', name='Add to closet').click(); pg.wait_for_timeout(300)

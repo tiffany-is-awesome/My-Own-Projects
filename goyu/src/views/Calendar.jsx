@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import Stage from '../components/Stage.jsx';
-import { Modal, PieceList, ScoreBadge, Verdict, ConfirmButton, useToast, useUndoableDelete } from '../components/common.jsx';
+import { Modal, PieceList, ScoreBadge, Verdict, ConfirmButton, useToast, useUndoableDelete, WhyDetails } from '../components/common.jsx';
 import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
 import { generateOutfits } from '../ai/generator.js';
 import { critique } from '../ai/critic.js';
@@ -55,7 +55,7 @@ function DayPanel({ date, onClose }) {
           <Stage outfit={planned} mode="flatlay" compact child={child} />
           <div className="day-plan-body">
             {trip && <span className="trip-pill">{trip.name}</span>}
-            <div className="outfit-card-head"><h3 className="h2" style={{ margin: 0 }}>{plan.name}</h3><ScoreBadge score={critique(planned, ctx).overall} /></div>
+            <div className="outfit-card-head"><h3 className="h2" style={{ margin: 0 }}>{plan.name}</h3></div>
             <Verdict critique={critique(planned, ctx)} />
             <PieceList outfit={planned} />
             <div className="outfit-card-actions">
@@ -63,6 +63,7 @@ function DayPanel({ date, onClose }) {
               <button className="btn sm" onClick={() => { dispatch({ type: 'UNPLAN_DAY', date }); }}>Change</button>
               <ConfirmButton label="Remove" confirmLabel="Click to remove" onConfirm={() => { dispatch({ type: 'UNPLAN_DAY', date }); onClose(); }} />
             </div>
+            <WhyDetails critique={critique(planned, ctx)} title="Scores" />
           </div>
         </div>
       ) : (

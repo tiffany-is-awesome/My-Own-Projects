@@ -4,6 +4,7 @@ import GarmentArt from './GarmentArt.jsx';
 import { processUpload } from '../ai/tagger.js';
 import { tagGarment } from '../ai/stylist.js';
 import ItemForm, { blankItem } from './ItemForm.jsx';
+import { autofill, nameFor } from '../data/autofill.js';
 
 const STEPS = ['Reading photo', 'Removing background', 'Reading colors', 'Tagging (category, fabric, season)'];
 
@@ -50,7 +51,8 @@ export default function UploadModal({ onClose, onSaved, ownerName }) {
         } else {
           const blob = await (await fetch(g.image)).blob();
           const ai = await tagGarment(blob, g);
-          if (ai?.garment) patch(job.key, { state: 'done', item: ai.garment, taggedBy: ai.provider, sent: 'cut-out' });
+          // Gemini's reading wins; typical values for the type only fill what it left empty (often the occasions).
+          if (ai?.garment) patch(job.key, { state: 'done', item: autofill({ ...ai.garment, autoFields: [] }), taggedBy: ai.provider, sent: 'cut-out' });
           else patch(job.key, { state: 'done', item: g, taggedBy: '', error: ai?.offline ? '' : ai?.error || '' });
         }
       } catch {
@@ -64,7 +66,7 @@ export default function UploadModal({ onClose, onSaved, ownerName }) {
     patch(job.key, { asking: true });
     const blob = await (await fetch(job.item.image)).blob();
     const ai = await tagGarment(blob, job.item);
-    if (ai?.garment) patch(job.key, { asking: false, needsConsent: false, item: { ...ai.garment, cutout: 'kept-original' }, taggedBy: ai.provider, sent: 'full photo', error: '' });
+    if (ai?.garment) patch(job.key, { asking: false, needsConsent: false, item: autofill({ ...ai.garment, cutout: 'kept-original', autoFields: [] }), taggedBy: ai.provider, sent: 'full photo', error: '' });
     else patch(job.key, { asking: false, error: ai?.error || 'Gemini is not available right now. Please fill in the details yourself.' });
   }
 
@@ -75,10 +77,9 @@ export default function UploadModal({ onClose, onSaved, ownerName }) {
 
   const ready = queue.filter((x) => x.state === 'done' && x.item);
   const current = queue[sel];
-  const valid = (it) => it.name.trim().length > 0;
-
   function addAll() {
-    const items = ready.map((x) => ({ ...x.item, name: x.item.name.trim() || 'Untitled piece' }));
+    // Nothing is required: a piece with no name gets one from its color and type.
+    const items = ready.map((x) => ({ ...x.item, name: (x.item.name || '').trim() || nameFor(x.item) }));
     onSaved(items);
   }
 
@@ -143,7 +144,7 @@ export default function UploadModal({ onClose, onSaved, ownerName }) {
                 <div className="card-stage"><GarmentArt item={current.item} /></div>
                 {current.item.image && <div className="swatches" style={{ marginTop: 10 }}><span className="swatch" style={{ background: current.item.colors[0].hex }} /> <span className="small">Color measured from your photo</span></div>}
                 <p style={{ marginTop: 10 }}>
-                  {current.manual ? <span className="tiny">Added by hand. Fill in what you know.</span>
+                  {current.manual ? <span className="tiny">Added by hand. Pick the type and color; the rest is filled in for you and is optional.</span>
                     : current.taggedBy ? <span className="ai-badge">Details suggested by {current.taggedBy}</span>
                     : <span className="tiny">The AI wasn't used, so only the color was measured. The type is a rough guess and the other details are placeholders: please check them.</span>}
                 </p>
@@ -166,7 +167,7 @@ export default function UploadModal({ onClose, onSaved, ownerName }) {
           <div style={{ display: 'flex', gap: 10, marginTop: 14, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
             {queue.length > 1 && current.state === 'done' && <button className="btn" onClick={() => { setQueue((q) => q.filter((x) => x.key !== current.key)); setSel(0); }}>Skip this one</button>}
             <button className="btn" onClick={() => setPhase('pick')}>Start over</button>
-            <button className="btn primary" disabled={!ready.length || (current.manual && !valid(current.item))} onClick={addAll}>
+            <button className="btn primary" disabled={!ready.length} onClick={addAll}>
               {ready.length > 1 ? `Add all ${ready.length} to closet` : 'Add to closet'}
             </button>
           </div>

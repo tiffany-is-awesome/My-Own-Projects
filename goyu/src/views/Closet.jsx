@@ -30,7 +30,7 @@ function ItemDetail({ item: opened, onClose, go }) {
         <div className="drawer-detail">
           <div className="card-stage"><GarmentArt item={editing} /></div>
           <div>
-            <ItemForm item={editing} onChange={setEditing} />
+            <ItemForm item={editing} onChange={setEditing} startOpen />
             <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
               <button className="btn primary" style={{ flex: 1 }} disabled={!editing.name.trim()} onClick={() => { dispatch({ type: 'UPDATE_GARMENT', garment: { ...editing, name: editing.name.trim() } }); setEditing(null); onClose(); toast('Changes saved'); }}>Save changes</button>
               <button className="btn" onClick={() => setEditing(null)}>Cancel</button>

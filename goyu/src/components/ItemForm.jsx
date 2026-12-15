@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { NAMED_COLORS } from '../ai/color.js';
 import { useStore } from '../store.jsx';
 import { CATEGORIES, ARTS, STYLES, SLEEVES, OCCASIONS } from '../data/closet.js';
+import { autofill, setByHand, suggestedFor } from '../data/autofill.js';
 
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 const PATTERNS = ['solid', 'stripe', 'check', 'floral', 'dots', 'graphic', 'other'];
@@ -14,15 +15,13 @@ export const STATUSES = [
 ];
 const toggle = (list = [], v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-/** A sensible blank item for manual entry (no photo). */
+/** A new piece added by hand (no photo): everything but the type and color is filled in from what's typical. */
 export function blankItem(category = 'top') {
   const c = NAMED_COLORS.find((x) => x.name === 'black') || NAMED_COLORS[0];
-  return {
+  return autofill({
     id: 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    name: '', category, art: ARTS[category][0], colors: [{ name: c.name, hex: c.hex }], pattern: 'solid',
-    material: '', weight: 'mid', fit: 'regular', warmth: 2, water: 1, formality: 2, style: 'casual', sleeve: null,
-    seasons: [...SEASONS], occasions: [], status: 'available', manual: true,
-  };
+    category, art: ARTS[category][0], colors: [{ name: c.name, hex: c.hex }], status: 'available', manual: true,
+  });
 }
 
 export const LOCATION_IDEAS = ['Bedroom closet', 'Dresser', 'Under-bed box', 'Shoe rack', 'Storage room'];
@@ -66,38 +65,53 @@ export const FIELD_LABEL = { category: 'category', art: 'type', pattern: 'patter
 /** A small "not checked" marker for details that are still a guess. */
 const Q = ({ on }) => (on ? <span className="unchecked" title="A guess, not checked yet">not checked</span> : null);
 
-export default function ItemForm({ item, onChange }) {
+// A short line describing the optional details, shown while they're folded away.
+function detailSummary(item) {
+  const bits = [];
+  if (item.material) bits.push(item.material);
+  if (item.fit && item.fit !== 'regular') bits.push(item.fit);
+  bits.push(`warmth ${item.warmth ?? 0}/5`);
+  const seasons = item.seasons || [];
+  bits.push(seasons.length === 4 ? 'all year' : seasons.map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(', ') || 'no season');
+  if ((item.status || 'available') !== 'available') bits.push(STATUSES.find((x) => x.id === item.status)?.label.toLowerCase());
+  return bits.join(' · ');
+}
+
+export default function ItemForm({ item, onChange, startOpen = false }) {
   const uv = item.unverified || [];
   const u = (k) => uv.includes(k);
-  // Editing a detail means she has looked at it: it stops being a guess.
-  const clear = (keys, next) => ({ ...next, unverified: (next.unverified || uv).filter((x) => !keys.includes(x)) });
+  // Editing a detail means she has looked at it: it stops being a guess, and it stops being filled in automatically.
+  const clear = (keys, next) => setByHand({ ...next, unverified: (next.unverified || uv).filter((x) => !keys.includes(x)) }, keys);
   const set = (k, v) => onChange(clear([k], { ...item, [k]: v }));
+  // Type, category and color drive the automatic details: refresh the ones still filled in automatically.
+  const reshape = (keys, patch) => onChange(autofill({ ...item, ...patch, unverified: uv.filter((x) => !keys.includes(x)) }));
   const setColor = (i, name) => {
     const c = NAMED_COLORS.find((x) => x.name === name);
     const colors = [...item.colors];
     // Keep the measured hex of a photographed item when only the name is corrected; manual items take the named color.
     if (name === '') colors.splice(i, 1);
     else colors[i] = { name, hex: item.image && i === 0 && colors[0] ? colors[0].hex : c.hex };
-    onChange({ ...item, colors: colors.length ? colors : item.colors });
+    reshape([], { colors: colors.length ? colors : item.colors });
   };
   const hasSleeve = ['top', 'dress', 'outer'].includes(item.category);
+  const autoName = suggestedFor(item).name;
+  const guesses = uv.filter((k) => !['category', 'art'].includes(k)).length;
+  const [open, setOpen] = useState(startOpen);
   return (
     <div className="item-form">
       {uv.length > 0 && (
         <div className="check-banner">
-          <span className="small">{item.tagSource === 'ai' ? 'Suggested by Gemini from the photo.' : item.tagSource === 'device' ? 'A rough guess made on this device (only the color was measured).' : 'Some details are guesses.'} Please check the details marked <b>not checked</b>.</span>
-          <button type="button" className="btn sm" onClick={() => onChange({ ...item, unverified: [] })}>Everything looks right</button>
+          <span className="small">{item.tagSource === 'ai' ? 'Filled in by Gemini from the photo.' : item.tagSource === 'device' ? 'Filled in automatically: the color was measured, the rest is what\'s typical for this type.' : 'Filled in automatically.'} Checking the details marked <b>not checked</b> is optional, but makes suggestions more accurate.</span>
+          <button type="button" className="btn sm" onClick={() => onChange({ ...item, unverified: [] })}>Looks right</button>
         </div>
       )}
-      <div className="field"><label className="label">Name</label>
-        <input className="input" value={item.name} placeholder="e.g. Navy Linen Shirt" onChange={(e) => set('name', e.target.value)} /></div>
       <div className="field-row">
         <div className="field"><label className="label">Category <Q on={u('category')} /></label>
-          <select className="select" value={item.category} onChange={(e) => onChange(clear(['category'], { ...item, category: e.target.value, art: ARTS[e.target.value][0] }))}>
+          <select className="select" value={item.category} onChange={(e) => reshape(['category', 'art'], { category: e.target.value, art: ARTS[e.target.value][0] })}>
             {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select></div>
         <div className="field"><label className="label">Type <Q on={u('art')} /></label>
-          <select className="select" value={item.art} onChange={(e) => set('art', e.target.value)}>
+          <select className="select" value={item.art} onChange={(e) => reshape(['art'], { art: e.target.value })}>
             {ARTS[item.category].map((a) => <option key={a} value={a}>{a}</option>)}
           </select></div>
       </div>
@@ -106,46 +120,61 @@ export default function ItemForm({ item, onChange }) {
           <select className="select" value={item.colors[0]?.name} onChange={(e) => setColor(0, e.target.value)}>
             {NAMED_COLORS.map((c) => <option key={c.name}>{c.name}</option>)}
           </select></div>
-        <div className="field"><label className="label">Second color</label>
-          <select className="select" value={item.colors[1]?.name || ''} onChange={(e) => setColor(1, e.target.value)}>
-            <option value="">none</option>
-            {NAMED_COLORS.map((c) => <option key={c.name}>{c.name}</option>)}
-          </select></div>
+        <div className="field"><label className="label">Name <span className="optional">optional</span></label>
+          <input className="input" value={item.name || ''} placeholder={autoName} aria-label="Name"
+            onChange={(e) => onChange(clear(['name'], { ...item, name: e.target.value }))}
+            onBlur={() => { if (!(item.name || '').trim()) onChange(autofill({ ...item, name: '' })); }} /></div>
       </div>
-      <div className="field-row">
-        <div className="field"><label className="label">Pattern <Q on={u('pattern')} /></label>
-          <select className="select" value={item.pattern || 'solid'} onChange={(e) => set('pattern', e.target.value)}>{PATTERNS.map((p) => <option key={p}>{p}</option>)}</select></div>
-        <div className="field"><label className="label">Material <Q on={u('material')} /></label>
-          <input className="input" value={item.material || ''} placeholder="cotton, wool, denim…" onChange={(e) => set('material', e.target.value)} /></div>
-      </div>
-      <div className="field-row">
-        <div className="field"><label className="label">Style <Q on={u('style')} /></label>
-          <select className="select" value={item.style || 'casual'} onChange={(e) => set('style', e.target.value)}>{STYLES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></div>
-        <div className="field"><label className="label">Fit <Q on={u('fit')} /></label>
-          <select className="select" value={item.fit || 'regular'} onChange={(e) => set('fit', e.target.value)}>{['fitted', 'regular', 'relaxed', 'oversized'].map((f) => <option key={f}>{f}</option>)}</select></div>
-      </div>
-      <div className="field-row">
-        {hasSleeve ? (
-          <div className="field"><label className="label">Sleeve</label>
-            <select className="select" value={item.sleeve || ''} onChange={(e) => set('sleeve', e.target.value || null)}><option value="">not sure</option>{SLEEVES.map((s) => <option key={s}>{s}</option>)}</select></div>
-        ) : <div className="field" />}
-        <div className="field"><label className="label">Weight</label>
-          <select className="select" value={item.weight || 'mid'} onChange={(e) => set('weight', e.target.value)}>{['light', 'mid', 'heavy'].map((f) => <option key={f}>{f}</option>)}</select></div>
-      </div>
-      <div className="field-row three">
-        <div className="field"><label className="label">Warmth · {item.warmth}/5 <Q on={u('warmth')} /></label><input type="range" min="0" max="5" value={item.warmth} onChange={(e) => set('warmth', +e.target.value)} /></div>
-        <div className="field"><label className="label">Rain-ready · {item.water || 1}/5 <Q on={u('water')} /></label><input type="range" min="1" max="5" value={item.water || 1} onChange={(e) => set('water', +e.target.value)} /></div>
-        <div className="field"><label className="label">Formality · {item.formality}/5 <Q on={u('formality')} /></label><input type="range" min="1" max="5" value={item.formality} onChange={(e) => set('formality', +e.target.value)} /></div>
-      </div>
-      <div className="field"><label className="label">Seasons</label>
-        <div className="chips">{SEASONS.map((s) => <button type="button" key={s} className={'chip' + ((item.seasons || []).includes(s) ? ' on' : '')} onClick={() => set('seasons', toggle(item.seasons, s))}>{s}</button>)}</div></div>
-      <div className="field"><label className="label">Good for</label>
-        <div className="chips">{OCCASIONS.map((o) => <button type="button" key={o.id} className={'chip' + ((item.occasions || []).includes(o.id) ? ' on' : '')} onClick={() => set('occasions', toggle(item.occasions, o.id))}>{o.label}</button>)}</div></div>
-      <div className="field"><label className="label">Where it's kept</label>
-        <LocationPicker value={item.location} onChange={(v) => set('location', v)} /></div>
-      <div className="field"><label className="label">Status</label>
-        <div className="chips">{STATUSES.map((s) => <button type="button" key={s.id} className={'chip' + ((item.status || 'available') === s.id ? ' on' : '')} onClick={() => set('status', s.id)}>{s.label}</button>)}</div>
-        <span className="tiny">Only available pieces are used in outfit suggestions.</span></div>
+
+      <details className="more-details" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>
+          <span className="more-title">More details <span className="optional">optional</span></span>
+          {!open && <span className="tiny more-sum">{detailSummary(item)}{guesses ? ` · ${guesses} not checked` : ''}</span>}
+        </summary>
+        {(item.autoFields || []).length > 2 && <p className="tiny" style={{ marginTop: 0 }}>Filled in from the type. Change anything that's different; the rest updates if you change the type.</p>}
+        <div className="field-row">
+          <div className="field"><label className="label">Second color</label>
+            <select className="select" value={item.colors[1]?.name || ''} onChange={(e) => setColor(1, e.target.value)}>
+              <option value="">none</option>
+              {NAMED_COLORS.map((c) => <option key={c.name}>{c.name}</option>)}
+            </select></div>
+          <div className="field"><label className="label">Pattern <Q on={u('pattern')} /></label>
+            <select className="select" value={item.pattern || 'solid'} onChange={(e) => set('pattern', e.target.value)}>{PATTERNS.map((p) => <option key={p}>{p}</option>)}</select></div>
+        </div>
+        <div className="field-row">
+          <div className="field"><label className="label">Material <Q on={u('material')} /></label>
+            <input className="input" value={item.material || ''} placeholder="cotton, wool, denim…" onChange={(e) => set('material', e.target.value)} /></div>
+          <div className="field"><label className="label">Style <Q on={u('style')} /></label>
+            <select className="select" value={item.style || 'casual'} onChange={(e) => set('style', e.target.value)}>{STYLES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>
+        </div>
+        <div className="field-row">
+          <div className="field"><label className="label">Fit <Q on={u('fit')} /></label>
+            <select className="select" value={item.fit || 'regular'} onChange={(e) => set('fit', e.target.value)}>{['fitted', 'regular', 'relaxed', 'oversized'].map((f) => <option key={f}>{f}</option>)}</select></div>
+          <div className="field"><label className="label">Weight</label>
+            <select className="select" value={item.weight || 'mid'} onChange={(e) => set('weight', e.target.value)}>{['light', 'mid', 'heavy'].map((f) => <option key={f}>{f}</option>)}</select></div>
+        </div>
+        {hasSleeve && (
+          <div className="field-row">
+            <div className="field"><label className="label">Sleeve</label>
+              <select className="select" value={item.sleeve || ''} onChange={(e) => set('sleeve', e.target.value || null)}><option value="">not sure</option>{SLEEVES.map((x) => <option key={x}>{x}</option>)}</select></div>
+            <div className="field" />
+          </div>
+        )}
+        <div className="field-row three">
+          <div className="field"><label className="label">Warmth · {item.warmth}/5 <Q on={u('warmth')} /></label><input type="range" min="0" max="5" value={item.warmth} onChange={(e) => set('warmth', +e.target.value)} /></div>
+          <div className="field"><label className="label">Rain-ready · {item.water || 1}/5 <Q on={u('water')} /></label><input type="range" min="1" max="5" value={item.water || 1} onChange={(e) => set('water', +e.target.value)} /></div>
+          <div className="field"><label className="label">Formality · {item.formality}/5 <Q on={u('formality')} /></label><input type="range" min="1" max="5" value={item.formality} onChange={(e) => set('formality', +e.target.value)} /></div>
+        </div>
+        <div className="field"><label className="label">Seasons</label>
+          <div className="chips">{SEASONS.map((x) => <button type="button" key={x} className={'chip' + ((item.seasons || []).includes(x) ? ' on' : '')} onClick={() => set('seasons', toggle(item.seasons, x))}>{x}</button>)}</div></div>
+        <div className="field"><label className="label">Good for</label>
+          <div className="chips">{OCCASIONS.map((o) => <button type="button" key={o.id} className={'chip' + ((item.occasions || []).includes(o.id) ? ' on' : '')} onClick={() => set('occasions', toggle(item.occasions, o.id))}>{o.label}</button>)}</div></div>
+        <div className="field"><label className="label">Where it's kept</label>
+          <LocationPicker value={item.location} onChange={(v) => set('location', v)} /></div>
+        <div className="field"><label className="label">Status</label>
+          <div className="chips">{STATUSES.map((x) => <button type="button" key={x.id} className={'chip' + ((item.status || 'available') === x.id ? ' on' : '')} onClick={() => set('status', x.id)}>{x.label}</button>)}</div>
+          <span className="tiny">Only available pieces are used in outfit suggestions.</span></div>
+      </details>
     </div>
   );
 }

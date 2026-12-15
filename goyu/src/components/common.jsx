@@ -146,6 +146,22 @@ export function Verdict({ critique, compact = false }) {
   );
 }
 
+/** The reasoning and detailed scores, folded under the verdict so the most important feedback comes first. */
+export function WhyDetails({ why, critique, children, title = 'Why & scores' }) {
+  if (!critique && !why) return null;
+  return (
+    <details className="score-details">
+      <summary><span className="more-title">{title}</span>{critique && <span className="tiny more-sum">Score {critique.overall}/100</span>}</summary>
+      {why && <p className="small why">{why}</p>}
+      {children}
+      {critique && <div className="score-details-head"><ScoreBadge score={critique.overall} /></div>}
+      {critique?.pillars?.map((p) => (
+        <div key={p.id} className="mini-bar"><span className="tiny">{p.label}</span><span className={'bar' + (p.score < 65 ? ' low' : '')}><i style={{ width: p.score + '%' }} /></span><span className="tiny">{p.score}</span></div>
+      ))}
+    </details>
+  );
+}
+
 export const WARDROBE_IDEAS = ['Work', 'Home', 'Going out', 'Church', 'Weekend'];
 
 /** Put a saved outfit into one of this person's wardrobes (Work, Home…), or start one. */

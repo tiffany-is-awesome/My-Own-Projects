@@ -161,24 +161,18 @@ export default function DressingRoom({ go, embedded = false }) {
                 {showCtx && <div style={{ marginTop: 10 }}><ContextPicker value={choice} onChange={applyChoice} compact /></div>}
               </div>
             </div>
-            <div className="row"><span className="label">Reading</span><span className="small">{ctx.weather} · {ctx.tempC}°C{ctx.rain >= 0.6 ? ' · rain likely' : ''} · {ctx.occasionLabel}{ctx.city ? ` · ${ctx.city}` : ''}</span></div>
-            <div className="row"><span className="label">Season</span><span>{result.seasons.length ? result.seasons.map(cap).join(' / ') : <span className="muted">Mixed-season pieces</span>}</span></div>
-            <div className="row"><span className="label">Weather</span>
-              <span><Meter value={result.weatherMeter} /><span className="small">{['', 'Poor', 'Weak', 'Fair', 'Good', 'Excellent'][result.weatherMeter]} · warmth {result.warmth.have} / ~{result.warmth.need} needed</span></span></div>
-            <div className="row"><span className="label">Formality</span>
-              <span><Meter value={result.formalityMeter} /><span className="small">{result.formalityLabel} (target: {ctx.occasionLabel.toLowerCase()})</span></span></div>
           </div>
 
+          {/* The most important feedback first: the verdict, the one tip, and the one-tap improvement. */}
           <div className="critique-head">
             <div>
               <span className="ai-badge">{result.by === 'claude' ? `AI stylist · ${result.provider || ai.name || 'AI'}` : 'Rules engine'}</span>
-              <h3 className="h2" style={{ marginTop: 4 }}>Critique</h3>
+              <h3 className="h2" style={{ marginTop: 4 }}>Verdict</h3>
             </div>
-            <ScoreBadge score={result.overall} />
           </div>
           {complete ? <Verdict critique={result} /> : <p className="small muted">Add a top and bottom (or a dress) and shoes for an honest verdict.</p>}
-          <div className="ai-bar">
-            {ai.status === 'ready' ? (
+          {ai.status === 'ready' && complete && (
+            <div className="ai-bar">
               <>
                 <button className="btn sm primary" onClick={askClaude} disabled={aiBusy}>{aiBusy ? 'The AI stylist is thinking…' : cached ? '↻ Ask the AI stylist again' : '✦ Ask the AI stylist'}</button>
                 {cached && (
@@ -188,40 +182,17 @@ export default function DressingRoom({ go, embedded = false }) {
                   </div>
                 )}
               </>
-            ) : (
-              <span className="tiny">{ai.status === 'checking' ? 'Connecting to the AI stylist…' : ai.status === 'signin' ? 'Sign in (top right) to get the AI stylist\'s critique. Until then, the rules engine is critiquing.' : (ai.status === 'notsetup' ? 'The AI stylist isn\'t switched on yet, so the built-in rules engine is critiquing.' : 'The AI stylist is not connected here, so the built-in rules engine is critiquing.')}</span>
-            )}
-          </div>
+            </div>
+          )}
           {aiBusy && <div className="loading-bar"><i /></div>}
           {aiErr && <p className="small" style={{ color: 'var(--warn)' }}>{aiErr}</p>}
           {result.verdict && <p className="verdict">“{result.verdict}”</p>}
-          <div style={{ borderTop: '1px solid var(--ink)' }}>
-            {result.pillars.map((p) => (
-              <div className="pillar" key={p.id}>
-                <button onClick={() => setOpen((o) => ({ ...o, [p.id]: !o[p.id] }))} aria-expanded={open[p.id]}>
-                  <span>{p.label}</span>
-                  <span className={'bar' + (p.score < 65 ? ' low' : '')}><i style={{ width: p.score + '%' }} /></span>
-                  <span className="small" style={{ textAlign: 'right' }}>{p.score}</span>
-                  <span className="muted">{open[p.id] ? '−' : '+'}</span>
-                </button>
-                {open[p.id] && (
-                  <div className="pillar-body">
-                    {p.pros.map((t, i) => <div key={'p' + i} className="finding pro"><span className="mark">✓</span><span>{t}</span></div>)}
-                    {p.cons.map((t, i) => <div key={'c' + i} className="finding con"><span className="mark">△</span><span>{t}</span></div>)}
-                    {!p.pros.length && !p.cons.length && <div className="small muted">Nothing to flag.</div>}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
           {result.tip && (
             <div className="swap">
               <div style={{ flex: 1 }}><span className="label">Stylist's tip</span><p>{result.tip}</p></div>
             </div>
           )}
 
-          {!complete && <p className="small muted" style={{ marginTop: 14 }}>Add a top and bottom (or a dress) and shoes to get alternatives.</p>}
           {complete && (() => {
             const best = alts.filter((a) => a.delta > 0).sort((a, b) => b.delta - a.delta)[0];
             return best ? (
@@ -249,7 +220,43 @@ export default function DressingRoom({ go, embedded = false }) {
             <button className="btn" disabled={!complete} onClick={() => { dispatch({ type: 'LOG_WEAR', entry: { slots: draft.slots, context: ctx } }); toast('Added to Outfit History'); }}>I wore this</button>
             <button className="btn ghost" onClick={() => go('#/create')}>Create an Outfit</button>
           </div>
+
+          <details className="score-details">
+            <summary><span className="more-title">Scores &amp; details</span>{complete && <span className="tiny more-sum">Score {result.overall}/100 · weather, formality and {result.pillars.length} checks</span>}</summary>
+            <div className="score-details-head"><ScoreBadge score={result.overall} /></div>
+            <div className="rows">
+            <div className="row"><span className="label">Reading</span><span className="small">{ctx.weather} · {ctx.tempC}°C{ctx.rain >= 0.6 ? ' · rain likely' : ''} · {ctx.occasionLabel}{ctx.city ? ` · ${ctx.city}` : ''}</span></div>
+            <div className="row"><span className="label">Season</span><span>{result.seasons.length ? result.seasons.map(cap).join(' / ') : <span className="muted">Mixed-season pieces</span>}</span></div>
+            <div className="row"><span className="label">Weather</span>
+              <span><Meter value={result.weatherMeter} /><span className="small">{['', 'Poor', 'Weak', 'Fair', 'Good', 'Excellent'][result.weatherMeter]} · warmth {result.warmth.have} / ~{result.warmth.need} needed</span></span></div>
+            <div className="row"><span className="label">Formality</span>
+              <span><Meter value={result.formalityMeter} /><span className="small">{result.formalityLabel} (target: {ctx.occasionLabel.toLowerCase()})</span></span></div>
+            </div>
+          {ai.status !== 'ready' && <div className="ai-bar">
+            <span className="tiny">{ai.status === 'checking' ? 'Connecting to the AI stylist…' : ai.status === 'signin' ? 'Sign in (top right) to get the AI stylist\'s critique. Until then, the rules engine is critiquing.' : (ai.status === 'notsetup' ? 'The AI stylist isn\'t switched on yet, so the built-in rules engine is critiquing.' : 'The AI stylist is not connected here, so the built-in rules engine is critiquing.')}</span>
+          </div>}
+          <div style={{ borderTop: '1px solid var(--ink)' }}>
+            {result.pillars.map((p) => (
+              <div className="pillar" key={p.id}>
+                <button onClick={() => setOpen((o) => ({ ...o, [p.id]: !o[p.id] }))} aria-expanded={open[p.id]}>
+                  <span>{p.label}</span>
+                  <span className={'bar' + (p.score < 65 ? ' low' : '')}><i style={{ width: p.score + '%' }} /></span>
+                  <span className="small" style={{ textAlign: 'right' }}>{p.score}</span>
+                  <span className="muted">{open[p.id] ? '−' : '+'}</span>
+                </button>
+                {open[p.id] && (
+                  <div className="pillar-body">
+                    {p.pros.map((t, i) => <div key={'p' + i} className="finding pro"><span className="mark">✓</span><span>{t}</span></div>)}
+                    {p.cons.map((t, i) => <div key={'c' + i} className="finding con"><span className="mark">△</span><span>{t}</span></div>)}
+                    {!p.pros.length && !p.cons.length && <div className="small muted">Nothing to flag.</div>}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
           <p className="tiny" style={{ marginTop: 12 }}>The AI stylist's critique is grounded in Goyu’s measured facts (warmth, water resistance, formality), so it can add taste and nuance but not contradict the weather math. The alternatives and live score come from the rules engine. AI requests go to Google Gemini through Puter, only after you sign in with the Gemini button at the top (free, no key).</p>
+          </details>
         </div>
       </div>
       {saving && <SaveModal defaultName={draft.name} onClose={() => setSaving(false)} onDone={(t) => { setSaving(false); toast(`Saved to “${t}”`); }} />}
