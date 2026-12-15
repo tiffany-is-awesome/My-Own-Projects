@@ -832,6 +832,12 @@
       <details class="sec"><summary>Fonts</summary><div class="sec-body">
         <label class="field"><span>Headings</span>${fontSelect("headFont", st.headFont)}</label>
         <label class="field"><span>Body text</span>${fontSelect("bodyFont", st.bodyFont)}</label></div></details>
+      <details class="sec"><summary>Layout & spacing</summary><div class="sec-body">
+        <div class="flabel">Spacing</div>${opt([{ id: "compact", name: "Snug" }, { id: "", name: "Normal" }, { id: "airy", name: "Airy" }], "density", "three")}
+        <div class="flabel" style="margin-top:10px">Page width</div>${opt([{ id: "narrow", name: "Narrow" }, { id: "", name: "Standard" }, { id: "wide", name: "Wide" }], "width", "three")}
+        <div class="flabel" style="margin-top:10px">Text size</div>${opt([{ id: "s", name: "Small" }, { id: "", name: "Normal" }, { id: "l", name: "Large" }], "textSize", "three")}
+        ${s.kind === "resume" ? `<button class="btn sm" id="fitOne" style="margin-top:12px">✨ Squeeze onto one page</button><small class="muted" style="display:block;margin-top:4px;font-size:12px">Snug spacing and smaller text, in one tap. Undo brings it back.</small>` : ""}
+      </div></details>
       <details class="sec"><summary>Photo frame</summary><div class="sec-body">
         ${R.safeImg(s.data.photo) ? "" : `<p class="muted" style="margin:0 0 10px;font-size:13px">Add a photo in ${s.kind === "resume" ? "Content" : "Blog info"} to see these.</p>`}
         <div class="flabel">Shape</div>${opt(R.PHOTO_SHAPES, "photoShape")}
@@ -1375,6 +1381,8 @@
           <label class="field"><span>Turn</span><input type="range" data-stkv="rot" min="-180" max="180" value="${+sel.rot || 0}"></label>
           <label class="field"><span>See-through</span><input type="range" data-stkv="op" min="0.15" max="1" step="0.05" value="${sel.op == null ? 1 : +sel.op}"></label>
           ${sel.img ? "" : `<div class="flabel">Color</div><div class="sw-row">${R.STICKER_COLORS.map((c) => `<button data-stkc="${c}" class="sw${(sel.color || "") === c ? " on" : ""}" style="background:${c || a}" title="${c ? c : "Main color"}">${c ? "" : "★"}</button>`).join("")}</div>`}
+          <div class="flabel">Nudge <small class="muted">(or use the arrow keys, Shift for bigger steps)</small></div>
+          <div class="nudge">${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]].map(([d, l]) => `<button class="icon-btn" data-nudge="${d}" title="Move ${d}">${l}</button>`).join("")}</div>
           <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">⬆ To front</button><button class="btn sm ghost" id="stkDel">🗑 Remove</button></div></div>` : ""}
       </div></details>
       <details class="sec" open><summary>My pictures</summary><div class="sec-body">
@@ -1399,6 +1407,7 @@
     const sel = () => stk()[S.stkSel];
     $$("[data-stkv]", body).forEach((r) => r.oninput = () => { const k = sel(); if (!k) return; k[r.dataset.stkv] = +r.value; siteChanged("type"); });
     $$("[data-stkc]", body).forEach((b) => b.onclick = () => { const k = sel(); if (!k) return; if (b.dataset.stkc) k.color = b.dataset.stkc; else delete k.color; redraw(); });
+    $$("[data-nudge]", body).forEach((b) => b.onclick = (e) => { const k = sel(); if (k) nudgeSticker(k, b.dataset.nudge, e.shiftKey ? 10 : 1); });
     const dup = $("#stkDup", body); if (dup) dup.onclick = () => { const k = clone(sel()); k.x = Math.min(100, (+k.x || 0) + 6); k.y = (+k.y || 0) + 24; stk().push(k); S.stkSel = stk().length - 1; redraw(); };
     const fr = $("#stkFront", body); if (fr) fr.onclick = () => { const k = stk().splice(S.stkSel, 1)[0]; stk().push(k); S.stkSel = stk().length - 1; redraw(); };
     const del = $("#stkDel", body); if (del) del.onclick = () => { stk().splice(S.stkSel, 1); S.stkSel = null; redraw(); };
@@ -1414,6 +1423,13 @@
       if (error) return toast(why(error));
       S.pics = S.pics.filter((p) => p !== x); drawPanel();
     });
+  }
+  /** Moves a sticker by a few pixels. Left/right are stored as a % of the page width, so 1 step ≈ 1px on a laptop. */
+  function nudgeSticker(k, dir, n) {
+    const W = (($("#pv") || {}).clientWidth) || 1000;
+    if (dir === "left" || dir === "right") k.x = Math.max(0, Math.min(100, Math.round(((+k.x || 0) + (dir === "left" ? -n : n) / W * 100) * 100) / 100));
+    else k.y = Math.max(0, (+k.y || 0) + (dir === "up" ? -n : n));
+    siteChanged("type");
   }
   function wireStickerDrag(f) {
     const doc = f.contentDocument; if (!doc) return;
@@ -1799,6 +1815,7 @@
     color("data-bg", (v) => { style().bg = v; });
     color("data-text", (v) => { style().text = v; });
     ["headFont", "bodyFont"].forEach((k) => { const el = $("#" + k, body); if (el) el.onchange = () => { style()[k] = el.value; siteChanged(); }; });
+    const fit = $("#fitOne", body); if (fit) fit.onclick = () => { Object.assign(style(), { density: "compact", textSize: "s" }); siteChanged(); drawPanel(); toast("✨ Squeezed: snug spacing and smaller text. Check it in the PDF preview."); };
     on("[data-st]", "click", (el) => { style()[el.dataset.st] = el.dataset.v; siteChanged(); $$(`[data-st="${el.dataset.st}"]`, body).forEach((x) => x.classList.toggle("on", x === el)); });
     // sections
     on("[data-eye]", "click", (el) => { const h = new Set(d.hidden || []), k = el.dataset.eye; h.has(k) ? h.delete(k) : h.add(k); d.hidden = [...h]; siteChanged(); redrawKeepOpen(); });
@@ -1982,6 +1999,13 @@
     S.user = data.session ? data.session.user : null;
     window.addEventListener("hashchange", route);
     // Undo / redo in the editor (text boxes keep their own undo).
+    // Arrow keys nudge the selected sticker (Shift = bigger steps).
+    document.addEventListener("keydown", (e) => {
+      if (!S.site || S.tab !== "graphics" || S.stkSel == null || !/^Arrow/.test(e.key)) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) return;
+      const k = (S.site.data.stickers || [])[S.stkSel]; if (!k) return;
+      e.preventDefault(); nudgeSticker(k, e.key.slice(5).toLowerCase(), e.shiftKey ? 10 : 1);
+    });
     document.addEventListener("keydown", (e) => {
       if (!S.site || !(e.ctrlKey || e.metaKey)) return;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");

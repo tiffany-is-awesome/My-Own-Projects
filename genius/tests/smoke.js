@@ -146,6 +146,9 @@ function filt(rows, url) {
   console.log('ATS txt:', tf.suggestedFilename(), '| starts:', JSON.stringify(fs.readFileSync(txtPath, 'utf8').slice(0, 40)));
   await p.click('#atsExit'); await p.waitForTimeout(300); console.log('back to design:', await pv().locator('.ats').count() === 0);
   if (await p.locator('[data-ckgo]').count()) { await p.locator('[data-ckgo]').first().click(); await p.waitForTimeout(300); console.log('fix button went to tab:', await p.locator('.st-rail .on').getAttribute('data-tab')); }
+  // ---- layout & spacing ----
+  await p.click('[data-tab=design]'); await p.click('summary:has-text("Layout & spacing")'); await p.click('[data-st=width][data-v=narrow]'); await p.click('#fitOne'); await p.waitForTimeout(1000);
+  console.log('layout:', JSON.stringify({ d: site().data.style.density, w: site().data.style.width, t: site().data.style.textSize }), '| css narrow:', (await pvCss()).includes('max-width:720px'));
   // ---- graphics ----
   await p.click('[data-tab=graphics]'); await p.click('[data-bgp=dots]'); await p.waitForTimeout(1000);
   console.log('bg pattern:', site().data.style.bgPattern, '| css has dots:', (await pvCss()).includes('radial-gradient'));
@@ -159,6 +162,9 @@ function filt(rows, url) {
   });
   await p.waitForTimeout(1000);
   console.log('stickers:', site().data.stickers.length, '| drag moved:', JSON.stringify(before), '->', JSON.stringify(site().data.stickers[0]), '| selected:', await p.locator('.stk-list .on').count());
+  const x0 = site().data.stickers[0].x, y0 = site().data.stickers[0].y;
+  await p.click('[data-selstk="0"]'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('ArrowDown'); await p.click('[data-nudge=down]'); await p.waitForTimeout(1000);
+  console.log('nudge:', x0, y0, '->', site().data.stickers[0].x, site().data.stickers[0].y);
   await p.locator('[data-stkv=size]').fill('140'); await p.click('[data-stkc="#ef4444"]'); await p.waitForTimeout(1000); console.log('sticker edit:', site().data.stickers[0].size, site().data.stickers[0].color);
   await p.setInputFiles('#picFile', '/tmp/genius-1-landing.png'); await p.waitForSelector('.pics .pic'); await p.waitForTimeout(300);
   console.log('upload: stored', store.length, store[0] && store[0].path.split('.').pop(), '| bytes', store[0] && store[0].size, 'vs original', fs.statSync('/tmp/genius-1-landing.png').size, '| toast:', await p.locator('.toast').last().textContent());
