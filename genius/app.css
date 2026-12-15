@@ -444,3 +444,9 @@ body.editing .topbar{display:none}
 .pick-row{display:flex;gap:6px;align-items:center}.pick-row .input{flex:1;min-width:0}
 .pick-up{margin:6px 0 12px}
 #pkGrid .pics{grid-template-columns:repeat(4,1fr);max-height:320px;overflow:auto}
+
+/* ---------- portability + recommended templates ---------- */
+.lives{border:1px solid #bae6fd;background:#f0f9ff;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;color:#0c4a6e}
+.lives b{font-size:14.5px}.lives p{margin:6px 0 0;line-height:1.45}
+.lives-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.rec{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;vertical-align:middle}

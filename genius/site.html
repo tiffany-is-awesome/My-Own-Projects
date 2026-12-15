@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loading…</title>
+<meta name="description" content="A resume or blog made with Resume & Blog Genius.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Resume & Blog Genius">
+<meta property="og:title" content="A site made with Resume & Blog Genius"><meta property="og:description" content="Resumes and blogs that look great, made in minutes.">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
 <!-- A live resume or blog. Address: site.html?s=<site address>  (blog post: &p=<post>, extra page: &pg=<page>) -->
 <script src="config.js"></script>
@@ -66,7 +70,9 @@
       r = R.renderBlog(site.data, site.template, posts || [], { view, link });
     }
     document.title = r.title;
-    if (r.description) { const m = document.createElement("meta"); m.name = "description"; m.content = r.description; document.head.appendChild(m); }
+    // Update the page's own tags too (search engines that run scripts read these; most chat apps don't).
+    const setMeta = (sel, v) => { const m = document.querySelector(sel); if (m && v) m.setAttribute("content", v); };
+    setMeta('meta[name="description"]', r.description); setMeta('meta[property="og:description"]', r.description); setMeta('meta[property="og:title"]', r.title);
     const f = document.createElement("link"); f.rel = "stylesheet"; f.href = r.fonts || R.FONTS; document.head.appendChild(f);
     document.getElementById("siteCss").textContent = r.css;
     document.body.innerHTML = r.html + `<div class="genius-badge">${site.kind === "resume" ? `<button type="button" onclick="print()">⬇ Save PDF</button>` : ""}<a href="./">Made with ${esc(CFG.APP_NAME)} ✨</a></div>`;
