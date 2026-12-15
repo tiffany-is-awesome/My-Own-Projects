@@ -570,3 +570,19 @@ details.sec{border-radius:12px}
 .anim-kits .e .ic,.kind-pick .e .ic,.wz-big span .ic,.wz-grid span .ic{width:26px;height:26px;stroke-width:1.5}
 .ats-ico .ic{width:24px;height:24px}.ic.lg{width:30px;height:30px;color:var(--muted)}
 .icon-btn .ic,.seg button .ic{width:16px;height:16px}
+
+/* Resume start screen, import, dates */
+.wz-big.three{grid-template-columns:repeat(3,1fr)}
+@media (max-width:720px){.wz-big.three{grid-template-columns:1fr}}
+.wz-cont{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-align:left;cursor:pointer;color:var(--ink);transition:border-color .15s,transform .15s}
+.wz-cont:hover{border-color:var(--ink);transform:translateY(-1px)}.wz-cont span{flex:1;display:flex;flex-direction:column}.wz-cont small{color:var(--muted)}
+.im-drop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:26px;border:1.5px dashed var(--line);border-radius:14px;cursor:pointer;margin:6px 0 14px;transition:border-color .15s,background-color .15s}
+.im-drop:hover{border-color:var(--accent);background:var(--accent-soft)}.im-drop small{color:var(--muted)}.im-drop.busy{opacity:.7;pointer-events:none}
+.im-found{list-style:none;margin:8px 0 14px;padding:0;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.im-found li{display:flex;gap:12px;padding:9px 14px;border-top:1px solid var(--line);font-size:14px}.im-found li:first-child{border-top:0}
+.im-found span{flex:none;width:84px;color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;padding-top:2px}.im-found b{font-weight:500}
+.im-warn{border-left:3px solid var(--warn);background:#fdf6ec;padding:10px 14px;border-radius:8px;font-size:13.5px;margin-bottom:10px}.im-warn ul{margin:6px 0 0;padding-left:18px}
+.mo-yr{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mo-yr select{padding-left:8px;padding-right:4px}.mo-yr.is-now select{opacity:.6}
+.cur-sw{margin:-2px 0 12px;font-weight:500;font-size:13.5px}
+#stTitle.renamable{cursor:text;border-radius:6px;padding:2px 4px;margin:-2px -4px;transition:background-color .15s}
+#stTitle.renamable:hover{background:var(--soft)}#stTitle[contenteditable]{outline:2px solid var(--accent);background:#fff}

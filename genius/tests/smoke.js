@@ -56,6 +56,8 @@ function filt(rows, url) {
   await p.click('[data-gal=lr] [data-gocc="Tech & IT"]'); console.log('tech filter visible:', await p.locator('[data-galgrid=lr] .tpl:not([hidden])').count());
   await p.screenshot({ path: '/tmp/genius-1-landing.png' });
   await p.click('[data-start=resume]');
+  await p.waitForSelector('[data-wm=template]'); console.log('resume start screen:', await p.locator('.modal h2').textContent(), '| options:', await p.locator('[data-wm]').count());
+  await p.click('[data-wm=template]');
   await p.waitForSelector('.modal.wizard [data-wo]'); console.log('guided start opened before any sign-up, at step 2 of 3:', await p.locator('.wz-dots i.on').count() === 2, await p.locator('.wz-dots i').count() === 3);
   await p.click('[data-wo="Job hunting"]'); await p.fill('#wzName', 'Tiffany Test'); await p.click('[data-wv="sunset"]'); await p.fill('#wzSub', 'Product Designer');
   console.log('name kept after picking colors:', await p.inputValue('#wzName')); await p.click('#wzMake');
@@ -317,6 +319,26 @@ function filt(rows, url) {
   await v.goto(base + 'site.html?s=tiffany-test&v=blog'); await v.waitForSelector('.g-post'); console.log('live blog page posts:', await v.locator('.g-post').count());
   // phone editor
   await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/genius-7-mobile.png' });
+  // import an existing resume (docx, pdf, pasted text) and start from scratch
+  for (const f of ['/tmp/r1.docx', '/tmp/r1.pdf']) {
+    await p.goto(base + '#/sites'); await p.waitForSelector('[data-start=resume]'); await p.click('[data-start=resume]');
+    await p.waitForSelector('[data-wm=import]'); console.log('continue editing offered:', await p.locator('[data-wcont]').count());
+    await p.click('[data-wm=import]'); await p.setInputFiles('#imFile', f);
+    await p.waitForSelector('#imUse', { timeout: 15000 }); console.log('import', f.slice(-4), 'found:', await p.locator('.im-found li').count(), '| warnings:', await p.locator('.im-warn li').count());
+    await p.click('#imUse'); await p.waitForSelector('#pv', { state: 'attached' }); await p.waitForTimeout(900);
+    const dd = site().data; console.log('imported:', dd.name, '|', dd.experience.map(x => x.role + '@' + x.company + ' ' + x.start + '-' + x.end).join('; '), '|', dd.education[0].school, '|', dd.skills, '|', dd.linkedin);
+  }
+  await p.screenshot({ path: '/tmp/genius-17-imported.png' });
+  await p.click('[data-tab=content]').catch(() => {}); await p.waitForTimeout(300);
+  console.log('month/year pickers:', await p.locator('[data-yr]').count(), '| work-here-now box:', await p.locator('[data-cur]').count());
+  const cur = p.locator('[data-cur]').nth(1); await cur.evaluate(e => { e.checked = true; e.dispatchEvent(new Event('change')); }); await p.waitForTimeout(900); console.log('second job end after ticking:', site().data.experience[1].end);
+  await p.locator('[data-mo="experience.1.start"]').evaluate(e => { e.value = 'Mar'; e.dispatchEvent(new Event('change')); }); await p.waitForTimeout(900); console.log('start after month pick:', site().data.experience[1].start);
+  await p.click('#stTitle'); await p.keyboard.type('Marketing resume'); await p.keyboard.press('Enter'); await p.waitForTimeout(1200);
+  console.log('renamed:', site().title, '| name kept:', site().data.name);
+  await p.goto(base + '#/sites'); await p.waitForSelector('[data-start=resume]'); await p.click('[data-start=resume]'); await p.click('[data-wm=scratch]');
+  await p.fill('#wzName', 'Scratch Person'); await p.click('#wzMake'); await p.waitForSelector('#pv', { state: 'attached' }); await p.waitForTimeout(900);
+  console.log('from scratch:', site().data.name, '| sample jobs:', (site().data.experience || []).filter(x => x.role).length, '| template', site().template);
+  await p.screenshot({ path: '/tmp/genius-18-scratch.png' });
   console.log('errors:', errs);
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });
