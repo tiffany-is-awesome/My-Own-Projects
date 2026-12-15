@@ -36,6 +36,9 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 - **⭐ Top picks:** 3 recommended templates for resumes and 3 for blogs are marked, so you don't have to compare all 20
 - **Sound:** 🔊 Sound tool with 6 click sounds (pop, click, chime, bubble, sparkle, whoosh) for buttons or all links, and for blogs only, 5 background music pieces (Calm keys, Lo-fi study, Sunny pluck, Cozy rain, Dreamy space) with volume. Everything is synthesized live in the browser (`sound.js`), so it's original and needs no audio files. Music only starts when a reader presses ♪
 
+- **Designer templates:** Editorial, Swiss and Ledger resumes and Journal and Gallery blogs (25 templates in all). The ⭐ Top picks are now Classic, Editorial and Swiss for resumes and Journal, Clean and Gallery for blogs
+- **New look:** the app itself is paper, ink and one accent color, with serif headings and no gradients anywhere
+
 Next: an ATS-friendly resume mode, a graphics library and backgrounds, freer layouts, team editing and AI drafting.
 
 ## Files
