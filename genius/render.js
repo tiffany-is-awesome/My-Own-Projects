@@ -74,6 +74,14 @@
       }
       if (!line.trim()) { i++; continue; }
       let m;
+      // One-time effects when the post opens (blogs only; resumes don't load their styles)
+      if ((m = line.match(/^::(confetti|curtain)\s*(#[0-9a-fA-F]{6})?\s*$/))) { out.push(effect(m[1], m[2])); i++; continue; }
+      // Surprise blocks: :::scroll #hex Title / :::note / :::book, then the message, then :::
+      if ((m = line.match(/^:::(scroll|note|book|letter)\b\s*(#[0-9a-fA-F]{6})?\s*(.*)$/))) {
+        const buf = []; i++;
+        while (i < lines.length && !/^:::\s*$/.test(lines[i])) buf.push(lines[i++]);
+        i++; out.push(fxBlock(m[1], m[2], m[3], buf.join("\n"))); continue;
+      }
       if ((m = line.match(/^(#{1,3})\s+(.*)$/))) { const n = m[1].length + 1; out.push(`<h${n}>${inline(m[2])}</h${n}>`); i++; continue; }
       if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { out.push("<hr>"); i++; continue; }
       if (/^\s*>/.test(line)) {
@@ -92,14 +100,88 @@
         out.push(`<ol>${buf.join("")}</ol>`); continue;
       }
       const buf = [];
-      while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|```|\s*>|\s*[-*]\s+|\s*\d+[.)]\s+|\s*(-{3,}|\*{3,})\s*$)/.test(lines[i])) buf.push(lines[i++]);
+      while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|```|::|\s*>|\s*[-*]\s+|\s*\d+[.)]\s+|\s*(-{3,}|\*{3,})\s*$)/.test(lines[i])) buf.push(lines[i++]);
       out.push(`<p>${buf.map(inline).join("<br>")}</p>`);
     }
     return out.join("\n");
   }
+  /** Tap-to-reveal blocks. Pure HTML + CSS (details/summary), so they work everywhere, even with scripts off, and with a keyboard. */
+  const FX_HINT = { scroll: "Tap to unroll", note: "Tap to read", book: "Tap to open", letter: "Tap to open" };
+  function fxBlock(kind, color, title, body) {
+    const c = color && /^#[0-9a-f]{6}$/i.test(color) ? ` style="--fx:${color}"` : "";
+    const t = inline(title || ({ scroll: "A message for you", note: "Psst…", book: "A little story", letter: "A letter for you" })[kind]);
+    const msg = markdown(body);
+    if (kind === "note") return `<details class="g-fx fx-note"${c}><summary><span class="fx-t">${t}</span><span class="fx-msg">${msg}</span><span class="fx-h">${FX_HINT.note}</span></summary></details>`;
+    return `<details class="g-fx fx-${kind}"${c}><summary><span class="fx-t">${t}</span><span class="fx-h">${FX_HINT[kind]}</span></summary><div class="fx-body">${msg}</div></details>`;
+  }
+  function effect(kind, color) {
+    const c = color && /^#[0-9a-f]{6}$/i.test(color) ? color : "";
+    if (kind === "curtain") return `<div class="g-eff g-curtain" aria-hidden="true"${c ? ` style="--cur:${c}"` : ""}><i></i><i></i></div>`;
+    const cols = c ? [c, "#ffffff", c, "#f4c542"] : ["#e4572e", "#f4c542", "#29a19c", "#6c5ce7", "#ff8fab", "#4dabf7"];
+    let h = "";
+    for (let k = 0; k < 46; k++) {
+      const x = (k * 37) % 100, d = ((k * 53) % 90) / 100, r = (k * 71) % 360, dx = Math.round((r - 180) / 6), w = 6 + (k % 4) * 2, dur = 2.2 + ((k * 13) % 12) / 10;
+      h += `<i style="--x:${x}%;--d:${d}s;--r:${r}deg;--dx:${dx}px;--w:${w}px;--t:${dur}s;--c:${cols[k % cols.length]}"></i>`;
+    }
+    return `<div class="g-eff g-confetti" aria-hidden="true">${h}</div>`;
+  }
+  const EFF_CSS = `.g-eff{position:fixed;inset:0;pointer-events:none;z-index:2147483600;overflow:hidden}
+.g-confetti i{position:absolute;top:-20px;left:var(--x);width:var(--w);height:calc(var(--w)*1.6);background:var(--c);border-radius:2px;opacity:0;
+  animation:eff-fall var(--t) cubic-bezier(.25,.6,.4,1) var(--d) 1 both}
+.g-confetti i:nth-child(3n){border-radius:50%;height:var(--w)}
+@keyframes eff-fall{0%{opacity:1;transform:translate3d(0,0,0) rotate(var(--r))}85%{opacity:1}100%{opacity:0;transform:translate3d(var(--dx),108vh,0) rotate(calc(var(--r) + 540deg))}}
+.g-curtain{--cur:#7a1f2b;animation:eff-gone 0s linear 2.4s both}
+.g-curtain i{position:absolute;top:0;bottom:0;width:51%;background:var(--cur);box-shadow:inset 18px 0 0 rgba(0,0,0,.12),inset 46px 0 0 rgba(255,255,255,.05),inset 70px 0 0 rgba(0,0,0,.1),inset 110px 0 0 rgba(255,255,255,.04),inset 150px 0 0 rgba(0,0,0,.08);
+  animation:eff-open 1.6s cubic-bezier(.65,0,.2,1) .5s both}
+.g-curtain i:first-child{left:0;transform-origin:left}.g-curtain i:last-child{right:0;--dir:1;transform-origin:right}
+@keyframes eff-open{from{transform:translateX(0) scaleX(1)}to{transform:translateX(calc(var(--dir,-1) * 100%)) scaleX(.6)}}
+@keyframes eff-gone{to{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.g-eff{display:none}}
+@media print{.g-eff{display:none}}`;
+  const FX_CSS = `.g-fx{--fx:#d9b26a;margin:28px auto;max-width:560px;text-align:center}
+.g-fx summary{list-style:none;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}.g-fx summary::-webkit-details-marker{display:none}
+.g-fx summary:focus-visible{outline:2px dashed currentColor;outline-offset:6px}
+.g-fx .fx-t{font-weight:700;font-size:1.1em;display:block}.g-fx .fx-h{display:block;font-size:.78em;opacity:.65;margin-top:4px;letter-spacing:.03em}
+.g-fx[open] .fx-h{display:none}
+.g-fx .fx-body{text-align:left}
+.fx-scroll summary{margin:0 auto;width:min(92%,460px);padding:16px 20px;border-radius:999px;color:#3b2a12;background:color-mix(in srgb,var(--fx) 55%,#fff7e6);
+  box-shadow:inset 0 -6px 0 color-mix(in srgb,var(--fx) 70%,#000 0%),0 6px 14px rgba(0,0,0,.12);transition:transform .25s}
+.fx-scroll summary:hover{transform:translateY(-2px)}
+.fx-scroll .fx-body{width:min(86%,430px);margin:-6px auto 0;padding:22px 26px 26px;color:#3b2a12;background:#fdf6e4;border-left:3px solid color-mix(in srgb,var(--fx) 60%,#fff);border-right:3px solid color-mix(in srgb,var(--fx) 60%,#fff);
+  border-bottom:12px solid color-mix(in srgb,var(--fx) 55%,#fff7e6);border-radius:0 0 18px 18px;transform-origin:top;animation:fx-unroll .9s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 10px 24px rgba(0,0,0,.1)}
+@keyframes fx-unroll{from{clip-path:inset(0 0 100% 0);transform:translateY(-6px)}to{clip-path:inset(0 0 0 0);transform:none}}
+.fx-note summary{display:inline-block;width:200px;min-height:170px;padding:22px 18px;color:#2b2510;background:var(--fx);background:color-mix(in srgb,var(--fx) 45%,#fff3a8);
+  transform:rotate(-3deg);box-shadow:0 12px 18px -8px rgba(0,0,0,.35);text-align:left;transition:transform .3s cubic-bezier(.2,.8,.2,1.2)}
+.fx-note summary::before{content:"";position:absolute;top:-10px;left:50%;width:70px;height:20px;margin-left:-35px;background:rgba(255,255,255,.55);transform:rotate(2deg)}
+.fx-note summary:hover{transform:rotate(0) scale(1.04)}
+.fx-note .fx-msg{display:none}
+.fx-note[open] summary{position:fixed;z-index:2147483000;left:50%;top:50%;width:min(86vw,440px);min-height:0;max-height:80vh;overflow:auto;padding:34px 30px;font-size:1.15em;
+  transform:translate(-50%,-50%) rotate(-1deg);box-shadow:0 0 0 100vmax rgba(20,18,12,.45),0 30px 60px rgba(0,0,0,.35);animation:fx-pop .45s cubic-bezier(.2,.8,.2,1.25) both}
+.fx-note[open] .fx-msg{display:block;margin-top:10px}.fx-note[open] .fx-msg p{margin:.4em 0}
+.fx-note[open] summary::after{content:"Tap the note to close";display:block;font-size:.7em;opacity:.6;margin-top:14px}
+@keyframes fx-pop{from{transform:translate(-50%,-50%) rotate(-6deg) scale(.4);opacity:0}to{transform:translate(-50%,-50%) rotate(-1deg) scale(1);opacity:1}}
+.fx-book{perspective:1200px}
+.fx-book summary{margin:0 auto;width:190px;height:250px;display:flex;flex-direction:column;justify-content:center;padding:18px;color:#fff;border-radius:4px 12px 12px 4px;
+  background:var(--fx);background:color-mix(in srgb,var(--fx) 85%,#000);box-shadow:inset 10px 0 0 rgba(0,0,0,.18),inset 13px 0 0 rgba(255,255,255,.15),8px 10px 0 rgba(0,0,0,.12);
+  transform-origin:left center;transition:transform .6s cubic-bezier(.3,.7,.2,1)}
+.fx-book summary:hover{transform:rotateY(-14deg)}
+.fx-book[open] summary{width:100%;max-width:560px;height:auto;padding:10px 16px;border-radius:8px;transform:none;flex-direction:row;justify-content:center;gap:8px}
+.fx-book .fx-body{margin:12px auto 0;padding:26px 30px;background:#fffdf7;color:#2a261d;border-radius:4px 10px 10px 4px;box-shadow:inset 18px 0 22px -18px rgba(0,0,0,.35),0 12px 26px rgba(0,0,0,.12);
+  font-family:Georgia,serif;line-height:1.7;transform-origin:left center;animation:fx-open .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fx-open{from{transform:perspective(1200px) rotateY(-80deg);opacity:0}to{transform:none;opacity:1}}
+.fx-letter summary{margin:0 auto;width:250px;height:160px;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;color:#3b2a12;border-radius:6px;
+  background:color-mix(in srgb,var(--fx) 30%,#fbf3e3);box-shadow:0 8px 18px rgba(0,0,0,.14);overflow:hidden;transition:transform .25s}
+.fx-letter summary::before{content:"";position:absolute;left:0;right:0;top:0;height:95px;background:color-mix(in srgb,var(--fx) 55%,#fbf3e3);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;transition:transform .5s}
+.fx-letter summary:hover{transform:translateY(-3px)}
+.fx-letter[open] summary::before{transform:scaleY(-1)}
+.fx-letter .fx-body{width:min(90%,420px);margin:-30px auto 0;padding:24px 26px;background:#fff;color:#2a261d;border-radius:4px;box-shadow:0 10px 24px rgba(0,0,0,.12);animation:fx-slide .8s cubic-bezier(.2,.8,.2,1) .15s both}
+@keyframes fx-slide{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.g-fx p::first-letter{float:none!important;font:inherit!important;color:inherit!important;margin:0!important;padding:0!important;initial-letter:normal!important}
+@media (prefers-reduced-motion:reduce){.g-fx *{animation:none!important;transition:none!important}}
+@media print{.g-fx .fx-h{display:none}.g-fx .fx-body,.fx-note .fx-msg{display:block!important}}`;
   /** Plain text from Markdown, for excerpts. */
   function plainText(src, max = 180) {
-    const t = String(src || "").replace(/```[\s\S]*?```/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    const t = String(src || "").replace(/^::.*$/gm, " ").replace(/```[\s\S]*?```/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[#>*`_-]+/g, " ").replace(/\s+/g, " ").trim();
     return t.length > max ? t.slice(0, max).replace(/\s+\S*$/, "") + "…" : t;
   }
@@ -834,7 +916,7 @@ a{color:inherit}h1,h2,h3{margin:0}
     const nav = navHtml(d, o, view);
     const btns = buttonsHtml(d, o);
     const wrap = (h) => placeButtons(d, o, h);
-    const css = RESUME_BASE_CSS + `.g-hl{border-left-color:${a}}` + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t) + bgCss(d, "resume", a) + (o.animate === false ? "" : animCss(d, "resume", a));
+    const css = RESUME_BASE_CSS + FX_CSS + `.g-hl{border-left-color:${a}}` + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t) + bgCss(d, "resume", a) + (o.animate === false ? "" : animCss(d, "resume", a));
     const fonts = fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]);
 
     // An extra page (Portfolio, About me, …)
@@ -1168,7 +1250,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       main = `${start}<ul class="post-list">${items}</ul>${about}`;
     }
     return { title, description: plainText(description, 160),
-      css: BLOG_BASE_CSS + `.g-start{margin:6px 0 40px}.g-start h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;color:${a}}.g-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.g-start-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgba(127,127,127,.25);border-top:3px solid ${a};border-radius:10px;text-decoration:none;color:inherit;background:rgba(255,255,255,.5)}.g-start-card b{font-size:17px;line-height:1.3}.g-start-card span{font-size:14px;opacity:.75;line-height:1.5}.g-start-card i{font-style:normal;font-weight:600;color:${a};font-size:14px;margin-top:auto}.g-start-card:hover{border-color:${a}}` + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)),
+      css: BLOG_BASE_CSS + FX_CSS + (o.animate === false ? "" : EFF_CSS) + `.g-start{margin:6px 0 40px}.g-start h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;color:${a}}.g-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.g-start-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgba(127,127,127,.25);border-top:3px solid ${a};border-radius:10px;text-decoration:none;color:inherit;background:rgba(255,255,255,.5)}.g-start-card b{font-size:17px;line-height:1.3}.g-start-card span{font-size:14px;opacity:.75;line-height:1.5}.g-start-card i{font-style:normal;font-weight:600;color:${a};font-size:14px;margin-top:auto}.g-start-card:hover{border-color:${a}}` + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)),
       fonts: fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]),
       html: placeButtons(d, o, `${head}<main class="wrap">${main}</main>${foot}`) };
   }
