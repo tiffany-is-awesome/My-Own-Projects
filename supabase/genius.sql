@@ -1,0 +1,92 @@
+-- Resume & Blog Genius: saved sites (resumes + blogs) and blog posts.
+-- Applied 15 Dec 2026 to the shared project (migrations "genius_tables" and "genius_public_read_grants").
+-- Safe to read top to bottom; it describes exactly what is live.
+
+-- 1) Sites: one row per resume or blog. Its live link is genius/view.html?s=<slug>.
+create table if not exists public.genius_sites (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  kind       text not null check (kind in ('resume','blog')),
+  slug       text not null unique check (slug ~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$'),
+  title      text not null default '' check (char_length(title) <= 120),
+  template   text not null default 'classic' check (template ~ '^[a-z0-9-]{1,30}$'),
+  data       jsonb not null default '{}'::jsonb check (pg_column_size(data) <= 200000),
+  published  boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists genius_sites_user_idx on public.genius_sites (user_id);
+
+-- 2) Blog posts belong to a blog site. Live link: view.html?s=<site slug>&p=<post slug>.
+create table if not exists public.genius_posts (
+  id           uuid primary key default gen_random_uuid(),
+  site_id      uuid not null references public.genius_sites(id) on delete cascade,
+  user_id      uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  title        text not null default '' check (char_length(title) <= 200),
+  slug         text not null check (slug ~ '^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$'),
+  excerpt      text not null default '' check (char_length(excerpt) <= 400),
+  body         text not null default '' check (char_length(body) <= 100000),
+  cover_url    text not null default '' check (char_length(cover_url) <= 500),
+  published    boolean not null default false,
+  published_at timestamptz,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  unique (site_id, slug)
+);
+create index if not exists genius_posts_site_idx on public.genius_posts (site_id);
+create index if not exists genius_posts_user_idx on public.genius_posts (user_id);
+
+-- 3) Housekeeping triggers: bump updated_at, stamp the first publish date, block reserved addresses.
+create or replace function public.genius_touch() returns trigger language plpgsql set search_path = '' as $$
+begin
+  new.updated_at := now();
+  if tg_table_name = 'genius_posts' then
+    if new.published and new.published_at is null then
+      new.published_at := now();
+    end if;
+  end if;
+  return new;
+end $$;
+
+create or replace function public.genius_reserved_slug() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.slug in ('admin','api','app','auth','blog','dashboard','edit','editor','help','login',
+                  'logout','new','null','resume','root','settings','signin','signup','support',
+                  'undefined','view','www') then
+    raise exception 'That address is reserved. Please pick another.' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists genius_sites_touch on public.genius_sites;
+create trigger genius_sites_touch before insert or update on public.genius_sites for each row execute function public.genius_touch();
+drop trigger if exists genius_posts_touch on public.genius_posts;
+create trigger genius_posts_touch before insert or update on public.genius_posts for each row execute function public.genius_touch();
+drop trigger if exists genius_sites_reserved on public.genius_sites;
+create trigger genius_sites_reserved before insert or update of slug on public.genius_sites for each row execute function public.genius_reserved_slug();
+
+-- 4) Row Level Security: owners do everything with their own rows; anyone may read what is published.
+alter table public.genius_sites enable row level security;
+alter table public.genius_posts enable row level security;
+
+create policy "Owners read own sites"   on public.genius_sites for select to authenticated using ((select auth.uid()) = user_id);
+create policy "Owners add sites"        on public.genius_sites for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "Owners change own sites" on public.genius_sites for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "Owners delete own sites" on public.genius_sites for delete to authenticated using ((select auth.uid()) = user_id);
+create policy "Anyone reads live sites" on public.genius_sites for select to anon, authenticated using (published);
+
+create policy "Owners read own posts"   on public.genius_posts for select to authenticated using ((select auth.uid()) = user_id);
+create policy "Owners add posts"        on public.genius_posts for insert to authenticated with check (
+  (select auth.uid()) = user_id and exists (select 1 from public.genius_sites s where s.id = site_id and s.user_id = (select auth.uid())));
+create policy "Owners change own posts" on public.genius_posts for update to authenticated using ((select auth.uid()) = user_id) with check (
+  (select auth.uid()) = user_id and exists (select 1 from public.genius_sites s where s.id = site_id and s.user_id = (select auth.uid())));
+create policy "Owners delete own posts" on public.genius_posts for delete to authenticated using ((select auth.uid()) = user_id);
+create policy "Anyone reads live posts" on public.genius_posts for select to anon, authenticated using (
+  published and exists (select 1 from public.genius_sites s where s.id = site_id and s.published));
+
+-- 5) Least privilege. TRUNCATE ignores RLS, and visitors only need to read a few columns
+--    (never user_id, so nobody can map live sites to account ids).
+revoke truncate, trigger, references on public.genius_sites, public.genius_posts from anon, authenticated;
+revoke all on public.genius_sites, public.genius_posts from anon;
+grant select (id, kind, slug, title, template, data, published, updated_at) on public.genius_sites to anon;
+grant select (id, site_id, title, slug, excerpt, body, cover_url, published, published_at, updated_at) on public.genius_posts to anon;
