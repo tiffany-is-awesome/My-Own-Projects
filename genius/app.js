@@ -215,11 +215,11 @@
           <div class="cta">
             <button class="btn primary lg" data-start="resume">Make my resume</button>
             <button class="btn lg" data-start="blog">Start my blog</button>
-          </div></div>
+          </div><p class="hand hero-note">No sign-up until you like what you see.</p></div>
         <div class="show" aria-hidden="true">
           <div class="sheet s1">${thumb(R.toDocument(Object.assign(R.renderResume(R.RESUME_SAMPLE, "classic", { animate: false }), {}, { css: R.renderResume(R.RESUME_SAMPLE, "classic", { animate: false }).css + "body{background:#fff!important}.page{margin:0!important;box-shadow:none!important;max-width:none!important;border-radius:0!important}" })))}</div>
           <div class="sheet s2">${thumb(R.toDocument(R.renderBlog(R.BLOG_SAMPLE, "clean", R.BLOG_SAMPLE_POSTS, { animate: false })))}</div>
-          <span class="tag t1">Resume · Classic</span><span class="tag t2">Blog · Clean</span>
+          <span class="tag t1">a resume, done</span><span class="tag t2">and a blog</span>
         </div>
       </section>
       <div class="steps">
