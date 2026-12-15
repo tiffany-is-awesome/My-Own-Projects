@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const SB = fs.readFileSync(process.env.SUPABASE_UMD || 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
-const db = { genius_sites: [], genius_posts: [], genius_versions: [] };
+const db = { genius_sites: [], genius_posts: [], genius_versions: [], genius_comments: [] };
 const store = [];
 const uid = '11111111-1111-1111-1111-111111111111';
 let n = 0; const id = () => '00000000-0000-0000-0000-' + String(++n).padStart(12, '0');
@@ -325,6 +325,12 @@ function filt(rows, url) {
   await v.screenshot({ path: '/tmp/genius-6-live.png', fullPage: false });
   await v.click('.g-nav a >> nth=1'); await v.waitForSelector('h1.g-title'); console.log('live page url:', v.url().replace(base, ''));
   await v.goto(base + 'site.html?s=' + blog.slug); await v.waitForSelector('.post-list'); await v.click('.post-list a >> nth=0'); await v.waitForSelector('.article'); console.log('post url:', v.url().replace(base, ''));
+  // comments: a visitor posts one (trap field and timer in place)
+  await v.waitForSelector('.g-comments form'); await v.waitForTimeout(3100);
+  await v.fill('.g-comments [name=name]', 'Ana'); await v.fill('.g-comments [name=body]', 'Loved this post!'); await v.click('.g-comments button[type=submit]'); await v.waitForTimeout(800);
+  console.log('comment saved:', JSON.stringify(db.genius_comments.map(c => [c.name, c.body])), '| shown:', await v.locator('.g-cm').count(), '| note:', await v.locator('.g-cnote').textContent().catch(() => ''));
+  await v.fill('.g-comments [name=website]', 'spam.example', { force: true }).catch(() => {}); await v.fill('.g-comments [name=name]', 'Bot'); await v.fill('.g-comments [name=body]', 'buy now'); await v.click('.g-comments button[type=submit]'); await v.waitForTimeout(500);
+  console.log('trap caught bot:', db.genius_comments.length === 1);
   await v.click('.g-music'); await v.waitForTimeout(300); console.log('live music:', await v.evaluate(() => GeniusSound.playing()), '|', await v.locator('.g-music').textContent());
   await v.goto(base + 'site.html?s=tiffany-test'); await v.waitForSelector('.page');
   console.log('live: menu', (await v.locator('.g-nav a').allTextContents()).join(' | '), '| proof href', await v.locator('a.proof').getAttribute('href'));
@@ -332,6 +338,11 @@ function filt(rows, url) {
   await v.goto(base + 'site.html?s=tiffany-test&v=blog'); await v.waitForSelector('.g-post'); console.log('live blog page posts:', await v.locator('.g-post').count());
   // phone editor
   await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/genius-7-mobile.png' });
+  // owner moderates comments in the blog editor
+  await p.goto(base + '#/edit/' + blog.id); await p.waitForSelector('#pv', { state: 'attached' }); await p.waitForTimeout(900);
+  await p.locator('.cm-box').evaluate(e => e.open = true); console.log('moderation rows:', await p.locator('.cm-row').count());
+  await p.click('[data-cmset$=":hidden"]'); await p.waitForTimeout(500); console.log('comment hidden:', db.genius_comments[0].status);
+  await p.click('[data-cmmode=review]'); await p.waitForTimeout(900); console.log('comment mode saved:', db.genius_sites.find(x => x.id === blog.id).data.commentMode);
   // import an existing resume (docx, pdf, pasted text) and start from scratch
   for (const f of ['/tmp/r1.docx', '/tmp/r1.pdf']) {
     await p.goto(base + '#/sites'); await p.waitForSelector('[data-start=resume]'); await p.click('[data-start=resume]');

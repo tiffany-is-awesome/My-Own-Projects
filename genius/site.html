@@ -13,6 +13,7 @@
 <script src="config.js"></script>
 <script src="render.js"></script>
 <script src="sound.js"></script>
+<script src="comments.js"></script>
 <script src="vendor/supabase.js"></script>
 <style id="siteCss">body{font:16px/1.5 system-ui,sans-serif;color:#555;margin:0}.msg{max-width:520px;margin:18vh auto;padding:0 24px;text-align:center}.msg h1{color:#16142b}</style>
 <style>
@@ -32,7 +33,7 @@
   const view = postSlug ? "post:" + postSlug : pageSlug ? "page:" + pageSlug : q.get("v") === "blog" ? "blog" : q.get("v") === "about" ? "about" : "home";
   const say = (title, text) => {
     document.title = title;
-    document.getElementById("msg").innerHTML = `<h1>${esc(title)}</h1><p>${esc(text)}</p><p><a href="./">Make your own with ${esc(CFG.APP_NAME)} ✨</a></p>`;
+    document.getElementById("msg").innerHTML = `<h1>${esc(title)}</h1><p>${esc(text)}</p><p><a href="./">Make your own with ${esc(CFG.APP_NAME)}</a></p>`;
   };
   if (!/^[a-z0-9-]{3,40}$/.test(slug)) return say("Nothing here yet", "This link is missing the site's address.");
   try {
@@ -49,7 +50,7 @@
       const m = /^(post|page):(.+)$/.exec(t || "");
       return base + (m ? (m[1] === "post" ? "&p=" : "&pg=") + encodeURIComponent(m[2]) : "");
     };
-    let r;
+    let r, posts = [];
     if (site.kind === "resume") {
       // Portfolio mode: bring in the owner's blog (only if it's live, and only its published posts).
       let blog = null;
@@ -65,10 +66,11 @@
       r = R.renderResume(site.data, site.template, { view, link, blog });
     }
     else {
-      const { data: posts, error: e2 } = await sb.from("genius_posts").select("id,title,slug,excerpt,body,cover_url,published,published_at,updated_at")
+      const { data: ps, error: e2 } = await sb.from("genius_posts").select("id,title,slug,excerpt,body,cover_url,published,published_at,updated_at")
         .eq("site_id", site.id).eq("published", true).order("published_at", { ascending: false });
       if (e2) throw e2;
-      r = R.renderBlog(site.data, site.template, posts || [], { view, link });
+      posts = ps || [];
+      r = R.renderBlog(site.data, site.template, posts, { view, link });
     }
     document.title = r.title;
     // Update the page's own tags too (search engines that run scripts read these; most chat apps don't).
@@ -78,6 +80,10 @@
     document.getElementById("siteCss").textContent = r.css;
     document.body.innerHTML = r.html + `<div class="genius-badge">${site.kind === "resume" ? `<button type="button" onclick="print()">⬇ Save PDF</button>` : ""}<a href="./">Made with ${esc(CFG.APP_NAME)} ✨</a></div>`;
     if (window.GeniusSound) window.GeniusSound.attach(document, site.data && site.data.sound, site.kind);
+    if (site.kind === "blog" && postSlug && window.GeniusComments) {
+      const post = posts.find((x) => x.slug === postSlug), art = document.querySelector("article.article");
+      if (post && art) window.GeniusComments.mount(sb, site, post, art.parentElement, site.data && site.data.accent);
+    }
   } catch (e) {
     console.error(e);
     say("Couldn't load this page", "Please check your internet connection and try again.");

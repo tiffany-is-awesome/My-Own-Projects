@@ -683,3 +683,12 @@ details.sec>summary{font-weight:650}
 .mk-row{grid-template-columns:1fr 1fr;padding:6px;border:1px solid rgba(20,20,19,.1);border-radius:8px;background:#fffdf8}
 .mk-row select{font-size:13px;padding:6px}
 .mk-row .icon-btn{grid-column:1/-1;justify-self:end;display:flex;align-items:center;gap:4px}
+
+/* Comments moderation */
+.cm-box{margin-top:16px}.cm-badge{font:600 11px/1 var(--sans);background:var(--accent);color:#fff;border-radius:99px;padding:3px 8px;margin-left:6px;vertical-align:2px}
+.cm-row{border:1.5px solid rgba(20,20,19,.1);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fffdf8}
+.cm-row.pending{border-color:var(--accent-line);background:var(--accent-soft)}.cm-row.hidden{opacity:.6}
+.cm-h{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}.cm-h span{font-size:12px;color:var(--muted)}
+.cm-st{margin-left:auto;font:normal 600 11px/1 var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.cm-row p{margin:6px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.cm-act{display:flex;gap:6px;flex-wrap:wrap}
