@@ -66,6 +66,31 @@ function filt(rows, url) {
   await p.click('#moreTools'); console.log('all tools:', await p.locator('.st-rail [data-tab]').count());
   
   await p.fill('[data-path=name]', 'Tiffany Test'); await p.waitForTimeout(1200);
+  // tap-to-edit and drag on the preview
+  await pv().locator('[data-gp=name]').click(); await p.waitForTimeout(200);
+  console.log('editable:', await pv().locator('[data-gp=name]').getAttribute('contenteditable'));
+  await p.keyboard.press('End'); await p.keyboard.type(' Jr'); await p.waitForTimeout(1200);
+  console.log('typed name saved:', site().data.name, '| panel:', await p.inputValue('[data-path=name]'));
+  await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  console.log('preview name now:', await pv().locator('h1').first().textContent());
+  const li=pv().locator('[data-gp="experience.0.bullets"]').first();
+  const nBul=(site().data.experience[0].bullets||'').split('\n').length;
+  await li.click(); await p.keyboard.press('End'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+  await p.keyboard.type('Shipped a new bullet from the preview'); await p.waitForTimeout(1200);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  const bl=site().data.experience[0].bullets.split('\n');
+  console.log('bullets', nBul,'->',bl.length,'| line 2:', bl[1]);
+  await p.screenshot({path:'/tmp/ie-1.png'});
+  const secs=await pv().locator('[data-gsec]').evaluateAll(a=>a.map(x=>x.dataset.gsec));
+  console.log('sections:', secs.join(','));
+  const h=pv().locator('[data-gsec=education] > .g-ed-h'); await pv().locator('[data-gsec=education]').hover();
+  const hb=await h.boundingBox(); const tb=await pv().locator('[data-gsec='+secs[1]+']').boundingBox();
+  await p.mouse.move(hb.x+5,hb.y+5); await p.mouse.down(); for(let i=1;i<=10;i++){await p.mouse.move(hb.x+5, hb.y+5+(tb.y-hb.y-10)*i/10); await p.waitForTimeout(30);} 
+  await p.screenshot({path:'/tmp/ie-2.png'}); await p.mouse.up(); await p.waitForTimeout(800);
+  console.log('order after drag:', (await pv().locator('[data-gsec]').evaluateAll(a=>a.map(x=>x.dataset.gsec))).join(','), '| saved', JSON.stringify(site().data.order));
+  await p.click('#undoBtn'); await p.waitForTimeout(600);
+  console.log('after undo:', (await pv().locator('[data-gsec]').evaluateAll(a=>a.map(x=>x.dataset.gsec))).join(','));
+  await p.fill('[data-path=name]', 'Tiffany Test'); await p.waitForTimeout(1200);
   await p.click('#hlSuggest'); await p.waitForTimeout(1200);
   console.log('highlights suggested:', JSON.stringify(site().data.highlights), '| at a glance in preview:', await pv().locator('.g-hl li').count());
   await p.screenshot({ path: '/tmp/genius-16-highlights.png' });

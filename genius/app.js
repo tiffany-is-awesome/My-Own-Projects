@@ -81,8 +81,9 @@
   }
 
   /* ---------- rendering a site into a full HTML document ---------- */
-  function siteDoc(site, posts, view, forExport) {
+  function siteDoc(site, posts, view, forExport, edit) {
     const o = { view: view || "home", link: (t) => (t ? "#" + t : "#") };   // preview links: #post:slug, #page:slug, #blog
+    if (edit && S.site && S.site.id === site.id && !S.replay) o.edit = true;   // tap-to-edit marks on the text
     if (site.kind === "resume" && S.site && S.site.id === site.id && site.data.blogLink && S.linkedBlog) o.blog = blogOpts();
     if (S.site && S.site.id === site.id && S.tab !== "animate" && !S.replay) o.animate = false;
     if (S.site && S.site.id === site.id && S.tab === "graphics" && !S.replay && !S.peek) { o.editStickers = true; o.selSticker = S.stkSel; }
@@ -705,24 +706,47 @@
   /* ---------- preview ---------- */
   function drawPreview() {
     const f = $("#pv"); if (!f || !S.site) return;
+    if (S.inlineEdit) { S.previewStale = true; return; }      // never rebuild under someone's caret
+    const pk = S.peek, ats = S.atsView && S.site.kind === "resume" && !pk;
+    const html = ats ? R.toDocument(R.renderAts(S.site.data))
+      : pk ? siteDoc({ ...S.site, template: pk.template, data: pk.data }, sortPosts(S.site.kind === "blog" ? (pk.posts || []) : S.posts), S.previewView)
+      : siteDoc(S.site, sortPosts(S.posts), S.previewView, false, true);
+    const key = [pk ? pk.id || 1 : 0, ats, S.previewView].join("|");
+    // Same page as before: swap the styles and the body in place. No reload, no white flash, scroll stays put.
+    let doc = null; try { doc = f.contentDocument; } catch (e) {}
+    if (f._key === key && doc && doc.body && S.tab !== "animate" && !S.replay) {
+      const nd = new DOMParser().parseFromString(html, "text/html");
+      const fl = (x) => { const l = x.querySelector('link[rel="stylesheet"]'); return l ? l.getAttribute("href") : ""; };
+      if (fl(nd) === fl(doc)) {
+        const st = doc.head.querySelector("style:not(#g-ed)"), ns = nd.head.querySelector("style");
+        if (st && ns && st.textContent !== ns.textContent) st.textContent = ns.textContent;
+        doc.title = nd.title; doc.body.innerHTML = nd.body.innerHTML;
+        previewReady(f);
+        return;
+      }
+    }
     let y = 0; try { y = f.contentWindow.scrollY; } catch (e) {}
-    f.onload = () => {
-      try {
-        f.contentWindow.scrollTo(0, y);
-        if (S.tab === "graphics") wireStickerDrag(f);
-        // Links inside the preview switch the preview's page instead of navigating away.
-        f.contentDocument.addEventListener("click", (e) => {
-          const a = e.target.closest("a"); if (!a) return;
-          const href = a.getAttribute("href") || "";
-          if (href.startsWith("#")) { e.preventDefault(); S.previewView = href.slice(1) || "home"; y = 0; drawPreview(); }
-          else if (!a.target) { e.preventDefault(); window.open(a.href, "_blank", "noopener"); }
-        });
-      } catch (e) {}
-    };
-    const pk = S.peek;
-    if (S.atsView && S.site.kind === "resume" && !pk) { f.srcdoc = R.toDocument(R.renderAts(S.site.data)); return; }
-    f.srcdoc = pk ? siteDoc({ ...S.site, template: pk.template, data: pk.data }, sortPosts(S.site.kind === "blog" ? (pk.posts || []) : S.posts), S.previewView)
-      : siteDoc(S.site, sortPosts(S.posts), S.previewView);
+    if (f._key !== key) y = 0;
+    f._key = key;
+    f.onload = () => { try { f.contentWindow.scrollTo(0, y); } catch (e) {} previewReady(f); };
+    f.srcdoc = html;
+  }
+  /** Wires the preview after it loads or after an in-place swap. */
+  function previewReady(f) {
+    let doc; try { doc = f.contentDocument; } catch (e) { return; }
+    if (!doc || !doc.body) return;
+    if (!doc._gLinks) {
+      doc._gLinks = true;
+      // Links inside the preview switch the preview's page instead of navigating away.
+      doc.addEventListener("click", (e) => {
+        const a = e.target.closest("a"); if (!a || e.defaultPrevented) return;
+        const href = a.getAttribute("href") || "";
+        if (href.startsWith("#")) { e.preventDefault(); S.previewView = href.slice(1) || "home"; drawPreview(); }
+        else if (!a.target) { e.preventDefault(); window.open(a.href, "_blank", "noopener"); }
+      });
+    }
+    if (S.tab === "graphics") wireStickerDrag(f);
+    else if (!S.peek && !(S.atsView && S.site.kind === "resume")) wireInlineEdit(f);
   }
 
   /* ---------- the panel ---------- */
@@ -743,7 +767,7 @@
     else if (T === "check") html = head("Check", "A friendly second pair of eyes. It looks for mistakes and tells you what already works.") + checkPanel();
     else if (T === "publish") html = head(s.published ? "You're live 🎉" : "Go live", "Your site gets its own link that anyone can open.") + publishPanel();
     else if (T === "posts") html = S.postId ? postPanel() : head("Posts", "Write, edit and publish your blog posts.") + postsPanel();
-    else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type and watch the preview update.") + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data) + (s.kind === "resume" ? proofHtml() : "");
+    else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type here, or tap any words on the preview to edit them right there. Drag the dots beside a section to move it.") + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data) + (s.kind === "resume" ? proofHtml() : "");
     body.innerHTML = html;
     wirePanel();
   }
@@ -1585,6 +1609,170 @@
       const up = () => { doc.removeEventListener("pointermove", mv); doc.removeEventListener("pointerup", up); doc.removeEventListener("pointercancel", up); if (moved) siteChanged(); };
       doc.addEventListener("pointermove", mv); doc.addEventListener("pointerup", up); doc.addEventListener("pointercancel", up);
     }));
+  }
+
+  /* ---------- tap-to-edit and drag, right on the preview ---------- */
+  const getPath = (obj, path) => path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
+  const BULLET_RE = /^\s*(?:[-–—•*·▪●◦‣➢>]|\d{1,2}[.)])\s+|^\s*[•▪●◦‣➢]\s*/;
+  const MULTI = /^(summary|about)$|\.(description|details)$/;      // fields where Shift+Enter adds a line break
+  const ED_CSS = `[data-gp]{cursor:text;border-radius:3px;transition:box-shadow .15s ease,background-color .15s ease}
+[data-gp]:hover{box-shadow:0 0 0 1.5px rgba(196,65,12,.45)}
+[data-gp][contenteditable]{box-shadow:0 0 0 2px #c4410c;background:rgba(255,255,255,.7);outline:none;cursor:text}
+[data-gsec],[data-gi]{position:relative;transition:transform .2s cubic-bezier(.2,.7,.3,1)}
+.g-ed-h{position:absolute;top:2px;left:-24px;width:20px;height:24px;display:flex;align-items:center;justify-content:center;border:0;border-radius:5px;
+  background:transparent;color:#8a857c;cursor:grab;opacity:0;transition:opacity .15s ease,background-color .15s ease;touch-action:none;padding:0;z-index:5}
+[data-gi]>.g-ed-h{left:-22px;top:0}
+[data-gsec]:hover>.g-ed-h,[data-gi]:hover>.g-ed-h,.g-ed-h:focus-visible{opacity:1}.g-ed-h:hover{background:rgba(20,20,19,.07);color:#141413}
+@media (hover:none){.g-ed-h{opacity:.55}}
+.g-ed-drag{z-index:10;transition:none!important;box-shadow:0 14px 34px rgba(20,20,19,.16);background:inherit;border-radius:6px;cursor:grabbing}
+html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:none!important}
+@media print{.g-ed-h{display:none}[data-gp]:hover{box-shadow:none}}`;
+  const GRIP = `<svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg>`;
+
+  function wireInlineEdit(f) {
+    const doc = f.contentDocument, d = S.site.data;
+    if (!doc.getElementById("g-ed")) { const st = doc.createElement("style"); st.id = "g-ed"; st.textContent = ED_CSS; doc.head.appendChild(st); }
+    // drag handles for sections and entries
+    doc.querySelectorAll("[data-gsec],[data-gi]").forEach((el) => {
+      if (el.querySelector(":scope>.g-ed-h")) return;
+      const h = doc.createElement("button"); h.type = "button"; h.className = "g-ed-h"; h.title = "Drag to move"; h.setAttribute("aria-label", "Drag to move"); h.innerHTML = GRIP;
+      el.appendChild(h);
+    });
+    if (doc._gEd) return finishFocus(doc);
+    doc._gEd = true;
+    doc.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-gp]"); if (!el) return;
+      e.preventDefault(); e.stopPropagation();          // links in the text are edited, not followed
+      if (el.isContentEditable) return;
+      startEdit(doc, el, caretAt(doc, el, e.clientX, e.clientY));
+    }, true);
+    doc.addEventListener("pointerdown", (e) => { const h = e.target.closest(".g-ed-h"); if (h) startDrag(f, doc, h.parentElement, e); });
+    finishFocus(doc);
+  }
+  function finishFocus(doc) {
+    const fa = S.focusAfter; S.focusAfter = null; if (!fa) return;
+    const el = doc.querySelector(`[data-gp="${fa.path}"]${fa.line != null ? `[data-gl="${fa.line}"]` : ""}`);
+    if (el) startEdit(doc, el, fa.at);
+  }
+  /** Where in the element's text the tap landed, so the caret goes there (not to the start). */
+  function caretAt(doc, el, x, y) {
+    try {
+      let node, off;
+      if (doc.caretRangeFromPoint) { const r = doc.caretRangeFromPoint(x, y); node = r.startContainer; off = r.startOffset; }
+      else if (doc.caretPositionFromPoint) { const p = doc.caretPositionFromPoint(x, y); node = p.offsetNode; off = p.offset; }
+      if (!node || !el.contains(node)) return null;
+      const r = doc.createRange(); r.setStart(el, 0); r.setEnd(node, off); return r.toString().length;
+    } catch (e) { return null; }
+  }
+  function rawOf(el) {
+    const path = el.dataset.gp, line = el.dataset.gl, v = getPath(S.site.data, path);
+    if (line == null) return v == null ? "" : String(v);
+    return (String(v || "").split("\n")[+line] || "").replace(BULLET_RE, "").replace(/\u200b/g, "").trim();
+  }
+  function writeRaw(el, text) {
+    const d = S.site.data, path = el.dataset.gp, line = el.dataset.gl;
+    if (line == null) setPath(d, path, text);
+    else {
+      const lines = String(getPath(d, path) || "").split("\n"), old = lines[+line] || "", pre = (old.match(BULLET_RE) || [""])[0];
+      lines[+line] = pre + text; setPath(d, path, lines.join("\n"));
+    }
+    const box = $(`#panelBody [data-path="${path}"]`); if (box && box !== document.activeElement) box.value = getPath(d, path) || "";
+    if (path === "name" || path === "blogName") { const t = $("#stTitle"); if (t) t.textContent = text || "Untitled"; }
+  }
+  function setCaret(doc, el, at) {
+    const sel = doc.getSelection(), r = doc.createRange(), t = el.firstChild;
+    if (t && t.nodeType === 3) { const n = Math.max(0, Math.min(at == null ? t.length : at, t.length)); r.setStart(t, n); r.collapse(true); }
+    else { r.selectNodeContents(el); r.collapse(false); }
+    sel.removeAllRanges(); sel.addRange(r);
+  }
+  function startEdit(doc, el, at) {
+    const before = rawOf(el);
+    S.inlineEdit = true;
+    el.textContent = before;                                    // edit the words themselves, not the styled version
+    el.contentEditable = "plaintext-only"; if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
+    el.spellcheck = true; el.focus({ preventScroll: true }); setCaret(doc, el, at);
+    let done = false;
+    const text = () => el.innerText.replace(/\u00a0/g, " ").replace(/\u200b/g, "").replace(/\n$/, "");
+    const finish = (redraw = true) => {
+      if (done) return; done = true;
+      el.removeEventListener("input", onInput); el.removeEventListener("keydown", onKey); el.removeEventListener("blur", onBlur);
+      el.removeAttribute("contenteditable"); S.inlineEdit = false;
+      const line = el.dataset.gl;
+      if (line != null) {     // a bullet left empty goes away instead of lingering as a blank dot
+        const d = S.site.data, lines = String(getPath(d, el.dataset.gp) || "").split("\n");
+        if (lines[+line] != null && !lines[+line].replace(BULLET_RE, "").replace(/\u200b/g, "").trim() && lines.length > 1) { lines.splice(+line, 1); setPath(d, el.dataset.gp, lines.join("\n")); siteChanged(); }
+      }
+      commitHistory.flush();
+      if (redraw) drawPreview();
+    };
+    const onInput = () => { writeRaw(el, MULTI.test(el.dataset.gp) ? text() : text().replace(/\n/g, " ")); siteChanged("type"); };
+    const onBlur = () => finish();
+    const onKey = (e) => {
+      const line = el.dataset.gl;
+      if (e.key === "Escape") { e.preventDefault(); el.textContent = before; writeRaw(el, before); siteChanged(); finish(); return; }
+      if (e.key === "Enter" && !(e.shiftKey && MULTI.test(el.dataset.gp))) {
+        e.preventDefault();
+        if (line == null || !text().trim()) { finish(); return; }     // Enter on an empty bullet ends the list
+        // Enter in a bullet: split it into a new bullet right below, like any good editor.
+        const sel = doc.getSelection(), r = doc.createRange(); r.setStart(el, 0); r.setEnd(sel.anchorNode, sel.anchorOffset);
+        const k = r.toString().length, all = text(), d = S.site.data, path = el.dataset.gp;
+        writeRaw(el, all.slice(0, k).trimEnd());
+        const lines = String(getPath(d, path) || "").split("\n"), pre = ((lines[+line] || "").match(BULLET_RE) || [""])[0];
+        lines.splice(+line + 1, 0, pre + (all.slice(k).trim() || ""));
+        if (!all.slice(k).trim()) lines[+line + 1] = pre + "\u200b";   // keep the empty new bullet visible until it's typed in
+        setPath(d, path, lines.join("\n"));
+        S.focusAfter = { path, line: +line + 1, at: 0 };
+        siteChanged(); finish();
+        return;
+      }
+      if (e.key === "Backspace" && line != null && !text() && +line > 0) {
+        e.preventDefault();
+        const d = S.site.data, path = el.dataset.gp, lines = String(getPath(d, path) || "").split("\n");
+        lines.splice(+line, 1); setPath(d, path, lines.join("\n"));
+        let prev = +line - 1; while (prev > 0 && !lines[prev].replace(BULLET_RE, "").trim()) prev--;
+        S.focusAfter = { path, line: prev }; siteChanged(); finish();
+      }
+    };
+    el.addEventListener("input", onInput); el.addEventListener("keydown", onKey); el.addEventListener("blur", onBlur);
+  }
+
+  /** Drag a section or an entry (job, school, project) to a new spot. The others glide out of the way. */
+  function startDrag(f, doc, el, e) {
+    e.preventDefault();
+    const isSec = el.hasAttribute("data-gsec"), list = isSec ? null : el.dataset.gi.split(".")[0];
+    const sibs = [...el.parentElement.children].filter((x) => isSec ? x.hasAttribute("data-gsec") : (x.dataset.gi || "").split(".")[0] === list);
+    const i0 = sibs.indexOf(el); if (sibs.length < 2) return;
+    const rects = sibs.map((x) => x.getBoundingClientRect());
+    const gap = i0 < sibs.length - 1 ? rects[i0 + 1].top - rects[i0].bottom : rects[i0].top - rects[i0 - 1].bottom;
+    const h = rects[i0].height + Math.max(0, gap), y0 = e.clientY;
+    let t = i0, moved = false;
+    el.classList.add("g-ed-drag"); doc.documentElement.classList.add("g-ed-dragging");
+    const mv = (ev) => {
+      const dy = ev.clientY - y0; if (Math.abs(dy) > 3) moved = true;
+      el.style.transform = `translateY(${dy}px)`;
+      const mid = rects[i0].top + rects[i0].height / 2 + dy;
+      t = 0; for (let j = 0; j < sibs.length; j++) if (j !== i0 && mid > rects[j].top + rects[j].height / 2) t++;
+      sibs.forEach((x, j) => { if (j === i0) return; x.style.transform = j > i0 && j <= t ? `translateY(${-h}px)` : j < i0 && j >= t ? `translateY(${h}px)` : ""; });
+    };
+    const up = () => {
+      doc.removeEventListener("pointermove", mv); doc.removeEventListener("pointerup", up); doc.removeEventListener("pointercancel", up);
+      doc.documentElement.classList.remove("g-ed-dragging"); el.classList.remove("g-ed-drag");
+      sibs.forEach((x) => { x.style.transition = "none"; x.style.transform = ""; });
+      if (!moved || t === i0) { sibs.forEach((x) => { x.style.transition = ""; }); return; }
+      const d = S.site.data;
+      if (isSec) {
+        const keys = sibs.map((x) => x.dataset.gsec), next = keys.slice(); next.splice(t, 0, next.splice(i0, 1)[0]);
+        const order = R.resumeOrder(d); let n = 0;
+        d.order = order.map((k) => keys.includes(k) ? next[n++] : k);
+      } else {
+        const idx = sibs.map((x) => +x.dataset.gi.split(".")[1]), arr = d[list], items = idx.map((i) => arr[i]);
+        items.splice(t, 0, items.splice(i0, 1)[0]); idx.forEach((i, n) => { arr[i] = items[n]; });
+      }
+      siteChanged(); drawPreview();
+      if (S.tab === "sections" || S.tab === "content") redrawKeepOpen();
+      toast(isSec ? "Section moved. Undo is one tap away." : "Moved.");
+    };
+    doc.addEventListener("pointermove", mv); doc.addEventListener("pointerup", up); doc.addEventListener("pointercancel", up);
   }
 
   /* ---------- encouraging prompts behind the preview ---------- */
