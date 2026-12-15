@@ -1227,6 +1227,10 @@ p{margin:0 0 3px}p.t{font-weight:bold;margin-top:8px}ul{margin:2px 0 6px;padding
      BLOGS
      ================================================================ */
   const BLOG_TEMPLATES = [
+    { id: "grid", layout: "grid", name: "Photo Grid", blurb: "Three neat columns of square covers", accent: "#0f766e", occasion: "Portfolio & photos" },
+    { id: "spotlight-blog", layout: "photo", name: "Cover Story", blurb: "Your newest post as a giant cover, the rest below", accent: "#c2410c", occasion: "News & lifestyle" },
+    { id: "scrapbook", layout: "scrapbook", name: "Scrapbook", blurb: "Tilted paper cards with tape, like a journal wall", accent: "#db2777", occasion: "Hobbies & fun" },
+    { id: "single", layout: "single", name: "Single Column", blurb: "Narrow, quiet, dates in the margin", accent: "#111827", occasion: "Journals & poetry" },
     { id: "clean", layout: "clean", name: "Clean", blurb: "Simple and readable, like a good notebook", accent: "#2563eb", occasion: "Everyday blogging" },
     { id: "magazine", layout: "magazine", name: "Magazine", blurb: "Big cover photos in a grid", accent: "#be123c", occasion: "News & lifestyle" },
     { id: "cozy", layout: "cozy", name: "Cozy", blurb: "Warm paper colors and a serif font", accent: "#9a3412", occasion: "Personal stories" },
@@ -1293,6 +1297,48 @@ a{color:inherit}img{max-width:100%;height:auto;border-radius:10px}
 .btn-row{margin-top:30px}`;
 
   const BLOG_CSS = {
+    grid: (a) => `
+body{background:#fff;color:#1a1a1a}.wrap{max-width:1080px}
+.site-head{display:block;padding:40px 0 28px;border-bottom:2px solid #1a1a1a;margin-bottom:28px}.site-name{font-size:34px;font-weight:800;letter-spacing:-.03em}
+.post-list{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.post-list a.card{display:block;text-decoration:none;color:inherit}
+.post-list .thumb{aspect-ratio:1/1;background:${a};display:flex;align-items:center;justify-content:center;color:#fff;font:800 48px sans-serif;overflow:hidden}
+.post-list .thumb img{width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.16,1,.3,1)}.post-list li:hover .thumb img{transform:scale(1.04)}
+.post-list .txt{padding:10px 2px}.post-list h2{font-size:16px;margin:2px 0}.post-list p{display:none}.post-list .meta{font-size:12px;opacity:.6}
+.content a,.back{color:${a}}
+@media (max-width:760px){.post-list{grid-template-columns:repeat(2,1fr)}}@media (max-width:460px){.post-list{grid-template-columns:1fr}}`,
+    photo: (a) => `
+body{background:#f7f5f0;color:#1b1b1b}.wrap{max-width:1000px}
+.site-head{padding:34px 0 24px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}.site-name{font:700 28px Georgia,serif}.tagline{opacity:.7}
+.post-list{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.post-list a.card{display:block;text-decoration:none;color:inherit}
+.post-list .thumb{aspect-ratio:4/3;background:${a};display:flex;align-items:center;justify-content:center;color:#fff;font:700 40px Georgia,serif;overflow:hidden;border-radius:4px}
+.post-list .thumb img{width:100%;height:100%;object-fit:cover}
+.post-list .txt{padding:12px 0}.post-list h2{font:700 21px/1.25 Georgia,serif;margin:4px 0}.post-list p{opacity:.75;margin:4px 0 0}.post-list .meta{font-size:12.5px;color:${a};font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+.post-list li.lead{grid-column:1/-1}.post-list li.lead .thumb{aspect-ratio:21/9;font-size:72px}.post-list li.lead h2{font-size:38px;letter-spacing:-.02em}
+.content a,.back{color:${a}}
+@media (max-width:640px){.post-list{grid-template-columns:1fr}.post-list li.lead h2{font-size:28px}}`,
+    scrapbook: (a) => `
+body{background:#f3ece0;color:#2b2420}.wrap{max-width:1000px}
+.site-head{text-align:center;padding:44px 0 30px}.site-name{font:700 46px Caveat,'Comic Sans MS',cursive;color:${a}}
+.post-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:34px 26px;padding:10px}
+.post-list li{position:relative;background:#fffdf8;padding:12px 12px 16px;box-shadow:0 6px 16px rgba(60,40,20,.14);transform:rotate(-1.6deg);transition:transform .35s cubic-bezier(.16,1,.3,1)}
+.post-list li:nth-child(2n){transform:rotate(1.4deg)}.post-list li:nth-child(3n){transform:rotate(-.6deg)}
+.post-list li:hover{transform:rotate(0) translateY(-4px)}
+.post-list li:before{content:"";position:absolute;top:-11px;left:50%;width:84px;height:22px;margin-left:-42px;background:${a}55;transform:rotate(-3deg)}
+.post-list a.card{display:block;text-decoration:none;color:inherit}
+.post-list .thumb{aspect-ratio:4/3;background:${a}22;display:flex;align-items:center;justify-content:center;color:${a};font:700 46px Caveat,cursive;overflow:hidden}
+.post-list .thumb img{width:100%;height:100%;object-fit:cover}
+.post-list h2{font:700 25px/1.1 Caveat,cursive;margin:10px 0 2px}.post-list p{font-size:14px;opacity:.8;margin:0}.post-list .meta{font-size:12px;opacity:.6;margin-top:8px}
+.content a,.back{color:${a}}`,
+    single: (a) => `
+body{background:#fff;color:#222}.wrap{max-width:640px}
+.site-head{padding:64px 0 30px}.site-name{font:500 22px Georgia,serif;letter-spacing:.02em}.tagline{font-style:italic;opacity:.7}
+.post-list li{display:grid;grid-template-columns:110px 1fr;gap:18px;padding:18px 0;border-top:1px solid #eee}
+.post-list .when{font-size:12.5px;opacity:.55;padding-top:5px;font-variant-numeric:tabular-nums}
+.post-list h2{font:500 20px/1.35 Georgia,serif;margin:0}.post-list h2 a{text-decoration:none}.post-list h2 a:hover{color:${a}}.post-list p{margin:4px 0 0;opacity:.7;font-size:15px}
+.content a,.back{color:${a}}
+@media (max-width:520px){.post-list li{grid-template-columns:1fr;gap:2px}}`,
     clean: (a) => `
 body{background:#fff;color:#1f2328}
 .site-head{border-bottom:1px solid #eee;margin-bottom:34px}
@@ -1386,13 +1432,14 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
     } else if (!all.length) {
       main = `<p class="empty">No posts yet. Good things are brewing.</p>${about}`;
     } else {
-      const items = all.map((p) => {
+      const items = all.map((p, n) => {
         const href = esc(o.link("post:" + p.slug));
         const ex = esc(p.excerpt || plainText(p.body));
-        if (L === "magazine") {
+        if (L === "single") return `<li><span class="when">${esc(fmtDate(p.published_at || p.updated_at || p.created_at))}</span><div><h2><a href="${href}">${esc(p.title || "Untitled")}</a></h2><p>${ex}</p></div></li>`;
+        if (L === "magazine" || L === "grid" || L === "photo" || L === "scrapbook") {
           const cover = safeImg(p.cover_url);
           const initial = esc((p.title || "?").trim().charAt(0).toUpperCase());
-          return `<li><a class="card" href="${href}"><div class="thumb">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : initial}</div>
+          return `<li${L === "photo" && n === 0 ? ' class="lead"' : ""}><a class="card" href="${href}"><div class="thumb">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : initial}</div>
             <div class="txt"><div class="meta">${esc(metaLine(p))}</div><h2>${esc(p.title || "Untitled")}</h2><p>${ex}</p></div></a></li>`;
         }
         return `<li><div class="meta">${esc(metaLine(p))}</div><h2><a href="${href}">${esc(p.title || "Untitled")}</a></h2><p>${ex}</p></li>`;
