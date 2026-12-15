@@ -84,6 +84,7 @@
   function siteDoc(site, posts, view) {
     const o = { view: view || "home", link: (t) => (t ? "#" + t : "#") };   // preview links: #post:slug, #page:slug, #blog
     if (site.kind === "resume" && S.site && S.site.id === site.id && site.data.blogLink && S.linkedBlog) o.blog = blogOpts();
+    if (S.site && S.site.id === site.id && S.tab !== "animate" && !S.replay) o.animate = false;
     const r = site.kind === "resume" ? R.renderResume(site.data, site.template, o) : R.renderBlog(site.data, site.template, posts, o);
     return R.toDocument(r);
   }
@@ -433,8 +434,8 @@
   const BGS = ["#ffffff", "#fafaf9", "#fff8f0", "#fdf2f8", "#f0fdfa", "#eff6ff", "#f5f3ff", "#fefce8", "#111827", "#0b1020"];
   const TEXTS = ["#111827", "#1f2937", "#3b2414", "#0b2a33", "#ffffff", "#e5e7eb"];
   const RAIL = {
-    resume: [["templates", "🎨", "Templates"], ["content", "✏️", "Content"], ["sections", "🧩", "Sections"], ["design", "🖌️", "Design"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["publish", "🚀", "Go live"]],
-    blog: [["templates", "🎨", "Templates"], ["posts", "📝", "Posts"], ["content", "✏️", "Blog info"], ["design", "🖌️", "Design"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["publish", "🚀", "Go live"]],
+    resume: [["templates", "🎨", "Templates"], ["content", "✏️", "Content"], ["sections", "🧩", "Sections"], ["design", "🖌️", "Design"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["publish", "🚀", "Go live"]],
+    blog: [["templates", "🎨", "Templates"], ["posts", "📝", "Posts"], ["content", "✏️", "Blog info"], ["design", "🖌️", "Design"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["publish", "🚀", "Go live"]],
   };
 
   const saveSite = debounce(() => doSaveSite(), 700);
@@ -566,7 +567,8 @@
     const ed = $("#editor");
     $("#showPrev").onclick = () => { const on = ed.classList.toggle("show-preview"); $("#showPrev").textContent = on ? "✏️ Back to editing" : "👀 Preview"; };
     $("#dlBtn").onclick = () => {
-      const blob = new Blob([siteDoc(s, sortPosts(S.posts), S.previewView)], { type: "text/html" });
+      S.replay = true; const html = siteDoc(s, sortPosts(S.posts), S.previewView); S.replay = false;   // downloads keep their animations
+      const blob = new Blob([html], { type: "text/html" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
       a.download = (R.slugify(s.title) || s.kind) + ".html"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     };
@@ -602,6 +604,7 @@
     let html;
     if (T === "templates") html = head("Templates", "Pick a look for the occasion. Your words stay the same.") + templatesPanel();
     else if (T === "design") html = head("Design", "Style kits, fonts, colors and photo frames.") + designPanel();
+    else if (T === "animate") html = head("Animate", "Pick a ready-made combo, or mix your own.") + animatePanel();
     else if (T === "sections") html = head("Sections", "Drag order with the arrows, hide what you don't need, add your own.") + sectionsPanel();
     else if (T === "pages") html = S.pageIdx != null ? pagePanel() : head("Pages", "Add more pages to your site, like a portfolio or an About me. They appear in a menu.") + pagesPanel();
     else if (T === "buttons") html = head("Buttons", "Make buttons with icons, pick their look, and drag them where you want.") + buttonsPanel();
@@ -828,6 +831,44 @@
     const l = $("#pfLatest", body); if (l) l.onchange = () => { d.blogLink.latest = l.checked; siteChanged(); };
     const lb = $("#pfLabel", body); if (lb) lb.oninput = () => { d.blogLink.label = lb.value; siteChanged("type"); };
     $$("[data-proof]", body).forEach((s) => s.onchange = () => { d.skillProof = d.skillProof || {}; if (s.value) d.skillProof[s.dataset.proof] = s.value; else delete d.skillProof[s.dataset.proof]; siteChanged(); });
+  }
+
+  /* Animate: ready-made combos first (fewer decisions), then mix your own. */
+  const ANIM_KITS = [
+    { id: "calm", name: "Calm", e: "🌿", v: { enter: "fade", name: "", btn: "lift", bg: "" } },
+    { id: "lively", name: "Lively", e: "⚡", v: { enter: "rise", name: "bounce", btn: "grow", bg: "bubbles" } },
+    { id: "elegant", name: "Elegant", e: "✨", v: { enter: "blur", name: "shimmer", btn: "shine", bg: "flow" } },
+    { id: "playful", name: "Playful", e: "🎈", v: { enter: "pop", name: "rainbow", btn: "wiggle", bg: "bubbles" } },
+    { id: "night", name: "Night sky", e: "🌙", v: { enter: "fade", name: "glow", btn: "pulse", bg: "stars" } },
+    { id: "pro", name: "Professional", e: "💼", v: { enter: "slide", name: "type", btn: "lift", bg: "" } },
+  ];
+  function animatePanel() {
+    const an = S.site.data.anim || {};
+    const same = (k) => ["enter", "name", "btn", "bg"].every((x) => (an[x] || "") === (k.v[x] || ""));
+    const opt = (list, key, cls) => `<div class="opt-grid ${cls || ""}">${list.map((x) => `<button data-an="${key}" data-v="${x.id}" class="${(an[key] || "") === x.id ? "on" : ""}">${esc(x.name)}</button>`).join("")}</div>`;
+    return `<button class="btn sm primary" id="replay" style="width:100%;margin-bottom:12px">▶ Play animations</button>
+      <details class="sec" open><summary>Ready-made combos</summary><div class="sec-body"><div class="anim-kits">
+        ${ANIM_KITS.map((k) => `<button data-akit="${k.id}" class="${same(k) ? "on" : ""}"><span class="e">${k.e}</span><b>${esc(k.name)}</b></button>`).join("")}
+        <button data-akit="" class="${!an.enter && !an.name && !an.btn && !an.bg ? "on" : ""}"><span class="e">⏸</span><b>No motion</b></button></div></div></details>
+      <details class="sec"${an.enter || an.name || an.btn || an.bg ? " open" : ""}><summary>Mix your own</summary><div class="sec-body">
+        <div class="flabel">How things appear</div>${opt(R.ANIM_ENTER, "enter")}
+        <div class="flabel" style="margin-top:10px">${S.site.kind === "resume" ? "Your name" : "Blog name"}</div>${opt(R.ANIM_NAME, "name", "three")}
+        <div class="flabel" style="margin-top:10px">Buttons</div>${opt(R.ANIM_BTN, "btn", "three")}
+        <div class="flabel" style="margin-top:10px">Moving background</div>${opt(R.ANIM_BG, "bg")}
+        <div class="flabel" style="margin-top:10px">Speed</div>${opt([{ id: "slow", name: "Slow" }, { id: "", name: "Normal" }, { id: "fast", name: "Fast" }], "speed", "three")}
+      </div></details>
+      <p class="muted" style="font-size:12.5px">Animations are switched off for visitors who ask their device for less motion, and never show up in the PDF.</p>`;
+  }
+  function wireAnimate(body) {
+    const d = S.site.data, an = () => (d.anim = d.anim || {});
+    const replay = () => { S.replay = true; drawPreview(); S.replay = false; };
+    $("#replay", body).onclick = replay;
+    $$("[data-akit]", body).forEach((b) => b.onclick = () => {
+      const k = ANIM_KITS.find((x) => x.id === b.dataset.akit);
+      d.anim = Object.assign({ speed: an().speed || "" }, k ? k.v : { enter: "", name: "", btn: "", bg: "" });
+      siteChanged(); drawPanel(); replay();
+    });
+    $$("[data-an]", body).forEach((b) => b.onclick = () => { an()[b.dataset.an] = b.dataset.v; siteChanged(); drawPanel(); replay(); });
   }
 
   /* Buttons: a little studio. Where they go (drag onto the map), how they look, and each button's icon and target. */
@@ -1136,6 +1177,7 @@
     if (S.site.kind === "resume") wirePortfolio(body);
     // buttons
     if (S.tab === "buttons") wireButtons(body);
+    if (S.tab === "animate") wireAnimate(body);
     // publish
     const pt = $("#pubToggle", body);
     if (pt) pt.onchange = async () => {

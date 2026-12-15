@@ -21,8 +21,9 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 - **Portfolio mode:** connect your blog to your resume site for a Blog page in the menu and your latest posts on the resume (only live blogs and published posts show)
 - **Prove your skills:** link any skill to a blog post; it becomes a ✓ link on your resume
 - **QR codes** for live sites: classic, rounded or dots, any color, download as PNG or SVG, also from My projects
+- **Animations:** 6 ready-made combos (Calm, Lively, Elegant, Playful, Night sky, Professional) or mix your own: 7 entrances, 5 name effects, 5 button effects, 3 moving backgrounds, 3 speeds. CSS only, off for people who ask for less motion, never in the PDF
 
-Next: animations, a graphics library, freer layouts, team editing and AI drafting.
+Next: a guided start, a graphics library, freer layouts, team editing and AI drafting.
 
 ## Files
 | File | What it does |

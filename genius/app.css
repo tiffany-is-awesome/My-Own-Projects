@@ -329,3 +329,10 @@ body.editing .topbar{display:none}
 .qr-wrap{display:flex;justify-content:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
 .qr-wrap svg{width:200px;height:200px}
 .qr-wrap.big svg{width:260px;height:260px}
+
+/* ---------- animate ---------- */
+.anim-kits{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.anim-kits button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px}
+.anim-kits button .e{font-size:22px;transition:transform .3s}
+.anim-kits button:hover .e{transform:translateY(-4px) scale(1.15)}
+.anim-kits button.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
