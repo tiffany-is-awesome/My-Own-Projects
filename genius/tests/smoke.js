@@ -48,9 +48,12 @@ function filt(rows, url) {
   await p.screenshot({ path: '/tmp/genius-1-landing.png' });
   await p.click('[data-start=resume]'); await p.waitForSelector('input[name=password]'); await p.waitForTimeout(100);
   await p.fill('input[name=email]', 'test@example.com'); await p.fill('input[name=password]', 'secret123'); await p.click('button[type=submit]');
-  await p.waitForTimeout(1500); await p.click('.modal [data-tpl=creative]'); await p.click('#create');
+  await p.waitForSelector('.modal.wizard [data-wo]'); console.log('guided start opened at step 2 (occasion):', await p.locator('.wz-dots i.on').count() === 2);
+  await p.click('[data-wo="Job hunting"]'); await p.click('[data-wv="sunset"]'); await p.fill('#wzName', 'Tiffany Test'); await p.fill('#wzSub', 'Product Designer'); await p.click('#wzMake');
   await p.waitForSelector('#pv'); await p.waitForTimeout(500);
-  console.log('template on create:', site().template);
+  console.log('guided result:', site().template, JSON.stringify(site().data.style), '| name', site().data.name, '| simple rail tools:', await p.locator('.st-rail [data-tab]').count());
+  await p.click('#moreTools'); console.log('all tools:', await p.locator('.st-rail [data-tab]').count());
+  
   await p.fill('[data-path=name]', 'Tiffany Test'); await p.waitForTimeout(1200);
   console.log('preview name:', await pv().locator('h1').first().textContent(), '| saved:', site().data.name);
   // photo upload
@@ -62,6 +65,7 @@ function filt(rows, url) {
   console.log('switched template:', site().template);
   // design
   await p.click('[data-tab=design]'); await p.click('[data-kit=midnight]'); await p.waitForTimeout(300);
+  await p.click('summary:has-text("Photo frame")'); await p.click('summary:has-text("Fonts")');
   await p.click('[data-st=photoShape][data-v=hexagon]'); await p.click('[data-st=photoFrame][data-v=polaroid]');
   await p.selectOption('#headFont', 'pacifico'); await p.waitForTimeout(900);
   console.log('style:', JSON.stringify(site().data.style));
@@ -135,7 +139,7 @@ function filt(rows, url) {
   await p.fill('#projSearch', 'copy'); console.log('search "copy":', await p.locator('#projCards .card').count()); await p.fill('#projSearch', '');
   await p.screenshot({ path: '/tmp/genius-4-projects.png' });
   // blog
-  await p.click('[data-start=blog]'); await p.click('.modal [data-tpl=kitchen]'); await p.click('#create');
+  await p.click('[data-start=blog]'); await p.click('[data-wo="Food & recipes"]'); await p.click('[data-wv=""]'); await p.fill('#wzName', 'Kape & Code'); await p.click('#wzMake');
   await p.waitForSelector('.post-row'); await p.click('#newPost'); await p.waitForSelector('#pTitle');
   await p.fill('#pTitle', 'Hello World'); await p.fill('#pBody', '## Hi\n\n**bold** <script>alert(1)</script>');
   await p.click('#postPub'); await p.waitForTimeout(1200);

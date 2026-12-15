@@ -23,7 +23,10 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 - **QR codes** for live sites: classic, rounded or dots, any color, download as PNG or SVG, also from My projects
 - **Animations:** 6 ready-made combos (Calm, Lively, Elegant, Playful, Night sky, Professional) or mix your own: 7 entrances, 5 name effects, 5 button effects, 3 moving backgrounds, 3 speeds. CSS only, off for people who ask for less motion, never in the PDF
 
-Next: a guided start, a graphics library, freer layouts, team editing and AI drafting.
+- **Guided start:** four quick questions (resume or blog, the occasion, a vibe, your name) build a finished-looking draft with matching template, colors, fonts, animations and pages. "I'd rather choose everything myself" opens the full picker
+- **Simple mode:** the editor starts with 5 tools; "+ More tools" shows all of them (remembered per browser)
+
+Next: a pre-publish checker with design pros and cons, version history, an ATS-friendly resume mode, a graphics library and backgrounds, freer layouts, team editing and AI drafting.
 
 ## Files
 | File | What it does |

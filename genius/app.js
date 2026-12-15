@@ -180,8 +180,9 @@
       <div class="cap"><b>${esc(t.name)}</b><span class="occ">${esc(t.occasion)}</span><span>${esc(t.blurb)}</span></div></button>`;
   }
   function startNew(kind, tpl) {
-    if (!S.user) return authModal("signup", () => newSiteModal(kind, tpl));
-    newSiteModal(kind, tpl);
+    const open = () => (tpl ? newSiteModal(kind, tpl) : guidedStart(kind));
+    if (!S.user) return authModal("signup", open);
+    open();
   }
 
   /* ================================================================
@@ -270,7 +271,7 @@
         <p class="muted">Start with a resume, a blog, or both. Each one takes a few minutes, and it stays here for you.</p>
         <div class="cta"><button class="btn primary lg" data-start="resume">📄 Make my resume</button><button class="btn lg" data-start="blog">✍️ Start my blog</button></div></div>`}
     </div>`;
-    $$("[data-start]").forEach((b) => b.onclick = () => newSiteModal(b.dataset.start));
+    $$("[data-start]").forEach((b) => b.onclick = () => guidedStart(b.dataset.start));
     if (!data.length) return;
     $("#projSearch").oninput = (e) => { S.projQuery = e.target.value; drawProjects(); };
     $("#projSort").onchange = (e) => { S.projSort = e.target.value; drawProjects(); };
@@ -345,6 +346,90 @@
     return row.id;
   }
 
+  /* ---------- guided start: a few big, friendly questions instead of a wall of options ---------- */
+  const OCC_EMOJI = {
+    "Job hunting": "💼", "Senior & corporate": "🏢", "Creative jobs": "🎨", "Students & first job": "🎓", "Tech & IT": "💻",
+    "School & scholarships": "📚", "Freelance & gigs": "🎤", "Everyday blogging": "📝", "News & lifestyle": "📰", "Personal stories": "💬",
+    "Travel": "✈️", "Food & recipes": "🍳", "Tech & gaming": "🎮", "Hobbies & fun": "🎈", "Portfolio & photos": "📷",
+    "Journals & poetry": "🌸", "Weddings & events": "💍",
+  };
+  /** Extra starting pieces that fit the occasion, so the site feels ready on day one. */
+  const OCC_EXTRAS = {
+    "Creative jobs": { pages: ["Portfolio"], buttons: [["See my work", "page:portfolio", "briefcase"]] },
+    "Freelance & gigs": { pages: ["Services", "Contact"], buttons: [["Hire me", "mailto", "mail"]] },
+    "Students & first job": { order: ["summary", "education", "projects", "experience", "skills", "languages"] },
+    "School & scholarships": { order: ["summary", "education", "experience", "projects", "skills", "languages"], custom: ["Awards"] },
+    "Tech & IT": { buttons: [["GitHub", "https://github.com/", "code"]] },
+    "Portfolio & photos": { pages: ["Gallery"] },
+    "Weddings & events": { pages: ["About me"] },
+    "Travel": { pages: ["About me"] },
+  };
+  function guidedStart(kind) {
+    const W = { step: kind ? 1 : 0, kind: kind || "", occ: "", kit: "", name: "", sub: "" };
+    const m = modal("", { wide: true });
+    m.el.classList.add("wizard");
+    const tplsFor = () => (W.kind === "blog" ? R.BLOG_TEMPLATES : R.RESUME_TEMPLATES);
+    const dots = () => `<div class="wz-dots">${[0, 1, 2, 3].map((i) => `<i class="${i <= W.step ? "on" : ""}"></i>`).join("")}</div>`;
+    const back = () => W.step > 0 ? `<button class="btn ghost" data-wback>← Back</button>` : `<button class="btn ghost" data-close>Cancel</button>`;
+    const draw = () => {
+      let h;
+      if (W.step === 0) h = `<h2>What do you want to make?</h2><p class="sub">Pick one. You can always make the other later.</p>
+        <div class="wz-big"><button data-wk="resume"><span>📄</span><b>A resume</b><small>Show who you are and what you can do</small></button>
+        <button data-wk="blog"><span>✍️</span><b>A blog</b><small>Share stories, tips, trips or recipes</small></button></div>`;
+      else if (W.step === 1) h = `<h2>What's it for?</h2><p class="sub">We'll pick a design that fits.</p>
+        <div class="wz-grid">${[...new Set(tplsFor().map((t) => t.occasion))].map((o) => `<button data-wo="${esc(o)}"><span>${OCC_EMOJI[o] || "⭐"}</span><b>${esc(o)}</b></button>`).join("")}</div>`;
+      else if (W.step === 2) h = `<h2>Pick a vibe</h2><p class="sub">Colors and fonts that go together. Change them any time.</p>
+        <div class="wz-grid vibes"><button data-wv=""><span>🎯</span><b>Keep it simple</b><small>The design's own look</small></button>
+        ${R.STYLE_KITS.map((k) => `<button data-wv="${k.id}" style="background:${k.bg};color:${k.text}"><span class="sw" style="background:${k.accent}"></span><b>${esc(k.name)}</b></button>`).join("")}
+        <button data-wv="surprise"><span>🎲</span><b>Surprise me!</b></button></div>`;
+      else h = `<h2>${W.kind === "blog" ? "What's your blog called?" : "What's your name?"}</h2><p class="sub">That's all we need. We'll fill in example text you can change.</p>
+        <label class="field big"><span>${W.kind === "blog" ? "Blog name" : "Your name"}</span><input class="input" id="wzName" maxlength="80" placeholder="${W.kind === "blog" ? "Kape & Code" : "Juan dela Cruz"}" value="${esc(W.name)}"></label>
+        <label class="field big"><span>${W.kind === "blog" ? "Your name (optional)" : "What do you do? (optional)"}</span><input class="input" id="wzSub" maxlength="80" placeholder="${W.kind === "blog" ? "Maria Santos" : "Student, Designer, Baker…"}" value="${esc(W.sub)}"></label>
+        <p class="err" id="wzErr" hidden></p>
+        <div class="wz-go"><button class="btn primary lg" id="wzMake">✨ Make it!</button></div>`;
+      m.el.innerHTML = `${dots()}${h}<div class="foot">${back()}<button class="linkish" data-wadv>I'd rather choose everything myself</button></div>`;
+      $$("[data-close]", m.el).forEach((b) => b.onclick = m.close);
+      const bk = $("[data-wback]", m.el); if (bk) bk.onclick = () => { W.step--; draw(); };
+      $("[data-wadv]", m.el).onclick = () => { m.close(); newSiteModal(W.kind || "resume"); };
+      $$("[data-wk]", m.el).forEach((b) => b.onclick = () => { W.kind = b.dataset.wk; W.step = 1; draw(); });
+      $$("[data-wo]", m.el).forEach((b) => b.onclick = () => { W.occ = b.dataset.wo; W.step = 2; draw(); });
+      $$("[data-wv]", m.el).forEach((b) => b.onclick = () => {
+        W.kit = b.dataset.wv === "surprise" ? R.STYLE_KITS[Math.floor(Math.random() * R.STYLE_KITS.length)].id : b.dataset.wv;
+        W.step = 3; draw();
+      });
+      const nm = $("#wzName", m.el);
+      if (nm) {
+        setTimeout(() => nm.focus(), 30);
+        nm.oninput = () => { W.name = nm.value; }; $("#wzSub", m.el).oninput = (e) => { W.sub = e.target.value; };
+        const make = async () => {
+          const btn = $("#wzMake", m.el);
+          if (!W.name.trim()) { const e = $("#wzErr", m.el); e.textContent = W.kind === "blog" ? "Give your blog a name first." : "Type your name first."; e.hidden = false; nm.focus(); return; }
+          btn.disabled = true; btn.textContent = "Making your site…";
+          try { const id = await createGuided(W); m.close(); toast("🎉 Here it is! Click anything on the left to change it."); go("#/edit/" + id); }
+          catch (ex) { const e = $("#wzErr", m.el); e.textContent = why(ex); e.hidden = false; btn.disabled = false; btn.textContent = "✨ Make it!"; }
+        };
+        $("#wzMake", m.el).onclick = make;
+        [nm, $("#wzSub", m.el)].forEach((x) => x.onkeydown = (e) => { if (e.key === "Enter") make(); });
+      }
+    };
+    draw();
+  }
+  async function createGuided(W) {
+    const tpl = (W.kind === "blog" ? R.BLOG_TEMPLATES : R.RESUME_TEMPLATES).find((t) => t.occasion === W.occ) || (W.kind === "blog" ? R.BLOG_TEMPLATES : R.RESUME_TEMPLATES)[0];
+    const kit = R.STYLE_KITS.find((k) => k.id === W.kit);
+    const d = clone(W.kind === "blog" ? R.BLOG_SAMPLE : R.RESUME_SAMPLE);
+    if (W.kind === "blog") { d.blogName = W.name.trim(); if (W.sub.trim()) d.author = W.sub.trim(); }
+    else { d.name = W.name.trim(); d.headline = W.sub.trim() || d.headline; d.email = "you@example.com"; d.website = ""; }
+    if (kit) { d.accent = kit.accent; d.style = { bg: kit.bg, text: kit.text, headFont: kit.headFont, bodyFont: kit.bodyFont }; }
+    d.anim = { enter: "fade", btn: "lift" };   // a gentle touch of motion by default
+    const ex = OCC_EXTRAS[W.occ] || {};
+    if (ex.pages) d.pages = ex.pages.map((t) => ({ title: t, slug: R.slugify(t), body: PAGE_STARTERS[t] || "" }));
+    if (ex.buttons) d.buttons = ex.buttons.map(([label, to, icon]) => ({ label, to: to === "mailto" ? d.email || "" : to, icon }));
+    if (ex.order && W.kind === "resume") d.order = ex.order;
+    if (ex.custom && W.kind === "resume") d.custom = ex.custom.map((t) => ({ id: Math.random().toString(36).slice(2, 8), title: t, body: "- **Award name**, Who gave it · 2025" }));
+    return createSite(W.kind, tpl.id, true, d);
+  }
+
   /* ---------- creating a site ---------- */
   function newSiteModal(kind, tpl) {
     let k = kind === "blog" ? "blog" : "resume";
@@ -379,10 +464,10 @@
     const b = R.slugify(base, 30) || "my-site";
     return (b.length < 3 ? b + "-site" : b) + "-" + Math.random().toString(36).slice(2, 6);
   }
-  async function createSite(kind, template, sample) {
-    const data = kind === "resume"
+  async function createSite(kind, template, sample, preset) {
+    const data = preset || (kind === "resume"
       ? (sample ? clone(R.RESUME_SAMPLE) : { name: "", headline: "", experience: [{}], education: [{}], projects: [] })
-      : (sample ? clone(R.BLOG_SAMPLE) : { blogName: "", tagline: "", author: "", about: "" });
+      : (sample ? clone(R.BLOG_SAMPLE) : { blogName: "", tagline: "", author: "", about: "" }));
     const title = kind === "resume" ? (data.name || "") : (data.blogName || "");
     let row, error;
     for (let i = 0; i < 4; i++) {   // a random address could (rarely) be taken: just try another
@@ -527,7 +612,11 @@
   }
 
   function drawEditor() {
-    const s = S.site, rail = RAIL[s.kind];
+    const s = S.site;
+    S.allTools = localStorage.getItem("genius.allTools") === "1";
+    const SIMPLE = ["templates", "content", "posts", "design", "publish"];
+    if (!S.allTools && !SIMPLE.includes(S.tab)) S.allTools = true;   // never hide the tool you're using
+    const rail = RAIL[s.kind].filter(([id]) => S.allTools || SIMPLE.includes(id));
     $("#app").innerHTML = `<div class="studio${S.panelOpen ? "" : " closed"}" id="editor">
       <div class="st-top">
         <a class="btn sm ghost" href="#/sites" title="Back to my projects">← Projects</a>
@@ -545,6 +634,7 @@
       </div>
       <div class="st-body">
         <nav class="st-rail" aria-label="Tools">${rail.map(([id, ico, label]) => `<button data-tab="${id}" class="${S.tab === id && S.panelOpen ? "on" : ""}"><span class="ri">${ico}</span><span class="rl">${label}</span></button>`).join("")}
+          <button id="moreTools" class="rail-more" title="${S.allTools ? "Show fewer tools" : "Show all tools: sections, animations, pages, buttons"}"><span class="ri">${S.allTools ? "−" : "＋"}</span><span class="rl">${S.allTools ? "Fewer" : "More tools"}</span></button>
           <button id="togglePanel" class="rail-toggle" title="${S.panelOpen ? "Hide panel for a bigger preview" : "Show panel"}"><span class="ri">${S.panelOpen ? "⟨" : "⟩"}</span><span class="rl">${S.panelOpen ? "Hide" : "Show"}</span></button></nav>
         <div class="st-panel"><div class="panel-body" id="panelBody"></div></div>
         <div class="st-stage ${S.device}" id="stage"><div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
@@ -561,6 +651,11 @@
       drawEditor();
     });
     $("#togglePanel").onclick = () => { S.panelOpen = !S.panelOpen; drawEditor(); };
+    $("#moreTools").onclick = () => {
+      const all = !S.allTools; localStorage.setItem("genius.allTools", all ? "1" : "0");
+      if (!all && !["templates", "content", "posts", "design", "publish"].includes(S.tab)) { S.tab = s.kind === "blog" ? "posts" : "content"; S.pageIdx = null; }
+      drawEditor(); if (all) toast("More tools: Sections, Animate, Pages and Buttons.");
+    };
     $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
     $("#goLive").onclick = () => { S.tab = "publish"; S.panelOpen = true; S.postId = null; S.pageIdx = null; drawEditor(); };
     $$("[data-dev]").forEach((b) => b.onclick = () => { S.device = b.dataset.dev; $("#stage").className = "st-stage " + S.device; $$("[data-dev]").forEach((x) => x.classList.toggle("on", x === b)); });
@@ -603,7 +698,7 @@
     const head = (title, sub) => `<div class="pn-head"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>`;
     let html;
     if (T === "templates") html = head("Templates", "Pick a look for the occasion. Your words stay the same.") + templatesPanel();
-    else if (T === "design") html = head("Design", "Style kits, fonts, colors and photo frames.") + designPanel();
+    else if (T === "design") html = head("Design", "Tap a style kit for an instant makeover. Open the boxes below for more.") + designPanel();
     else if (T === "animate") html = head("Animate", "Pick a ready-made combo, or mix your own.") + animatePanel();
     else if (T === "sections") html = head("Sections", "Drag order with the arrows, hide what you don't need, add your own.") + sectionsPanel();
     else if (T === "pages") html = S.pageIdx != null ? pagePanel() : head("Pages", "Add more pages to your site, like a portfolio or an About me. They appear in a menu.") + pagesPanel();
@@ -698,15 +793,15 @@
     return `<details class="sec" open><summary>Style kits</summary><div class="sec-body"><div class="kits">
         ${R.STYLE_KITS.map((k) => `<button data-kit="${k.id}" style="background:${k.bg};color:${k.text}"><b style="font-family:'${esc((R.FONT_CHOICES.find((f) => f.id === k.headFont) || {}).name || "")}'">${esc(k.name)}</b><i style="background:${k.accent}"></i></button>`).join("")}
         <button data-kit="" class="kit-reset">↺ Reset to template</button></div></div></details>
-      <details class="sec" open><summary>Colors</summary><div class="sec-body">
+      <details class="sec"><summary>Colors</summary><div class="sec-body">
         <div class="flabel">Accent (headings, links, buttons)</div>${swatches("data-accent", ACCENTS.filter((c) => c !== cur.accent), s.data.accent || "", cur.accent)}
         <div class="flabel" style="margin-top:12px">${s.kind === "resume" ? "Page" : "Background"}</div>${swatches("data-bg", BGS, st.bg || "", "#ffffff")}
         <div class="flabel" style="margin-top:12px">Text</div>${swatches("data-text", TEXTS, st.text || "", "#111827")}
       </div></details>
-      <details class="sec" open><summary>Fonts</summary><div class="sec-body">
+      <details class="sec"><summary>Fonts</summary><div class="sec-body">
         <label class="field"><span>Headings</span>${fontSelect("headFont", st.headFont)}</label>
         <label class="field"><span>Body text</span>${fontSelect("bodyFont", st.bodyFont)}</label></div></details>
-      <details class="sec" open><summary>Photo frame</summary><div class="sec-body">
+      <details class="sec"><summary>Photo frame</summary><div class="sec-body">
         ${R.safeImg(s.data.photo) ? "" : `<p class="muted" style="margin:0 0 10px;font-size:13px">Add a photo in ${s.kind === "resume" ? "Content" : "Blog info"} to see these.</p>`}
         <div class="flabel">Shape</div>${opt(R.PHOTO_SHAPES, "photoShape")}
         <div class="flabel" style="margin-top:10px">Frame</div>${opt(R.PHOTO_FRAMES, "photoFrame")}
