@@ -72,6 +72,7 @@ export function OutfitCard({ result, ctx, pool, index, child = false, onReplace,
   const [showAlts, setShowAlts] = useState(false);
   const alts = showAlts ? alternatives(result.outfit, ctx, pool) : [];
   const c = result.critique;
+  const uncertain = Object.values(result.outfit).some((g) => g?.unverified?.some((k) => ['category', 'art', 'warmth', 'formality', 'material', 'water'].includes(k)));
   // After a swap: bring the picture back into view and say what changed (with Undo).
   const [swap, setSwap] = useState(null); // { prev, text }
   const stageRef = useRef(null);
@@ -111,15 +112,9 @@ export function OutfitCard({ result, ctx, pool, index, child = false, onReplace,
             <div className="tiny">Outfit {index + 1}{result.label ? ` · ${result.label}` : ''}{result.vibe || result.outfit ? ` · ${result.vibe || vibeOf(result.outfit)}` : ''}</div>
             <h3 className="h3">{result.name}</h3>
           </div>
-          <ScoreBadge score={c.overall} />
         </div>
+        {/* Most important first: the verdict, the pieces, and what you can do. The reasoning and scores fold away. */}
         <Verdict critique={c} />
-        {Object.values(result.outfit).some((g) => g?.unverified?.some((k) => ['category', 'art', 'warmth', 'formality', 'material', 'water'].includes(k))) && (
-          <p className="tiny unchecked-note">Uses pieces whose details you haven't checked yet, so this verdict is less certain. Check them in My Closet.</p>
-        )}
-        {result.source && <span className={'source-tag ' + result.source}>{SOURCE[result.source] || 'Edited by you'}</span>}
-        {result.critique.dealBreakers?.length > 0 && <span className="source-tag weak">Weak option · {result.critique.dealBreakers[0]}</span>}
-        <p className="small why">{result.why}</p>
         <PieceList outfit={result.outfit} />
         <div className="outfit-card-actions">
           <HeartButton saved={saved} onSave={onSave} />
@@ -127,6 +122,16 @@ export function OutfitCard({ result, ctx, pool, index, child = false, onReplace,
           {onWore && <button className="btn sm ghost" disabled={wore} onClick={() => { onWore(); setWore(true); }}>{wore ? '✓ Logged' : 'I wore this'}</button>}
           {onOpen && <button className="btn sm ghost" onClick={onOpen}>Open in builder</button>}
         </div>
+        <details className="score-details">
+          <summary><span className="more-title">Why &amp; scores</span><span className="tiny more-sum">Score {c.overall}/100{uncertain ? ' · less certain' : ''}</span></summary>
+          <p className="small why">{result.why}</p>
+          {uncertain && <p className="tiny unchecked-note">Uses pieces whose details you haven't checked yet, so this verdict is less certain. Check them in My Closet.</p>}
+          {result.source && <span className={'source-tag ' + result.source}>{SOURCE[result.source] || 'Edited by you'}</span>}
+          <div className="score-details-head"><ScoreBadge score={c.overall} /></div>
+          {c.pillars.map((p) => (
+            <div key={p.id} className="mini-bar"><span className="tiny">{p.label}</span><span className={'bar' + (p.score < 65 ? ' low' : '')}><i style={{ width: p.score + '%' }} /></span><span className="tiny">{p.score}</span></div>
+          ))}
+        </details>
         {savedId && <WardrobePicker outfitId={savedId} compact />}
         <OutfitAiLook pieces={outfitPieces(result.outfit)} outfitId={savedId} saved={savedId ? savedLook : null} />
         {showAlts && (
@@ -177,10 +182,10 @@ export function Compare({ results, ctx, child = false, onPick, onClose, savedIdx
               <div className="compare-sec"><span className="label">Weaknesses</span>
                 {weaknessesOf(r.critique).length ? <ul className="mini-list con">{weaknessesOf(r.critique).map((t, k) => <li key={k}>{t}</li>)}</ul> : <p className="tiny">Nothing significant.</p>}</div>
               <div className="compare-sec"><span className="label">Suitability</span><p className="small">{s.occasion}<br />{s.weather}</p></div>
-              <div className="compare-sec"><span className="label">Pillar scores</span>
+              <details className="compare-sec score-details"><summary><span className="more-title">Detailed scores</span></summary>
                 {r.critique.pillars.map((p) => (
                   <div key={p.id} className="mini-bar"><span className="tiny">{p.label}</span><span className={'bar' + (p.score < 65 ? ' low' : '')}><i style={{ width: p.score + '%' }} /></span><span className="tiny">{p.score}</span></div>
-                ))}</div>
+                ))}</details>
               <button className={'btn block ' + (savedIdx.includes(i) ? '' : 'accent')} disabled={savedIdx.includes(i)} onClick={() => onPick(i)}>{savedIdx.includes(i) ? '♥ Saved as favorite' : '♥ This one'}</button>
             </div>
           );

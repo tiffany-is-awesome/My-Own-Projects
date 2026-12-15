@@ -1,5 +1,6 @@
 import DayIntro from './components/DayIntro.jsx';
 import Wiggles from './components/Wiggles.jsx';
+import QuickActions from './components/QuickActions.jsx';
 import Tour, { startTour } from './components/Tour.jsx';
 import AutoDemoPhotos from './components/AutoDemoPhotos.jsx';
 import { useEffect, useState } from 'react';
@@ -142,6 +143,7 @@ export default function App() {
       <Tour />
       <DayIntro />
       <Wiggles />
+      <QuickActions route={route} go={go} />
       <nav className="tabbar" aria-label="Main (mobile)">
         {TABS.map(([h, l, d]) => {
           const on = h === '#/more' ? (route === 'more' || MOBILE_ALIAS[route] === 'more') : active === h && !MOBILE_ALIAS[route];

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import Stage from '../components/Stage.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
-import { PieceList, ScoreBadge, useToast } from '../components/common.jsx';
+import { PieceList, ScoreBadge, useToast, Verdict, WhyDetails } from '../components/common.jsx';
 import { toSlots } from '../components/Choose.jsx';
 import { versatilityAsync, rediscover, wearStats, whyHardToStyle, VERSATILITY_CONTEXTS } from '../ai/insights.js';
 import { missingForOutfit } from '../ai/generator.js';
@@ -63,14 +63,14 @@ export default function Insights({ go, embedded = false }) {
                           <div className="tiny">{x.daysSince === null ? 'Never worn' : `Last worn ${x.daysSince} days ago`}</div>
                           <h3 className="h3">{x.item.name}</h3>
                         </div>
-                        <ScoreBadge score={x.critique.overall} />
                       </div>
-                      <p className="small why">{x.why}</p>
+                      <Verdict critique={x.critique} />
                       <PieceList outfit={x.outfit} />
                       <div className="outfit-card-actions">
                         <button className="btn sm accent" onClick={() => { dispatch({ type: 'LOG_WEAR', entry: { slots: toSlots(x.outfit), context: x.ctx } }); toast('Logged in Outfit History'); }}>I'll wear this</button>
                         <button className="btn sm" onClick={() => go('#/style/' + encodeURIComponent(x.item.id))}>More ideas</button>
                       </div>
+                      <WhyDetails why={x.why} critique={x.critique} />
                     </div>
                   </article>
                 ))}

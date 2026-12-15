@@ -4,6 +4,7 @@
 // Production swaps in @imgly/background-removal + an optional AI "tag" Edge Function.
 
 import { nearestNamedColor, rgbToHex } from './color.js';
+import { autofill } from '../data/autofill.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -289,10 +290,11 @@ export async function processUpload(file, onStep = () => {}) {
   const hint = KEYWORDS.find((k) => k.re.test(fname)) || guessFromShape(refined.aspect, refined.cut === 'clean' ? shapeHint(data) : null);
   await wait(500);
 
-  // Honest fallback: the device only *measures* colors. The type is a guess (from the file name or the outline), and
-  // fabric, fit, warmth and formality are NOT inferred: they get neutral placeholders and are flagged for her to check.
+  // The device only *measures* colors. The type is a guess (from the file name or the outline); fabric, fit, warmth,
+  // formality and the rest are then filled with what's typical for that type (data/autofill.js). All of these stay
+  // marked "not checked" so it's clear they're assumptions, and she can correct any of them.
   const { re, material: _m, water: _w, ...tags } = hint;
-  return {
+  return autofill({
     id: 'u-' + Date.now().toString(36),
     name: `${named.name.replace(/\b\w/g, (c) => c.toUpperCase())} ${tags.art === 'tee' ? 'T-Shirt' : tags.art.charAt(0).toUpperCase() + tags.art.slice(1)}`,
     colors: [{ name: named.name, hex: rgbToHex(rgb) }],
@@ -309,5 +311,5 @@ export async function processUpload(file, onStep = () => {}) {
     tagSource: 'device',
     unverified: ['category', 'art', 'pattern', 'material', 'fit', 'warmth', 'formality', 'water', 'style'],
     confidence: KEYWORDS.some((k) => k.re.test(fname)) ? 0.5 : 0.25,
-  };
+  }, { force: ['name', 'material', 'weight', 'warmth', 'formality', 'water', 'sleeve', 'style', 'fit', 'pattern', 'seasons', 'occasions'] });
 }

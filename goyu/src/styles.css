@@ -845,3 +845,41 @@ body.touring { overflow: hidden; }
   box-shadow: 0 2px 8px rgba(0,0,0,.12); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; animation: dayIn .4s ease-out 1.2s both; }
 @media (max-width: 520px) { .day-word { font-size: 11px; padding: 4px 9px; } }
 @media (prefers-reduced-motion: reduce) { .day-intro { display: none; } }
+
+/* ── Easier forms: essentials first, everything else optional and folded away ── */
+.optional { font-weight: 500; font-size: 11px; letter-spacing: .02em; text-transform: none; color: var(--ink-3); margin-left: 4px; }
+.more-details { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 4px; }
+.more-details > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 0; }
+.more-details > summary::-webkit-details-marker { display: none; }
+.more-details > summary .more-title { font-weight: 700; font-size: 14px; }
+.more-details > summary .more-title::before { content: '+'; display: inline-block; width: 16px; color: var(--ink-3); }
+.more-details[open] > summary .more-title::before { content: '−'; }
+.more-details > summary .more-sum { color: var(--ink-3); }
+.more-details > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Detailed reasoning and scores: folded under the verdict */
+.score-details { margin-top: 12px; border-top: 1px solid var(--line); }
+.score-details > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 0; }
+.score-details > summary::-webkit-details-marker { display: none; }
+.score-details > summary .more-title { font-weight: 700; font-size: 13px; }
+.score-details > summary .more-title::before { content: '+'; display: inline-block; width: 16px; color: var(--ink-3); }
+.score-details[open] > summary .more-title::before { content: '−'; }
+.score-details > summary .more-sum { color: var(--ink-3); }
+.score-details > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.score-details-head { display: flex; justify-content: flex-end; margin: 4px 0 8px; }
+/* Quick actions: a round + button in the corner with the most common things to do */
+.quick { position: fixed; right: 20px; bottom: 24px; z-index: 45; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.quick-btn { width: 54px; height: 54px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; display: grid; place-items: center; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0,0,0,.22); transition: transform .25s ease; }
+.quick.open .quick-btn { transform: rotate(45deg); }
+.quick-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.quick-menu { background: #fff; border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(0,0,0,.16); padding: 6px; min-width: 230px; display: grid; gap: 2px;
+  animation: quickIn .25s cubic-bezier(.2, .8, .2, 1); transform-origin: bottom right; }
+@keyframes quickIn { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+.quick-item { display: grid; gap: 2px; text-align: left; background: none; border: 0; padding: 10px 12px; cursor: pointer; font: inherit; color: var(--ink); min-height: 44px; }
+.quick-item:hover, .quick-item:focus-visible { background: #F4F2EE; outline: none; }
+.quick-item .tiny { color: var(--ink-3); }
+@media (max-width: 760px) { .quick { right: 14px; bottom: calc(78px + env(safe-area-inset-bottom)); } .quick-btn { width: 50px; height: 50px; } }
+@media (prefers-reduced-motion: reduce) { .quick-btn { transition: none; } .quick-menu { animation: none; } }
+@media print { .quick { display: none; } }
+/* Phones: keep the picture small in the add/edit form so the few fields that matter are visible straight away */
+@media (max-width: 760px) { .confirm .card-stage { aspect-ratio: auto; height: 170px; } .confirm .card-stage .garment-svg, .confirm .card-stage img { max-height: 160px; } }

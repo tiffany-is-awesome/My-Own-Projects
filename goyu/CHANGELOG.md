@@ -15,6 +15,15 @@
 
 
 
+
+## 2026-12-15 — Easier everyday use
+- **Details filled in automatically.** Every clothing type now has typical values (fabric, weight, warmth, formality, rain-readiness, sleeve, style, fit, pattern), and seasons and occasions follow from how warm and dressy a piece is (`src/data/autofill.js`). Photos read without AI get these instead of blank placeholders (still marked "not checked", since they're assumptions); Gemini's reading wins where it gives one, and the type only fills what it left empty (often occasions). A name is made from color + type. Changing the type refreshes everything still filled in automatically; anything you set by hand is kept.
+- **Optional really means optional.** Adding a piece asks only for category, type and main color; the name is optional and filled in. Everything else sits under "More details · optional" with a one-line summary. Nothing is required to add a piece (adding by hand used to need a name). Checking "not checked" guesses is described as optional. Editing an existing piece opens with the details showing.
+- **Most important feedback first.** Outfit cards, Home's outfit for today, Rediscover ideas, family looks and planned days lead with the verdict and its one main reason, then the pieces and buttons. The full "why", the score number, the source note and the per-check scores fold under "Why & scores". In the builder: verdict, stylist's tip and "Improve this outfit" come first; the weather/formality readout, score bars, AI status and technical notes fold under "Scores & details". Compare's detailed scores fold too. (Saved-outfit and lookbook lists keep their small score for comparing.)
+- **Common actions one tap away.** A round + button in the corner of every page (above the tab bar on phones) opens: Outfit for today, Add clothes (opens right where you are), Build my own outfit, Plan a day. Hidden on Create, which has its own buttons.
+- Phones: smaller picture in the add/edit form, so the essentials are visible straight away.
+- Tests: `src/data/autofill.test.js` (7) and `tests/e2e/easier.py` (18).
+
 ## 2026-12-14 — Internal names renamed from Wearwise to Goyu
 - Folders: `wearwise/` → `goyu/` (the code file is now `goyu/ALL-CODE.txt`), `wearwise-photos/` → `goyu-photos/`; database setup files → `supabase/goyu.sql` and `supabase/goyu-rls-test.sql`; package name, docs and comments.
 - Saved data in the browser now uses `goyu.` names (closet, sign-in, tour, greeting, demo-photo setting), and photos saved on the device live in a database called `goyu`. Everything saved under the old `wearwise.` / `unique-ava.` names is moved over automatically the first time Goyu opens (new helper `src/carry.js`); old device photos are copied before the old copy is deleted, and anything a still-open older tab saves later is folded in on the next start. Tested in `tests/e2e/migrate.py` (11/11).

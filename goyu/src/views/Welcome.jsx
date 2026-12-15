@@ -3,7 +3,7 @@ import { NewHereLink } from '../components/Tour.jsx';
 // Home: an honest start (empty closet → add clothes or try the demo), then quick actions.
 import { useMemo, useState } from 'react';
 import { HeroShowcase } from '../components/Motion.jsx';
-import { ScoreBadge, PieceList, HeartButton, Verdict } from '../components/common.jsx';
+import { ScoreBadge, PieceList, HeartButton, Verdict, WhyDetails } from '../components/common.jsx';
 import { contextOf, toSlots, DEFAULT_CHOICE } from '../components/Choose.jsx';
 import { generateOutfits } from '../ai/generator.js';
 import { WEATHER_CHOICES } from '../ai/context.js';
@@ -33,15 +33,15 @@ function TodayCard({ go }) {
         <div className="chips" role="group" aria-label="Today's weather">
           {WEATHER_CHOICES.map((w) => <button key={w.id} className={'chip sm' + (weather === w.id ? ' on' : '')} onClick={() => { setWeather(w.id); setN(0); }}>{w.label}</button>)}
         </div>
-        <div className="outfit-card-head"><h2 className="h2">{r.name}</h2><ScoreBadge score={r.critique.overall} /></div>
-        <Verdict critique={r.critique} compact />
-        <p className="small why">{r.why}</p>
+        <div className="outfit-card-head"><h2 className="h2">{r.name}</h2></div>
+        <Verdict critique={r.critique} />
         <PieceList outfit={r.outfit} />
         <div className="outfit-card-actions">
           <HeartButton saved={!!saved[key]} onSave={() => { dispatch({ type: 'SAVE_OUTFIT', outfit: { name: r.name, slots: toSlots(r.outfit), context: ctx, stage: { mode: 'flatlay' }, why: r.why, source: 'rules' } }); setSaved((x) => ({ ...x, [key]: true })); toast('Saved'); }} />
           <button className="btn sm" onClick={() => setN(n + 1)}>Another idea</button>
           <button className="btn sm ghost" onClick={() => { dispatch({ type: 'LOG_WEAR', entry: { slots: toSlots(r.outfit), context: ctx } }); toast('Logged in Outfit History'); }}>I'll wear this</button>
         </div>
+        <WhyDetails why={r.why} critique={r.critique} />
       </div>
     </section>
   );

@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import Stage from '../components/Stage.jsx';
-import { PieceList, ScoreBadge, ConfirmButton, Verdict, useToast, useUndoableDelete } from '../components/common.jsx';
+import { PieceList, ScoreBadge, ConfirmButton, Verdict, useToast, useUndoableDelete, WhyDetails } from '../components/common.jsx';
 import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
 import { familyLook } from '../ai/generator.js';
 import { FamilyStrip } from '../components/Members.jsx';
@@ -69,11 +69,12 @@ export default function Family({ go }) {
             {res.members.map((m) => (
               <div key={m.profile.id} className="family-col">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3 className="h3">{m.profile.name}</h3><ScoreBadge score={m.critique.overall} />
+                  <h3 className="h3">{m.profile.name}</h3>
                 </div>
-                <Verdict critique={m.critique} compact />
+                <Verdict critique={m.critique} />
                 <Stage outfit={m.outfit} mode="mannequin" compact child={m.profile.kind === 'child'} />
                 <PieceList outfit={m.outfit} />
+                <WhyDetails critique={m.critique} title="Scores" />
               </div>
             ))}
           </div>
