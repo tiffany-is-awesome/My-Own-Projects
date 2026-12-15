@@ -836,11 +836,6 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
      RESUMES
      ================================================================ */
   const RESUME_TEMPLATES = [
-    { id: "rail", layout: "rail", name: "Right Rail", blurb: "Story on the left, skills and contact in a slim right column", accent: "#2563eb", occasion: "Job hunting" },
-    { id: "split", layout: "split", name: "Split Hero", blurb: "Half color block, half details, then two columns", accent: "#be123c", occasion: "Creative jobs" },
-    { id: "timeline", layout: "timeline", name: "Timeline", blurb: "Your jobs and schools on a vertical timeline", accent: "#0f766e", occasion: "Senior & corporate" },
-    { id: "cards", layout: "cards", name: "Card Grid", blurb: "Each section in its own card, tiled", accent: "#7c3aed", occasion: "Freelance & gigs" },
-    { id: "columns", layout: "columns", name: "Newspaper", blurb: "Huge name, text flows in two columns", accent: "#111827", occasion: "Creative jobs" },
     { id: "classic", layout: "classic", name: "Classic", blurb: "Timeless, centered, recruiter-friendly", accent: "#1f3a5f", occasion: "Job hunting" },
     { id: "modern", layout: "modern", name: "Modern", blurb: "Colored sidebar with contact and skills", accent: "#0f766e", occasion: "Job hunting" },
     { id: "minimal", layout: "minimal", name: "Minimal", blurb: "Lots of white space, quietly confident", accent: "#111827", occasion: "Job hunting" },
@@ -863,6 +858,11 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
       extra: (a) => `.t-ledger{font-family:Lora,Georgia,serif;padding:72px 80px}.t-ledger header{border-bottom:0;padding-bottom:8px}.t-ledger h1{font:500 40px/1.1 Lora,Georgia,serif;letter-spacing:.14em;text-transform:uppercase;color:${a}}.t-ledger .headline{font-style:normal;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:#6b665e;margin-top:12px}.t-ledger .contact{font-family:Inter,sans-serif;font-size:13px;color:#444}.t-ledger h2{display:flex;align-items:center;gap:14px;border:0;font:500 12px Inter,sans-serif;letter-spacing:.24em;color:${a};padding:0}.t-ledger h2:before,.t-ledger h2:after{content:"";flex:1;height:1px;background:#cfc9be}.t-ledger .summary{font-style:italic;font-size:16px;color:#333;max-width:600px;margin:0 auto}.t-ledger .item h3{font-family:Lora,Georgia,serif;font-weight:600}.t-ledger .chips span{background:none;border:1px solid #d9d4ca;border-radius:2px}@media (max-width:640px){.t-ledger{padding:40px 22px}.t-ledger h1{font-size:28px}}` },
     { id: "spotlight", layout: "bold", name: "Spotlight", blurb: "Dark, dramatic header for performers, hosts and freelancers", accent: "#f59e0b", occasion: "Freelance & gigs", fonts: ["bebas"],
       extra: (a) => `.t-spotlight header{background:#111}.t-spotlight h1{font-family:'Bebas Neue',Impact,sans-serif;font-size:76px;font-weight:400;letter-spacing:.03em;color:${a}}.t-spotlight .photo{border-color:${a}}` },
+    { id: "rail", layout: "rail", name: "Right Rail", blurb: "Story on the left, skills and contact in a slim right column", accent: "#2563eb", occasion: "Job hunting" },
+    { id: "split", layout: "split", name: "Split Hero", blurb: "Half color block, half details, then two columns", accent: "#be123c", occasion: "Creative jobs" },
+    { id: "timeline", layout: "timeline", name: "Timeline", blurb: "Your jobs and schools on a vertical timeline", accent: "#0f766e", occasion: "Senior & corporate" },
+    { id: "cards", layout: "cards", name: "Card Grid", blurb: "Each section in its own card, tiled", accent: "#7c3aed", occasion: "Freelance & gigs" },
+    { id: "columns", layout: "columns", name: "Newspaper", blurb: "Huge name, text flows in two columns", accent: "#111827", occasion: "Creative jobs" },
   ];
 
   const RESUME_SAMPLE = {
@@ -1277,10 +1277,6 @@ p{margin:0 0 3px}p.t{font-weight:bold;margin-top:8px}ul{margin:2px 0 6px;padding
      BLOGS
      ================================================================ */
   const BLOG_TEMPLATES = [
-    { id: "grid", layout: "grid", name: "Photo Grid", blurb: "Three neat columns of square covers", accent: "#0f766e", occasion: "Portfolio & photos" },
-    { id: "spotlight-blog", layout: "photo", name: "Cover Story", blurb: "Your newest post as a giant cover, the rest below", accent: "#c2410c", occasion: "News & lifestyle" },
-    { id: "scrapbook", layout: "scrapbook", name: "Scrapbook", blurb: "Tilted paper cards with tape, like a journal wall", accent: "#db2777", occasion: "Hobbies & fun" },
-    { id: "single", layout: "single", name: "Single Column", blurb: "Narrow, quiet, dates in the margin", accent: "#111827", occasion: "Journals & poetry" },
     { id: "clean", layout: "clean", name: "Clean", blurb: "Simple and readable, like a good notebook", accent: "#2563eb", occasion: "Everyday blogging" },
     { id: "magazine", layout: "magazine", name: "Magazine", blurb: "Big cover photos in a grid", accent: "#be123c", occasion: "News & lifestyle" },
     { id: "cozy", layout: "cozy", name: "Cozy", blurb: "Warm paper colors and a serif font", accent: "#9a3412", occasion: "Personal stories" },
@@ -1302,6 +1298,10 @@ p{margin:0 0 3px}p.t{font-weight:bold;margin-top:8px}ul{margin:2px 0 6px;padding
       extra: () => `body{background:#fdf2f8}.site-name{font-family:'Dancing Script',cursive;font-style:normal;font-size:56px}.post-list li{border-bottom:1px solid #fbcfe8}.about{background:#fce7f3}` },
     { id: "celebration", layout: "cozy", name: "Celebration", blurb: "Gold script for weddings, birthdays and events", accent: "#b08d3c", occasion: "Weddings & events", fonts: ["playfair", "dancing"],
       extra: () => `body{background:#fffdf8}.site-name{font-family:'Dancing Script',cursive;font-style:normal;font-size:60px}.tagline{font-family:'Playfair Display',serif;letter-spacing:.2em;text-transform:uppercase;font-size:13px;font-style:normal}.post-list h2,.article h1{font-family:'Playfair Display',serif}.post-list li{border-bottom:1px solid #eadfc4}.about{background:#f7f0e1}.site-head:before{content:"♡";display:block;color:#b08d3c;font-size:26px}` },
+    { id: "grid", layout: "grid", name: "Photo Grid", blurb: "Three neat columns of square covers", accent: "#0f766e", occasion: "Portfolio & photos" },
+    { id: "spotlight-blog", layout: "photo", name: "Cover Story", blurb: "Your newest post as a giant cover, the rest below", accent: "#c2410c", occasion: "News & lifestyle" },
+    { id: "scrapbook", layout: "scrapbook", name: "Scrapbook", blurb: "Tilted paper cards with tape, like a journal wall", accent: "#db2777", occasion: "Hobbies & fun" },
+    { id: "single", layout: "single", name: "Single Column", blurb: "Narrow, quiet, dates in the margin", accent: "#111827", occasion: "Journals & poetry" },
   ];
 
   const BLOG_SAMPLE = {
@@ -1454,7 +1454,8 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
     const foot = `<footer class="site-foot"><div class="wrap">© ${new Date().getFullYear()} ${esc(d.author || d.blogName || "")}</div></footer>`;
     const photo = safeImg(d.photo);
     const about = has(d.about) ? `<div class="about">${photo ? `<img class="photo" src="${esc(photo)}" alt="">` : ""}<h2>About${has(d.author) ? " " + esc(d.author) : ""}</h2><p>${inline(d.about)}</p></div>` : "";
-    const metaLine = (p) => [fmtDate(p.published_at || p.updated_at || p.created_at), readingTime(p.body)].filter(Boolean).join(" · ");
+    const updated = (p) => { const pub = Date.parse(p.published_at || p.created_at || ""), up = Date.parse(p.edited_at || p.updated_at || ""); return pub && up && up - pub > 2 * 864e5 ? "Updated " + fmtDate(new Date(up).toISOString()) : ""; };
+    const metaLine = (p) => [fmtDate(p.published_at || p.updated_at || p.created_at), updated(p), readingTime(p.body)].filter(Boolean).join(" · ");
     let main, title = d.blogName || "My Blog", description = d.tagline || "";
 
     if (view === "about") {

@@ -793,3 +793,4 @@ label.xf-site{grid-template-columns:auto 1fr;grid-template-rows:auto}label.xf-si
 .app-row{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 .app-row small{display:block;color:var(--muted);font-size:12px}.app-row select{width:auto}
 .app-add{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:10px}
+.card .due{display:inline-flex;align-items:center;gap:3px;color:#8a5a00;font-weight:600;text-decoration:none}.card .due svg{width:13px;height:13px}

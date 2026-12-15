@@ -390,7 +390,7 @@
         <div style="display:flex;gap:6px;align-items:center"><span class="badge kind">${s.kind === "resume" ? "Resume" : "Blog"}</span>
           <span class="badge ${s.published ? "live" : "draft"}">${s.published ? "Live" : "Draft"}</span></div>
         <h3>${esc(s.title || (s.kind === "resume" ? "Untitled resume" : "Untitled blog"))}</h3>
-        <div class="link">Edited ${esc(ago(s.updated_at))}${s.kind === "blog" ? ` · ${posts} post${posts === 1 ? "" : "s"}` : ""}</div>
+        <div class="link">Edited ${esc(ago(s.updated_at))}${s.kind === "blog" ? ` · ${posts} post${posts === 1 ? "" : "s"}` : ""}${s.published && (Date.now() - Date.parse(s.updated_at)) / 864e5 > 90 ? ` · <a class="due" href="#/edit/${s.id}" data-checkup="${s.id}">${ic("clock")} Checkup due</a>` : ""}</div>
         <div class="link">${s.published ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ""))}</a>` : "Not live yet"}</div>
         <div class="actions"><a class="btn sm primary" href="#/edit/${s.id}">Edit</a>
           ${s.published ? `<button class="btn sm" data-copy="${esc(url)}">Copy link</button><button class="btn sm" data-qr="${s.id}" title="Show QR code">${ic("qr")} QR</button>` : ""}
@@ -761,6 +761,7 @@
   function redo() { if (!H.future.length) return toast("Nothing to redo."); const s = H.future.pop(); H.past.push(s); histApply(s); }
   function histButtons() { const u = $("#undoBtn"), r = $("#redoBtn"); if (u) u.disabled = H.past.length < 2; if (r) r.disabled = !H.future.length; }
 
+  document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("[data-checkup]"); if (a) S.openCheck = a.dataset.checkup; }, true);
   async function viewEditor(siteId, postId) {
     if (!S.site || S.site.id !== siteId) {
       await flushSaves();
@@ -777,7 +778,7 @@
         S.posts = r.data || [];
       }
       S.site._syncSnap = sharedOf(S.site); S.site._syncReady = true;
-      S.tab = data.kind === "blog" ? "posts" : "content"; S.previewView = "home"; S.panelOpen = true;
+      S.tab = S.openCheck === siteId ? "check" : data.kind === "blog" ? "posts" : "content"; S.openCheck = null; S.previewView = "home"; S.panelOpen = true;
       await loadLinkedBlog();
       histReset();
       S.peek = null; S.comments = undefined; startVersions();

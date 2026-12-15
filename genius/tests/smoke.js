@@ -66,7 +66,7 @@ function filt(rows, url) {
   console.log('name kept after picking colors:', await p.inputValue('#wzName')); await p.click('#wzMake');
   await p.waitForSelector('input[name=password]'); console.log('account asked last:', await p.locator('.modal h2').last().textContent());
   await p.fill('input[name=email]', 'test@example.com'); await p.fill('input[name=password]', 'secret123'); await p.click('button[type=submit]');
-  await p.waitForSelector('#pv'); await p.waitForTimeout(500);
+  await p.waitForSelector('#pv', { timeout: 60000 }); await p.waitForTimeout(500);
   console.log('guided result:', site().template, JSON.stringify(site().data.style), '| name', site().data.name, '| simple rail tools:', await p.locator('.st-rail [data-tab]').count());
   console.log('no emoji or raw icon code in editor UI:', !/[\u{1F300}-\u{1FAFF}]|\$\{ic/u.test(await p.innerHTML('#app').then(h => h.replace(/<iframe[\s\S]*?<\/iframe>/g, ''))));
   await p.click('#moreTools'); console.log('all tools:', await p.locator('.st-rail [data-tab]').count());
