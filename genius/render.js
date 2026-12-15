@@ -610,21 +610,21 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     let c = "";
     const LIFT = "body>*:not(.g-place-left):not(.g-place-right):not(.g-place-corner){position:relative;z-index:1}";
     const from = {
-      fade: "opacity:0", rise: "opacity:0;transform:translateY(28px)", zoom: "opacity:0;transform:scale(.92)",
-      slide: "opacity:0;transform:translateX(-36px)", pop: "opacity:0;transform:scale(.7)",
-      flip: "opacity:0;transform:perspective(700px) rotateX(-55deg);transform-origin:50% 0", blur: "opacity:0;filter:blur(10px)",
+      fade: "opacity:0", rise: "opacity:0;transform:translate3d(0,18px,0)", zoom: "opacity:0;transform:scale(.96)",
+      slide: "opacity:0;transform:translate3d(-24px,0,0)", pop: "opacity:0;transform:scale(.86)",
+      flip: "opacity:0;transform:perspective(900px) rotateX(-28deg);transform-origin:50% 0", blur: "opacity:0;filter:blur(4px);transform:translateY(8px)",
     }[an.enter];
     if (from) {
-      const ease = an.enter === "pop" ? "cubic-bezier(.34,1.56,.64,1)" : "cubic-bezier(.2,.7,.2,1)";
+      const ease = an.enter === "pop" ? "cubic-bezier(.34,1.4,.64,1)" : "cubic-bezier(.16,1,.3,1)";
       const targets = kind === "resume"
         ? [".g-navbar", ".page>header", ".page>aside", ".r-bold .body>*", ".r-modern main>*", ".page>section,.page>.summary", ".g-page-in>*", ".g-place-top,.g-place-bottom"]
         : [".site-head", ".post-list>li", ".article>*", ".about", ".g-place-top,.g-place-bottom"];
       c += `@keyframes g-in{from{${from}}to{opacity:1;transform:none;filter:none}}`;
-      c += targets.map((t) => t.split(",").map((x) => x + "").join(",") + `{animation:g-in ${dur(0.7)} ${ease} both}`).join("");
+      c += targets.map((t) => t.split(",").map((x) => x + "").join(",") + `{animation:g-in ${dur(0.8)} ${ease} both;backface-visibility:hidden}`).join("");
       // stagger: each next block starts a little later
       for (let i = 2; i <= 14; i++) c += (kind === "resume"
         ? `.page>section:nth-of-type(${i}),.r-modern main>*:nth-child(${i}),.r-bold .body>*:nth-child(${i}),.g-page-in>*:nth-child(${i})`
-        : `.post-list>li:nth-child(${i}),.article>*:nth-child(${i})`) + `{animation-delay:${(0.09 * i * k).toFixed(2)}s}`;
+        : `.post-list>li:nth-child(${i}),.article>*:nth-child(${i})`) + `{animation-delay:${(Math.min(0.06 * (i - 1), 0.42) * k).toFixed(2)}s}`;
     }
     const name = kind === "resume" ? ".page h1:not(.g-title)" : ".site-name a";
     if (an.name === "type") c += `@keyframes g-type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}${name}{display:inline-block;animation:g-type ${dur(1.4)} steps(24) .2s both}`;
@@ -633,10 +633,11 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     if (an.name === "bounce") c += `@keyframes g-bounce{0%{transform:translateY(-40px);opacity:0}55%{transform:translateY(6px);opacity:1}75%{transform:translateY(-3px)}100%{transform:none}}${name}{display:inline-block;animation:g-bounce ${dur(0.9)} .15s both}`;
     if (an.name === "rainbow") c += `@keyframes g-hue{to{filter:hue-rotate(360deg)}}${name}{display:inline-block;color:${a}!important;animation:g-hue ${dur(6)} linear infinite}`;
     const b = ".g-btn";
-    if (an.btn === "lift") c += `${b}:hover{transform:translateY(-4px)!important;box-shadow:0 10px 22px rgba(0,0,0,.18)}`;
-    if (an.btn === "grow") c += `${b}{transition:transform .18s}${b}:hover{transform:scale(1.08)!important}`;
+    if (an.btn) c += `${b}{transition:transform .25s cubic-bezier(.16,1,.3,1),box-shadow .25s ease,filter .25s ease;will-change:transform}`;
+    if (an.btn === "lift") c += `${b}:hover{transform:translateY(-3px)!important;box-shadow:0 10px 22px rgba(0,0,0,.16)}${b}:active{transform:translateY(0)!important;transition-duration:.08s}`;
+    if (an.btn === "grow") c += `${b}:hover{transform:scale(1.05)!important}${b}:active{transform:scale(.98)!important}`;
     if (an.btn === "pulse") c += `@keyframes g-pulse{0%{box-shadow:0 0 0 0 ${a}66}70%{box-shadow:0 0 0 14px ${a}00}100%{box-shadow:0 0 0 0 ${a}00}}${b}{animation:g-pulse ${dur(2)} infinite}`;
-    if (an.btn === "wiggle") c += `@keyframes g-wig{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}${b}:hover{animation:g-wig .35s ease-in-out 2}`;
+    if (an.btn === "wiggle") c += `@keyframes g-wig{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}${b}:hover{animation:g-wig .4s ease-in-out 2}`;
     if (an.btn === "shine") c += `@keyframes g-shine{0%,84%,100%{filter:none}92%{filter:brightness(1.2)}}${b}{animation:g-shine ${dur(3)} ease-in-out infinite}`;
     if (an.bg === "flow") c += `@keyframes g-flow{50%{opacity:.09}}body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:${a};opacity:.03;animation:g-flow ${dur(10)} ease-in-out infinite}${LIFT}`;
     if (an.bg === "bubbles") c += `@keyframes g-float{from{transform:translateY(0)}to{transform:translateY(-110vh)}}body:before{content:"";position:fixed;left:0;right:0;top:100vh;height:110vh;z-index:0;pointer-events:none;background:radial-gradient(circle at 10% 20%,${a}33 0 18px,transparent 19px),radial-gradient(circle at 30% 70%,${a}26 0 10px,transparent 11px),radial-gradient(circle at 55% 40%,${a}2e 0 26px,transparent 27px),radial-gradient(circle at 75% 85%,${a}22 0 14px,transparent 15px),radial-gradient(circle at 90% 30%,${a}30 0 8px,transparent 9px);animation:g-float ${dur(22)} linear infinite}${LIFT}`;

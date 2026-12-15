@@ -94,6 +94,9 @@ function filt(rows, url) {
   await p.click('#undoBtn'); await p.waitForTimeout(600);
   console.log('after undo:', (await pv().locator('[data-gsec]').evaluateAll(a=>a.map(x=>x.dataset.gsec))).join(','));
   await p.fill('[data-path=name]', 'Tiffany Test'); await p.waitForTimeout(1200);
+  { const n0=site().data.experience.length; await p.evaluate(()=>{const b=document.querySelector('[data-dupe="experience:0"]'); b.click();}); await p.waitForTimeout(900);
+    console.log('duplicate entry:', n0,'->',site().data.experience.length, '| same title:', site().data.experience[1].title===site().data.experience[0].title);
+    await p.evaluate(()=>document.querySelector('[data-remove="experience:1"]').click()); await p.waitForTimeout(600); }
   await p.click('#hlSuggest'); await p.waitForTimeout(1200);
   console.log('highlights suggested:', JSON.stringify(site().data.highlights), '| at a glance in preview:', await pv().locator('.g-hl li').count());
   await p.screenshot({ path: '/tmp/genius-16-highlights.png' });
