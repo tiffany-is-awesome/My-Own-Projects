@@ -115,3 +115,16 @@ create policy "Owners delete own versions" on public.genius_versions for delete 
 
 revoke all on public.genius_versions from anon;
 revoke truncate, trigger, references on public.genius_versions from authenticated;
+
+-- 7) Pictures people upload (backgrounds, photos, post images). Migration "genius_media_bucket".
+--    Public bucket so live sites can show them; each person can only list, add and delete files in their own folder (<user id>/...).
+--    The editor shrinks pictures before upload (max 1600px), and the bucket refuses files over 2 MB or that aren't images.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('genius-media', 'genius-media', true, 2097152, array['image/jpeg','image/png','image/webp','image/gif'])
+on conflict (id) do nothing;
+create policy "Genius: list own pictures" on storage.objects for select to authenticated
+  using (bucket_id = 'genius-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "Genius: add own pictures" on storage.objects for insert to authenticated
+  with check (bucket_id = 'genius-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "Genius: delete own pictures" on storage.objects for delete to authenticated
+  using (bucket_id = 'genius-media' and (storage.foldername(name))[1] = (select auth.uid())::text);

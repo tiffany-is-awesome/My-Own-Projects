@@ -4,6 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const SB = fs.readFileSync(process.env.SUPABASE_UMD || 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
 const db = { genius_sites: [], genius_posts: [], genius_versions: [] };
+const store = [];
 const uid = '11111111-1111-1111-1111-111111111111';
 let n = 0; const id = () => '00000000-0000-0000-0000-' + String(++n).padStart(12, '0');
 function filt(rows, url) {
@@ -26,6 +27,13 @@ function filt(rows, url) {
       const user = { id: uid, email: 'test@example.com', aud: 'authenticated', role: 'authenticated' };
       return r.fulfill({ headers: H, body: JSON.stringify({ access_token: 'x.eyJleHAiOjk5OTk5OTk5OTl9.x', token_type: 'bearer', expires_in: 3600, expires_at: 9999999999, refresh_token: 'r', user }) });
     }
+    if (url.pathname.startsWith('/storage/v1/')) {
+      const sp = url.pathname.replace('/storage/v1/object/', '');
+      if (sp.startsWith('public/genius-media/')) return r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync('/tmp/genius-1-landing.png') });
+      if (sp.startsWith('list/genius-media')) return r.fulfill({ headers: H, body: JSON.stringify(store.slice().reverse().map(x => ({ name: x.path.split('/').slice(1).join('/'), id: x.path, metadata: { size: x.size } }))) });
+      if (req.method() === 'POST' && sp.startsWith('genius-media/')) { const path = decodeURIComponent(sp.slice('genius-media/'.length)); store.push({ path, size: (req.postDataBuffer() || []).length }); return r.fulfill({ headers: H, body: JSON.stringify({ Key: 'genius-media/' + path, Id: path }) }); }
+      if (req.method() === 'DELETE') { const pre = JSON.parse(req.postData()).prefixes; for (const x of pre) { const i = store.findIndex(s => s.path === x); if (i >= 0) store.splice(i, 1); } return r.fulfill({ headers: H, body: '[]' }); }
+    }
     const t = url.pathname.split('/').pop(); const m = req.method(); let rows = db[t];
     const single = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
     const out = (x) => r.fulfill({ headers: H, body: JSON.stringify(single ? (x[0] ?? null) : x) });
@@ -37,7 +45,8 @@ function filt(rows, url) {
     if (m === 'PATCH') { const p = JSON.parse(req.postData()); const hit = filt(rows, url); hit.forEach(x => { Object.assign(x, p); if (x.published && 'published_at' in x && !x.published_at) x.published_at = new Date().toISOString(); }); return out(hit); }
     if (m === 'DELETE') { const hit = filt(rows, url); db[t] = rows.filter(x => !hit.includes(x)); return out(hit); }
   });
-  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/fonts|ERR_/.test(m.text()) && errs.push(m.text()));
+  // (Playwright's own helper scripts are blocked inside the script-free preview; that message is expected.)
+  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/fonts|ERR_|Blocked script execution in 'about:srcdoc'/.test(m.text()) && errs.push(m.text()));
   await p.setViewportSize({ width: 1440, height: 900 });
   const base = 'http://localhost:8765/genius/';
   const pv = () => p.frameLocator('#pv');
@@ -137,6 +146,26 @@ function filt(rows, url) {
   console.log('ATS txt:', tf.suggestedFilename(), '| starts:', JSON.stringify(fs.readFileSync(txtPath, 'utf8').slice(0, 40)));
   await p.click('#atsExit'); await p.waitForTimeout(300); console.log('back to design:', await pv().locator('.ats').count() === 0);
   if (await p.locator('[data-ckgo]').count()) { await p.locator('[data-ckgo]').first().click(); await p.waitForTimeout(300); console.log('fix button went to tab:', await p.locator('.st-rail .on').getAttribute('data-tab')); }
+  // ---- graphics ----
+  await p.click('[data-tab=graphics]'); await p.click('[data-bgp=dots]'); await p.waitForTimeout(1000);
+  console.log('bg pattern:', site().data.style.bgPattern, '| css has dots:', (await pvCss()).includes('radial-gradient'));
+  await p.click('[data-addstk=star]'); await p.click('[data-addstk=heart]'); await p.waitForTimeout(1000);
+  const pvBox = await p.locator('#pv').boundingBox(), stB = await pv().locator('.g-stk[data-stk="0"]').boundingBox();
+  const before = { ...site().data.stickers[0] };
+  // Real mouse input into the sandboxed preview stalls Playwright, so drive the same pointer events directly.
+  await pv().locator('.g-stk[data-stk="0"]').evaluate((el) => {
+    const d = el.ownerDocument, x = 200, y = 200, ev = (t, dx, dy) => new PointerEvent(t, { bubbles: true, clientX: x + dx, clientY: y + dy, pointerId: 1 });
+    el.dispatchEvent(ev('pointerdown', 0, 0)); [20, 60, 120].forEach((k) => d.dispatchEvent(ev('pointermove', k, k * 2 / 3))); d.dispatchEvent(ev('pointerup', 120, 80));
+  });
+  await p.waitForTimeout(1000);
+  console.log('stickers:', site().data.stickers.length, '| drag moved:', JSON.stringify(before), '->', JSON.stringify(site().data.stickers[0]), '| selected:', await p.locator('.stk-list .on').count());
+  await p.locator('[data-stkv=size]').fill('140'); await p.click('[data-stkc="#ef4444"]'); await p.waitForTimeout(1000); console.log('sticker edit:', site().data.stickers[0].size, site().data.stickers[0].color);
+  await p.setInputFiles('#picFile', '/tmp/genius-1-landing.png'); await p.waitForSelector('.pics .pic'); await p.waitForTimeout(300);
+  console.log('upload: stored', store.length, store[0] && store[0].path.split('.').pop(), '| bytes', store[0] && store[0].size, 'vs original', fs.statSync('/tmp/genius-1-landing.png').size, '| toast:', await p.locator('.toast').last().textContent());
+  await p.locator('.pic').first().hover(); await p.click('[data-pbg="0"]'); await p.waitForTimeout(1000);
+  console.log('bg image:', /genius-media/.test(site().data.style.bgImage), '| css url:', (await pvCss()).includes('genius-media'));
+  await p.screenshot({ path: '/tmp/genius-14-graphics.png' });
+  await p.click('[data-bgp=""]'); await p.waitForTimeout(300);
   // ---- version history ----
   await p.click('#histBtn'); await p.waitForSelector('#verList .ver');
   console.log('versions on open:', db.genius_versions.length, '|', await p.locator('.ver-main b').first().textContent());
@@ -184,6 +213,8 @@ function filt(rows, url) {
   const prompt = await p.locator('#museT').textContent(); await p.click('#museWrite'); await p.waitForSelector('#pTitle');
   console.log('muse:', JSON.stringify(t1), '->', JSON.stringify(t2), '| new post from prompt:', await p.inputValue('#pTitle') === prompt, '|', prompt);
   await p.screenshot({ path: '/tmp/genius-13-muse.png' });
+  await p.click('[data-md=img]'); await p.waitForSelector('#pkGrid .pic-pick'); await p.locator('#pkGrid .pic-pick').first().click(); await p.waitForTimeout(300);
+  console.log('post picture inserted:', (await p.inputValue('#pBody')).includes('![describe the picture](https://hvhbygkgvxdpvwvclyns.supabase.co/storage/v1/object/public/genius-media/'));
   await p.click('[data-tab=posts]'); await p.waitForTimeout(200);
   await p.screenshot({ path: '/tmp/genius-5-blog.png' });
   const blog = db.genius_sites.find(s => s.kind === 'blog'); blog.published = true;

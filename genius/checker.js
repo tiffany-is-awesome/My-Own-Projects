@@ -43,7 +43,7 @@
   function mdIssues(text) {
     const out = { noAlt: 0, badLinks: 0, httpImgs: 0, emptyLinks: 0 };
     String(text || "").replace(/!\[([^\]]*)\]\(([^)\s]*)[^)]*\)/g, (_, alt, url) => {
-      if (!has(alt)) out.noAlt++;
+      if (!has(alt) || /^(describe the picture|description|image|photo|picture)$/i.test(alt.trim())) out.noAlt++;
       if (/^http:\/\//i.test(url)) out.httpImgs++;
       return "";
     }).replace(/\[([^\]]*)\]\(([^)\s]*)[^)]*\)/g, (_, txt, url) => {
