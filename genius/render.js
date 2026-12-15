@@ -326,7 +326,92 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
 @media print{.g-place-left,.g-place-right,.g-place-corner{display:none}}`;
   }
   /** Where the buttons go: "header" ones are drawn inside the template; the rest wrap the page. */
+
+  /* ---------- backgrounds and stickers (all original, drawn here in code) ---------- */
+  const enc = (svg) => "url(\"data:image/svg+xml," + encodeURIComponent(svg) + "\")";
+  const BG_PATTERNS = [
+    { id: "", name: "None" },
+    { id: "dots", name: "Dots", css: (a) => `background-image:radial-gradient(${a}33 1.6px,transparent 1.8px);background-size:22px 22px` },
+    { id: "grid", name: "Grid", css: (a) => `background-image:linear-gradient(${a}1c 1px,transparent 1px),linear-gradient(90deg,${a}1c 1px,transparent 1px);background-size:26px 26px` },
+    { id: "notebook", name: "Notebook", css: (a) => `background-image:linear-gradient(90deg,transparent 46px,${a}40 46px,${a}40 48px,transparent 48px),repeating-linear-gradient(transparent 0 27px,${a}22 27px 28px)` },
+    { id: "stripes", name: "Stripes", css: (a) => `background-image:repeating-linear-gradient(45deg,${a}14 0 14px,transparent 14px 28px)` },
+    { id: "checks", name: "Gingham", css: (a) => `background-image:linear-gradient(90deg,${a}16 50%,transparent 50%),linear-gradient(${a}16 50%,transparent 50%);background-size:30px 30px` },
+    { id: "waves", name: "Waves", css: (a) => `background-image:${enc(`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="24"><path d="M0 12 Q20 0 40 12 T80 12" fill="none" stroke="${a}" stroke-opacity=".22" stroke-width="2"/></svg>`)};background-size:80px 24px` },
+    { id: "confetti", name: "Confetti", css: (a) => `background-image:radial-gradient(circle at 20% 30%,${a}55 0 3px,transparent 4px),radial-gradient(circle at 70% 60%,#f59e0b66 0 3px,transparent 4px),radial-gradient(circle at 45% 85%,#10b98155 0 2.5px,transparent 3.5px),radial-gradient(circle at 85% 15%,#ec489966 0 2.5px,transparent 3.5px);background-size:90px 90px` },
+    { id: "stars", name: "Stars", css: (a) => `background-image:${enc(`<svg xmlns="http://www.w3.org/2000/svg" width="70" height="70"><path d="M18 8l2.4 5 5.4.6-4 3.7 1.1 5.3L18 20l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z" fill="${a}" fill-opacity=".25"/><circle cx="52" cy="48" r="2" fill="${a}" fill-opacity=".3"/><circle cx="40" cy="20" r="1.3" fill="${a}" fill-opacity=".3"/></svg>`)};background-size:70px 70px` },
+    { id: "sunset", name: "Sunset", css: () => `background-image:linear-gradient(160deg,#ffe8d1 0%,#ffd1dc 45%,#e4dcff 100%);background-attachment:fixed` },
+    { id: "ocean", name: "Ocean", css: () => `background-image:linear-gradient(160deg,#dff7f6 0%,#d6ecff 55%,#e7f9e7 100%);background-attachment:fixed` },
+    { id: "peach", name: "Peach", css: () => `background-image:radial-gradient(circle at 15% 10%,#ffe1cc 0,transparent 45%),radial-gradient(circle at 85% 80%,#ffd6e7 0,transparent 45%)` },
+    { id: "mint", name: "Mint", css: () => `background-image:radial-gradient(circle at 80% 10%,#d5f5e3 0,transparent 45%),radial-gradient(circle at 10% 90%,#dcefff 0,transparent 45%)` },
+    { id: "lavender", name: "Lavender", css: () => `background-image:linear-gradient(180deg,#f3e8ff 0%,#fdf4ff 60%,#ffffff 100%)` },
+  ];
+  const P = (d) => `<path d="${d}"/>`;
+  const STICKERS = [
+    { id: "star", name: "Star", svg: P("M50 6l13 27 30 4-22 21 5 30-26-14-26 14 5-30L7 37l30-4z") },
+    { id: "sparkle", name: "Sparkle", svg: P("M50 4c4 26 20 42 46 46-26 4-42 20-46 46-4-26-20-42-46-46 26-4 42-20 46-46z") },
+    { id: "heart", name: "Heart", svg: P("M50 88C20 66 6 50 6 32 6 18 17 8 30 8c9 0 16 5 20 12 4-7 11-12 20-12 13 0 24 10 24 24 0 18-14 34-44 56z") },
+    { id: "flower", name: "Flower", svg: `<g><circle cx="50" cy="24" r="18"/><circle cx="76" cy="44" r="18"/><circle cx="66" cy="74" r="18"/><circle cx="34" cy="74" r="18"/><circle cx="24" cy="44" r="18"/></g><circle cx="50" cy="52" r="13" fill="#fff" fill-opacity=".85"/>` },
+    { id: "sun", name: "Sun", svg: `<circle cx="50" cy="50" r="20"/><g stroke="currentColor" stroke-width="7" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map((r) => `<line x1="50" y1="8" x2="50" y2="20" transform="rotate(${r} 50 50)"/>`).join("")}</g>` },
+    { id: "cloud", name: "Cloud", svg: P("M26 78C14 78 6 70 6 59c0-10 7-18 17-19 2-14 13-24 27-24 12 0 22 7 26 18 11 1 19 10 19 21 0 13-10 23-23 23z") },
+    { id: "moon", name: "Moon", svg: P("M62 6C40 10 24 29 24 52s16 42 38 46C36 104 6 82 6 52S36 0 62 6z") },
+    { id: "leaf", name: "Leaf", svg: `${P("M88 10C40 10 12 34 12 70c0 6 1 12 4 18 6-26 22-44 48-54-22 14-34 32-38 58 4 1 8 2 12 2 36 0 54-34 50-84z")}` },
+    { id: "bolt", name: "Lightning", svg: P("M58 4L18 58h26l-8 38 42-56H52z") },
+    { id: "note", name: "Music", svg: P("M36 70V18l50-10v50a12 12 0 1 1-8-11V26L44 33v41a12 12 0 1 1-8-4z") },
+    { id: "coffee", name: "Coffee", svg: `${P("M12 34h60v26c0 18-13 30-30 30S12 78 12 60z")}${P("M72 40h6c8 0 14 6 14 13s-6 13-14 13h-7v-8h7c3 0 6-2 6-5s-3-5-6-5h-6z")}<g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M30 8c-4 6 4 10 0 18M46 8c-4 6 4 10 0 18"/></g>` },
+    { id: "book", name: "Book", svg: P("M8 18c14-4 28-2 40 8v64C36 80 22 78 8 82zM92 18c-14-4-28-2-40 8v64c12-10 26-12 40-8z") },
+    { id: "camera", name: "Camera", svg: `${P("M10 30h18l8-12h28l8 12h18v52H10z")}<circle cx="50" cy="55" r="17" fill="#fff" fill-opacity=".85"/><circle cx="50" cy="55" r="10"/>` },
+    { id: "plane", name: "Paper plane", svg: P("M6 46L94 8 72 90 48 66 34 84V60l46-40-52 34z") },
+    { id: "crown", name: "Crown", svg: P("M8 30l20 20 22-32 22 32 20-20-8 52H16z") },
+    { id: "balloon", name: "Balloon", svg: `${P("M50 6c18 0 30 14 30 31 0 20-16 36-30 40-14-4-30-20-30-40C20 20 32 6 50 6z")}<path d="M46 76h8l-4 6zM50 82c-6 6 6 10 0 16" fill="none" stroke="currentColor" stroke-width="3"/>` },
+    { id: "paw", name: "Paw", svg: `<ellipse cx="50" cy="68" rx="22" ry="18"/><ellipse cx="24" cy="40" rx="9" ry="12"/><ellipse cx="40" cy="24" rx="9" ry="12"/><ellipse cx="60" cy="24" rx="9" ry="12"/><ellipse cx="76" cy="40" rx="9" ry="12"/>` },
+    { id: "rainbow", name: "Rainbow", svg: `<g fill="none" stroke-width="9" stroke-linecap="round"><path d="M10 80a40 40 0 0 1 80 0" stroke="#ef4444"/><path d="M21 80a29 29 0 0 1 58 0" stroke="#f59e0b"/><path d="M32 80a18 18 0 0 1 36 0" stroke="currentColor"/></g>` },
+    { id: "squiggle", name: "Squiggle", svg: `<path d="M6 54c10-18 18-18 22 0s12 18 22 0 18-18 22 0 12 18 22 0" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>` },
+    { id: "arrow", name: "Loopy arrow", svg: `<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 78c20 4 34-6 30-20-3-10-16-8-14 2 3 14 30 16 58-18"/><path d="M70 40l14 2-2 14"/></g>` },
+    { id: "burst", name: "Burst", svg: P("M50 2l9 18 19-9-3 21 21 3-15 15 15 15-21 3 3 21-19-9-9 18-9-18-19 9 3-21-21-3 15-15L5 35l21-3-3-21 19 9z") },
+    { id: "blob", name: "Blob", svg: P("M54 8c18 2 36 14 38 34 2 22-12 44-36 48S10 82 8 60 18 14 54 8z") },
+  ];
+  const STICKER_COLORS = ["", "#f59e0b", "#ef4444", "#ec4899", "#8b5cf6", "#3b82f6", "#10b981", "#111827", "#ffffff"];
+
+  function bgCss(d, kind, a) {
+    const st = d.style || {}, pat = BG_PATTERNS.find((x) => x.id === st.bgPattern && x.css);
+    const img = safeImg(st.bgImage);
+    let c = "";
+    const target = kind === "resume" ? "body" : "body";
+    if (img) {
+      const tile = st.bgFit === "tile";
+      const dim = Math.max(0, Math.min(0.85, +st.bgDim || 0));
+      const layers = (dim ? `linear-gradient(rgba(255,255,255,${dim}),rgba(255,255,255,${dim})),` : "") + `url("${img.replace(/"/g, "%22")}")`;
+      c += `${target}{background-image:${layers}!important;background-size:${tile ? "auto,auto" : "cover,cover"}!important;background-repeat:${tile ? "repeat" : "no-repeat"}!important;background-position:center!important;background-attachment:${tile ? "scroll" : "fixed"}!important}`;
+      c += `@media (max-width:820px){${target}{background-attachment:scroll!important}}`;
+    } else if (pat) {
+      c += `${target}{${pat.css(a).split(";").map((r) => r + "!important").join(";")}}`;
+    }
+    if (c) c += "@media print{body{background-image:none!important}}";
+    // Stickers
+    if (list(d.stickers).length) c += `body{position:relative;overflow-x:hidden}.g-stk{position:absolute;z-index:3;pointer-events:none;line-height:0;transform-origin:center}
+.g-stk svg,.g-stk img{width:100%;height:auto;display:block;overflow:visible}.g-stk img{border-radius:10px}
+.g-stk.edit{pointer-events:auto;cursor:grab;touch-action:none}.g-stk.edit:hover,.g-stk.sel{outline:2px dashed #8b5cf6;outline-offset:4px}
+@media (max-width:640px){.g-stk{scale:.7}}@media print{.g-stk{display:none}}`;
+    return c;
+  }
+  function stickerSvg(id) { const s = STICKERS.find((x) => x.id === id); return s ? `<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">${s.svg}</svg>` : ""; }
+  function stickersHtml(d, o, a) {
+    return list(d.stickers).map((k, i) => {
+      const x = Math.max(0, Math.min(100, +k.x || 0)), y = Math.max(0, Math.min(6000, +k.y || 0)), size = Math.max(16, Math.min(400, +k.size || 64));
+      const color = okColor(k.color) ? k.color : a, rot = Math.max(-180, Math.min(180, +k.rot || 0)), op = Math.max(0.15, Math.min(1, k.op == null ? 1 : +k.op));
+      let inner;
+      if (k.img) { const u = safeImg(k.img); if (!u) return ""; inner = `<img src="${esc(u)}" alt="${esc(k.alt || "")}">`; }
+      else { inner = stickerSvg(k.g); if (!inner) return ""; }
+      return `<div class="g-stk${o.editStickers ? " edit" : ""}${o.editStickers && o.selSticker === i ? " sel" : ""}" data-stk="${i}" style="left:${x}%;top:${y}px;width:${size}px;margin-left:-${size / 2}px;color:${color};opacity:${op};transform:rotate(${rot}deg)">${inner}</div>`;
+    }).join("");
+  }
+  function okColor(c) { return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(c || "")); }
+
   function placeButtons(d, o, html) {
+    const stk = list(d.stickers).length ? stickersHtml(d, o, o._a || "#7c3aed") : "";
+    return placeButtonsOnly(d, o, html) + stk;
+  }
+  function placeButtonsOnly(d, o, html) {
     const place = (d.btnLayout || {}).place || "";
     if (!place) return html;
     const b = buttonsHtml(d, o, true);
@@ -632,7 +717,7 @@ a{color:inherit}h1,h2,h3{margin:0}
     const view = normView(o.view);
     const t = RESUME_TEMPLATES.find((x) => x.id === templateId) || RESUME_TEMPLATES[0];
     const L = t.layout || t.id;
-    const a = safeColor(d.accent, t.accent);
+    const a = safeColor(d.accent, t.accent); o._a = a;
     const p = resumeParts(d);
     const name = esc(d.name || "Your Name");
     const headline = has(d.headline) ? `<div class="headline">${esc(d.headline)}</div>` : "";
@@ -640,7 +725,7 @@ a{color:inherit}h1,h2,h3{margin:0}
     const nav = navHtml(d, o, view);
     const btns = buttonsHtml(d, o);
     const wrap = (h) => placeButtons(d, o, h);
-    const css = RESUME_BASE_CSS + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t) + (o.animate === false ? "" : animCss(d, "resume", a));
+    const css = RESUME_BASE_CSS + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t) + bgCss(d, "resume", a) + (o.animate === false ? "" : animCss(d, "resume", a));
     const fonts = fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]);
 
     // An extra page (Portfolio, About me, …)
@@ -897,7 +982,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
     const view = normView(o.view);
     const t = BLOG_TEMPLATES.find((x) => x.id === templateId) || BLOG_TEMPLATES[0];
     const L = t.layout || t.id;
-    const a = safeColor(d.accent, t.accent);
+    const a = safeColor(d.accent, t.accent); o._a = a;
     const name = esc(d.blogName || "My Blog");
     const all = list(posts);
     o.posts = all;
@@ -948,7 +1033,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       main = `<ul class="post-list">${items}</ul>${about}`;
     }
     return { title, description: plainText(description, 160),
-      css: BLOG_BASE_CSS + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + (o.animate === false ? "" : animCss(d, "blog", a)),
+      css: BLOG_BASE_CSS + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)),
       fonts: fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]),
       html: placeButtons(d, o, `${head}<main class="wrap">${main}</main>${foot}`) };
   }
@@ -968,7 +1053,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, renderAts, atsText, atsSections,
+  const api = { esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

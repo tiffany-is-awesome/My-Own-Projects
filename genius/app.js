@@ -85,6 +85,7 @@
     const o = { view: view || "home", link: (t) => (t ? "#" + t : "#") };   // preview links: #post:slug, #page:slug, #blog
     if (site.kind === "resume" && S.site && S.site.id === site.id && site.data.blogLink && S.linkedBlog) o.blog = blogOpts();
     if (S.site && S.site.id === site.id && S.tab !== "animate" && !S.replay) o.animate = false;
+    if (S.site && S.site.id === site.id && S.tab === "graphics" && !S.replay && !S.peek) { o.editStickers = true; o.selSticker = S.stkSel; }
     const r = site.kind === "resume" ? R.renderResume(site.data, site.template, o) : R.renderBlog(site.data, site.template, posts, o);
     return R.toDocument(r);
   }
@@ -519,8 +520,8 @@
   const BGS = ["#ffffff", "#fafaf9", "#fff8f0", "#fdf2f8", "#f0fdfa", "#eff6ff", "#f5f3ff", "#fefce8", "#111827", "#0b1020"];
   const TEXTS = ["#111827", "#1f2937", "#3b2414", "#0b2a33", "#ffffff", "#e5e7eb"];
   const RAIL = {
-    resume: [["templates", "🎨", "Templates"], ["content", "✏️", "Content"], ["sections", "🧩", "Sections"], ["design", "🖌️", "Design"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
-    blog: [["templates", "🎨", "Templates"], ["posts", "📝", "Posts"], ["content", "✏️", "Blog info"], ["design", "🖌️", "Design"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
+    resume: [["templates", "🎨", "Templates"], ["content", "✏️", "Content"], ["sections", "🧩", "Sections"], ["design", "🖌️", "Design"], ["graphics", "✨", "Graphics"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
+    blog: [["templates", "🎨", "Templates"], ["posts", "📝", "Posts"], ["content", "✏️", "Blog info"], ["design", "🖌️", "Design"], ["graphics", "✨", "Graphics"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
   };
 
   const saveSite = debounce(() => doSaveSite(), 700);
@@ -615,7 +616,7 @@
   function drawEditor() {
     const s = S.site;
     S.allTools = localStorage.getItem("genius.allTools") === "1";
-    const SIMPLE = ["templates", "content", "posts", "design", "check", "publish", "history"];
+    const SIMPLE = ["templates", "content", "posts", "design", "graphics", "check", "publish", "history"];
     if (!S.allTools && !SIMPLE.includes(S.tab)) S.allTools = true;   // never hide the tool you're using
     const rail = RAIL[s.kind].filter(([id]) => S.allTools || SIMPLE.includes(id));
     $("#app").innerHTML = `<div class="studio${S.panelOpen ? "" : " closed"}" id="editor">
@@ -654,7 +655,7 @@
     $("#togglePanel").onclick = () => { S.panelOpen = !S.panelOpen; drawEditor(); };
     $("#moreTools").onclick = () => {
       const all = !S.allTools; localStorage.setItem("genius.allTools", all ? "1" : "0");
-      if (!all && !["templates", "content", "posts", "design", "check", "publish", "history"].includes(S.tab)) { S.tab = s.kind === "blog" ? "posts" : "content"; S.pageIdx = null; }
+      if (!all && !["templates", "content", "posts", "design", "graphics", "check", "publish", "history"].includes(S.tab)) { S.tab = s.kind === "blog" ? "posts" : "content"; S.pageIdx = null; }
       drawEditor(); if (all) toast("More tools: Sections, Animate, Pages and Buttons.");
     };
     $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
@@ -684,6 +685,7 @@
     f.onload = () => {
       try {
         f.contentWindow.scrollTo(0, y);
+        if (S.tab === "graphics") wireStickerDrag(f);
         // Links inside the preview switch the preview's page instead of navigating away.
         f.contentDocument.addEventListener("click", (e) => {
           const a = e.target.closest("a"); if (!a) return;
@@ -707,6 +709,7 @@
     let html;
     if (T === "templates") html = head("Templates", "Pick a look for the occasion. Your words stay the same.") + templatesPanel();
     else if (T === "design") html = head("Design", "Tap a style kit for an instant makeover. Open the boxes below for more.") + designPanel();
+    else if (T === "graphics") html = head("Graphics", "Backgrounds, stickers and your own pictures. Drag stickers right on the preview.") + graphicsPanel();
     else if (T === "animate") html = head("Animate", "Pick a ready-made combo, or mix your own.") + animatePanel();
     else if (T === "sections") html = head("Sections", "Drag order with the arrows, hide what you don't need, add your own.") + sectionsPanel();
     else if (T === "pages") html = S.pageIdx != null ? pagePanel() : head("Pages", "Add more pages to your site, like a portfolio or an About me. They appear in a menu.") + pagesPanel();
@@ -1143,6 +1146,162 @@
     };
   }
 
+  /* ---------- graphics: backgrounds, stickers, my pictures ---------- */
+  const BUCKET = "genius-media";
+  const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  /** The smart image optimizer: shrinks big pictures before they are uploaded. */
+  function optimizeImage(file, max = 1600) {
+    return new Promise((res, rej) => {
+      if (!file || !/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return rej(new Error("Please pick a JPG, PNG, WebP or GIF picture."));
+      if (file.type === "image/gif") return file.size <= 2097152 ? res({ blob: file, type: file.type, before: file.size, after: file.size }) : rej(new Error("That GIF is over 2 MB. Try a smaller one."));
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("That picture couldn't be opened.")); };
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        const tryType = (type, q) => new Promise((r) => c.toBlob((b) => r(b && b.type === type ? b : null), type, q));
+        (async () => {
+          let b = await tryType("image/webp", 0.82);
+          if (!b) { const g = c.getContext("2d"); g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); b = await tryType("image/jpeg", 0.85); }
+          if (b && b.size > 1900000) b = (await tryType(b.type, 0.6)) || b;
+          if (!b) return rej(new Error("That picture couldn't be processed."));
+          if (k === 1 && file.size <= b.size && file.size <= 2097152) return res({ blob: file, type: file.type, before: file.size, after: file.size });
+          res({ blob: b, type: b.type, before: file.size, after: b.size });
+        })();
+      };
+      img.src = url;
+    });
+  }
+  const picUrl = (path) => sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  async function loadPics() {
+    const { data, error } = await sb.storage.from(BUCKET).list(S.user.id, { limit: 200, sortBy: { column: "created_at", order: "desc" } });
+    S.picsErr = error ? why(error) : "";
+    S.pics = (data || []).filter((f) => f.name && !f.name.startsWith(".")).map((f) => ({ path: S.user.id + "/" + f.name, url: picUrl(S.user.id + "/" + f.name), size: f.metadata && f.metadata.size }));
+    return S.pics;
+  }
+  async function uploadPictures(files) {
+    const out = [];
+    for (const file of files) {
+      try {
+        const o = await optimizeImage(file);
+        const ext = { "image/webp": "webp", "image/png": "png", "image/gif": "gif" }[o.type] || "jpg";
+        const path = `${S.user.id}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error } = await sb.storage.from(BUCKET).upload(path, o.blob, { contentType: o.type, cacheControl: "31536000", upsert: false });
+        if (error) throw new Error(why(error));
+        const pic = { path, url: picUrl(path), size: o.after };
+        if (S.pics) S.pics.unshift(pic);
+        out.push(pic);
+        toast(o.after < o.before * 0.8 ? `✨ Optimized: ${kb(o.before)} → ${kb(o.after)}, same look, faster pages.` : "🖼 Picture added.");
+      } catch (e) { toast((file.name ? file.name + ": " : "") + e.message); }
+    }
+    return out;
+  }
+  function picsGrid(pics, pickMode) {
+    if (!pics.length) return `<p class="muted pics-empty">No pictures yet. Upload one and it lives here for all your projects.</p>`;
+    return `<div class="pics">${pics.map((x, i) => `<div class="pic"><img src="${esc(x.url)}" alt="" loading="lazy">
+      ${pickMode ? `<button class="pic-pick" data-pick="${i}" title="Use this picture"></button>`
+      : `<div class="pic-act"><button data-pbg="${i}" title="Use as background">🖼</button><button data-pstk="${i}" title="Add to the page as a sticker">✨</button><button data-plink="${i}" title="Copy the link">🔗</button><button data-pdel="${i}" title="Delete">🗑</button></div>`}</div>`).join("")}</div>`;
+  }
+  /** Modal for choosing a picture (for posts, pages and covers). Resolves with a URL or null. */
+  function pickPicture() {
+    return new Promise((res) => {
+      let done = false;
+      const m = modal(`<h2>Add a picture</h2><p class="sub">Pick one of your pictures or upload a new one. Big pictures are shrunk automatically.</p>
+        <label class="btn primary pick-up">⬆ Upload<input type="file" accept="image/*" multiple hidden id="pkFile"></label>
+        <div id="pkGrid"><p class="muted">Loading your pictures…</p></div>
+        <details class="sec" style="margin-top:12px"><summary>Or paste a link</summary><div class="sec-body pick-row"><input class="input" id="pkUrl" placeholder="https://…/picture.jpg"><button class="btn" id="pkUse">Use link</button></div></details>
+        <div class="foot"><button class="btn" data-close>Cancel</button></div>`, { onClose: () => { if (!done) res(null); } });
+      const finish = (u) => { done = true; m.close(); res(u); };
+      const draw = () => { $("#pkGrid", m.el).innerHTML = picsGrid(S.pics || [], true) + (S.picsErr ? `<p class="muted">${esc(S.picsErr)}</p>` : "");
+        $$("[data-pick]", m.el).forEach((b) => b.onclick = () => finish(S.pics[+b.dataset.pick].url)); };
+      (S.pics ? Promise.resolve() : loadPics()).then(draw);
+      $("#pkFile", m.el).onchange = async (e) => { const up = await uploadPictures([...e.target.files]); if (up.length) finish(up[0].url); };
+      $("#pkUse", m.el).onclick = () => { const u = R.safeImg($("#pkUrl", m.el).value); if (!u) return toast("That doesn't look like a picture link."); finish(u); };
+    });
+  }
+  function graphicsPanel() {
+    const d = S.site.data, st = d.style || {}, tpls = S.site.kind === "resume" ? R.RESUME_TEMPLATES : R.BLOG_TEMPLATES;
+    const a = /^#[0-9a-f]{6}$/i.test(d.accent || "") ? d.accent : (tpls.find((t) => t.id === S.site.template) || {}).accent || "#7c3aed";
+    const stk = d.stickers || [], sel = stk[S.stkSel];
+    const bgImg = R.safeImg(st.bgImage);
+    if (!S.pics && !S.picsLoading) { S.picsLoading = true; loadPics().then(() => { S.picsLoading = false; if (S.tab === "graphics") drawPanel(); }); }
+    return `<details class="sec" open><summary>Background</summary><div class="sec-body">
+        <div class="bg-grid">${R.BG_PATTERNS.map((x) => `<button data-bgp="${x.id}" class="${!bgImg && (st.bgPattern || "") === x.id ? "on" : ""}" title="${esc(x.name)}"><i style="${x.css ? esc(x.css(a)) : ""}"></i><span>${esc(x.name)}</span></button>`).join("")}</div>
+        ${bgImg ? `<div class="bg-own"><img src="${esc(bgImg)}" alt=""><div><b>Your picture is the background</b>
+          <div class="seg sm">${[["", "Fill"], ["tile", "Repeat"]].map(([v, l]) => `<button data-bgfit="${v}" class="${(st.bgFit || "") === v ? "on" : ""}">${l}</button>`).join("")}</div>
+          <label class="field"><span>Soften it so text stays readable</span><input type="range" id="bgDim" min="0" max="0.8" step="0.05" value="${+st.bgDim || 0}"></label>
+          <button class="btn sm ghost" id="bgClear">Remove picture</button></div></div>`
+        : `<p class="muted" style="font-size:12.5px;margin:8px 0 0">Want your own picture as the background? Upload it under My pictures and tap 🖼.</p>`}
+      </div></details>
+      <details class="sec" open><summary>Stickers</summary><div class="sec-body">
+        <div class="stk-grid">${R.STICKERS.map((x) => `<button data-addstk="${x.id}" title="${esc(x.name)}" style="color:${esc(a)}">${R.stickerSvg(x.id)}</button>`).join("")}</div>
+        ${stk.length ? `<p class="muted" style="font-size:12.5px;margin:10px 0 6px">Tap a sticker on the preview to pick it, then drag it anywhere.</p>
+          <div class="stk-list">${stk.map((k, i) => `<button data-selstk="${i}" class="${S.stkSel === i ? "on" : ""}" title="Sticker ${i + 1}" style="color:${esc(k.color || a)}">${k.img ? `<img src="${esc(R.safeImg(k.img) || "")}" alt="">` : R.stickerSvg(k.g)}</button>`).join("")}</div>` : ""}
+        ${sel ? `<div class="stk-edit">
+          <label class="field"><span>Size</span><input type="range" data-stkv="size" min="20" max="320" value="${+sel.size || 72}"></label>
+          <label class="field"><span>Turn</span><input type="range" data-stkv="rot" min="-180" max="180" value="${+sel.rot || 0}"></label>
+          <label class="field"><span>See-through</span><input type="range" data-stkv="op" min="0.15" max="1" step="0.05" value="${sel.op == null ? 1 : +sel.op}"></label>
+          ${sel.img ? "" : `<div class="flabel">Color</div><div class="sw-row">${R.STICKER_COLORS.map((c) => `<button data-stkc="${c}" class="sw${(sel.color || "") === c ? " on" : ""}" style="background:${c || a}" title="${c ? c : "Main color"}">${c ? "" : "★"}</button>`).join("")}</div>`}
+          <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">⬆ To front</button><button class="btn sm ghost" id="stkDel">🗑 Remove</button></div></div>` : ""}
+      </div></details>
+      <details class="sec" open><summary>My pictures</summary><div class="sec-body">
+        <label class="btn sm primary">⬆ Upload pictures<input type="file" accept="image/*" multiple hidden id="picFile"></label>
+        <p class="muted" style="font-size:12.5px;margin:6px 0 10px">Big pictures are shrunk automatically (up to 1600 px) so your pages load fast.</p>
+        ${S.pics ? picsGrid(S.pics, false) : `<p class="muted">Loading…</p>`}${S.picsErr ? `<p class="muted">${esc(S.picsErr)}</p>` : ""}
+      </div></details>`;
+  }
+  function wireGraphics(body) {
+    const d = S.site.data, st = () => (d.style = d.style || {}), stk = () => (d.stickers = d.stickers || []);
+    const redraw = () => { siteChanged(); drawPanel(); };
+    $$("[data-bgp]", body).forEach((b) => b.onclick = () => { st().bgPattern = b.dataset.bgp; delete st().bgImage; redraw(); });
+    $$("[data-bgfit]", body).forEach((b) => b.onclick = () => { st().bgFit = b.dataset.bgfit; redraw(); });
+    const dim = $("#bgDim", body); if (dim) dim.oninput = () => { st().bgDim = +dim.value; siteChanged("type"); };
+    const bc = $("#bgClear", body); if (bc) bc.onclick = () => { delete st().bgImage; redraw(); };
+    $$("[data-addstk]", body).forEach((b) => b.onclick = () => {
+      const n = stk().length;
+      stk().push({ g: b.dataset.addstk, x: 20 + ((n * 23) % 60), y: 40 + ((n * 57) % 220), size: 72, rot: 0 });
+      S.stkSel = n; redraw(); toast("✨ Added! Drag it on the preview to move it.");
+    });
+    $$("[data-selstk]", body).forEach((b) => b.onclick = () => { S.stkSel = +b.dataset.selstk; drawPanel(); refreshPreview(); });
+    const sel = () => stk()[S.stkSel];
+    $$("[data-stkv]", body).forEach((r) => r.oninput = () => { const k = sel(); if (!k) return; k[r.dataset.stkv] = +r.value; siteChanged("type"); });
+    $$("[data-stkc]", body).forEach((b) => b.onclick = () => { const k = sel(); if (!k) return; if (b.dataset.stkc) k.color = b.dataset.stkc; else delete k.color; redraw(); });
+    const dup = $("#stkDup", body); if (dup) dup.onclick = () => { const k = clone(sel()); k.x = Math.min(100, (+k.x || 0) + 6); k.y = (+k.y || 0) + 24; stk().push(k); S.stkSel = stk().length - 1; redraw(); };
+    const fr = $("#stkFront", body); if (fr) fr.onclick = () => { const k = stk().splice(S.stkSel, 1)[0]; stk().push(k); S.stkSel = stk().length - 1; redraw(); };
+    const del = $("#stkDel", body); if (del) del.onclick = () => { stk().splice(S.stkSel, 1); S.stkSel = null; redraw(); };
+    $("#picFile", body).onchange = async (e) => { await uploadPictures([...e.target.files]); drawPanel(); };
+    const pic = (b, k) => S.pics[+b.dataset[k]];
+    $$("[data-pbg]", body).forEach((b) => b.onclick = () => { st().bgImage = pic(b, "pbg").url; delete st().bgPattern; if (st().bgDim == null) st().bgDim = 0.35; redraw(); toast("🖼 Background set. Use the slider to soften it."); });
+    $$("[data-pstk]", body).forEach((b) => b.onclick = () => { stk().push({ img: pic(b, "pstk").url, x: 70, y: 60, size: 160, rot: -4 }); S.stkSel = stk().length - 1; redraw(); });
+    $$("[data-plink]", body).forEach((b) => b.onclick = () => copy(pic(b, "plink").url));
+    $$("[data-pdel]", body).forEach((b) => b.onclick = async () => {
+      const x = pic(b, "pdel");
+      if (!await confirmBox("Delete this picture?", "Any page that still uses it will show an empty spot. Your other pictures stay.")) return;
+      const { error } = await sb.storage.from(BUCKET).remove([x.path]);
+      if (error) return toast(why(error));
+      S.pics = S.pics.filter((p) => p !== x); drawPanel();
+    });
+  }
+  function wireStickerDrag(f) {
+    const doc = f.contentDocument; if (!doc) return;
+    doc.querySelectorAll(".g-stk.edit").forEach((el) => el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      const i = +el.dataset.stk, k = (S.site.data.stickers || [])[i]; if (!k) return;
+      if (S.stkSel !== i) { S.stkSel = i; drawPanel(); doc.querySelectorAll(".g-stk.sel").forEach((x) => x.classList.remove("sel")); el.classList.add("sel"); }
+      const W = doc.documentElement.clientWidth || 1, sx = e.clientX, sy = e.clientY, x0 = +k.x || 0, y0 = +k.y || 0;
+      let moved = false;
+      const mv = (ev) => {
+        moved = true;
+        const nx = Math.max(0, Math.min(100, x0 + (ev.clientX - sx) / W * 100)), ny = Math.max(0, y0 + ev.clientY - sy);
+        el.style.left = nx + "%"; el.style.top = ny + "px"; k.x = Math.round(nx * 10) / 10; k.y = Math.round(ny);
+      };
+      const up = () => { doc.removeEventListener("pointermove", mv); doc.removeEventListener("pointerup", up); doc.removeEventListener("pointercancel", up); if (moved) siteChanged(); };
+      doc.addEventListener("pointermove", mv); doc.addEventListener("pointerup", up); doc.addEventListener("pointercancel", up);
+    }));
+  }
+
   /* ---------- encouraging prompts behind the preview ---------- */
   const MUSE = {
     resume: ["What inspires you?", "What are you proudest of this year?", "Which result can you put a number on?", "What problem do you love solving?",
@@ -1430,7 +1589,7 @@
       <label class="field"><span>Title</span><input class="input" id="pTitle" value="${esc(p.title)}" maxlength="200" placeholder="A catchy title"></label>
       <label class="field"><span>Post address</span><input class="input" id="pSlug" value="${esc(p.slug)}" maxlength="80" spellcheck="false">
         <small>Part of the link to this post. Lowercase letters, numbers and dashes.</small><p class="err" id="postSlugErr" hidden>Another post already uses that address.</p></label>
-      <label class="field"><span>Cover photo link (optional)</span><input class="input" id="pCover" value="${esc(p.cover_url)}" maxlength="500" placeholder="https://…/photo.jpg"></label>
+      <label class="field"><span>Cover photo link (optional)</span><div class="pick-row"><input class="input" id="pCover" value="${esc(p.cover_url)}" maxlength="500" placeholder="https://…/photo.jpg"><button type="button" class="btn sm" id="pCoverPick">🖼 Pick</button></div></label>
       <label class="field"><span>Your post</span>${mdBar()}<textarea class="input tall" id="pBody" maxlength="100000" placeholder="Start writing…">${esc(p.body)}</textarea></label>
       ${mdHelp()}
       <label class="field"><span>Short summary (optional)</span><textarea class="input" id="pExcerpt" maxlength="400" placeholder="Shown in the post list. Leave empty to use the first lines.">${esc(p.excerpt)}</textarea></label>
@@ -1466,6 +1625,7 @@
     on("[data-goto-check]", "click", () => { S.tab = "check"; drawEditor(); });
     if (S.tab === "history") wireHistory(body);
     if (S.tab === "check") wireAts(body);
+    if (S.tab === "graphics") wireGraphics(body);
     const mt = $("#museToggle", body); if (mt) mt.onchange = () => { localStorage.setItem("genius.muse", mt.checked ? "on" : "off"); drawEditor(); };
     // content fields
     on("[data-path]", "input", (el) => {
@@ -1597,7 +1757,7 @@
     };
     const ta = $("#pgBody", body);
     ta.oninput = () => { p.body = ta.value; siteChanged("type"); };
-    $$("[data-md]", body).forEach((b) => b.onclick = () => { mdInsert(ta, b.dataset.md); p.body = ta.value; siteChanged(); });
+    $$("[data-md]", body).forEach((b) => b.onclick = async () => { if (b.dataset.md === "img") { const u = await pickPicture(); if (!u) return; mdImage(ta, u); } else mdInsert(ta, b.dataset.md); p.body = ta.value; siteChanged(); });
     $("#delPage", body).onclick = async () => {
       if (!(await confirmBox("Delete this page?", `"${p.title || "Untitled"}" will be removed. You can undo with ↶.`))) return;
       fixButtons(p.slug, null); d.pages.splice(S.pageIdx, 1); S.pageIdx = null; S.previewView = "home"; siteChanged(); drawPanel();
@@ -1623,10 +1783,11 @@
       p.slug = clean; S.previewView = "post:" + p.slug; postChanged(p);
     };
     $("#pCover", body).oninput = (e) => { p.cover_url = e.target.value.trim(); postChanged(p); };
+    $("#pCoverPick", body).onclick = async (e) => { e.preventDefault(); const u = await pickPicture(); if (!u) return; p.cover_url = u; $("#pCover", body).value = u; postChanged(p); };
     $("#pExcerpt", body).oninput = (e) => { p.excerpt = e.target.value; postChanged(p); };
     const ta = $("#pBody", body);
     ta.oninput = () => { p.body = ta.value; postChanged(p); };
-    $$("[data-md]", body).forEach((b) => b.onclick = () => { mdInsert(ta, b.dataset.md); p.body = ta.value; postChanged(p); });
+    $$("[data-md]", body).forEach((b) => b.onclick = async () => { if (b.dataset.md === "img") { const u = await pickPicture(); if (!u) return; mdImage(ta, u); } else mdInsert(ta, b.dataset.md); p.body = ta.value; postChanged(p); });
     $("#postPub", body).onchange = async (e) => { p.published = e.target.checked; slugTouched = true; postChanged(p); await savePost.flush(); drawPanel(); toast(p.published ? "Post published." : "Post moved back to drafts."); };
     const cp = $("#copyPost", body); if (cp) cp.onclick = () => copy(liveUrl(s.slug, p.slug));
     $("#delPost", body).onclick = async () => {
@@ -1636,6 +1797,15 @@
       if (error) return toast(why(error));
       S.posts = S.posts.filter((x) => x.id !== p.id); toast("Post deleted."); go("#/edit/" + s.id);
     };
+  }
+  /** Inserts a picture and selects its description so people type real alt text. */
+  function mdImage(ta, url) {
+    const a = ta.selectionStart, b = ta.selectionEnd, ph = "describe the picture";
+    const lead = a > 0 && ta.value[a - 1] !== "\n" ? "\n\n" : "";
+    const ins = `${lead}![${ph}](${url})\n`;
+    ta.value = ta.value.slice(0, a) + ins + ta.value.slice(b); ta.focus();
+    const st = a + lead.length + 2; ta.setSelectionRange(st, st + ph.length);
+    toast("Now type what the picture shows. It helps blind readers and search engines.");
   }
   function mdInsert(ta, kind) {
     const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b);
