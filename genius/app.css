@@ -776,3 +776,7 @@ details.sec>summary{font-weight:650}
 .shp-pal button{display:flex;padding:3px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;align-items:center}
 .shp-pal i{width:12px;height:18px;display:block}.shp-pal i:first-child{border-radius:4px 0 0 4px}.shp-pal i:last-child{border-radius:0 4px 4px 0}
 .shp-pal button svg{width:18px;height:18px}
+.pg-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.xf-list{display:grid;gap:6px;max-height:46vh;overflow:auto}
+.xf-site{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;cursor:pointer}
+.xf-site svg{grid-row:1/3}.xf-site small{color:var(--muted);font-size:12px}.xf-site.on{border-color:var(--ink);box-shadow:3px 3px 0 var(--accent)}

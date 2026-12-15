@@ -99,6 +99,7 @@ Waves still to come, in order:
 | No reliable backup / lock-in | Solved | Backup file, full-site zip, version history (PR 112, 116) |
 | Broken links | Solved | Checker (PR 111), link map flags broken and draft links (PR 135); scheduled checkup: wave 5 |
 | Pages feel scattered; want to style them all at once | Solved | Site overview with page thumbnails; Design changes every page; per-page look with "use on every page" (PR 136) |
+| Want to reuse a page in another project | Solved | Copy or move a page to any of your projects; it takes the new style (or keeps its own) and broken links point home (PR 141) |
 | Hard to see how pages connect | Solved | Link map: every page as a card, drag a link onto a page to reconnect (PR 135) |
 | Want a sticker, picture or word to open a page | Solved | Any sticker, picture or text link can go to a page, post or web address (PR 135) |
 | Stale information | Planned | Wave 5 |
