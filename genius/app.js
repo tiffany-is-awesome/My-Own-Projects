@@ -466,6 +466,14 @@
       if (W.step === 0) h = `<h2>What do you want to make?</h2><p class="sub">Pick one. You can always make the other later.</p>
         <div class="wz-big"><button data-wk="resume"><span>${ic("doc")}</span><b>A resume</b><small>Show who you are and what you can do</small></button>
         <button data-wk="blog"><span>${ic("pen")}</span><b>A blog</b><small>Share stories, tips, trips or recipes</small></button></div>`;
+      else if (W.step === 1 && W.kind === "resume" && !W.mode) {
+        const recent = (S.sites || []).find((x) => x.kind === "resume");
+        h = `<h2>Let's create your resume.</h2><p class="sub">Pick how you'd like to start. Nothing is final.</p>
+        ${recent ? `<button class="wz-cont" data-wcont="${esc(recent.id)}">${ic("pen")}<span><b>Continue editing</b><small>${esc(recent.title || "My resume")}</small></span>${ic("arrowr")}</button>` : ""}
+        <div class="wz-big three"><button data-wm="template"><span>${ic("layout")}</span><b>Start with a template</b><small>Pick a design for your field. Example text shows the way.</small></button>
+        <button data-wm="scratch"><span>${ic("pen")}</span><b>Start from scratch</b><small>A clean, professional layout with prompts. No sample text.</small></button>
+        <button data-wm="import"><span>${ic("upload")}</span><b>Import my resume</b><small>PDF, Word or text. You check everything before it's used.</small></button></div>`;
+      }
       else if (W.step === 1) h = `<h2>What's it for?</h2><p class="sub">We'll pick a design that fits.</p>
         <div class="wz-grid">${[...new Set(tplsFor().map((t) => t.occasion))].map((o) => `<button data-wo="${esc(o)}"><span>${ic(OCC_EMOJI[o] || "star")}</span><b>${esc(o)}</b></button>`).join("")}</div>`;
       else h = `<h2>${W.kind === "blog" ? "What's your blog called?" : "What's your name?"}</h2><p class="sub">That's all we need. We design it and fill in example text you can change.</p>
@@ -479,7 +487,16 @@
         <div class="wz-go"><button class="btn primary lg" id="wzMake">${ic("sparkle")} Make it!</button></div>`;
       m.el.innerHTML = `${dots()}${h}<div class="foot">${back()}<button class="linkish" data-wadv>I'd rather choose everything myself</button></div>`;
       $$("[data-close]", m.el).forEach((b) => b.onclick = m.close);
-      const bk = $("[data-wback]", m.el); if (bk) bk.onclick = () => { W.step--; draw(); };
+      const bk = $("[data-wback]", m.el); if (bk) bk.onclick = () => {
+        if (W.kind === "resume" && W.mode && (W.step === 1 || W.mode === "scratch")) { W.mode = ""; W.step = 1; } else W.step--;
+        draw();
+      };
+      $$("[data-wm]", m.el).forEach((b) => b.onclick = () => {
+        const md = b.dataset.wm;
+        if (md === "import") { m.close(); return importModal(); }
+        W.mode = md; if (md === "scratch") { W.occ = ""; W.step = 2; } draw();
+      });
+      $$("[data-wcont]", m.el).forEach((b) => b.onclick = () => { m.close(); go("#/edit/" + b.dataset.wcont); });
       $("[data-wadv]", m.el).onclick = () => { m.close(); newSiteModal(W.kind || "resume"); };
       $$("[data-wk]", m.el).forEach((b) => b.onclick = () => { W.kind = b.dataset.wk; W.step = 1; draw(); });
       $$("[data-wo]", m.el).forEach((b) => b.onclick = () => { W.occ = b.dataset.wo; W.step = 2; draw(); });
@@ -511,9 +528,50 @@
     };
     draw();
   }
+  /* ---------- import an existing resume: extract, show for review, then use ---------- */
+  function importModal() {
+    const I = window.GeniusImport;
+    const m = modal(`<h2>Import your resume</h2><p class="sub">Upload a PDF, Word (.docx) or text file, or paste the text. We sort it into sections and show you everything first. Your file stays on your device, untouched.</p>
+      <label class="im-drop" id="imDrop">${ic("upload", "lg")}<b>Choose a file</b><small>PDF, DOCX or TXT</small><input type="file" id="imFile" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
+      <label class="field"><span>…or paste your resume text</span><textarea class="input" id="imText" rows="6" placeholder="Paste everything here, from your name to your last line."></textarea></label>
+      <p class="err" id="imErr" hidden></p>
+      <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="imGo">Sort it into sections</button></div>`, { wide: true });
+    const err = (t) => { const e = $("#imErr", m.el); e.textContent = t; e.hidden = !t; };
+    $$("[data-close]", m.el).forEach((b) => b.onclick = m.close);
+    const review = (text, fileName) => {
+      const r = I.parse(text);
+      if (!r.found.length) return err(r.warn[0] || "We couldn't read that. Try pasting the text instead.");
+      m.el.innerHTML = `<h2>Here's what we found</h2><p class="sub">${fileName ? esc(fileName) + ". " : ""}Nothing has been added yet. Look it over, then use it. You can change anything afterwards.</p>
+        <ul class="im-found">${r.found.map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("")}</ul>
+        ${r.warn.length ? `<div class="im-warn"><b>Please check</b><ul>${r.warn.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
+        <p class="err" id="imErr" hidden></p>
+        <div class="foot"><button class="btn" id="imBack">Back</button><button class="btn primary" id="imUse">Use this</button></div>`;
+      $("#imBack", m.el).onclick = () => { m.close(); importModal(); };
+      $("#imUse", m.el).onclick = async (e) => {
+        const data = r.data; data.anim = { enter: "fade", btn: "lift" };
+        const make = async () => { const id = await createSite("resume", "classic", false, data); toast("Imported. Tap any text on the preview to fix it."); go("#/edit/" + id); };
+        if (!S.user) { m.close(); return authModal("signup", async () => { for (let i = 0; i < 3; i++) { try { return await make(); } catch (ex) { if (i === 2) toast(why(ex)); await new Promise((r2) => setTimeout(r2, 700)); } } }, true); }
+        e.target.disabled = true; e.target.textContent = "Setting it up…";
+        try { await make(); m.close(); } catch (ex) { err(why(ex)); e.target.disabled = false; e.target.textContent = "Use this"; }
+      };
+    };
+    $("#imFile", m.el).onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return; err("");
+      const drop = $("#imDrop", m.el); drop.classList.add("busy"); $("b", drop).textContent = "Reading " + f.name + "…";
+      try { review(await I.extractText(f), f.name); }
+      catch (ex) { console.warn(ex); err(ex.message && !/^[A-Z]\w+Error/.test(ex.message) ? ex.message : "We couldn't read that file. Try pasting the text instead."); drop.classList.remove("busy"); $("b", drop).textContent = "Choose a file"; }
+    };
+    $("#imGo", m.el).onclick = () => { const t = $("#imText", m.el).value; if (!t.trim()) return err("Pick a file or paste your resume text first."); review(t); };
+  }
+
   async function createGuided(W) {
     const tpl = (W.kind === "blog" ? R.BLOG_TEMPLATES : R.RESUME_TEMPLATES).find((t) => t.occasion === W.occ) || (W.kind === "blog" ? R.BLOG_TEMPLATES : R.RESUME_TEMPLATES)[0];
     const kit = R.STYLE_KITS.find((k) => k.id === W.kit);
+    if (W.mode === "scratch") {   // a clean page: real structure, no made-up content
+      const d = { name: W.name.trim(), headline: W.sub.trim(), summary: "", email: "", phone: "", location: "", experience: [{}], education: [{}], projects: [], skills: "", languages: "" };
+      if (kit) { d.accent = kit.accent; d.style = { bg: kit.bg, text: kit.text, headFont: kit.headFont, bodyFont: kit.bodyFont }; }
+      return createSite("resume", "classic", false, d);
+    }
     const d = clone(W.kind === "blog" ? R.BLOG_SAMPLE : R.RESUME_SAMPLE);
     if (W.kind === "blog") { d.blogName = W.name.trim(); if (W.sub.trim()) d.author = W.sub.trim(); }
     else { d.name = W.name.trim(); d.headline = W.sub.trim() || d.headline; d.email = "you@example.com"; d.website = ""; }
@@ -593,14 +651,15 @@
       ["photo", "Photo", "photo"]] },
     { sec: "Contact", fields: [
       ["email", "Email", "email", "you@example.com"], ["phone", "Phone", "tel", "+63 917 555 0123"],
-      ["location", "City / Country", "text", "Makati, Philippines"], ["website", "Website or LinkedIn", "url", "linkedin.com/in/you"]] },
+      ["location", "City / Country", "text", "Makati, Philippines"], ["website", "Website (optional)", "url", "harper.dev"],
+      ["linkedin", "LinkedIn (optional)", "url", "linkedin.com/in/you"], ["portfolio", "Portfolio (optional)", "url", "behance.net/you"]] },
     { sec: "Experience", list: "experience", item: "job", label: (x) => [x.role, x.company].filter(Boolean).join(" · ") || "New job", fields: [
       ["role", "Job title", "text", "Senior Designer"], ["company", "Company", "text", "Acme Inc."], ["location", "Location", "text", "Taguig"],
-      ["start", "Start", "text", "2022", null, "half"], ["end", "End", "text", "Present", null, "half"],
+      ["start", "Start", "month", "2022", null, "half"], ["end", "End", "month", "Present", null, "half"], ["current", "I work here now", "current"],
       ["bullets", "What you did (one per line)", "textarea", "Led the redesign of…\nGrew sign-ups by 30%…"]] },
     { sec: "Education", list: "education", item: "school", label: (x) => x.degree || x.school || "New school", fields: [
       ["school", "School", "text", "University of the Philippines"], ["degree", "Degree or course", "text", "BS Computer Science"],
-      ["start", "Start", "text", "2015", null, "half"], ["end", "End", "text", "2019", null, "half"], ["details", "Details (optional)", "text", "Cum laude, Dean's lister"]] },
+      ["start", "Start", "month", "2015", null, "half"], ["end", "End", "month", "2019", null, "half"], ["details", "Details (optional)", "text", "Cum laude, Dean's lister"]] },
     { sec: "Projects", list: "projects", item: "project", label: (x) => x.name || "New project", fields: [
       ["name", "Project name", "text", "Jeepney Route Finder"], ["link", "Link (optional)", "url", "github.com/you/project"],
       ["description", "What it is", "textarea", "One or two lines about it."]] },
@@ -640,7 +699,7 @@
   async function doSaveSite() {
     if (!S.site || !S._dirtySite) return;
     const s = S.site; S._dirtySite = false; setSave("saving");
-    s.title = ((s.kind === "resume" ? s.data.name : s.data.blogName) || "").slice(0, 120);
+    s.title = ((s.kind === "resume" ? s.data.docName || s.data.name : s.data.blogName) || "").slice(0, 120);
     const { error } = await sb.from("genius_sites").update({ data: s.data, template: s.template, title: s.title }).eq("id", s.id);
     if (error) { S._dirtySite = true; setSave("error: " + why(error)); setTimeout(() => saveSite(), 5000); return; }
     setSave("saved");
@@ -757,6 +816,19 @@
       drawEditor(); if (all) toast("More tools: Sections, Animate, Pages and Buttons.");
     };
     $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
+    const tt = $("#stTitle");
+    if (tt && s.kind === "resume") {   // click the name in the toolbar to rename this resume (saves by itself)
+      tt.title = "Click to rename"; tt.classList.add("renamable");
+      tt.onclick = () => {
+        if (tt.isContentEditable) return;
+        tt.contentEditable = "plaintext-only"; if (tt.contentEditable !== "plaintext-only") tt.contentEditable = "true";
+        tt.focus(); const r = document.createRange(); r.selectNodeContents(tt); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r);
+        const done = () => { tt.removeAttribute("contenteditable"); const v = tt.textContent.replace(/\s+/g, " ").trim().slice(0, 120);
+          if (!v || v === s.data.name) delete s.data.docName; else s.data.docName = v;
+          tt.textContent = s.data.docName || s.data.name || "My Resume"; siteChanged(); };
+        tt.onblur = done; tt.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); tt.blur(); } if (e.key === "Escape") { tt.textContent = s.data.docName || s.data.name || "My Resume"; tt.blur(); } };
+      };
+    }
     $("#histBtn").onclick = () => { S.tab = "history"; S.panelOpen = true; S.pageIdx = null; if (S.postId) { S.postId = null; history.replaceState(null, "", "#/edit/" + s.id); } S.previewView = "home"; drawEditor(); };
     wireMuse();
     if (S.atsView && $("#atsExit")) $("#atsExit").onclick = () => { S.atsView = false; drawEditor(); };
@@ -845,6 +917,7 @@
     wirePanel();
   }
 
+  const MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function fieldHtml(path, [key, label, type, ph, help], value) {
     const id = "f_" + path.replace(/\W/g, "_");
     const v = esc(value == null ? "" : value);
@@ -857,9 +930,24 @@
           <input class="input sm" data-path="${esc(path)}" placeholder="…or paste a photo link" value="${/^data:/.test(String(value || "")) ? "" : v}"></div></div>
         <small class="muted">Shape and frame are in Design.</small></div>`;
     }
+    if (type === "current") {     // "I work here now": the end date becomes Present
+      const on = /^(present|now|current|ongoing)$/i.test(String(value || "").trim());
+      return `<label class="switch cur-sw"><input type="checkbox" data-cur="${esc(path.replace(/current$/, "end"))}" ${on ? "checked" : ""}> ${esc(label)}</label>`;
+    }
+    if (type === "month") {       // month (optional) + year pickers; odd values like "Summer 2020" keep a text box
+      const raw = String(value || "").trim(), present = /^(present|now|current|ongoing)$/i.test(raw);
+      const m = raw.match(/^(?:([A-Za-z]{3,9})\.?\s+)?(\d{4})$/);
+      if (!raw || m || present) {
+        const mi = m && m[1] ? MONTHS.findIndex((x) => x && x.toLowerCase() === m[1].slice(0, 3).toLowerCase()) : 0;
+        const now = new Date().getFullYear(), years = []; for (let y = now + 4; y >= 1960; y--) years.push(y);
+        return `<div class="field"><span class="flabel">${esc(label)}</span><div class="mo-yr${present ? " is-now" : ""}">
+          <select class="input" data-mo="${esc(path)}" aria-label="${esc(label)} month" ${present ? "disabled" : ""}>${MONTHS.map((x, i) => `<option value="${x}" ${i === Math.max(0, mi) ? "selected" : ""}>${x || "Month"}</option>`).join("")}</select>
+          <select class="input" data-yr="${esc(path)}" aria-label="${esc(label)} year" ${present ? "disabled" : ""}>${present ? `<option selected>Present</option>` : `<option value="">Year</option>`}${years.map((y) => `<option ${m && +m[2] === y ? "selected" : ""}>${y}</option>`).join("")}</select></div></div>`;
+      }
+    }
     const input = type === "textarea"
       ? `<textarea class="input" id="${id}" data-path="${esc(path)}" placeholder="${esc(ph || "")}" rows="3">${v}</textarea>`
-      : `<input class="input" id="${id}" data-path="${esc(path)}" type="${type === "url" ? "text" : type}" ${type === "url" ? 'inputmode="url"' : ""} placeholder="${esc(ph || "")}" value="${v}">`;
+      : `<input class="input" id="${id}" data-path="${esc(path)}" type="${type === "url" || type === "month" ? "text" : type}" ${type === "url" ? 'inputmode="url"' : ""} placeholder="${esc(ph || "")}" value="${v}">`;
     const extra = key === "highlights" ? `<button type="button" class="btn sm hl-suggest" id="hlSuggest">${ic("sparkle")} Suggest from my resume</button>` : "";
     return `<label class="field" for="${id}"><span>${esc(label)}</span>${input}${help ? `<small>${esc(help)}</small>` : ""}</label>${extra}`;
   }
@@ -867,7 +955,7 @@
     let out = "", halves = [];
     const flush = () => { if (halves.length) { out += `<div class="row">${halves.join("")}</div>`; halves = []; } };
     for (const f of fields) {
-      const h = fieldHtml(prefix + f[0], f, obj ? obj[f[0]] : "");
+      const h = fieldHtml(prefix + f[0], f, obj ? obj[f[2] === "current" ? "end" : f[0]] : "");
       if (f[5] === "half") halves.push(h); else { flush(); out += h; }
     }
     flush(); return out;
@@ -1750,7 +1838,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       lines[+line] = pre + text; setPath(d, path, lines.join("\n"));
     }
     const box = $(`#panelBody [data-path="${path}"]`); if (box && box !== document.activeElement) box.value = getPath(d, path) || "";
-    if (path === "name" || path === "blogName") { const t = $("#stTitle"); if (t) t.textContent = text || "Untitled"; }
+    if ((path === "name" && !S.site.data.docName) || path === "blogName") { const t = $("#stTitle"); if (t) t.textContent = text || "Untitled"; }
   }
   function setCaret(doc, el, at) {
     const sel = doc.getSelection(), r = doc.createRange(), t = el.firstChild;
@@ -2188,9 +2276,14 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       const head = el.closest(".repeat");
       if (head && S.tab === "content") { const sec = RESUME_FIELDS.find((x) => x.list === el.dataset.path.split(".")[0]); const n = +el.dataset.path.split(".")[1];
         if (sec) $(".repeat-head b", head).textContent = sec.label(d[sec.list][n] || {}); }
-      if (el.dataset.path === "name" || el.dataset.path === "blogName") $("#stTitle").textContent = el.value || "Untitled";
+      if ((el.dataset.path === "name" && !d.docName) || el.dataset.path === "blogName") $("#stTitle").textContent = el.value || "Untitled";
       siteChanged("type");
     });
+    const moYr = (path) => { const mo = $(`[data-mo="${path}"]`, body), yr = $(`[data-yr="${path}"]`, body);
+      setPath(d, path, yr && yr.value ? (mo && mo.value ? mo.value + " " + yr.value : yr.value) : ""); siteChanged(); };
+    on("[data-mo]", "change", (el) => moYr(el.dataset.mo));
+    on("[data-yr]", "change", (el) => moYr(el.dataset.yr));
+    on("[data-cur]", "change", (el) => { setPath(d, el.dataset.cur, el.checked ? "Present" : ""); siteChanged(); redrawKeepOpen(); });
     on("#hlSuggest", "click", () => {
       const sug = R.suggestHighlights(d); if (!sug.length) return toast("Add a job or two with numbers first, and I'll find your best lines.");
       d.highlights = sug.join("\n"); siteChanged(); redrawKeepOpen(); toast("Highlights picked from your resume. Tweak them so they sound like you.");

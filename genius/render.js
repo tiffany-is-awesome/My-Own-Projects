@@ -614,6 +614,8 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
       has(d.phone) && { k: "phone", label: d.phone, href: safeUrl("tel:" + String(d.phone).replace(/[^\d+]/g, ""), { allowMail: true }), icon: "☎" },
       has(d.location) && { k: "location", label: d.location, icon: "⌂" },
       has(d.website) && { k: "website", label: prettyUrl(d.website), href: safeUrl(d.website), icon: "↗" },
+      has(d.linkedin) && { k: "linkedin", label: prettyUrl(d.linkedin), href: safeUrl(d.linkedin), icon: "in" },
+      has(d.portfolio) && { k: "portfolio", label: prettyUrl(d.portfolio), href: safeUrl(d.portfolio), icon: "↗" },
     ].filter(Boolean);
     const contactHtml = (sep) => contact.map((c) => {
       const inner = `<span class="ico" aria-hidden="true">${c.icon}</span><span${g(c.k)}>${esc(c.label)}</span>`;
@@ -851,7 +853,7 @@ a{color:inherit}h1,h2,h3{margin:0}
   /** The resume as plain sections: [{ key, title, lines: [...] }]. Shared by the ATS page and the plain-text copy. */
   function atsSections(data) {
     const d = data || {}, hidden = new Set(list(d.hidden)), out = [];
-    const contact = [d.email, d.phone, d.location, d.website].filter(has).map((x) => String(x).trim());
+    const contact = [d.email, d.phone, d.location, d.website, d.linkedin, d.portfolio].filter(has).map((x) => String(x).trim());
     out.push({ key: "header", title: d.name || "Your Name", lines: [d.headline, contact.join(" | ")].filter(has) });
     const hl = hidden.has("highlights") ? [] : highlightLines(d); if (hl.length) out.push({ key: "highlights", title: "Highlights", lines: hl.map((x) => "• " + x.replace(/[*_`]+/g, "")) });
     for (const k of resumeOrder(d)) {
@@ -886,7 +888,7 @@ a{color:inherit}h1,h2,h3{margin:0}
     const d = data || {}, secs = atsSections(d);
     const link = (t) => { const u = safeUrl(t, { allowMail: true }); return u ? `<a href="${esc(u)}">${esc(t)}</a>` : esc(t); };
     const head = secs[0];
-    const contact = [d.email, d.phone, d.location, d.website].filter(has).map((x) => /@|\./.test(x) && !/^\+?[\d\s()-]+$/.test(x) ? link(String(x).trim()) : esc(x)).join(" | ");
+    const contact = [d.email, d.phone, d.location, d.website, d.linkedin, d.portfolio].filter(has).map((x) => /@|\./.test(x) && !/^\+?[\d\s()-]+$/.test(x) ? link(String(x).trim()) : esc(x)).join(" | ");
     const body = secs.slice(1).map((s) => {
       let html = "", ul = [];
       const flush = () => { if (ul.length) { html += `<ul>${ul.join("")}</ul>`; ul = []; } };
