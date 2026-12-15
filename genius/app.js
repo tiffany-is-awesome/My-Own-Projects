@@ -47,6 +47,7 @@
     blocks: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="17" height="7" rx="1.5"/>',
     bulb: '<path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.9c.4.3.5.8.5 1.3v1.8h6v-1.8c0-.5.2-1 .5-1.3A6 6 0 0 0 12 3.5z"/>',
     trash: '<path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1l1-13M10.5 10.5v6M13.5 10.5v6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
     copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="1.5"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>',
     wrench: '<path d="M14.5 4a4.5 4.5 0 0 0 5.5 5.5L10 19.5a2.1 2.1 0 0 1-3-3L17 6.5"/>',
     zap: '<path d="M13 3L5 13.5h6L10.5 21 19 10.5h-6z"/>',
@@ -1068,11 +1069,24 @@
   /* Pages */
   function pagesPanel() {
     const pages = S.site.data.pages || [];
-    return `<button class="btn sm lk-open" id="linkMapBtn">${ic("link")} Link map <small>see what leads where</small></button>${S.site.kind === "resume" ? portfolioCard() : ""}<div id="pageList">${pages.map((p, i) => `<div class="post-row" data-page="${i}" data-sort="${i}" tabindex="0" role="button"><span class="grip" title="Drag to reorder">⠿</span><div class="t"><b>${esc(p.title || "Untitled page")}</b><span>…&amp;pg=${esc(p.slug)}</span></div>
+    return `${siteOverview()}<button class="btn sm lk-open" id="linkMapBtn">${ic("link")} Link map <small>see what leads where</small></button>${S.site.kind === "resume" ? portfolioCard() : ""}<div class="flabel" style="margin-top:4px">Menu order</div><div id="pageList">${pages.map((p, i) => `<div class="post-row" data-page="${i}" data-sort="${i}" tabindex="0" role="button"><span class="grip" title="Drag to reorder">⠿</span><div class="t"><b>${esc(p.title || "Untitled page")}</b><span>…&amp;pg=${esc(p.slug)}</span></div>
         <div class="tools"><button class="icon-btn" data-pmove="${i}:-1" ${i === 0 ? "disabled" : ""}>↑</button><button class="icon-btn" data-pmove="${i}:1" ${i === pages.length - 1 ? "disabled" : ""}>↓</button></div></div>`).join("")}</div>
       ${pages.length ? "" : `<p class="muted">No extra pages yet. Your site has just its home page.</p>`}
       <div class="add-sec"><b>Add a page</b><div class="chips-row">${["About me", "Portfolio", "Services", "Contact", "Gallery", "Blank page"].map((x) => `<button class="chip" data-newpage="${x}">+ ${x}</button>`).join("")}</div></div>
       ${pages.length ? `<label class="field" style="margin-top:14px"><span>Menu name for your home page</span><input class="input" id="homeLabel" value="${esc(S.site.data.homeLabel || "")}" placeholder="Home"></label>` : ""}`;
+  }
+  /** Every page of the site at a glance: tap one to edit it on its own. */
+  function siteOverview() {
+    const s = S.site, d = s.data, pages = d.pages || [];
+    const cards = [["home", d.homeLabel || "Home", "Front page"]];
+    if (s.kind === "blog") cards.push(["about", "About", "Your profile"]);
+    pages.forEach((p, i) => cards.push(["page:" + p.slug, p.title || "Untitled page", p.look && Object.keys(p.look).length ? "Own look" : "Site look", i]));
+    const posts = sortPosts(S.posts || []);
+    const doc = (v) => siteDoc(Object.assign({}, s, { data: Object.assign({}, d, { buttons: d.buttons }) }), posts, v, false, false).replace("<head>", "<head><style>*{animation:none!important;transition:none!important}</style>");
+    return `<div class="ov"><div class="ov-h"><b>Your site</b><span class="muted">${cards.length} page${cards.length > 1 ? "s" : ""}${s.kind === "blog" ? ` · ${posts.length} post${posts.length === 1 ? "" : "s"}` : ""}</span></div>
+      <div class="ov-grid">${cards.map(([v, t, sub, i]) => `<button class="ov-card${S.previewView === v ? " on" : ""}" data-ov="${esc(v)}"${i != null ? ` data-ovi="${i}"` : ""}>${thumb(doc(v))}<span class="ov-t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join("")}
+        <button class="ov-card ov-add" data-ovadd>${ic("plus")}<b>Add a page</b></button></div>
+      <div class="ov-style">${ic("brush")}<span>Colors and fonts in <b>Design</b> change every page at once. A page can still have its own look in its settings.</span><button class="btn sm" id="ovStyle">Style every page</button></div></div>`;
   }
   const PAGE_STARTERS = {
     "About me": "## Hi, I'm glad you're here\n\nWrite a few lines about who you are, what you love and what you're looking for.\n\n![A photo of me](https://)",
@@ -1088,7 +1102,18 @@
       <label class="field"><span>Page name (shown in the menu)</span><input class="input" id="pgTitle" value="${esc(p.title)}" maxlength="60"></label>
       <label class="field"><span>Page address</span><input class="input" id="pgSlug" value="${esc(p.slug)}" maxlength="60" spellcheck="false"><small>Lowercase letters, numbers and dashes.</small></label>
       <label class="field"><span>Page content</span>${mdBar()}<textarea class="input tall" id="pgBody" placeholder="Write anything…">${esc(p.body)}</textarea></label>
-      ${mdHelp()}<button class="btn sm danger" id="delPage">Delete this page</button>`;
+      ${mdHelp()}${pageLookBox(p)}<button class="btn sm danger" id="delPage">Delete this page</button>`;
+  }
+  function pageLookBox(p) {
+    const L = p.look || {}, own = Object.keys(L).length > 0, st = S.site.data.style || {};
+    return `<details class="sec pl-box"${own ? " open" : ""}><summary>${ic("palette")} This page's look</summary><div class="sec-body">
+      <label class="switch" style="font-weight:500;margin-bottom:10px"><input type="checkbox" id="plSame" ${own ? "" : "checked"}> Same as the rest of the site</label>
+      ${own ? `<div class="flabel">Accent</div>${swatches("data-placc", ACCENTS, L.accent || "", S.site.data.accent || "#1f3a5f")}
+        <div class="flabel" style="margin-top:10px">Background</div>${swatches("data-plbg", BGS, L.bg || "", st.bg || "#ffffff")}
+        <div class="flabel" style="margin-top:10px">Text</div>${swatches("data-pltext", TEXTS, L.text || "", st.text || "#111827")}
+        <label class="field" style="margin-top:10px"><span>Heading font</span>${fontSelect("plFont", L.headFont)}</label>
+        <button class="btn sm ghost" id="plAll">Use this look on every page</button>` : `<p class="muted" style="font-size:13px;margin:0">Turn this off to give this page its own colors and heading font.</p>`}
+    </div></details>`;
   }
   const mdBar = () => `<div class="md-bar"><button type="button" data-md="h">Heading</button><button type="button" data-md="b"><b>B</b></button><button type="button" data-md="i"><i>I</i></button>
     <button type="button" data-md="ul">• List</button><button type="button" data-md="ol">1. List</button><button type="button" data-md="q">❝ Quote</button>
@@ -2546,6 +2571,14 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     on("[data-page]", "click", (el, e) => { if (e.target.closest(".tools,.grip")) return; S.pageIdx = +el.dataset.page; S.previewView = "page:" + d.pages[S.pageIdx].slug; drawPanel(); refreshPreview(); });
     on("[data-pmove]", "click", (el) => { const [i, dd] = el.dataset.pmove.split(":").map(Number); if (move(d.pages, i, dd)) { siteChanged(); drawPanel(); } });
     const lmb = $("#linkMapBtn", body); if (lmb) lmb.onclick = linkMap;
+    on("[data-ov]", "click", (el) => {
+      const v = el.dataset.ov; S.previewView = v;
+      if (el.dataset.ovi != null) { S.pageIdx = +el.dataset.ovi; drawPanel(); }
+      else $$("[data-ov]", body).forEach((x) => x.classList.toggle("on", x === el));
+      refreshPreview();
+    });
+    on("[data-ovadd]", "click", () => { const a = $(".add-sec", body); a && a.scrollIntoView({ behavior: "smooth", block: "center" }); a && a.classList.add("ck-flash"); setTimeout(() => a && a.classList.remove("ck-flash"), 1400); });
+    const ovs = $("#ovStyle", body); if (ovs) ovs.onclick = () => { S.tab = "design"; drawEditor(); };
     const hl = $("#homeLabel", body); if (hl) hl.oninput = () => { d.homeLabel = hl.value; siteChanged("type"); };
     if (S.tab === "pages" && S.pageIdx != null) wirePage(body);
     if (S.site.kind === "resume") wirePortfolio(body);
@@ -2638,6 +2671,18 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     const ta = $("#pgBody", body);
     ta.oninput = () => { p.body = ta.value; siteChanged("type"); };
     $$("[data-md]", body).forEach((b) => b.onclick = async () => { if (b.dataset.md === "img") { const u = await pickPicture(); if (!u) return; mdImage(ta, u); } else if (b.dataset.md === "a") { const sel = [ta.selectionStart, ta.selectionEnd]; const u = await pickLink(null, "Link these words to…"); if (!u) return; ta.focus(); ta.setSelectionRange(sel[0], sel[1]); mdLink(ta, u); } else mdInsert(ta, b.dataset.md); p.body = ta.value; siteChanged(); });
+    const look = () => (p.look = p.look || {}), lookDone = () => { if (p.look && !Object.keys(p.look).length) delete p.look; siteChanged(); drawPanel(); };
+    const same = $("#plSame", body); if (same) same.onchange = () => { if (same.checked) delete p.look; else p.look = { _own: 1 }; siteChanged(); drawPanel(); };
+    [["data-placc", "accent"], ["data-plbg", "bg"], ["data-pltext", "text"]].forEach(([a, k]) => {
+      $$(`[${a}]`, body).forEach((b) => b.onclick = () => { const v = b.getAttribute(a); if (v) look()[k] = v; else delete look()[k]; lookDone(); });
+      const pk = $(`[${a}-pick]`, body); if (pk) pk.onchange = () => { look()[k] = pk.value; lookDone(); };
+    });
+    const plf = $("#plFont", body); if (plf) plf.onchange = () => { if (plf.value) look().headFont = plf.value; else delete look().headFont; lookDone(); };
+    const pla = $("#plAll", body); if (pla) pla.onclick = () => {
+      const L = p.look || {}, st = (d.style = d.style || {});
+      if (L.accent) d.accent = L.accent; if (L.bg) { st.bg = L.bg; delete st.bgPattern; } if (L.text) st.text = L.text; if (L.headFont) st.headFont = L.headFont;
+      (d.pages || []).forEach((x) => delete x.look); siteChanged(); drawPanel(); toast("Every page now has this look.");
+    };
     $("#delPage", body).onclick = async () => {
       if (!(await confirmBox("Delete this page?", `"${p.title || "Untitled"}" will be removed. You can undo it.`))) return;
       fixButtons(p.slug, null); d.pages.splice(S.pageIdx, 1); S.pageIdx = null; S.previewView = "home"; siteChanged(); drawPanel();

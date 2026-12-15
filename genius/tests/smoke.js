@@ -128,6 +128,17 @@ function filt(rows, url) {
   await p.evaluate(() => { const t = document.querySelector('#pgBody'); t.focus(); const i = t.value.indexOf('Project one'); t.setSelectionRange(i, i + 11); });
   await p.click('[data-md=a]'); await p.waitForSelector('[data-lk=home]'); await p.click('[data-lk=home]'); await p.waitForTimeout(900);
   console.log('text link inside site:', /\[Project one\]\(home\)/.test(site().data.pages[0].body), '| preview link:', await pv().locator('a', { hasText: 'Project one' }).getAttribute('href'));
+  await p.click('#backPages'); await p.waitForTimeout(300);
+  await p.screenshot({ path: '/tmp/genius-overview-panel.png' });
+  console.log('overview cards:', await p.locator('.ov-card[data-ov]').count(), '| thumbs:', await p.locator('.ov-card .thumb iframe').count());
+  await p.click('.ov-card[data-ov=home]'); await p.waitForTimeout(500); console.log('overview home -> preview has page title?', await pv().locator('h1.g-title').count());
+  await p.click('.ov-card[data-ovi="0"]'); await p.waitForSelector('#plSame', { state: 'attached' });
+  await p.evaluate(() => { const c = document.querySelector('#plSame'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForSelector('[data-placc]');
+  await p.click('[data-placc="#be123c"]'); await p.click('[data-plbg="#fff8f0"]'); await p.waitForTimeout(1000);
+  { const Rn = require('../render.js'); const sd = site().data; const pg = Rn.renderResume(sd, site().template, { view: 'page:' + sd.pages[0].slug }).css, hm = Rn.renderResume(sd, site().template, { view: 'home' }).css;
+    console.log('page look:', JSON.stringify(sd.pages[0].look), '| page has own accent:', pg.includes('#be123c'), '| home untouched:', !hm.includes('#fff8f0')); }
+  await p.screenshot({ path: '/tmp/genius-overview.png' });
+  await p.click('#plAll'); await p.waitForTimeout(800); console.log('look for every page:', site().data.accent, site().data.style.bg, '| page look cleared:', !site().data.pages[0].look);
   await p.click('#backPages');
   await p.click('[data-tab=buttons]'); await p.click('[data-newbtn="See my work"]'); await p.click('[data-newbtn="Hire me"]'); await p.waitForTimeout(900);
   console.log('buttons:', JSON.stringify(site().data.buttons));
@@ -136,10 +147,9 @@ function filt(rows, url) {
   await p.click('[data-tab=pages]'); await p.click('#linkMapBtn'); await p.waitForSelector('.lk-map');
   console.log('link map cards:', await p.locator('.lk-card').count(), '| chips:', await p.locator('.lk-chip').count(), '| summary:', (await p.locator('.lk-sum').textContent()).trim());
   await p.locator('.lk-every .lk-chip', { hasText: 'See my work' }).click(); await p.waitForSelector('.lk-armed');
-  await p.locator('.lk-card[data-lkn=home]').click(); await p.waitForTimeout(700);
+  await p.locator('.lk-card[data-lkn=home] .lk-head').click(); await p.waitForTimeout(900);
   console.log('tap-to-connect button ->', site().data.buttons.find(b => b.label === 'See my work').to);
-  await p.locator('.lk-card[data-lkn^="page:"] .lk-chip').first().dragTo(p.locator('.lk-card[data-lkn=home] .lk-head')); await p.waitForTimeout(700);
-  await p.locator('.lk-every .lk-chip', { hasText: 'See my work' }).dragTo(p.locator('.lk-card[data-lkn^="page:"] .lk-head')); await p.waitForTimeout(700);
+  await p.locator('.lk-every .lk-chip', { hasText: 'See my work' }).dragTo(p.locator('.lk-card[data-lkn^="page:"] .lk-head')); await p.waitForTimeout(900);
   console.log('drag-to-connect button ->', site().data.buttons.find(b => b.label === 'See my work').to, '| text link:', (site().data.pages[0].body.match(/\[Project one\]\(([^)]*)\)/) || [])[1]);
   await p.screenshot({ path: '/tmp/genius-linkmap.png' });
   await p.click('.modal [data-close]'); await p.waitForTimeout(300); await p.click('[data-tab=buttons]');

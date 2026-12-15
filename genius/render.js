@@ -45,6 +45,21 @@
      Supports: # headings, **bold**, *italic*, `code`, [links](https://…), ![images](https://…),
      - bullet lists, 1. numbered lists, > quotes, ``` code blocks ```, --- lines, and blank-line paragraphs. */
   /** Links that stay inside the site: home, top, next, prev, about, blog, page:slug, post:slug, #section. */
+  /** A page can look different from the rest of the site: its own accent, background, text color and heading font. */
+  function pageLook(d, view) {
+    const v = String(view || "");
+    if (!v.startsWith("page:")) return d;
+    const pg = list(d.pages).find((x) => "page:" + x.slug === v), L = pg && pg.look;
+    if (!L || typeof L !== "object") return d;
+    const ok = (c) => /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(c || ""));
+    const st = Object.assign({}, d.style || {});
+    if (ok(L.bg)) { st.bg = L.bg; delete st.bgPattern; delete st.bgImage; }
+    if (ok(L.text)) st.text = L.text;
+    else if (ok(L.bg)) { const h = L.bg.length === 4 ? L.bg.replace(/#(.)(.)(.)/, "#$1$1$2$2$3$3") : L.bg, n = parseInt(h.slice(1), 16);
+      st.text = ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 140 ? "#1c1917" : "#f5f5f4"; }   // keep words readable on the new background
+    if (L.headFont) st.headFont = String(L.headFont);
+    return Object.assign({}, d, { style: st }, ok(L.accent) ? { accent: L.accent } : {});
+  }
   function innerTarget(raw) {
     const t = String(raw || "").trim();
     return /^(home|top|next|prev|about|blog|(page|post):[a-z0-9][a-z0-9-]*|#[A-Za-z0-9_-]+)$/.test(t) ? t : "";
@@ -959,8 +974,8 @@ a{color:inherit}h1,h2,h3{margin:0}
   };
 
   function renderResume(data, templateId, opts) {
-    const d = data || {};
     const o = Object.assign({ view: "home", link: (s) => (s ? "#" + s : "#") }, opts || {});
+    const d = pageLook(data || {}, o.view);
     const view = normView(o.view);
     const t = RESUME_TEMPLATES.find((x) => x.id === templateId) || RESUME_TEMPLATES[0];
     const L = t.layout || t.id;
@@ -1248,8 +1263,8 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
    * opts.view: "home" | "post:slug" | "page:slug".  opts.link(target) builds an address (null = home).
    */
   function renderBlog(data, templateId, posts, opts) {
-    const d = data || {};
     const o = Object.assign({ view: "home", link: (s) => (s ? "#" + s : "#") }, opts || {});
+    const d = pageLook(data || {}, o.view);
     const view = normView(o.view);
     const t = BLOG_TEMPLATES.find((x) => x.id === templateId) || BLOG_TEMPLATES[0];
     const L = t.layout || t.id;
@@ -1328,7 +1343,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
+  const api = { pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
