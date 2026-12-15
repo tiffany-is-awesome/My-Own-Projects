@@ -24,7 +24,7 @@
   const R = window.GeniusRender, CFG = window.GENIUS_CONFIG, esc = R.esc;
   const q = new URLSearchParams(location.search);
   const slug = (q.get("s") || "").toLowerCase(), postSlug = (q.get("p") || "").toLowerCase(), pageSlug = (q.get("pg") || "").toLowerCase();
-  const view = postSlug ? "post:" + postSlug : pageSlug ? "page:" + pageSlug : "home";
+  const view = postSlug ? "post:" + postSlug : pageSlug ? "page:" + pageSlug : q.get("v") === "blog" ? "blog" : q.get("v") === "about" ? "about" : "home";
   const say = (title, text) => {
     document.title = title;
     document.getElementById("msg").innerHTML = `<h1>${esc(title)}</h1><p>${esc(text)}</p><p><a href="./">Make your own with ${esc(CFG.APP_NAME)} ✨</a></p>`;
@@ -37,13 +37,28 @@
       .eq("slug", slug).eq("published", true).maybeSingle();
     if (error) throw error;
     if (!site) return say("This page isn't live", "It may be unpublished, or the address may have changed.");
-    // Targets: null = home, "post:slug" = a blog post, "page:slug" = an extra page.
+    // Targets: null = home, "post:slug" = a blog post, "page:slug" = an extra page, "blog" / "about" = special pages.
     const link = (t) => {
+      const base = "site.html?s=" + encodeURIComponent(site.slug);
+      if (t === "blog" || t === "about") return base + "&v=" + t;
       const m = /^(post|page):(.+)$/.exec(t || "");
-      return "site.html?s=" + encodeURIComponent(site.slug) + (m ? (m[1] === "post" ? "&p=" : "&pg=") + encodeURIComponent(m[2]) : "");
+      return base + (m ? (m[1] === "post" ? "&p=" : "&pg=") + encodeURIComponent(m[2]) : "");
     };
     let r;
-    if (site.kind === "resume") r = R.renderResume(site.data, site.template, { view, link });
+    if (site.kind === "resume") {
+      // Portfolio mode: bring in the owner's blog (only if it's live, and only its published posts).
+      let blog = null;
+      const bl = site.data && site.data.blogLink;
+      if (bl && bl.id) {
+        const { data: b } = await sb.from("genius_sites").select("id,slug,title,data").eq("id", bl.id).eq("published", true).maybeSingle();
+        if (b) {
+          const { data: bp } = await sb.from("genius_posts").select("title,slug,excerpt,body,cover_url,published_at")
+            .eq("site_id", b.id).eq("published", true).order("published_at", { ascending: false });
+          blog = { name: (b.data && b.data.blogName) || b.title || "Blog", posts: bp || [], url: (ps) => "site.html?s=" + encodeURIComponent(b.slug) + "&p=" + encodeURIComponent(ps) };
+        }
+      }
+      r = R.renderResume(site.data, site.template, { view, link, blog });
+    }
     else {
       const { data: posts, error: e2 } = await sb.from("genius_posts").select("id,title,slug,excerpt,body,cover_url,published,published_at,updated_at")
         .eq("site_id", site.id).eq("published", true).order("published_at", { ascending: false });

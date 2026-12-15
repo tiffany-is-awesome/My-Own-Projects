@@ -318,3 +318,9 @@ body.editing .topbar{display:none}
 .ico-grid button:hover{border-color:#cfc8e3}.ico-grid button.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
 .ico-maker input[type=color]{width:40px;height:34px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff}
 .post-row .grip{margin-right:-4px}
+
+/* ---------- portfolio mode ---------- */
+.pf-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;background:linear-gradient(135deg,#faf7ff,#fff5fb)}
+.pf-card.on{border-color:#d9c9fb}
+.pf-card b{font-size:14.5px}.pf-card p{margin:6px 0 10px;font-size:13px;color:var(--muted)}
+.proof-row{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;align-items:center}.proof-row>span{margin:0}
