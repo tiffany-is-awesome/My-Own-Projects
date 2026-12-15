@@ -9,6 +9,79 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const debounce = (fn, ms) => { let t; const d = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; d.flush = () => { clearTimeout(t); fn(); }; return d; };
+  /* ---------- line icons (hand-drawn set, 24px grid, stroke = currentColor). No emojis in the app's own UI. ---------- */
+  const ICONS = {
+    layout: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9h17M9.5 9v11.5"/>',
+    pen: '<path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="M13.5 6.5l4 4"/>',
+    list: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.75" cy="6.5" r="1"/><circle cx="4.75" cy="12" r="1"/><circle cx="4.75" cy="17.5" r="1"/>',
+    brush: '<path d="M19.5 4.5c-3 1.5-7 5.5-8.5 8l1.5 1.5c2.5-1.5 6.5-5.5 7-9.5z"/><path d="M10 14.5c-2 0-3.5 1.4-3.5 3.3 0 1-.7 1.7-2 1.7 1 1 2.5 1.5 4 1.5 2.4 0 4-1.6 4-3.6"/>',
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.5-4.5-8.5 8.5"/>',
+    play: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.8v6.4l5.2-3.2z"/>',
+    volume: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>',
+    files: '<path d="M8 3.5h7.5l4 4V17a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 17V5A1.5 1.5 0 0 1 8 3.5z"/><path d="M15.5 3.5v4h4M3.5 7.5V19a1.5 1.5 0 0 0 1.5 1.5h9"/>',
+    pointer: '<path d="M6 4l12 6.5-5.2 1.6L10.5 17.5z"/><path d="M12.8 12.1l4.7 4.7"/>',
+    check: '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.3l2.6 2.6 5-5.4"/>',
+    globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.5 5.4 3.5 8.5s-1.1 5.9-3.5 8.5c-2.4-2.6-3.5-5.4-3.5-8.5S9.6 6.1 12 3.5z"/>',
+    doc: '<path d="M6.5 3.5h8l4 4v12a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M14.5 3.5v4h4M9 12.5h6M9 16h6"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+    sparkle: '<path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z"/><path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+    save: '<path d="M5 3.5h11.5l3 3V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z"/><path d="M7.5 3.5v5h8v-5M7.5 20.5v-6h9v6"/>',
+    star: '<path d="M12 3.8l2.5 5.2 5.6.7-4.1 3.9 1 5.6L12 16.5l-5 2.7 1-5.6-4.1-3.9 5.6-.7z"/>',
+    shuffle: '<path d="M3.5 7h3.5c4.5 0 5.5 10 10 10h3.5M3.5 17h3.5c1.6 0 2.7-1.2 3.6-2.8M13.4 9.8C14.3 8.2 15.4 7 17 7h3.5"/><path d="M18 4.5L20.5 7 18 9.5M18 14.5l2.5 2.5-2.5 2.5"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    monitor: '<rect x="3" y="4.5" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16.5V20"/>',
+    tablet: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/>',
+    phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+    printer: '<path d="M7 8.5V3.5h10v5"/><rect x="3.5" y="8.5" width="17" height="8" rx="1.5"/><path d="M7 14h10v6.5H7z"/>',
+    send: '<path d="M20.5 3.5L10 14M20.5 3.5L14 20.5l-4-6.5-6.5-4z"/>',
+    scan: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8 10h8M8 14h5"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    eyeoff: '<path d="M4 4l16 16M9.9 5.8A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.6 3.4M6.6 6.9C4 8.6 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.3-1.1M10 10a2.8 2.8 0 0 0 4 4"/>',
+    user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1-3.7 4-5.5 7.5-5.5s6.5 1.8 7.5 5.5"/>',
+    quote: '<path d="M10 7.5H6.5A1.5 1.5 0 0 0 5 9v3h4v4.5H5M19 7.5h-3.5A1.5 1.5 0 0 0 14 9v3h4v4.5h-4"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    pause: '<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/>',
+    box: '<path d="M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5L12 11.5l8.5-4M12 11.5v9"/>',
+    pin: '<path d="M12 20.5s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="9.5" r="2.3"/>',
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
+    blocks: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="17" height="7" rx="1.5"/>',
+    bulb: '<path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.9c.4.3.5.8.5 1.3v1.8h6v-1.8c0-.5.2-1 .5-1.3A6 6 0 0 0 12 3.5z"/>',
+    trash: '<path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1l1-13M10.5 10.5v6M13.5 10.5v6"/>',
+    copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="1.5"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>',
+    wrench: '<path d="M14.5 4a4.5 4.5 0 0 0 5.5 5.5L10 19.5a2.1 2.1 0 0 1-3-3L17 6.5"/>',
+    zap: '<path d="M13 3L5 13.5h6L10.5 21 19 10.5h-6z"/>',
+    music: '<path d="M9 17.5V5.5l10-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/>',
+    briefcase: '<rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17"/>',
+    building: '<path d="M5 20.5v-16h9v16M14 9.5h5v11M3 20.5h18M8 8h3M8 11.5h3M8 15h3"/>',
+    palette: '<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.8 0-1 .8-1.6 1.8-1.6h2.1a3.8 3.8 0 0 0 3.8-3.8C20.5 6.6 16.7 3.5 12 3.5z"/><circle cx="7.8" cy="11" r="1"/><circle cx="10.5" cy="7.3" r="1"/><circle cx="15" cy="7.8" r="1"/>',
+    cap: '<path d="M2.5 9.5L12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4c1.5 1.5 3.5 2 5.5 2s4-.5 5.5-2v-4M21.5 9.5v5"/>',
+    laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 19h19l-2-4h-15z"/>',
+    book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15.5H5.5A1.5 1.5 0 0 0 4 21zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15.5h5.5A1.5 1.5 0 0 1 20 21z"/>',
+    mic: '<rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3"/>',
+    news: '<path d="M4 5.5h13v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9.5h3v9a2 2 0 0 1-2 2M7.5 9h6M7.5 12.5h6M7.5 16h4"/>',
+    chat: '<path d="M4 5.5h16v10.5H10l-4.5 4v-4H4z"/>',
+    plane: '<path d="M10.5 13.5L3.5 11l1.5-1.5 7.5.5 4.5-4.5c1-1 2.5-1 3 0s0 2-1 3l-4.5 4.5.5 7.5-1.5 1.5-2.5-7-3 3v2.5L7 20.5l-1.5-3L2.5 16 4 14.5h2.5z"/>',
+    cup: '<path d="M4.5 9h12v5.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M16.5 10.5h1.5a2.5 2.5 0 0 1 0 5h-1.5M8.5 3.5v2.5M12.5 3.5v2.5"/>',
+    game: '<path d="M7 8h10a4 4 0 0 1 4 4v1.5a3 3 0 0 1-5.2 2L14.5 14h-5l-1.3 1.5A3 3 0 0 1 3 13.5V12a4 4 0 0 1 4-4z"/><path d="M7.5 10.5v3M6 12h3M15.5 11.5h.01M17.5 12.5h.01"/>',
+    smile: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2M9 9.5h.01M15 9.5h.01"/>',
+    camera: '<path d="M4 7.5h3l1.5-2.5h7L17 7.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
+    feather: '<path d="M19.5 4.5c-6 0-11 4.5-11 11v4M8.5 15.5h6.5M19.5 4.5c0 7-4 11-11 11"/><path d="M4.5 19.5l4-4"/>',
+    heart: '<path d="M12 19.5S3.5 14.6 3.5 9A4.5 4.5 0 0 1 12 6.6 4.5 4.5 0 0 1 20.5 9c0 5.6-8.5 10.5-8.5 10.5z"/>',
+    leaf: '<path d="M5 19c0-8.5 5-14 15-14 0 10-5.5 15-14 15"/><path d="M5 19l7-7"/>',
+    moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+    home: '<path d="M4 10.5L12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/>',
+    arrowr: '<path d="M4.5 12h15M14 6.5l5.5 5.5-5.5 5.5"/>',
+    arrowl: '<path d="M19.5 12h-15M10 6.5L4.5 12l5.5 5.5"/>',
+    arrowu: '<path d="M12 19.5v-15M6.5 10L12 4.5l5.5 5.5"/>',
+    upload: '<path d="M12 15.5v-11M7.5 9L12 4.5 16.5 9M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/>',
+    download: '<path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/>',
+    qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
+    undo: '<path d="M9 14L4.5 9.5 9 5"/><path d="M4.5 9.5H15a4.5 4.5 0 0 1 0 9h-3"/>',
+    redo: '<path d="M15 14l4.5-4.5L15 5"/><path d="M19.5 9.5H9a4.5 4.5 0 0 0 0 9h3"/>',
+    front: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>',
+    party: '<path d="M4 20l4.5-12.5 8 8z"/><path d="M13.5 4.5c.5 1 .5 2 0 3M17 7l2.5-1M16.5 11c1-.5 2-.5 3 0"/>',
+  };
+  const ic = (n, cls) => ICONS[n] ? `<svg class="ic${cls ? " " + cls : ""}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>` : "";
 
   /* ---------- Supabase ---------- */
   const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, {
@@ -182,7 +255,7 @@
   }
   /** A few strong picks, so nobody has to compare 20 looks to get started. */
   const RECOMMENDED = { resume: ["classic", "editorial", "swiss"], blog: ["journal", "clean", "gallery"] };
-  const recBadge = (kind, id) => RECOMMENDED[kind].includes(id) ? `<span class="rec" title="A safe, polished choice">⭐ Top pick</span>` : "";
+  const recBadge = (kind, id) => RECOMMENDED[kind].includes(id) ? `<span class="rec" title="A safe, polished choice">${ic("star")} Top pick</span>` : "";
   function tplCard(kind, t, on) {
     const doc = kind === "resume"
       ? R.toDocument(R.renderResume(R.RESUME_SAMPLE, t.id))
@@ -271,21 +344,21 @@
     S.projFilter = S.projFilter || "all"; S.projSort = S.projSort || "edited"; S.projQuery = S.projQuery || "";
     $("#app").innerHTML = `<div class="page">
       <div class="page-head"><div><h1>My projects</h1><p>All your resumes and blogs, saved. Come back and edit them any day.</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-start="resume">📄 New resume</button><button class="btn" data-start="blog">✍️ New blog</button>
-          <label class="btn ghost" title="Open a .json backup you saved earlier">⬆ Open a backup<input type="file" accept=".json,application/json" hidden id="importFile"></label></div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-start="resume">${ic("doc")} New resume</button><button class="btn" data-start="blog">${ic("pen")} New blog</button>
+          <label class="btn ghost" title="Open a .json backup you saved earlier">${ic("upload")} Open a backup<input type="file" accept=".json,application/json" hidden id="importFile"></label></div></div>
       ${data.length ? `<div class="proj-bar">
-        <input class="input" id="projSearch" placeholder="🔍 Search projects" value="${esc(S.projQuery)}">
+        <input class="input" id="projSearch" placeholder="Search projects" value="${esc(S.projQuery)}">
         <div class="chips-row">${[["all", "All"], ["resume", "Resumes"], ["blog", "Blogs"], ["live", "Live"], ["draft", "Drafts"]].map(([id, l]) => `<button class="chip${S.projFilter === id ? " on" : ""}" data-pf="${id}">${l}</button>`).join("")}</div>
         <select class="input" id="projSort" style="width:auto"><option value="edited">Last edited</option><option value="name" ${S.projSort === "name" ? "selected" : ""}>Name</option><option value="created" ${S.projSort === "created" ? "selected" : ""}>Newest</option></select>
       </div><div class="cards" id="projCards"></div>` : `
-      <div class="empty-state"><div class="big">🪄</div><h2>A blank canvas. How poetic.</h2>
+      <div class="empty-state"><div class="big">${ic("sparkle")}</div><h2>A blank canvas. How poetic.</h2>
         <p class="muted">Start with a resume, a blog, or both. Each one takes a few minutes, and it stays here for you.</p>
-        <div class="cta"><button class="btn primary lg" data-start="resume">📄 Make my resume</button><button class="btn lg" data-start="blog">✍️ Start my blog</button></div></div>`}
+        <div class="cta"><button class="btn primary lg" data-start="resume">${ic("doc")} Make my resume</button><button class="btn lg" data-start="blog">${ic("pen")} Start my blog</button></div></div>`}
     </div>`;
     $$("[data-start]").forEach((b) => b.onclick = () => guidedStart(b.dataset.start));
     $("#importFile").onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
-      try { const id = await importBackup(await f.text()); toast("📦 Backup opened as a new private draft."); go("#/edit/" + id); }
+      try { const id = await importBackup(await f.text()); toast("Backup opened as a new private draft."); go("#/edit/" + id); }
       catch (err) { toast("Couldn't open that backup: " + why(err)); }
     };
     if (!data.length) return;
@@ -317,8 +390,8 @@
         <div class="link">Edited ${esc(ago(s.updated_at))}${s.kind === "blog" ? ` · ${posts} post${posts === 1 ? "" : "s"}` : ""}</div>
         <div class="link">${s.published ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ""))}</a>` : "Not live yet"}</div>
         <div class="actions"><a class="btn sm primary" href="#/edit/${s.id}">Edit</a>
-          ${s.published ? `<button class="btn sm" data-copy="${esc(url)}">Copy link</button><button class="btn sm" data-qr="${s.id}" title="Show QR code">▦ QR</button>` : ""}
-          <button class="btn sm" data-dup="${s.id}">Duplicate</button><button class="btn sm" data-backup="${s.id}" title="Save a backup file you can open again later">💾 Backup</button>
+          ${s.published ? `<button class="btn sm" data-copy="${esc(url)}">Copy link</button><button class="btn sm" data-qr="${s.id}" title="Show QR code">${ic("qr")} QR</button>` : ""}
+          <button class="btn sm" data-dup="${s.id}">Duplicate</button><button class="btn sm" data-backup="${s.id}" title="Save a backup file you can open again later">${ic("save")} Backup</button>
           <button class="btn sm danger" data-del="${s.id}">Delete</button></div></div></div>`;
     };
     const el = $("#projCards");
@@ -365,10 +438,10 @@
 
   /* ---------- guided start: a few big, friendly questions instead of a wall of options ---------- */
   const OCC_EMOJI = {
-    "Job hunting": "💼", "Senior & corporate": "🏢", "Creative jobs": "🎨", "Students & first job": "🎓", "Tech & IT": "💻",
-    "School & scholarships": "📚", "Freelance & gigs": "🎤", "Everyday blogging": "📝", "News & lifestyle": "📰", "Personal stories": "💬",
-    "Travel": "✈️", "Food & recipes": "🍳", "Tech & gaming": "🎮", "Hobbies & fun": "🎈", "Portfolio & photos": "📷",
-    "Journals & poetry": "🌸", "Weddings & events": "💍",
+    "Job hunting": "briefcase", "Senior & corporate": "building", "Creative jobs": "palette", "Students & first job": "cap", "Tech & IT": "laptop",
+    "School & scholarships": "book", "Freelance & gigs": "mic", "Everyday blogging": "pen", "News & lifestyle": "news", "Personal stories": "chat",
+    "Travel": "plane", "Food & recipes": "cup", "Tech & gaming": "game", "Hobbies & fun": "smile", "Portfolio & photos": "camera",
+    "Journals & poetry": "feather", "Weddings & events": "heart",
   };
   /** Extra starting pieces that fit the occasion, so the site feels ready on day one. */
   const OCC_EXTRAS = {
@@ -391,19 +464,19 @@
     const draw = () => {
       let h;
       if (W.step === 0) h = `<h2>What do you want to make?</h2><p class="sub">Pick one. You can always make the other later.</p>
-        <div class="wz-big"><button data-wk="resume"><span>📄</span><b>A resume</b><small>Show who you are and what you can do</small></button>
-        <button data-wk="blog"><span>✍️</span><b>A blog</b><small>Share stories, tips, trips or recipes</small></button></div>`;
+        <div class="wz-big"><button data-wk="resume"><span>${ic("doc")}</span><b>A resume</b><small>Show who you are and what you can do</small></button>
+        <button data-wk="blog"><span>${ic("pen")}</span><b>A blog</b><small>Share stories, tips, trips or recipes</small></button></div>`;
       else if (W.step === 1) h = `<h2>What's it for?</h2><p class="sub">We'll pick a design that fits.</p>
-        <div class="wz-grid">${[...new Set(tplsFor().map((t) => t.occasion))].map((o) => `<button data-wo="${esc(o)}"><span>${OCC_EMOJI[o] || "⭐"}</span><b>${esc(o)}</b></button>`).join("")}</div>`;
+        <div class="wz-grid">${[...new Set(tplsFor().map((t) => t.occasion))].map((o) => `<button data-wo="${esc(o)}"><span>${ic(OCC_EMOJI[o] || "star")}</span><b>${esc(o)}</b></button>`).join("")}</div>`;
       else h = `<h2>${W.kind === "blog" ? "What's your blog called?" : "What's your name?"}</h2><p class="sub">That's all we need. We design it and fill in example text you can change.</p>
         <label class="field big"><span>${W.kind === "blog" ? "Blog name" : "Your name"}</span><input class="input" id="wzName" maxlength="80" placeholder="${W.kind === "blog" ? "Kape & Code" : "Harper Sorelia"}" value="${esc(W.name)}"></label>
         <label class="field big"><span>${W.kind === "blog" ? "Your name (optional)" : "What do you do? (optional)"}</span><input class="input" id="wzSub" maxlength="80" placeholder="${W.kind === "blog" ? "Maria Santos" : "Student, Designer, Baker…"}" value="${esc(W.sub)}"></label>
         <div class="wz-vibe"><span>Colors <small>(optional)</small></span><div class="wz-sw">
           <button type="button" data-wv="" class="${W.kit ? "" : "on"}" title="The design's own look">Simple</button>
           ${R.STYLE_KITS.map((k) => `<button type="button" data-wv="${k.id}" class="dot${W.kit === k.id ? " on" : ""}" title="${esc(k.name)}" aria-label="${esc(k.name)}" style="background:${k.bg};border-color:${k.accent}"><i style="background:${k.accent}"></i></button>`).join("")}
-          <button type="button" data-wv="surprise" title="Surprise me">🎲</button></div></div>
+          <button type="button" data-wv="surprise" title="Surprise me">${ic("shuffle")}</button></div></div>
         <p class="err" id="wzErr" hidden></p>
-        <div class="wz-go"><button class="btn primary lg" id="wzMake">✨ Make it!</button></div>`;
+        <div class="wz-go"><button class="btn primary lg" id="wzMake">${ic("sparkle")} Make it!</button></div>`;
       m.el.innerHTML = `${dots()}${h}<div class="foot">${back()}<button class="linkish" data-wadv>I'd rather choose everything myself</button></div>`;
       $$("[data-close]", m.el).forEach((b) => b.onclick = m.close);
       const bk = $("[data-wback]", m.el); if (bk) bk.onclick = () => { W.step--; draw(); };
@@ -424,13 +497,13 @@
           if (!S.user) { m.close(); return authModal("signup", async () => {
             // a brand-new session can take a moment to settle, so try twice before giving up
             for (let i = 0; i < 3; i++) {
-              try { const id = await createGuided(W); toast("🎉 Here it is! Click anything on the left to change it."); return go("#/edit/" + id); }
+              try { const id = await createGuided(W); toast("Here it is! Click anything on the left to change it."); return go("#/edit/" + id); }
               catch (ex) { console.warn("create after sign-up", ex); if (i === 2) return toast(why(ex) + " Please try once more."); await new Promise((r) => setTimeout(r, 700)); }
             }
           }, true); }
           btn.disabled = true; btn.textContent = "Making your site…";
-          try { const id = await createGuided(W); m.close(); toast("🎉 Here it is! Click anything on the left to change it."); go("#/edit/" + id); }
-          catch (ex) { const e = $("#wzErr", m.el); e.textContent = why(ex); e.hidden = false; btn.disabled = false; btn.textContent = "✨ Make it!"; }
+          try { const id = await createGuided(W); m.close(); toast("Here it is! Click anything on the left to change it."); go("#/edit/" + id); }
+          catch (ex) { const e = $("#wzErr", m.el); e.textContent = why(ex); e.hidden = false; btn.disabled = false; btn.textContent = "Make it!"; }
         };
         $("#wzMake", m.el).onclick = make;
         [nm, $("#wzSub", m.el)].forEach((x) => x.onkeydown = (e) => { if (e.key === "Enter") make(); });
@@ -463,8 +536,8 @@
       if (!tpls.some((x) => x.id === t)) t = tpls[0].id;
       return `<h2>What are we making?</h2><p class="sub">Pick a template for the occasion. You can switch any time.</p>
         <div class="kind-pick">
-          <button type="button" data-k="resume" class="${k === "resume" ? "on" : ""}"><div class="e">📄</div><b>Resume website</b><span>Your story on one page, plus extra pages if you like. Prints as a PDF too.</span></button>
-          <button type="button" data-k="blog" class="${k === "blog" ? "on" : ""}"><div class="e">✍️</div><b>Blog</b><span>A home for your posts, with a page for each one.</span></button>
+          <button type="button" data-k="resume" class="${k === "resume" ? "on" : ""}"><div class="e">${ic("doc")}</div><b>Resume website</b><span>Your story on one page, plus extra pages if you like. Prints as a PDF too.</span></button>
+          <button type="button" data-k="blog" class="${k === "blog" ? "on" : ""}"><div class="e">${ic("pen")}</div><b>Blog</b><span>A home for your posts, with a page for each one.</span></button>
         </div>
         ${galleryHtml(k, "nm", t)}
         <label class="switch" style="font-weight:500"><input type="checkbox" id="useSample" checked> Start with example text I can replace</label>
@@ -516,7 +589,7 @@
     { sec: "About you", open: true, fields: [
       ["name", "Full name", "text", "Harper Sorelia"], ["headline", "Job title or headline", "text", "Product Designer"],
       ["summary", "Short summary", "textarea", "Two or three sentences about what you do and what you're great at."],
-      ["highlights", "⚡ 10-second highlights (up to 3 lines)", "textarea", "6+ years as a product designer\nGrew sign-ups by 31%\nLed a team of 4", "What should someone remember after a 10-second look? Shown at the top, in bold."],
+      ["highlights", "10-second highlights (up to 3 lines)", "textarea", "6+ years as a product designer\nGrew sign-ups by 31%\nLed a team of 4", "What should someone remember after a 10-second look? Shown at the top, in bold."],
       ["photo", "Photo", "photo"]] },
     { sec: "Contact", fields: [
       ["email", "Email", "email", "you@example.com"], ["phone", "Phone", "tel", "+63 917 555 0123"],
@@ -544,8 +617,8 @@
   const BGS = ["#ffffff", "#fafaf9", "#fff8f0", "#fdf2f8", "#f0fdfa", "#eff6ff", "#f5f3ff", "#fefce8", "#111827", "#0b1020"];
   const TEXTS = ["#111827", "#1f2937", "#3b2414", "#0b2a33", "#ffffff", "#e5e7eb"];
   const RAIL = {
-    resume: [["templates", "🎨", "Templates"], ["content", "✏️", "Content"], ["sections", "🧩", "Sections"], ["design", "🖌️", "Design"], ["graphics", "✨", "Graphics"], ["animate", "🎬", "Animate"], ["sound", "🔊", "Sound"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
-    blog: [["templates", "🎨", "Templates"], ["posts", "📝", "Posts"], ["content", "✏️", "Blog info"], ["design", "🖌️", "Design"], ["graphics", "✨", "Graphics"], ["animate", "🎬", "Animate"], ["sound", "🔊", "Sound"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
+    resume: [["templates", "layout", "Templates"], ["content", "pen", "Content"], ["sections", "list", "Sections"], ["design", "brush", "Design"], ["graphics", "sparkle", "Graphics"], ["animate", "play", "Animate"], ["sound", "volume", "Sound"], ["pages", "files", "Pages"], ["buttons", "pointer", "Buttons"], ["check", "check", "Check"], ["publish", "globe", "Go live"]],
+    blog: [["templates", "layout", "Templates"], ["posts", "doc", "Posts"], ["content", "pen", "Blog info"], ["design", "brush", "Design"], ["graphics", "sparkle", "Graphics"], ["animate", "play", "Animate"], ["sound", "volume", "Sound"], ["pages", "files", "Pages"], ["buttons", "pointer", "Buttons"], ["check", "check", "Check"], ["publish", "globe", "Go live"]],
   };
 
   const saveSite = debounce(() => doSaveSite(), 700);
@@ -619,7 +692,7 @@
       await flushSaves();
       $("#app").innerHTML = `<div class="loading">Opening your workspace…</div>`;
       const { data, error } = await sb.from("genius_sites").select(SITE_COLS).eq("id", siteId).maybeSingle();
-      if (error || !data) { $("#app").innerHTML = `<div class="page"><div class="empty-state"><div class="big">🔍</div><h2>We couldn't find that one</h2><p class="muted">${esc(error ? why(error) : "It may have been deleted.")}</p><div class="cta"><a class="btn primary" href="#/sites">Back to my projects</a></div></div></div>`; return; }
+      if (error || !data) { $("#app").innerHTML = `<div class="page"><div class="empty-state"><div class="big">${ic("search")}</div><h2>We couldn't find that one</h2><p class="muted">${esc(error ? why(error) : "It may have been deleted.")}</p><div class="cta"><a class="btn primary" href="#/sites">Back to my projects</a></div></div></div>`; return; }
       S.site = data; S.site.data = S.site.data || {}; S._dirtySite = false; S.posts = []; S.pageIdx = null;
       if (data.kind === "blog") {
         const r = await sb.from("genius_posts").select(POST_COLS).eq("site_id", siteId);
@@ -650,22 +723,22 @@
           <span class="badge ${s.published ? "live" : "draft"}" id="liveBadge">${s.published ? "Live" : "Draft"}</span>
           <span class="save-state" id="saveState"></span></div>
         <div class="st-tools">
-          <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">↶</button><button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">↷</button><button class="btn sm${S.tab === "history" && S.panelOpen ? " on" : ""}" id="histBtn" title="Version history: see and restore earlier versions">🕘<span> History</span></button>
-          <div class="seg device">${[["desktop", "🖥", "Desktop"], ["tablet", "▭", "Tablet"], ["phone", "📱", "Phone"]].map(([id, i, l]) => `<button data-dev="${id}" class="${S.device === id ? "on" : ""}" title="${l}">${i}<span> ${l}</span></button>`).join("")}</div>
-          ${s.kind === "resume" ? `<button class="btn sm" id="printBtn" title="Save as PDF from the print window">🖨 PDF</button>` : ""}
-          <button class="btn sm" id="dlBtn" title="Download this page as an HTML file">⬇ HTML</button>
+          <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">${ic("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">${ic("redo")}</button><button class="btn sm${S.tab === "history" && S.panelOpen ? " on" : ""}" id="histBtn" title="Version history: see and restore earlier versions">${ic("clock")}<span> History</span></button>
+          <div class="seg device">${[["desktop", "monitor", "Desktop"], ["tablet", "tablet", "Tablet"], ["phone", "phone", "Phone"]].map(([id, i, l]) => `<button data-dev="${id}" class="${S.device === id ? "on" : ""}" title="${l}">${ic(i)}<span> ${l}</span></button>`).join("")}</div>
+          ${s.kind === "resume" ? `<button class="btn sm" id="printBtn" title="Save as PDF from the print window">${ic("printer")} PDF</button>` : ""}
+          <button class="btn sm" id="dlBtn" title="Download this page as an HTML file">${ic("download")} HTML</button>
           ${s.published ? `<a class="btn sm" href="${esc(liveUrl(s.slug))}" target="_blank" rel="noopener" title="Open your live site">↗ View live</a>` : ""}
-          <button class="btn sm primary" id="goLive">🚀 ${s.published ? "Share" : "Go live"}</button>
+          <button class="btn sm primary" id="goLive">${ic("send")} ${s.published ? "Share" : "Go live"}</button>
         </div>
       </div>
       <div class="st-body">
-        <nav class="st-rail" aria-label="Tools">${rail.map(([id, ico, label]) => `<button data-tab="${id}" class="${S.tab === id && S.panelOpen ? "on" : ""}"><span class="ri">${ico}</span><span class="rl">${label}</span></button>`).join("")}
+        <nav class="st-rail" aria-label="Tools">${rail.map(([id, ico, label]) => `<button data-tab="${id}" class="${S.tab === id && S.panelOpen ? "on" : ""}"><span class="ri">${ic(ico)}</span><span class="rl">${label}</span></button>`).join("")}
           <button id="moreTools" class="rail-more" title="${S.allTools ? "Show fewer tools" : "Show all tools: sections, animations, pages, buttons"}"><span class="ri">${S.allTools ? "−" : "＋"}</span><span class="rl">${S.allTools ? "Fewer" : "More tools"}</span></button>
           <button id="togglePanel" class="rail-toggle" title="${S.panelOpen ? "Hide panel for a bigger preview" : "Show panel"}"><span class="ri">${S.panelOpen ? "⟨" : "⟩"}</span><span class="rl">${S.panelOpen ? "Hide" : "Show"}</span></button></nav>
         <div class="st-panel"><div class="panel-body" id="panelBody"></div></div>
-        <div class="st-stage ${S.device}" id="stage">${museHtml()}${S.atsView && !S.peek ? `<div class="peek-bar"><span>🤖 This is your ATS version: plain on purpose, so hiring robots can read every word.</span><button class="btn sm" id="atsExit">Back to my design</button></div>` : ""}${S.peek ? `<div class="peek-bar"><span>👀 Looking at <b>${esc(verName(S.peek))}</b> from ${esc(ago(S.peek.created_at))}. Nothing has changed yet.</span><button class="btn sm primary" id="peekRestore">↩ Restore this</button><button class="btn sm" id="peekExit">Back to now</button></div>` : ""}<div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
+        <div class="st-stage ${S.device}" id="stage">${museHtml()}${S.atsView && !S.peek ? `<div class="peek-bar"><span>${ic("scan")} This is your ATS version: plain on purpose, so hiring robots can read every word.</span><button class="btn sm" id="atsExit">Back to my design</button></div>` : ""}${S.peek ? `<div class="peek-bar"><span>${ic("eye")} Looking at <b>${esc(verName(S.peek))}</b> from ${esc(ago(S.peek.created_at))}. Nothing has changed yet.</span><button class="btn sm primary" id="peekRestore">↩ Restore this</button><button class="btn sm" id="peekExit">Back to now</button></div>` : ""}<div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
       </div>
-      <div class="mobile-switch"><button class="btn primary" id="showPrev">👀 Preview</button></div>
+      <div class="mobile-switch"><button class="btn primary" id="showPrev">${ic("eye")} Preview</button></div>
     </div>`;
     setSave(S.save === "saving" ? "saving" : S.save); histButtons();
     $$("[data-tab]").forEach((b) => b.onclick = () => {
@@ -691,7 +764,7 @@
     $("#goLive").onclick = () => { S.tab = "publish"; S.panelOpen = true; S.postId = null; S.pageIdx = null; drawEditor(); };
     $$("[data-dev]").forEach((b) => b.onclick = () => { S.device = b.dataset.dev; $("#stage").className = "st-stage " + S.device; $$("[data-dev]").forEach((x) => x.classList.toggle("on", x === b)); });
     const ed = $("#editor");
-    $("#showPrev").onclick = () => { const on = ed.classList.toggle("show-preview"); $("#showPrev").textContent = on ? "✏️ Back to editing" : "👀 Preview"; };
+    $("#showPrev").onclick = () => { const on = ed.classList.toggle("show-preview"); $("#showPrev").textContent = on ? "Back to editing" : "Preview"; };
     $("#dlBtn").onclick = () => {
       S.replay = true; const html = siteDoc(s, sortPosts(S.posts), S.previewView, true); S.replay = false;   // downloads keep their animations and get link-preview tags
       const blob = new Blob([html], { type: "text/html" });
@@ -765,7 +838,7 @@
     else if (T === "buttons") html = head("Buttons", "Make buttons with icons, pick their look, and drag them where you want.") + buttonsPanel();
     else if (T === "history") html = head("Version history", `Every saved version of this ${s.kind}. Peek at any of them and bring one back with one click.`) + historyPanel();
     else if (T === "check") html = head("Check", "A friendly second pair of eyes. It looks for mistakes and tells you what already works.") + checkPanel();
-    else if (T === "publish") html = head(s.published ? "You're live 🎉" : "Go live", "Your site gets its own link that anyone can open.") + publishPanel();
+    else if (T === "publish") html = head(s.published ? "You're live" : "Go live", "Your site gets its own link that anyone can open.") + publishPanel();
     else if (T === "posts") html = S.postId ? postPanel() : head("Posts", "Write, edit and publish your blog posts.") + postsPanel();
     else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type here, or tap any words on the preview to edit them right there. Drag the dots beside a section to move it.") + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data) + (s.kind === "resume" ? proofHtml() : "");
     body.innerHTML = html;
@@ -778,8 +851,8 @@
     if (type === "photo") {
       const img = R.safeImg(value);
       return `<div class="field"><span class="flabel">${esc(label)}</span><div class="photo-field">
-        <div class="ph-prev">${img ? `<img src="${esc(img)}" alt="">` : "🙂"}</div>
-        <div class="ph-act"><label class="btn sm">⬆ Upload photo<input type="file" accept="image/*" data-photo="${esc(path)}" hidden></label>
+        <div class="ph-prev">${img ? `<img src="${esc(img)}" alt="">` : ic("user", "lg")}</div>
+        <div class="ph-act"><label class="btn sm">${ic("upload")} Upload photo<input type="file" accept="image/*" data-photo="${esc(path)}" hidden></label>
           ${img ? `<button class="btn sm ghost" data-photo-clear="${esc(path)}">Remove</button>` : ""}
           <input class="input sm" data-path="${esc(path)}" placeholder="…or paste a photo link" value="${/^data:/.test(String(value || "")) ? "" : v}"></div></div>
         <small class="muted">Shape and frame are in Design.</small></div>`;
@@ -787,7 +860,7 @@
     const input = type === "textarea"
       ? `<textarea class="input" id="${id}" data-path="${esc(path)}" placeholder="${esc(ph || "")}" rows="3">${v}</textarea>`
       : `<input class="input" id="${id}" data-path="${esc(path)}" type="${type === "url" ? "text" : type}" ${type === "url" ? 'inputmode="url"' : ""} placeholder="${esc(ph || "")}" value="${v}">`;
-    const extra = key === "highlights" ? `<button type="button" class="btn sm hl-suggest" id="hlSuggest">✨ Suggest from my resume</button>` : "";
+    const extra = key === "highlights" ? `<button type="button" class="btn sm hl-suggest" id="hlSuggest">${ic("sparkle")} Suggest from my resume</button>` : "";
     return `<label class="field" for="${id}"><span>${esc(label)}</span>${input}${help ? `<small>${esc(help)}</small>` : ""}</label>${extra}`;
   }
   function fieldsHtml(prefix, fields, obj) {
@@ -868,7 +941,7 @@
         <div class="flabel">Spacing</div>${opt([{ id: "compact", name: "Snug" }, { id: "", name: "Normal" }, { id: "airy", name: "Airy" }], "density", "three")}
         <div class="flabel" style="margin-top:10px">Page width</div>${opt([{ id: "narrow", name: "Narrow" }, { id: "", name: "Standard" }, { id: "wide", name: "Wide" }], "width", "three")}
         <div class="flabel" style="margin-top:10px">Text size</div>${opt([{ id: "s", name: "Small" }, { id: "", name: "Normal" }, { id: "l", name: "Large" }], "textSize", "three")}
-        ${s.kind === "resume" ? `<button class="btn sm" id="fitOne" style="margin-top:12px">✨ Squeeze onto one page</button><small class="muted" style="display:block;margin-top:4px;font-size:12px">Snug spacing and smaller text, in one tap. Undo brings it back.</small>` : ""}
+        ${s.kind === "resume" ? `<button class="btn sm" id="fitOne" style="margin-top:12px">${ic("sparkle")} Squeeze onto one page</button><small class="muted" style="display:block;margin-top:4px;font-size:12px">Snug spacing and smaller text, in one tap. Undo brings it back.</small>` : ""}
       </div></details>
       <details class="sec"><summary>Photo frame</summary><div class="sec-body">
         ${R.safeImg(s.data.photo) ? "" : `<p class="muted" style="margin:0 0 10px;font-size:13px">Add a photo in ${s.kind === "resume" ? "Content" : "Blog info"} to see these.</p>`}
@@ -888,7 +961,7 @@
       const custom = k.startsWith("c:") && (d.custom || []).find((c) => "c:" + c.id === k);
       const label = custom ? (custom.title || "Untitled section") : (titles[k] || names[k]);
       return `<div class="sec-row${hidden.has(k) ? " off" : ""}" data-sort="${i}">
-        <div class="sec-row-head"><span class="grip" title="Drag to reorder">⠿</span><button class="icon-btn" data-eye="${esc(k)}" title="${hidden.has(k) ? "Show" : "Hide"}">${hidden.has(k) ? "🙈" : "👁"}</button>
+        <div class="sec-row-head"><span class="grip" title="Drag to reorder">⠿</span><button class="icon-btn" data-eye="${esc(k)}" title="${hidden.has(k) ? "Show" : "Hide"}">${hidden.has(k) ? ic("eyeoff") : ic("eye")}</button>
           <b>${esc(label)}</b>${custom ? `<span class="badge kind">Yours</span>` : ""}
           <div class="tools"><button class="icon-btn" data-order="${i}:-1" ${i === 0 ? "disabled" : ""} title="Move up">↑</button>
           <button class="icon-btn" data-order="${i}:1" ${i === order.length - 1 ? "disabled" : ""} title="Move down">↓</button>
@@ -929,7 +1002,7 @@
   }
   const mdBar = () => `<div class="md-bar"><button type="button" data-md="h">Heading</button><button type="button" data-md="b"><b>B</b></button><button type="button" data-md="i"><i>I</i></button>
     <button type="button" data-md="ul">• List</button><button type="button" data-md="ol">1. List</button><button type="button" data-md="q">❝ Quote</button>
-    <button type="button" data-md="a">🔗 Link</button><button type="button" data-md="img">🖼 Photo</button><button type="button" data-md="hr">― Line</button></div>`;
+    <button type="button" data-md="a">${ic("link")} Link</button><button type="button" data-md="img">${ic("image")} Photo</button><button type="button" data-md="hr">― Line</button></div>`;
   const mdHelp = () => `<div class="md-help">Tips: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>- list item</code> · <code>&gt; quote</code> · <code>[text](https://link)</code></div>`;
 
   /* ---------- portfolio mode: a resume site that shows its owner's blog ---------- */
@@ -953,9 +1026,9 @@
   }
   function portfolioCard() {
     const d = S.site.data, bl = d.blogLink || {}, b = S.linkedBlog;
-    if (!bl.id) return `<div class="pf-card"><b>✨ Portfolio mode</b><p>Show your blog inside your resume site: a Blog page in the menu and your latest posts on your resume. Skills can link to the posts that prove them.</p>
+    if (!bl.id) return `<div class="pf-card"><b>${ic("sparkle")} Portfolio mode</b><p>Show your blog inside your resume site: a Blog page in the menu and your latest posts on your resume. Skills can link to the posts that prove them.</p>
       <button class="btn sm primary" id="pfOn">Turn on portfolio mode</button><p class="err" id="pfErr" hidden></p></div>`;
-    return `<div class="pf-card on"><div style="display:flex;justify-content:space-between;align-items:center"><b>✨ Portfolio mode is on</b><button class="btn sm ghost" id="pfOff">Turn off</button></div>
+    return `<div class="pf-card on"><div style="display:flex;justify-content:space-between;align-items:center"><b>${ic("sparkle")} Portfolio mode is on</b><button class="btn sm ghost" id="pfOff">Turn off</button></div>
       <label class="field"><span>Blog</span><select class="input" id="pfBlog"><option value="${esc(bl.id)}">${esc(b ? b.name : "Loading…")}</option></select></label>
       ${b && !b.published ? `<p class="muted" style="font-size:12.5px;margin:-4px 0 8px">That blog isn't live yet, so visitors won't see its posts. Turn it on in the blog's <b>Go live</b>.</p>` : ""}
       <label class="switch" style="font-weight:500"><input type="checkbox" id="pfMenu" ${bl.menu ? "checked" : ""}> Add a Blog page to my menu</label>
@@ -1000,12 +1073,12 @@
 
   /* Animate: ready-made combos first (fewer decisions), then mix your own. */
   const ANIM_KITS = [
-    { id: "calm", name: "Calm", e: "🌿", v: { enter: "fade", name: "", btn: "lift", bg: "" } },
-    { id: "lively", name: "Lively", e: "⚡", v: { enter: "rise", name: "bounce", btn: "grow", bg: "bubbles" } },
-    { id: "elegant", name: "Elegant", e: "✨", v: { enter: "blur", name: "shimmer", btn: "shine", bg: "flow" } },
-    { id: "playful", name: "Playful", e: "🎈", v: { enter: "pop", name: "rainbow", btn: "wiggle", bg: "bubbles" } },
-    { id: "night", name: "Night sky", e: "🌙", v: { enter: "fade", name: "glow", btn: "pulse", bg: "stars" } },
-    { id: "pro", name: "Professional", e: "💼", v: { enter: "slide", name: "type", btn: "lift", bg: "" } },
+    { id: "calm", name: "Calm", e: "leaf", v: { enter: "fade", name: "", btn: "lift", bg: "" } },
+    { id: "lively", name: "Lively", e: "zap", v: { enter: "rise", name: "bounce", btn: "grow", bg: "bubbles" } },
+    { id: "elegant", name: "Elegant", e: "sparkle", v: { enter: "blur", name: "shimmer", btn: "shine", bg: "flow" } },
+    { id: "playful", name: "Playful", e: "smile", v: { enter: "pop", name: "rainbow", btn: "wiggle", bg: "bubbles" } },
+    { id: "night", name: "Night sky", e: "moon", v: { enter: "fade", name: "glow", btn: "pulse", bg: "stars" } },
+    { id: "pro", name: "Professional", e: "briefcase", v: { enter: "slide", name: "type", btn: "lift", bg: "" } },
   ];
   function animatePanel() {
     const an = S.site.data.anim || {};
@@ -1013,8 +1086,8 @@
     const opt = (list, key, cls) => `<div class="opt-grid ${cls || ""}">${list.map((x) => `<button data-an="${key}" data-v="${x.id}" class="${(an[key] || "") === x.id ? "on" : ""}">${esc(x.name)}</button>`).join("")}</div>`;
     return `<button class="btn sm primary" id="replay" style="width:100%;margin-bottom:12px">▶ Play animations</button>
       <details class="sec" open><summary>Ready-made combos</summary><div class="sec-body"><div class="anim-kits">
-        ${ANIM_KITS.map((k) => `<button data-akit="${k.id}" class="${same(k) ? "on" : ""}"><span class="e">${k.e}</span><b>${esc(k.name)}</b></button>`).join("")}
-        <button data-akit="" class="${!an.enter && !an.name && !an.btn && !an.bg ? "on" : ""}"><span class="e">⏸</span><b>No motion</b></button></div></div></details>
+        ${ANIM_KITS.map((k) => `<button data-akit="${k.id}" class="${same(k) ? "on" : ""}"><span class="e">${ic(k.e)}</span><b>${esc(k.name)}</b></button>`).join("")}
+        <button data-akit="" class="${!an.enter && !an.name && !an.btn && !an.bg ? "on" : ""}"><span class="e">${ic("pause")}</span><b>No motion</b></button></div></div></details>
       <details class="sec"${an.enter || an.name || an.btn || an.bg ? " open" : ""}><summary>Mix your own</summary><div class="sec-body">
         <div class="flabel">How things appear</div>${opt(R.ANIM_ENTER, "enter")}
         <div class="flabel" style="margin-top:10px">${S.site.kind === "resume" ? "Your name" : "Blog name"}</div>${opt(R.ANIM_NAME, "name", "three")}
@@ -1039,10 +1112,10 @@
   /* Buttons: a little studio. Where they go (drag onto the map), how they look, and each button's icon and target. */
   function buttonsPanel() {
     const d = S.site.data, btns = d.buttons || [], pages = d.pages || [], st = d.style || {}, lay = d.btnLayout || {};
-    const targets = [["home", "🏠 Home page"], ["next", "➡ Next page"], ["prev", "⬅ Previous page"], ["top", "⬆ Back to top"],
-      ...(S.site.kind === "blog" ? [["about", "👤 Blogger's profile"]] : []),
-      ...(S.site.kind === "resume" && d.blogLink && d.blogLink.id && d.blogLink.menu ? [["blog", "📝 My blog"]] : []),
-      ...pages.map((p) => ["page:" + p.slug, "📄 " + (p.title || p.slug)])];
+    const targets = [["home", "Home page"], ["next", "Next page"], ["prev", "Previous page"], ["top", "Back to top"],
+      ...(S.site.kind === "blog" ? [["about", "Blogger's profile"]] : []),
+      ...(S.site.kind === "resume" && d.blogLink && d.blogLink.id && d.blogLink.menu ? [["blog", "My blog"]] : []),
+      ...pages.map((p) => ["page:" + p.slug, "" + (p.title || p.slug)])];
     const opt = (list, key, cls) => `<div class="opt-grid ${cls || ""}">${list.map((x) => `<button data-st="${key}" data-v="${x.id}" class="${(st[key] || "") === x.id ? "on" : ""}">${esc(x.name)}</button>`).join("")}</div>`;
     const zone = (id, label) => `<div class="bz bz-${id || "header"}${(lay.place || "") === id ? " on" : ""}" data-zone="${id}" title="${esc(label)}">${(lay.place || "") === id ? `<span class="bz-token" draggable="true">▤ Buttons</span>` : `<span class="bz-l">${esc(label)}</span>`}</div>`;
     const iconGrid = (b, i) => `<div class="ico-grid"><button data-bico="${i}:" class="${!b.icon && !b.emoji ? "on" : ""}" title="No icon">∅</button>${Object.keys(R.ICONS).map((k) => `<button data-bico="${i}:${k}" class="${b.icon === k ? "on" : ""}" title="${k}">${R.iconSvg(k)}</button>`).join("")}</div>`;
@@ -1064,11 +1137,11 @@
             <button class="icon-btn" data-bdel="${i}" title="Delete">✕</button></div></div>
           <label class="field"><span>Text</span><input class="input" data-b="${i}:label" value="${esc(b.label)}" placeholder="Hire me" maxlength="40"></label>
           <label class="field"><span>Goes to</span><select class="input" data-bto="${i}">${targets.map(([v, l]) => `<option value="${esc(v)}" ${to === v ? "selected" : ""}>${esc(l)}</option>`).join("")}
-            <option value="__url" ${!known ? "selected" : ""}>🔗 A web address or email…</option></select></label>
+            <option value="__url" ${!known ? "selected" : ""}>A web address or email…</option></select></label>
           ${!known ? `<label class="field"><input class="input" data-b="${i}:to" value="${esc(to)}" placeholder="https://… or you@email.com"></label>` : ""}
-          <details class="ico-maker"${b.icon || b.emoji ? " open" : ""}><summary>✨ Icon maker</summary>
+          <details class="ico-maker"${b.icon || b.emoji ? " open" : ""}><summary>${ic("sparkle")} Icon maker</summary>
             ${iconGrid(b, i)}
-            <div class="row"><label class="field"><span>…or any emoji</span><input class="input" data-b="${i}:emoji" value="${esc(b.emoji || "")}" maxlength="4" placeholder="🚀"></label>
+            <div class="row"><label class="field"><span>…or any emoji</span><input class="input" data-b="${i}:emoji" value="${esc(b.emoji || "")}" maxlength="4" placeholder="★"></label>
               <label class="field"><span>Icon color</span><div style="display:flex;gap:6px"><input type="color" data-bcol="${i}" value="${/^#[0-9a-f]{6}$/i.test(b.iconColor || "") ? b.iconColor : "#ffffff"}"><button class="btn sm ghost" data-bcol-reset="${i}">Auto</button></div></label></div>
             <div class="flabel">Icon position</div><div class="opt-grid three">${[["left", "Left"], ["right", "Right"], ["only", "Icon only"]].map(([v, l]) => `<button data-bf="${i}:iconPos:${v}" class="${(b.iconPos || "left") === v ? "on" : ""}">${l}</button>`).join("")}</div>
             <div class="flabel" style="margin-top:8px">Icon background</div><div class="opt-grid three">${[["none", "None"], ["circle", "Circle"], ["square", "Square"]].map(([v, l]) => `<button data-bf="${i}:iconBg:${v}" class="${(b.iconBg || "none") === v ? "on" : ""}">${l}</button>`).join("")}</div>
@@ -1180,7 +1253,7 @@
       <div class="colors">${["#111111", s.data.accent || "", "#1f3a5f", "#6d28d9", "#be123c", "#0f766e"].filter((c, i, a) => /^#[0-9a-f]{6}$/i.test(c) && a.indexOf(c) === i).map((c) => `<button data-qrc="${c}" class="${color === c ? "on" : ""}" style="background:${c}"></button>`).join("")}
         <input type="color" id="qrPick" value="${color}" title="Pick any color"></div>
       <p class="muted" style="font-size:12px;margin:8px 0 0">Dark colors scan best.</p>
-      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm primary" id="qrPng">⬇ Download PNG</button><button class="btn sm" id="qrSvgBtn">⬇ SVG</button></div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm primary" id="qrPng">${ic("download")} Download PNG</button><button class="btn sm" id="qrSvgBtn">${ic("download")} SVG</button></div>
     </div></details>`;
   }
   function wireQr(body) {
@@ -1219,7 +1292,7 @@
     const b = { app: "resume-blog-genius", version: 1, saved: new Date().toISOString(), kind: site.kind, template: site.template, title: site.title || "", data: site.data || {},
       posts: (posts || []).map((p) => ({ title: p.title, slug: p.slug, excerpt: p.excerpt, body: p.body, cover_url: p.cover_url, published: !!p.published, published_at: p.published_at || null })) };
     saveBlob(new Blob([JSON.stringify(b, null, 2)], { type: "application/json" }), `${fileName(site)}-backup-${new Date().toISOString().slice(0, 10)}.json`);
-    toast("💾 Backup saved. Open it any time from My projects.");
+    toast("Backup saved. Open it any time from My projects.");
   }
   async function importBackup(text) {
     let b; try { b = JSON.parse(text); } catch (e) { throw new Error("it isn't a backup file"); }
@@ -1286,7 +1359,7 @@
   function downloadZip(site, posts) {
     const files = staticSiteFiles(site, posts);
     saveBlob(makeZip(files), fileName(site) + "-website.zip");
-    toast(`📦 Downloaded ${files.length - 1} page${files.length > 2 ? "s" : ""}. Unzip and open index.html.`);
+    toast(`Downloaded ${files.length - 1} page${files.length > 2 ? "s" : ""}. Unzip and open index.html.`);
   }
 
   /* ---------- writing modes: focus, starters, review ---------- */
@@ -1294,7 +1367,7 @@
     { id: "story", name: "Story", hint: "Something that happened to you", body: "## The moment\n\nSet the scene. Where were you, and what happened?\n\n## What changed\n\nWhat surprised you, or what did you decide?\n\n## What I learned\n\nOne idea the reader can take with them.\n" },
     { id: "howto", name: "How-to", hint: "Teach something step by step", body: "Why this is worth learning, in one or two sentences.\n\n## What you need\n\n- Item one\n- Item two\n\n## Steps\n\n1. First step\n2. Second step\n3. Third step\n\n## Tips\n\nOne mistake to avoid, and one trick that helps.\n" },
     { id: "list", name: "List", hint: "Top picks, ideas or reasons", body: "A one-line promise: what the reader gets from this list.\n\n## 1. First pick\n\nWhy it made the list.\n\n## 2. Second pick\n\nWhy it made the list.\n\n## 3. Third pick\n\nWhy it made the list.\n\n## Which one would you choose?\n" },
-    { id: "review", name: "Review", hint: "A product, place, book or game", body: "**In one sentence:** your verdict.\n\n## What I liked\n\n- \n\n## What could be better\n\n- \n\n## Who it's for\n\n## Score\n\n⭐⭐⭐⭐☆\n" },
+    { id: "review", name: "Review", hint: "A product, place, book or game", body: "**In one sentence:** your verdict.\n\n## What I liked\n\n- \n\n## What could be better\n\n- \n\n## Who it's for\n\n## Score\n\n4 out of 5\n" },
     { id: "reflect", name: "Reflection", hint: "Thoughts about a week, a year or a goal", body: "## Where I started\n\n## What went well\n\n## What was hard\n\n## What's next\n" },
   ];
   function writeStats(ta) {
@@ -1322,7 +1395,7 @@
       const c = window.GeniusCheck.cleanPaste(t); if (c === t) return;
       e.preventDefault(); const a = ta.selectionStart, b = ta.selectionEnd;
       ta.value = ta.value.slice(0, a) + c + ta.value.slice(b); ta.setSelectionRange(a + c.length, a + c.length);
-      p.body = ta.value; postChanged(p); writeStats(ta); toast("🧹 Cleaned up the pasted text (bullets, odd spaces, extra blank lines).");
+      p.body = ta.value; postChanged(p); writeStats(ta); toast("Cleaned up the pasted text (bullets, odd spaces, extra blank lines).");
     });
     $$("[data-wm]").forEach((b) => b.onclick = () => {
       const m = b.dataset.wm;
@@ -1334,7 +1407,7 @@
         $$("[data-starter]", md.el).forEach((x) => x.onclick = () => {
           const st = STARTERS.find((y) => y.id === x.dataset.starter);
           ta.value = ta.value.trim() ? ta.value.replace(/\s*$/, "\n\n") + st.body : st.body;
-          p.body = ta.value; postChanged(p); writeStats(ta); md.close(); ta.focus(); toast("🧱 Structure added. Swap the example lines for your own words.");
+          p.body = ta.value; postChanged(p); writeStats(ta); md.close(); ta.focus(); toast("Structure added. Swap the example lines for your own words.");
         });
       }
       if (m === "focus") openFocus(ta, p);
@@ -1374,12 +1447,12 @@
   }
   function ideasModal(ta, p) {
     let tone = "friendly", seed = 0;
-    const md = modal(`<h2>💡 Ideas → paragraph</h2><p class="sub">Jot your ideas, one per line. Half sentences are fine. We'll turn them into a paragraph you can edit.</p>
+    const md = modal(`<h2>${ic("bulb")} Ideas → paragraph</h2><p class="sub">Jot your ideas, one per line. Half sentences are fine. We'll turn them into a paragraph you can edit.</p>
       <textarea class="input" id="idIn" rows="5" placeholder="went to the night market\ntried 6 kinds of street food\nthe isaw was the best\nim going back next week"></textarea>
-      <div class="seg sm" style="margin:10px 0">${[["friendly", "😊 Friendly"], ["pro", "💼 Professional"], ["excited", "🎉 Excited"]].map(([v, l]) => `<button data-tone="${v}" class="${v === tone ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="seg sm" style="margin:10px 0">${[["friendly", "Friendly"], ["pro", "Professional"], ["excited", "Excited"]].map(([v, l]) => `<button data-tone="${v}" class="${v === tone ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="id-out" id="idOut"><span class="muted">Your paragraph shows up here as you type.</span></div>
-      <div class="id-ai"><button class="btn sm" id="idAi">✨ Smarter AI (Puter)</button><span class="muted">Optional. Needs a free Puter account; your notes go to Puter's AI to be rewritten. <a href="https://docs.puter.com/user-pays-model/" target="_blank" rel="noopener">How it works</a></span></div>
-      <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn" id="idAgain" title="Try different linking words">🔀 Mix it up</button><button class="btn primary" id="idAdd" disabled>Add to my post</button></div>`);
+      <div class="id-ai"><button class="btn sm" id="idAi">${ic("sparkle")} Smarter AI (Puter)</button><span class="muted">Optional. Needs a free Puter account; your notes go to Puter's AI to be rewritten. <a href="https://docs.puter.com/user-pays-model/" target="_blank" rel="noopener">How it works</a></span></div>
+      <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn" id="idAgain" title="Try different linking words">${ic("shuffle")} Mix it up</button><button class="btn primary" id="idAdd" disabled>Add to my post</button></div>`);
     const inp = $("#idIn", md.el), outEl = $("#idOut", md.el), add = $("#idAdd", md.el);
     const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd); if (sel.trim()) inp.value = sel;
     let result = "";
@@ -1390,17 +1463,17 @@
     $("#idAi", md.el).onclick = async (e) => {
       const btn = e.currentTarget, notes = inp.value.trim();
       if (!notes) { inp.focus(); return toast("Jot a few ideas first."); }
-      btn.disabled = true; btn.textContent = "✨ Writing…";
+      btn.disabled = true; btn.textContent = "Writing…";
       try {
         result = await puterParagraph(notes, tone, p.title);
         outEl.textContent = result; outEl.classList.remove("muted"); add.disabled = !result;
       } catch (ex) { toast(ex && ex.code === "sign_in" ? "Sign in to Puter to use the smarter AI. The built-in helper still works without it." : "The smarter AI didn't answer. The built-in helper still works."); }
-      btn.disabled = false; btn.textContent = "✨ Smarter AI (Puter)";
+      btn.disabled = false; btn.textContent = "Smarter AI (Puter)";
     };
     add.onclick = () => {
       const a = ta.selectionStart, b = ta.selectionEnd, hasSel = sel.trim() && ta.value.slice(a, b) === sel;
       ta.value = hasSel ? ta.value.slice(0, a) + result + ta.value.slice(b) : (ta.value.trim() ? ta.value.replace(/\s*$/, "\n\n") + result : result);
-      p.body = ta.value; postChanged(p); writeStats(ta); md.close(); toast("💡 Paragraph added. Make it sound like you!");
+      p.body = ta.value; postChanged(p); writeStats(ta); md.close(); toast("Paragraph added. Make it sound like you!");
     };
     run();
   }
@@ -1432,7 +1505,7 @@
           <button class="trk-use" data-music="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.mood)}</span></button>
           ${x.id ? `<button class="snd-play" data-mplay="${x.id}" title="${playing === x.id ? "Stop" : "Listen"}">${playing === x.id ? "■" : "▶"}</button>` : ""}</div>`).join("")}</div>
         ${sd.music ? `<label class="field" style="margin-top:10px"><span>Volume</span><input type="range" id="mVol" min="0.1" max="1" step="0.05" value="${sd.vol == null ? 0.6 : sd.vol}"></label>` : ""}
-      </div></details>` : `<p class="muted snd-note">🎵 Background music is for blogs, so a recruiter opening your resume in a quiet office doesn't get a surprise concert.</p>`}
+      </div></details>` : `<p class="muted snd-note">${ic("music")} Background music is for blogs, so a recruiter opening your resume in a quiet office doesn't get a surprise concert.</p>`}
       <p class="muted snd-note">Sounds play on your live site. The downloaded .zip stays silent.</p>`;
   }
   function wireSound(body) {
@@ -1492,7 +1565,7 @@
         const pic = { path, url: picUrl(path), size: o.after };
         if (S.pics) S.pics.unshift(pic);
         out.push(pic);
-        toast(o.after < o.before * 0.8 ? `✨ Optimized: ${kb(o.before)} → ${kb(o.after)}, same look, faster pages.` : "🖼 Picture added.");
+        toast(o.after < o.before * 0.8 ? `Optimized: ${kb(o.before)} → ${kb(o.after)}, same look, faster pages.` : "Picture added.");
       } catch (e) { toast((file.name ? file.name + ": " : "") + e.message); }
     }
     return out;
@@ -1501,14 +1574,14 @@
     if (!pics.length) return `<p class="muted pics-empty">No pictures yet. Upload one and it lives here for all your projects.</p>`;
     return `<div class="pics">${pics.map((x, i) => `<div class="pic"><img src="${esc(x.url)}" alt="" loading="lazy">
       ${pickMode ? `<button class="pic-pick" data-pick="${i}" title="Use this picture"></button>`
-      : `<div class="pic-act"><button data-pbg="${i}" title="Use as background">🖼</button><button data-pstk="${i}" title="Add to the page as a sticker">✨</button><button data-plink="${i}" title="Copy the link">🔗</button><button data-pdel="${i}" title="Delete">🗑</button></div>`}</div>`).join("")}</div>`;
+      : `<div class="pic-act"><button data-pbg="${i}" title="Use as background">${ic("image")}</button><button data-pstk="${i}" title="Add to the page as a sticker">${ic("sparkle")}</button><button data-plink="${i}" title="Copy the link">${ic("link")}</button><button data-pdel="${i}" title="Delete">${ic("trash")}</button></div>`}</div>`).join("")}</div>`;
   }
   /** Modal for choosing a picture (for posts, pages and covers). Resolves with a URL or null. */
   function pickPicture() {
     return new Promise((res) => {
       let done = false;
       const m = modal(`<h2>Add a picture</h2><p class="sub">Pick one of your pictures or upload a new one. Big pictures are shrunk automatically.</p>
-        <label class="btn primary pick-up">⬆ Upload<input type="file" accept="image/*" multiple hidden id="pkFile"></label>
+        <label class="btn primary pick-up">${ic("upload")} Upload<input type="file" accept="image/*" multiple hidden id="pkFile"></label>
         <div id="pkGrid"><p class="muted">Loading your pictures…</p></div>
         <details class="sec" style="margin-top:12px"><summary>Or paste a link</summary><div class="sec-body pick-row"><input class="input" id="pkUrl" placeholder="https://…/picture.jpg"><button class="btn" id="pkUse">Use link</button></div></details>
         <div class="foot"><button class="btn" data-close>Cancel</button></div>`, { onClose: () => { if (!done) res(null); } });
@@ -1532,7 +1605,7 @@
           <div class="seg sm">${[["", "Fill"], ["tile", "Repeat"]].map(([v, l]) => `<button data-bgfit="${v}" class="${(st.bgFit || "") === v ? "on" : ""}">${l}</button>`).join("")}</div>
           <label class="field"><span>Soften it so text stays readable</span><input type="range" id="bgDim" min="0" max="0.8" step="0.05" value="${+st.bgDim || 0}"></label>
           <button class="btn sm ghost" id="bgClear">Remove picture</button></div></div>`
-        : `<p class="muted" style="font-size:12.5px;margin:8px 0 0">Want your own picture as the background? Upload it under My pictures and tap 🖼.</p>`}
+        : `<p class="muted" style="font-size:12.5px;margin:8px 0 0">Want your own picture as the background? Upload it under My pictures and tap its picture button.</p>`}
       </div></details>
       <details class="sec" open><summary>Stickers</summary><div class="sec-body">
         <div class="stk-grid">${R.STICKERS.map((x) => `<button data-addstk="${x.id}" title="${esc(x.name)}" style="color:${esc(a)}">${R.stickerSvg(x.id)}</button>`).join("")}</div>
@@ -1545,10 +1618,10 @@
           ${sel.img ? "" : `<div class="flabel">Color</div><div class="sw-row">${R.STICKER_COLORS.map((c) => `<button data-stkc="${c}" class="sw${(sel.color || "") === c ? " on" : ""}" style="background:${c || a}" title="${c ? c : "Main color"}">${c ? "" : "★"}</button>`).join("")}</div>`}
           <div class="flabel">Nudge <small class="muted">(or use the arrow keys, Shift for bigger steps)</small></div>
           <div class="nudge">${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]].map(([d, l]) => `<button class="icon-btn" data-nudge="${d}" title="Move ${d}">${l}</button>`).join("")}</div>
-          <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">⬆ To front</button><button class="btn sm ghost" id="stkDel">🗑 Remove</button></div></div>` : ""}
+          <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">${ic("front")} To front</button><button class="btn sm ghost" id="stkDel">${ic("trash")} Remove</button></div></div>` : ""}
       </div></details>
       <details class="sec" open><summary>My pictures</summary><div class="sec-body">
-        <label class="btn sm primary">⬆ Upload pictures<input type="file" accept="image/*" multiple hidden id="picFile"></label>
+        <label class="btn sm primary">${ic("upload")} Upload pictures<input type="file" accept="image/*" multiple hidden id="picFile"></label>
         <p class="muted" style="font-size:12.5px;margin:6px 0 10px">Big pictures are shrunk automatically (up to 1600 px) so your pages load fast.</p>
         ${S.pics ? picsGrid(S.pics, false) : `<p class="muted">Loading…</p>`}${S.picsErr ? `<p class="muted">${esc(S.picsErr)}</p>` : ""}
       </div></details>`;
@@ -1563,7 +1636,7 @@
     $$("[data-addstk]", body).forEach((b) => b.onclick = () => {
       const n = stk().length;
       stk().push({ g: b.dataset.addstk, x: 20 + ((n * 23) % 60), y: 40 + ((n * 57) % 220), size: 72, rot: 0 });
-      S.stkSel = n; redraw(); toast("✨ Added! Drag it on the preview to move it.");
+      S.stkSel = n; redraw(); toast("Added! Drag it on the preview to move it.");
     });
     $$("[data-selstk]", body).forEach((b) => b.onclick = () => { S.stkSel = +b.dataset.selstk; drawPanel(); refreshPreview(); });
     const sel = () => stk()[S.stkSel];
@@ -1575,7 +1648,7 @@
     const del = $("#stkDel", body); if (del) del.onclick = () => { stk().splice(S.stkSel, 1); S.stkSel = null; redraw(); };
     $("#picFile", body).onchange = async (e) => { await uploadPictures([...e.target.files]); drawPanel(); };
     const pic = (b, k) => S.pics[+b.dataset[k]];
-    $$("[data-pbg]", body).forEach((b) => b.onclick = () => { st().bgImage = pic(b, "pbg").url; delete st().bgPattern; if (st().bgDim == null) st().bgDim = 0.35; redraw(); toast("🖼 Background set. Use the slider to soften it."); });
+    $$("[data-pbg]", body).forEach((b) => b.onclick = () => { st().bgImage = pic(b, "pbg").url; delete st().bgPattern; if (st().bgDim == null) st().bgDim = 0.35; redraw(); toast("Background set. Use the slider to soften it."); });
     $$("[data-pstk]", body).forEach((b) => b.onclick = () => { stk().push({ img: pic(b, "pstk").url, x: 70, y: 60, size: 160, rot: -4 }); S.stkSel = stk().length - 1; redraw(); });
     $$("[data-plink]", body).forEach((b) => b.onclick = () => copy(pic(b, "plink").url));
     $$("[data-pdel]", body).forEach((b) => b.onclick = async () => {
@@ -1783,8 +1856,8 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     blog: ["What inspires you?", "What did you learn this week?", "What story do you tell at every party?", "What do your friends always ask you about?",
       "What made you smile today?", "What would you tell your younger self?", "Which photo on your phone has a story behind it?",
       "What's a small thing that changed your life?", "What are you curious about right now?"],
-    cheer: ["You're doing great. Small steps count. ✨", "Done is better than perfect. You can always edit later.", "Every expert was once a beginner. 🌱",
-      "Your story is worth telling.", "Take a breath. You've got this. 💜", "Nobody else can write this like you can."],
+    cheer: ["You're doing great. Small steps count.", "Done is better than perfect. You can always edit later.", "Every expert was once a beginner.",
+      "Your story is worth telling.", "Take a breath. You've got this.", "Nobody else can write this like you can."],
   };
   function museText(i) {
     const kind = S.site.kind, a = MUSE[kind], c = MUSE.cheer;
@@ -1795,7 +1868,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     if (S.museI == null) S.museI = Math.floor(Math.random() * 6) * 3;
     const m = museText(S.museI);
     return `<div class="muse" id="muse" aria-live="polite"><span class="muse-t" id="museT">${esc(m.t)}</span>
-      ${S.site.kind === "blog" ? `<button class="muse-btn" id="museWrite"${m.cheer ? " hidden" : ""} title="Start a new post with this question">✍️ Write about this</button>` : ""}
+      ${S.site.kind === "blog" ? `<button class="muse-btn" id="museWrite"${m.cheer ? " hidden" : ""} title="Start a new post with this question">${ic("pen")} Write about this</button>` : ""}
       <button class="muse-btn" id="museNext" title="Another one">↻</button><button class="muse-x" id="museOff" title="Hide these prompts">✕</button></div>`;
   }
   function wireMuse() {
@@ -1886,12 +1959,12 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
   function historyPanel() {
     const vs = S.versions;
     if (!vs) { loadVersions().then(() => { if (S.tab === "history") drawPanel(); }); return `<p class="muted">Loading your history…</p>`; }
-    return `<div class="ver-save"><input class="input" id="verName" maxlength="80" placeholder="Name it, like “Sent to Acme”"><button class="btn primary" id="verSave">💾 Save</button></div>
+    return `<div class="ver-save"><input class="input" id="verName" maxlength="80" placeholder="Name it, like “Sent to Acme”"><button class="btn primary" id="verSave">${ic("save")} Save</button></div>
       <p class="muted ver-note">We also save automatically every few minutes while you edit, and when you open or close a project. Versions you name are kept forever. The newest ${KEEP_AUTO} automatic ones are kept too.</p>
       ${S.versionsErr ? `<p class="ck-banner warn">History isn't available right now: ${esc(S.versionsErr)}</p>` : ""}
       <ul class="ver-list" id="verList">${vs.map((v, i) => `<li class="ver${v.auto ? "" : " named"}${S.peek && S.peek.id === v.id ? " on" : ""}">
-        <div class="ver-main"><b>${v.auto ? "" : "⭐ "}${esc(verName(v))}</b><small title="${esc(new Date(v.created_at).toLocaleString())}">${esc(ago(v.created_at))} · ${esc(diffSummary(v, vs[i + 1]))}</small></div>
-        <div class="ver-act"><button class="btn sm ghost" data-vpeek="${v.id}" title="Preview without changing anything">👀 Peek</button><button class="btn sm" data-vrestore="${v.id}">↩ Restore</button>
+        <div class="ver-main"><b>${v.auto ? "" : ic("star") + " "}${esc(verName(v))}</b><small title="${esc(new Date(v.created_at).toLocaleString())}">${esc(ago(v.created_at))} · ${esc(diffSummary(v, vs[i + 1]))}</small></div>
+        <div class="ver-act"><button class="btn sm ghost" data-vpeek="${v.id}" title="Preview without changing anything">${ic("eye")} Peek</button><button class="btn sm" data-vrestore="${v.id}">↩ Restore</button>
           <button class="btn sm ghost" data-vdel="${v.id}" title="Delete this version">✕</button></div></li>`).join("") || `<li class="muted">No versions yet. Save one above!</li>`}</ul>`;
   }
   function wireHistory(body) {
@@ -1900,7 +1973,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       const name = $("#verName", body).value.trim().slice(0, 80) || "Saved " + new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
       $("#verSave", body).disabled = true;
       await flushSaves();
-      if (await saveVersion(name, false)) toast("💾 Saved “" + name + "”");
+      if (await saveVersion(name, false)) toast("Saved “" + name + "”");
       drawPanel();
     };
     $("#verSave", body).onclick = save;
@@ -1959,7 +2032,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     const group = (title, arr, kind) => arr.length ? `<div class="ck-group"><h3>${title}</h3><ul>${arr.map((it, i) => row(it, kind, i)).join("")}</ul></div>` : "";
     return `<div class="ck-score ${ring}"><div class="ck-ring" style="--p:${c.score}"><span>${c.score}</span></div>
         <div><b>${esc(c.label)}</b><p>${c.fix.length ? `${c.fix.length} to fix, ${c.tips.length} tip${c.tips.length === 1 ? "" : "s"}.` : c.tips.length ? "Nothing broken. A few tips if you want extra polish." : "Nothing to fix. Go show it off!"}</p></div></div>
-      ${S.site.kind === "resume" ? atsCard() : ""}${group("🔧 Fix these first", c.fix, "fix")}${group("💡 Tips", c.tips, "tips")}${group("🌟 What's great", c.good, "good")}
+      ${S.site.kind === "resume" ? atsCard() : ""}${group(ic("wrench") + "Fix these first", c.fix, "fix")}${group(ic("bulb") + "Tips", c.tips, "tips")}${group(ic("star") + "What's great", c.good, "good")}
       <p class="muted ck-note">The checker reads your ${S.site.kind} right here in your browser. It checks that links are written correctly, but it doesn't visit outside websites.</p>`;
   }
   /* ---------- ATS (job-application robots) version ---------- */
@@ -1972,13 +2045,13 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     if (d.titles && Object.values(d.titles).some(Boolean)) notes.push("Your custom section names become standard ones (like “Experience”) so robots recognize them.");
     if (R.safeImg(d.photo) || (d.buttons || []).length) notes.push("Buttons, icons and animations are removed. Links stay clickable.");
     const secs = R.atsSections(d).slice(1);
-    return `<div class="ats-card"><div class="ats-top"><span class="ats-ico">🤖</span><div><b>Job-application version (ATS)</b>
+    return `<div class="ats-card"><div class="ats-top"><span class="ats-ico">${ic("scan")}</span><div><b>Job-application version (ATS)</b>
         <p>Many companies use software called an ATS that reads resumes before a person does. Fancy layouts confuse it, so this version is plain on purpose. Your designed resume stays as it is.</p></div></div>
-      <div class="ats-btns"><button class="btn sm${S.atsView ? " on" : ""}" id="atsPrev">👀 ${S.atsView ? "Showing ATS version" : "Preview"}</button><button class="btn sm" id="atsPdf">🖨 Save as PDF</button>
-        <button class="btn sm" id="atsCopy">📋 Copy all text</button><button class="btn sm" id="atsTxt">⬇ .txt file</button></div>
+      <div class="ats-btns"><button class="btn sm${S.atsView ? " on" : ""}" id="atsPrev">${ic("eye")} ${S.atsView ? "Showing ATS version" : "Preview"}</button><button class="btn sm" id="atsPdf">${ic("printer")} Save as PDF</button>
+        <button class="btn sm" id="atsCopy">${ic("copy")} Copy all text</button><button class="btn sm" id="atsTxt">${ic("download")} .txt file</button></div>
       ${notes.length ? `<ul class="ats-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
       <details class="sec ats-secs"><summary>Copy one section at a time (for forms with a character limit)</summary><div class="sec-body">
-        ${secs.map((x, i) => { const t = x.lines.join("\n").trim(); return `<div class="ats-sec"><div><b>${esc(x.title)}</b><small>${t.length.toLocaleString()} characters · ${(t.match(/\S+/g) || []).length} words</small></div><button class="btn sm ghost" data-atscopy="${i}">📋 Copy</button></div>`; }).join("")}
+        ${secs.map((x, i) => { const t = x.lines.join("\n").trim(); return `<div class="ats-sec"><div><b>${esc(x.title)}</b><small>${t.length.toLocaleString()} characters · ${(t.match(/\S+/g) || []).length} words</small></div><button class="btn sm ghost" data-atscopy="${i}">${ic("copy")} Copy</button></div>`; }).join("")}
       </div></details></div>`;
   }
   function wireAts(body) {
@@ -2020,12 +2093,12 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     const s = S.site, url = liveUrl(s.slug);
     const ck = runCheck();
     const banner = ck.fix.length
-      ? `<button class="ck-banner warn" data-goto-check>🩺 ${ck.fix.length} thing${ck.fix.length > 1 ? "s" : ""} to fix before you share. <u>Review</u></button>`
-      : `<button class="ck-banner ok" data-goto-check>🩺 Checker says: ${esc(ck.label)} (${ck.score}/100). <u>See details</u></button>`;
-    const lives = `<div class="lives"><b>📍 Where does my site live?</b>
+      ? `<button class="ck-banner warn" data-goto-check>${ic("check")} ${ck.fix.length} thing${ck.fix.length > 1 ? "s" : ""} to fix before you share. <u>Review</u></button>`
+      : `<button class="ck-banner ok" data-goto-check>${ic("check")} Checker says: ${esc(ck.label)} (${ck.score}/100). <u>See details</u></button>`;
+    const lives = `<div class="lives"><b>${ic("pin")} Where does my site live?</b>
         <p>${s.published ? "Right now it's online at the link below." : "Once you switch it on, it gets a link like the one below."} We host it for free, and every change shows up instantly. Switch it off any time and it disappears.</p>
         <p>Want your own copy too? Download the whole website and put it on GitHub Pages, Netlify or any web host, or keep a backup file you can open here again.</p>
-        <div class="lives-btns"><button class="btn sm" id="zipBtn">⬇ Whole website (.zip)</button><button class="btn sm" id="jsonBtn">💾 Backup file (.json)</button></div></div>`;
+        <div class="lives-btns"><button class="btn sm" id="zipBtn">${ic("download")} Whole website (.zip)</button><button class="btn sm" id="jsonBtn">${ic("save")} Backup file (.json)</button></div></div>`;
     return banner + lives + `<div class="publish-box">
         <label class="switch"><input type="checkbox" id="pubToggle" ${s.published ? "checked" : ""}> <span id="pubLabel">${s.published ? "Your " + s.kind + " website is live" : "Not live yet"}</span></label>
         <p class="muted" style="margin:8px 0 0;font-size:13.5px">${s.published ? "Anyone with the link can see it. Changes show up right away." : "Switch this on to get a real website link you can share. Only you can see drafts."}</p>
@@ -2060,16 +2133,16 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     return `<button class="btn sm ghost" id="backPosts" style="margin-bottom:10px">← All posts</button>
       <div class="publish-box">
         <label class="switch"><input type="checkbox" id="postPub" ${p.published ? "checked" : ""}> <span>${p.published ? "Published" : "Draft"}</span></label>
-        <label class="switch start-pin" title="Shown at the top of your blog for first-time visitors"><input type="checkbox" id="postPin" ${(S.site.data.startHere || []).includes(p.id) ? "checked" : ""}> <span>📌 Show in "Start here"</span></label>
+        <label class="switch start-pin" title="Shown at the top of your blog for first-time visitors"><input type="checkbox" id="postPin" ${(S.site.data.startHere || []).includes(p.id) ? "checked" : ""}> <span>${ic("pin")} Show in "Start here"</span></label>
         ${p.published && S.site.published ? `<div class="live-link"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><button class="btn sm" id="copyPost">Copy</button></div>` : ""}
         ${p.published && !S.site.published ? `<p class="muted" style="margin:8px 0 0;font-size:13px">Visitors will see it once your blog is live (press <b>Go live</b>).</p>` : ""}
       </div>
       <label class="field"><span>Title</span><input class="input" id="pTitle" value="${esc(p.title)}" maxlength="200" placeholder="A catchy title"></label>
       <label class="field"><span>Post address</span><input class="input" id="pSlug" value="${esc(p.slug)}" maxlength="80" spellcheck="false">
         <small>Part of the link to this post. Lowercase letters, numbers and dashes.</small><p class="err" id="postSlugErr" hidden>Another post already uses that address.</p></label>
-      <label class="field"><span>Cover photo link (optional)</span><div class="pick-row"><input class="input" id="pCover" value="${esc(p.cover_url)}" maxlength="500" placeholder="https://…/photo.jpg"><button type="button" class="btn sm" id="pCoverPick">🖼 Pick</button></div></label>
+      <label class="field"><span>Cover photo link (optional)</span><div class="pick-row"><input class="input" id="pCover" value="${esc(p.cover_url)}" maxlength="500" placeholder="https://…/photo.jpg"><button type="button" class="btn sm" id="pCoverPick">${ic("image")} Pick</button></div></label>
       <div class="field"><span class="flabel">Your post</span>
-        <div class="wmodes"><button type="button" data-wm="focus" title="Full-screen writing with nothing else around">🎯 Focus</button><button type="button" data-wm="starter" title="Start from a structure">🧱 Starters</button><button type="button" data-wm="review" class="${S.proofOpen ? "on" : ""}" title="Proofread and check readability">🔍 Review</button><button type="button" data-wm="ideas" title="Turn rough notes into a paragraph">💡 Ideas → paragraph</button></div>
+        <div class="wmodes"><button type="button" data-wm="focus" title="Full-screen writing with nothing else around">${ic("target")} Focus</button><button type="button" data-wm="starter" title="Start from a structure">${ic("blocks")} Starters</button><button type="button" data-wm="review" class="${S.proofOpen ? "on" : ""}" title="Proofread and check readability">${ic("search")} Review</button><button type="button" data-wm="ideas" title="Turn rough notes into a paragraph">${ic("bulb")} Ideas → paragraph</button></div>
         ${mdBar()}<textarea class="input tall" id="pBody" maxlength="100000" spellcheck="true" placeholder="Start writing…">${esc(p.body)}</textarea>
         <div class="wcount" id="wCount"></div><div id="proofBox"${S.proofOpen ? "" : " hidden"}></div></div>
       ${mdHelp()}
@@ -2120,7 +2193,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     });
     on("#hlSuggest", "click", () => {
       const sug = R.suggestHighlights(d); if (!sug.length) return toast("Add a job or two with numbers first, and I'll find your best lines.");
-      d.highlights = sug.join("\n"); siteChanged(); redrawKeepOpen(); toast("⚡ Highlights picked from your resume. Tweak them so they sound like you.");
+      d.highlights = sug.join("\n"); siteChanged(); redrawKeepOpen(); toast("Highlights picked from your resume. Tweak them so they sound like you.");
     });
     on("[data-photo]", "change", async (el) => {
       try { setPath(d, el.dataset.photo, await readPhoto(el.files[0])); siteChanged(); redrawKeepOpen(); toast("Photo added. Try a frame in Design!"); }
@@ -2132,7 +2205,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     on("[data-move]", "click", (el) => { const [k, n, dd] = el.dataset.move.split(":"); if (move(d[k], +n, +dd)) { siteChanged(); redrawKeepOpen(); } });
     // templates
     on("[data-occ]", "click", (el) => { S.tplFilter = el.dataset.occ; drawPanel(); });
-    on(".tpl[data-tpl]", "click", (el) => { s.template = el.dataset.tpl; siteChanged(); $$(".tpl", body).forEach((x) => x.classList.toggle("on", x === el)); toast("Template switched. Undo with ↶ if you miss the old one."); });
+    on(".tpl[data-tpl]", "click", (el) => { s.template = el.dataset.tpl; siteChanged(); $$(".tpl", body).forEach((x) => x.classList.toggle("on", x === el)); toast("Template switched. Undo with the undo arrow if you miss the old one."); });
     // design
     on("[data-kit]", "click", (el) => {
       const k = R.STYLE_KITS.find((x) => x.id === el.dataset.kit), st = style();
@@ -2149,14 +2222,14 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     color("data-bg", (v) => { style().bg = v; });
     color("data-text", (v) => { style().text = v; });
     ["headFont", "bodyFont"].forEach((k) => { const el = $("#" + k, body); if (el) el.onchange = () => { style()[k] = el.value; siteChanged(); }; });
-    const fit = $("#fitOne", body); if (fit) fit.onclick = () => { Object.assign(style(), { density: "compact", textSize: "s" }); siteChanged(); drawPanel(); toast("✨ Squeezed: snug spacing and smaller text. Check it in the PDF preview."); };
+    const fit = $("#fitOne", body); if (fit) fit.onclick = () => { Object.assign(style(), { density: "compact", textSize: "s" }); siteChanged(); drawPanel(); toast("Squeezed: snug spacing and smaller text. Check it in the PDF preview."); };
     on("[data-st]", "click", (el) => { style()[el.dataset.st] = el.dataset.v; siteChanged(); $$(`[data-st="${el.dataset.st}"]`, body).forEach((x) => x.classList.toggle("on", x === el)); });
     // sections
     on("[data-eye]", "click", (el) => { const h = new Set(d.hidden || []), k = el.dataset.eye; h.has(k) ? h.delete(k) : h.add(k); d.hidden = [...h]; siteChanged(); redrawKeepOpen(); });
     on("[data-order]", "click", (el) => { const [i, dd] = el.dataset.order.split(":").map(Number); const o = R.resumeOrder(d); if (move(o, i, dd)) { d.order = o; siteChanged(); redrawKeepOpen(); } });
     on("[data-rename]", "input", (el) => { d.titles = d.titles || {}; d.titles[el.dataset.rename] = el.value; siteChanged("type"); });
     on("[data-cs]", "input", (el) => { const [id, f] = el.dataset.cs.split(":"); const c = (d.custom || []).find((x) => x.id === id); if (c) { c[f] = el.value; siteChanged("type"); } });
-    on("[data-delsec]", "click", async (el) => { const c = (d.custom || []).find((x) => x.id === el.dataset.delsec); if (!(await confirmBox("Delete this section?", `"${c.title || "Untitled"}" will be removed. You can undo with ↶.`))) return; d.custom = d.custom.filter((x) => x !== c); siteChanged(); redrawKeepOpen(); });
+    on("[data-delsec]", "click", async (el) => { const c = (d.custom || []).find((x) => x.id === el.dataset.delsec); if (!(await confirmBox("Delete this section?", `"${c.title || "Untitled"}" will be removed. You can undo it.`))) return; d.custom = d.custom.filter((x) => x !== c); siteChanged(); redrawKeepOpen(); });
     on("[data-newsec]", "click", (el) => {
       const t = el.dataset.newsec, id = Math.random().toString(36).slice(2, 8);
       const starter = { Awards: "- **Award name**, Who gave it · 2025", Certifications: "- **Certificate**, Issuer · 2024", Volunteering: "- **Role**, Organization · 2023: what you did", Interests: "Photography, hiking, baking", References: "Available on request.", Publications: "- *Title of paper*, Journal · 2024" }[t] || "";
@@ -2188,8 +2261,8 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       const { error } = await sb.from("genius_sites").update({ published: pt.checked }).eq("id", s.id);
       pt.disabled = false;
       if (error) { pt.checked = !pt.checked; return toast(why(error)); }
-      s.published = pt.checked; toast(s.published ? "🎉 Your website is live!" : "Taken offline. Only you can see it now.");
-      if (s.published) saveVersion("Went live 🚀", false);
+      s.published = pt.checked; toast(s.published ? "Your website is live!" : "Taken offline. Only you can see it now.");
+      if (s.published) saveVersion("Went live", false);
       drawEditor();
     };
     const cl = $("#copyLive", body); if (cl) cl.onclick = () => copy(liveUrl(s.slug));
@@ -2248,7 +2321,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     ta.oninput = () => { p.body = ta.value; siteChanged("type"); };
     $$("[data-md]", body).forEach((b) => b.onclick = async () => { if (b.dataset.md === "img") { const u = await pickPicture(); if (!u) return; mdImage(ta, u); } else mdInsert(ta, b.dataset.md); p.body = ta.value; siteChanged(); });
     $("#delPage", body).onclick = async () => {
-      if (!(await confirmBox("Delete this page?", `"${p.title || "Untitled"}" will be removed. You can undo with ↶.`))) return;
+      if (!(await confirmBox("Delete this page?", `"${p.title || "Untitled"}" will be removed. You can undo it.`))) return;
       fixButtons(p.slug, null); d.pages.splice(S.pageIdx, 1); S.pageIdx = null; S.previewView = "home"; siteChanged(); drawPanel();
     };
   }
@@ -2282,7 +2355,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       const d = S.site.data; let pins = (d.startHere || []).filter((id) => S.posts.some((x) => x.id === id) && id !== p.id);
       if (e.target.checked) { if (pins.length >= 3) pins = pins.slice(1); pins.push(p.id); }
       d.startHere = pins; siteChanged();
-      toast(e.target.checked ? (p.published ? "📌 Pinned. First-time visitors see it at the top." : "📌 Pinned. It shows once the post is published.") : "Unpinned.");
+      toast(e.target.checked ? (p.published ? "Pinned. First-time visitors see it at the top." : "Pinned. It shows once the post is published.") : "Unpinned.");
     };
     $("#postPub", body).onchange = async (e) => { p.published = e.target.checked; slugTouched = true; postChanged(p); await savePost.flush(); drawPanel(); toast(p.published ? "Post published." : "Post moved back to drafts."); };
     const cp = $("#copyPost", body); if (cp) cp.onclick = () => copy(liveUrl(s.slug, p.slug));

@@ -83,7 +83,7 @@
       else if (sumW < 12) T("Your summary is very short.", "Aim for two or three sentences.", { tab: "content", path: "summary" });
       else if (sumW > 90) T(`Your summary is long (${sumW} words).`, "Readers skim. Around 30 to 60 words works best.", { tab: "content", path: "summary" });
       else G("Your summary is a nice, skimmable length.");
-      if (!String(d.highlights || "").trim()) T("Add 10-second highlights.", "Most people skim a resume in seconds. Three bold lines at the top (press ✨ Suggest) show your best work first.", { tab: "content", path: "highlights" });
+      if (!String(d.highlights || "").trim()) T("Add 10-second highlights.", "Most people skim a resume in seconds. Three bold lines at the top (press Suggest) show your best work first.", { tab: "content", path: "highlights" });
       else G("Your 10-second highlights put your best work first.");
 
       const jobs = list(d.experience), schools = list(d.education);
@@ -137,7 +137,7 @@
         schools.reduce((s, j) => s + words([j.school, j.degree, j.details].join(" ")) + 4, 0) +
         list(d.projects).reduce((s, j) => s + words([j.name, j.description].join(" ")), 0) +
         list(d.custom).reduce((s, c) => s + words(c.body), 0);
-      if (total > 650) T(`About ${total} words: this will probably print on 2 pages.`, "One page fits roughly 450 to 600 words. Trim older jobs or long lines, or tap ✨ Squeeze onto one page in Design > Layout & spacing.", { tab: "design" });
+      if (total > 650) T(`About ${total} words: this will probably print on 2 pages.`, "One page fits roughly 450 to 600 words. Trim older jobs or long lines, or tap Squeeze onto one page in Design > Layout & spacing.", { tab: "design" });
       else if (total >= 120) G(`About ${total} words, so it should fit on one page.`);
 
       // skill proofs pointing at deleted posts
@@ -157,7 +157,7 @@
       else if (!pub.length) F("None of your posts are published yet.", "Switch on \"Published\" in a post when it's ready.", { tab: "posts" });
       const drafts = posts.length - pub.length;
       const pins = (d.startHere || []).filter((id) => pub.some((p) => p.id === id));
-      if (pub.length >= 3 && !pins.length) T("Pick posts for \"Start here\".", "New visitors don't know where to begin. Pin your 1 to 3 best posts (📌 in each post) and they appear at the top.", { tab: "posts" });
+      if (pub.length >= 3 && !pins.length) T("Pick posts for \"Start here\".", "New visitors don't know where to begin. Pin your 1 to 3 best posts (in each post) and they appear at the top.", { tab: "posts" });
       else if (pins.length) G("New visitors get a \"Start here\" shortlist.");
       if (drafts && pub.length) T(drafts > 1 ? `${drafts} posts are still drafts.` : "1 post is still a draft.", "They stay private until you publish them. That's fine if they aren't ready.", { tab: "posts" });
       const titles = new Map();
