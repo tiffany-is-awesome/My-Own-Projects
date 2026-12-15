@@ -1238,7 +1238,7 @@
   const mdBar = () => `<div class="md-bar"><button type="button" data-md="h">Heading</button><button type="button" data-md="b"><b>B</b></button><button type="button" data-md="i"><i>I</i></button>
     <button type="button" data-md="ul">• List</button><button type="button" data-md="ol">1. List</button><button type="button" data-md="q">❝ Quote</button>
     <button type="button" data-md="a">${ic("link")} Link</button><button type="button" data-md="img">${ic("image")} Photo</button><button type="button" data-md="hr">― Line</button></div>`;
-  const mdHelp = () => `<div class="md-help">Tips: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>- list item</code> · <code>&gt; quote</code> · <code>[text](https://link)</code></div>`;
+  const mdHelp = () => `<div class="md-help">Tips: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>- list item</code> · <code>&gt; quote</code> · <code>[text](https://link)</code> · <code>[toc]</code> table of contents · <code>[^1]</code> footnote · <code>%% note to self %%</code> never shows</div>`;
 
   /* ---------- portfolio mode: a resume site that shows its owner's blog ---------- */
   /** Loads the blog a resume is connected to (only what visitors would see: published posts). */

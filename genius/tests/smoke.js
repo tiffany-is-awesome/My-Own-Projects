@@ -422,6 +422,9 @@ function filt(rows, url) {
     await p.fill('[data-path=author]', 'Harper Sync'); await p.waitForTimeout(2500);
     console.log('sync push: resume name ->', rsd().name, '| toast:', await p.locator('.toast').last().textContent());
     await p.click('[data-tab=posts]'); await p.waitForTimeout(300); }
+  { const R2 = require('../render.js'); const bl = db.genius_sites.find(x => x.kind === 'blog'), ps = db.genius_posts.filter(x => x.site_id === bl.id);
+    ps[0].body = '[toc]\n## Part one\nText[^1] %%my secret%%\n[^1]: Source'; const h = R2.renderBlog(bl.data, bl.template, ps, { view: 'post:' + ps[0].slug }).html;
+    console.log('writing extras: toc', h.includes('g-toc'), '| footnote', h.includes('g-fns'), '| note hidden', !h.includes('my secret'), '| related', h.includes('Keep reading') || ps.length < 2); }
   // import an existing resume (docx, pdf, pasted text) and start from scratch
   for (const f of ['/tmp/r1.docx', '/tmp/r1.pdf']) {
     await p.goto(base + '#/sites'); await p.waitForSelector('[data-start=resume]'); await p.click('[data-start=resume]');
