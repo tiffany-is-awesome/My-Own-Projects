@@ -299,6 +299,17 @@ function filt(rows, url) {
   console.log('puter paragraph:', await p.locator('#idOut').textContent());
   await p.screenshot({ path: '/tmp/genius-15-ideas.png' });
   await p.click('#idAdd'); await p.waitForTimeout(200); console.log('ideas added to post:', (await p.inputValue('#pBody')).includes('AI wrote this'));
+  // surprises: a scroll and confetti
+  await p.click('[data-wm=fx]'); await p.fill('#fxTitle', 'Open me'); await p.fill('#fxMsg', 'You found the secret!'); await p.click('[data-fxc="#c4410c"]'); await p.click('#fxAdd'); await p.waitForTimeout(300);
+  await p.click('[data-wm=fx]'); await p.click('[data-fxk=note]'); await p.fill('#fxMsg', 'Sticky secret'); await p.click('#fxAdd'); await p.waitForTimeout(300);
+  await p.click('[data-wm=fx]'); await p.click('[data-fxk=confetti]'); await p.click('#fxAdd'); await p.waitForTimeout(1500);
+  console.log('surprise markup in post:', /:::scroll #c4410c Open me/.test(await p.inputValue('#pBody')), /::confetti/.test(await p.inputValue('#pBody')));
+  await pv().locator('details.fx-scroll summary').scrollIntoViewIfNeeded(); await pv().locator('details.fx-scroll summary').click(); await p.waitForTimeout(1000);
+  console.log('scroll opens on tap:', await pv().locator('details.fx-scroll').evaluate(e => e.open), '| message:', await pv().locator('details.fx-scroll .fx-body').textContent());
+  await p.screenshot({ path: '/tmp/genius-19-scroll.png' });
+  await pv().locator('details.fx-note summary').click(); await p.waitForTimeout(700); await p.screenshot({ path: '/tmp/genius-20-note.png' });
+  console.log('note pops open:', await pv().locator('details.fx-note').evaluate(e => e.open)); await pv().locator('details.fx-note summary').click();
+  console.log('confetti hidden in editor (no motion outside Animate):', await pv().locator('.g-confetti i').first().evaluate(e => getComputedStyle(e).animationName));
   // sound
   await p.click('[data-tab=sound]'); await p.click('[data-fx=pop]'); await p.click('[data-music=calm]'); await p.click('[data-mplay=calm]'); await p.waitForTimeout(600);
   console.log('sound: playing in editor', await p.evaluate(() => GeniusSound.playing()), '| saved after wait');

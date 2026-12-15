@@ -5,7 +5,7 @@ Every problem Tiffany listed, and where Genius stands on it. Updated as each wav
 **Solved** = shipped and tested · **Partly** = some of it works, the rest is planned · **Planned** = queued, with the wave it belongs to · **Out of scope** = not worth the complexity, with the reason.
 
 Waves still to come, in order:
-1. **Blog comments**: shipped in PR 132 (switches on once the database change is approved)
+1. **Blog comments**: shipped in PR 132, database live
 2. **Smooth & draggable**: calmer animations, drag for more elements (photo, highlights, buttons on the page)
 3. **One source of truth + privacy**: shared profile (name, title, bio, contact) feeding resume and blog, per-field "private" switch, "what will be public" summary at Go live
 4. **Applications**: job matcher (paste a job ad: keywords, what they really want, what to trim), application kit checklist (cover letter, portfolio, file names), resume versions with "sent to" notes
@@ -71,6 +71,7 @@ Waves still to come, in order:
 
 | Problem | Status | Where / plan |
 |---|---|---|
+| Fun, interactive posts (scroll, sticky note, book, letter, confetti, curtain) | Solved | Surprises button in the writing editor (PR 133). Taps reveal; effects play once, blogs only, off with reduced motion |
 | Comment spam and moderation | Solved | Comments with spam guard (trap field, timer, rate limit, links held) and moderation (PR 132) |
 | Heading hierarchy, repeated headings | Planned | Wave 6: heading check in Review |
 | Table of contents | Planned | Wave 6 |

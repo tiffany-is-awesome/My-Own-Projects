@@ -79,6 +79,7 @@
     undo: '<path d="M9 14L4.5 9.5 9 5"/><path d="M4.5 9.5H15a4.5 4.5 0 0 1 0 9h-3"/>',
     redo: '<path d="M15 14l4.5-4.5L15 5"/><path d="M19.5 9.5H9a4.5 4.5 0 0 0 0 9h3"/>',
     front: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>',
+    gift: '<rect x="3.5" y="8.5" width="17" height="4.5" rx="1"/><path d="M5.5 13v7.5h13V13M12 8.5v12M12 8.5S10.5 4 8 4.6 8.4 8.5 12 8.5zm0 0s1.5-4.5 4-3.9-.4 3.9-4 3.9z"/>',
     party: '<path d="M4 20l4.5-12.5 8 8z"/><path d="M13.5 4.5c.5 1 .5 2 0 3M17 7l2.5-1M16.5 11c1-.5 2-.5 3 0"/>',
   };
   const ic = (n, cls) => ICONS[n] ? `<svg class="ic${cls ? " " + cls : ""}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>` : "";
@@ -1541,6 +1542,7 @@
       }
       if (m === "focus") openFocus(ta, p);
       if (m === "ideas") ideasModal(ta, p);
+      if (m === "fx") fxModal(ta, p);
     });
   }
   /* Optional AI rewrite through Puter (user-pays: each writer uses their own free Puter allowance).
@@ -1977,6 +1979,42 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     doc.addEventListener("pointermove", mv); doc.addEventListener("pointerup", up); doc.addEventListener("pointercancel", up);
   }
 
+  /* ---------- surprises for blog posts: tap-to-reveal blocks and one-time effects ---------- */
+  const FX_KINDS = [
+    ["scroll", "Scroll", "Unrolls to show your message", "A message for you"], ["note", "Sticky note", "Pops up big when tapped", "Psst…"],
+    ["book", "Book", "Opens to reveal a page", "A little story"], ["letter", "Letter", "The envelope opens", "A letter for you"],
+    ["confetti", "Confetti", "A happy burst when the post opens", ""], ["curtain", "Curtain", "Curtains part as the post opens", ""],
+  ];
+  const FX_COLORS = ["", "#c4410c", "#d9b26a", "#e8c547", "#7a1f2b", "#2f6f5e", "#3b5bdb", "#a3509b", "#141413"];
+  function fxModal(ta, p) {
+    let kind = "scroll", color = "";
+    const md = modal("", { wide: true });
+    const draw = () => {
+      const k = FX_KINDS.find((x) => x[0] === kind), block = !["confetti", "curtain"].includes(kind);
+      md.el.innerHTML = `<h2>Add a surprise</h2><p class="sub">Little things readers can tap, or a one-time flourish when the post opens.</p>
+        <div class="fx-kinds">${FX_KINDS.map(([id, name, hint]) => `<button data-fxk="${id}" class="${id === kind ? "on" : ""}"><b>${name}</b><span>${hint}</span></button>`).join("")}</div>
+        ${block ? `<label class="field"><span>Title on the outside</span><input class="input" id="fxTitle" maxlength="80" placeholder="${esc(k[3])}"></label>
+        <label class="field"><span>Message inside</span><textarea class="input" id="fxMsg" rows="4" placeholder="What should readers find when they open it?"></textarea></label>` : `<p class="muted">It plays once when someone opens the post, never on resumes, and not at all for people who turned off motion on their device. To see it in the editor, press Play in Animate.</p>`}
+        <div class="flabel">Color</div><div class="sw-row">${FX_COLORS.map((c) => `<button data-fxc="${c}" class="sw${c === color ? " on" : ""}" title="${c || "Default"}" style="background:${c || "#fff"}">${c ? "" : "A"}</button>`).join("")}</div>
+        <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="fxAdd">Add to my post</button></div>`;
+      $$("[data-close]", md.el).forEach((b) => b.onclick = md.close);
+      $$("[data-fxk]", md.el).forEach((b) => b.onclick = () => { kind = b.dataset.fxk; draw(); });
+      $$("[data-fxc]", md.el).forEach((b) => b.onclick = () => { color = b.dataset.fxc; $$("[data-fxc]", md.el).forEach((x) => x.classList.toggle("on", x === b)); });
+      $("#fxAdd", md.el).onclick = () => {
+        let txt;
+        if (block) {
+          const t = ($("#fxTitle", md.el).value.trim() || k[3]).replace(/\n/g, " "), msg = $("#fxMsg", md.el).value.trim() || "Write your message here.";
+          txt = `:::${kind}${color ? " " + color : ""} ${t}\n${msg.replace(/^:::\s*$/gm, "")}\n:::`;
+        } else txt = `::${kind}${color ? " " + color : ""}`;
+        const a = ta.selectionStart, before = ta.value.slice(0, a).replace(/\s*$/, ""), after = ta.value.slice(a).replace(/^\s*/, "");
+        ta.value = (before ? before + "\n\n" : "") + txt + (after ? "\n\n" + after : "\n");
+        p.body = ta.value; postChanged(p); writeStats(ta); md.close(); ta.focus();
+        toast(block ? "Added. Tap it in the preview to try it." : "Added. It plays when readers open the post.");
+      };
+    };
+    draw();
+  }
+
   /* ---------- encouraging prompts behind the preview ---------- */
   const MUSE = {
     resume: ["What inspires you?", "What are you proudest of this year?", "Which result can you put a number on?", "What problem do you love solving?",
@@ -2296,7 +2334,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
         <small>Part of the link to this post. Lowercase letters, numbers and dashes.</small><p class="err" id="postSlugErr" hidden>Another post already uses that address.</p></label>
       <label class="field"><span>Cover photo link (optional)</span><div class="pick-row"><input class="input" id="pCover" value="${esc(p.cover_url)}" maxlength="500" placeholder="https://…/photo.jpg"><button type="button" class="btn sm" id="pCoverPick">${ic("image")} Pick</button></div></label>
       <div class="field"><span class="flabel">Your post</span>
-        <div class="wmodes"><button type="button" data-wm="focus" title="Full-screen writing with nothing else around">${ic("target")} Focus</button><button type="button" data-wm="starter" title="Start from a structure">${ic("blocks")} Starters</button><button type="button" data-wm="review" class="${S.proofOpen ? "on" : ""}" title="Proofread and check readability">${ic("search")} Review</button><button type="button" data-wm="ideas" title="Turn rough notes into a paragraph">${ic("bulb")} Ideas → paragraph</button></div>
+        <div class="wmodes"><button type="button" data-wm="focus" title="Full-screen writing with nothing else around">${ic("target")} Focus</button><button type="button" data-wm="starter" title="Start from a structure">${ic("blocks")} Starters</button><button type="button" data-wm="review" class="${S.proofOpen ? "on" : ""}" title="Proofread and check readability">${ic("search")} Review</button><button type="button" data-wm="ideas" title="Turn rough notes into a paragraph">${ic("bulb")} Ideas → paragraph</button><button type="button" data-wm="fx" title="Add a scroll, sticky note, book, letter, confetti or curtain">${ic("gift")} Surprises</button></div>
         ${mdBar()}<textarea class="input tall" id="pBody" maxlength="100000" spellcheck="true" placeholder="Start writing…">${esc(p.body)}</textarea>
         <div class="wcount" id="wCount"></div><div id="proofBox"${S.proofOpen ? "" : " hidden"}></div></div>
       ${mdHelp()}
