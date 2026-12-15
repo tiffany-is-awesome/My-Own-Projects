@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loading…</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
+<!-- A live resume or blog. Address: site.html?s=<site address>  (blog post: &p=<post address>) -->
+<script src="config.js"></script>
+<script src="render.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<style id="siteCss">body{font:16px/1.5 system-ui,sans-serif;color:#555;margin:0}.msg{max-width:520px;margin:18vh auto;padding:0 24px;text-align:center}.msg h1{color:#16142b}</style>
+<style>
+.genius-badge{position:fixed;right:14px;bottom:14px;z-index:99;display:flex;gap:6px}
+.genius-badge a,.genius-badge button{font:600 12.5px/1 Inter,system-ui,sans-serif;background:rgba(22,20,43,.86);color:#fff;text-decoration:none;padding:8px 12px;border-radius:99px;border:0;cursor:pointer}
+@media print{.genius-badge{display:none}}
+</style>
+</head>
+<body>
+<div class="msg" id="msg"><p>Loading…</p></div>
+<script>
+(async function () {
+  "use strict";
+  const R = window.GeniusRender, CFG = window.GENIUS_CONFIG, esc = R.esc;
+  const q = new URLSearchParams(location.search);
+  const slug = (q.get("s") || "").toLowerCase(), postSlug = (q.get("p") || "").toLowerCase();
+  const say = (title, text) => {
+    document.title = title;
+    document.getElementById("msg").innerHTML = `<h1>${esc(title)}</h1><p>${esc(text)}</p><p><a href="./">Make your own with ${esc(CFG.APP_NAME)} ✨</a></p>`;
+  };
+  if (!/^[a-z0-9-]{3,40}$/.test(slug)) return say("Nothing here yet", "This link is missing the site's address.");
+  try {
+    // Visitors only ever read published sites (Row Level Security enforces it).
+    const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: site, error } = await sb.from("genius_sites").select("id,kind,slug,title,template,data,published,updated_at")
+      .eq("slug", slug).eq("published", true).maybeSingle();
+    if (error) throw error;
+    if (!site) return say("This page isn't live", "It may be unpublished, or the address may have changed.");
+    const link = (p) => "site.html?s=" + encodeURIComponent(site.slug) + (p ? "&p=" + encodeURIComponent(p) : "");
+    let r;
+    if (site.kind === "resume") r = R.renderResume(site.data, site.template);
+    else {
+      const { data: posts, error: e2 } = await sb.from("genius_posts").select("id,title,slug,excerpt,body,cover_url,published,published_at,updated_at")
+        .eq("site_id", site.id).eq("published", true).order("published_at", { ascending: false });
+      if (e2) throw e2;
+      r = R.renderBlog(site.data, site.template, posts || [], { view: postSlug || "home", link });
+    }
+    document.title = r.title;
+    if (r.description) { const m = document.createElement("meta"); m.name = "description"; m.content = r.description; document.head.appendChild(m); }
+    const f = document.createElement("link"); f.rel = "stylesheet"; f.href = R.FONTS; document.head.appendChild(f);
+    document.getElementById("siteCss").textContent = r.css;
+    document.body.innerHTML = r.html + `<div class="genius-badge">${site.kind === "resume" ? `<button type="button" onclick="print()">⬇ Save PDF</button>` : ""}<a href="./">Made with ${esc(CFG.APP_NAME)} ✨</a></div>`;
+  } catch (e) {
+    console.error(e);
+    say("Couldn't load this page", "Please check your internet connection and try again.");
+  }
+})();
+</script>
+</body>
+</html>
