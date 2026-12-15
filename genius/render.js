@@ -706,6 +706,75 @@ a{color:inherit}h1,h2,h3{margin:0}
   }
 
 
+  /* ---------- ATS-friendly version: one column, standard headings, no pictures or icons ---------- */
+  const ATS_TITLES = { summary: "Summary", experience: "Experience", education: "Education", projects: "Projects", skills: "Skills", languages: "Languages" };
+  const splitList = (v) => String(v || "").split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+  const bulletLines = (t) => String(t || "").split("\n").map((s) => s.replace(/^\s*(?:[-–—•*·▪●◦‣➢>]|\d{1,2}[.)])\s+|^\s*[•▪●◦‣➢]\s*/, "").trim()).filter(Boolean);
+  const mdLines = (t) => String(t || "").split("\n").map((l) => l.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\(([^)]*)\)/g, "$1 ($2)")
+    .replace(/^\s*#+\s*/, "").replace(/^\s*[-*+]\s+/, "• ").replace(/[*_`]+/g, "").trim());
+  const dash = (a, b) => [a, b].filter(has).join(" – ");
+
+  /** The resume as plain sections: [{ key, title, lines: [...] }]. Shared by the ATS page and the plain-text copy. */
+  function atsSections(data) {
+    const d = data || {}, hidden = new Set(list(d.hidden)), out = [];
+    const contact = [d.email, d.phone, d.location, d.website].filter(has).map((x) => String(x).trim());
+    out.push({ key: "header", title: d.name || "Your Name", lines: [d.headline, contact.join(" | ")].filter(has) });
+    for (const k of resumeOrder(d)) {
+      if (hidden.has(k)) continue;
+      let lines = [];
+      if (k === "summary" && has(d.summary)) lines = [String(d.summary).trim()];
+      else if (k === "experience") list(d.experience).filter((x) => has(x.role) || has(x.company)).forEach((x) => {
+        lines.push([x.role, x.company].filter(has).join(", ") + (has(x.location) ? " — " + x.location : ""));
+        if (has(x.start) || has(x.end)) lines.push(dash(x.start, x.end));
+        bulletLines(x.bullets).forEach((b) => lines.push("• " + b)); lines.push("");
+      });
+      else if (k === "education") list(d.education).filter((x) => has(x.school) || has(x.degree)).forEach((x) => {
+        lines.push([x.degree, x.school].filter(has).join(", "));
+        if (has(x.start) || has(x.end)) lines.push(dash(x.start, x.end));
+        if (has(x.details)) lines.push(x.details); lines.push("");
+      });
+      else if (k === "projects") list(d.projects).filter((x) => has(x.name)).forEach((x) => {
+        lines.push(x.name + (has(x.link) ? " (" + x.link + ")" : "")); if (has(x.description)) lines.push(x.description); lines.push("");
+      });
+      else if (k === "skills" && splitList(d.skills).length) lines = [splitList(d.skills).join(", ")];
+      else if (k === "languages" && splitList(d.languages).length) lines = [splitList(d.languages).join(", ")];
+      else if (k.startsWith("c:")) { const c = list(d.custom).find((x) => "c:" + x.id === k); if (c && (has(c.title) || has(c.body))) { lines = mdLines(c.body); out.push({ key: k, title: c.title || "More", lines: trimEnds(lines) }); } continue; }
+      if (lines.length) out.push({ key: k, title: ATS_TITLES[k] || k, lines: trimEnds(lines) });
+    }
+    return out;
+  }
+  function trimEnds(a) { while (a.length && !has(a[a.length - 1])) a.pop(); return a; }
+  function atsText(data) {
+    return atsSections(data).map((s, i) => (i === 0 ? s.title + "\n" : s.title.toUpperCase() + "\n") + s.lines.join("\n")).join("\n\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+  }
+  function renderAts(data) {
+    const d = data || {}, secs = atsSections(d);
+    const link = (t) => { const u = safeUrl(t, { allowMail: true }); return u ? `<a href="${esc(u)}">${esc(t)}</a>` : esc(t); };
+    const head = secs[0];
+    const contact = [d.email, d.phone, d.location, d.website].filter(has).map((x) => /@|\./.test(x) && !/^\+?[\d\s()-]+$/.test(x) ? link(String(x).trim()) : esc(x)).join(" | ");
+    const body = secs.slice(1).map((s) => {
+      let html = "", ul = [];
+      const flush = () => { if (ul.length) { html += `<ul>${ul.join("")}</ul>`; ul = []; } };
+      s.lines.forEach((l, i) => {
+        if (l.startsWith("• ")) return ul.push(`<li>${esc(l.slice(2))}</li>`);
+        flush(); if (!has(l)) return;
+        const strong = (s.key === "experience" || s.key === "education" || s.key === "projects") && (i === 0 || !has(s.lines[i - 1]));
+        html += strong ? `<p class="t">${esc(l)}</p>` : `<p>${esc(l)}</p>`;
+      });
+      flush();
+      return `<h2>${esc(s.title)}</h2>${html}`;
+    }).join("");
+    const css = `body{margin:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt;line-height:1.4}
+.ats{max-width:780px;margin:24px auto;background:#fff;padding:44px 52px;box-shadow:0 2px 14px rgba(0,0,0,.08)}
+h1{font-size:20pt;margin:0 0 2px}.hl{font-size:12pt;margin:0 0 4px}.ct{margin:0 0 10px}
+h2{font-size:12pt;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #111;margin:16px 0 6px;padding-bottom:2px}
+p{margin:0 0 3px}p.t{font-weight:bold;margin-top:8px}ul{margin:2px 0 6px;padding-left:20px}li{margin:0 0 2px}a{color:#111}
+@media print{body{background:#fff}.ats{margin:0;box-shadow:none;padding:0;max-width:none}h2,p.t{break-after:avoid;page-break-after:avoid}li{break-inside:avoid}}
+@media (max-width:640px){.ats{margin:0;padding:24px 18px}}`;
+    const html = `<div class="ats"><h1>${esc(head.title)}</h1>${has(d.headline) ? `<p class="hl">${esc(d.headline)}</p>` : ""}${contact ? `<p class="ct">${contact}</p>` : ""}${body}</div>`;
+    return { title: (d.name || "Resume") + " (ATS)", description: plainText(d.summary || "", 160), css, html, fonts: "" };
+  }
+
   /* ================================================================
      BLOGS
      ================================================================ */
@@ -899,7 +968,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView,
+  const api = { esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, renderAts, atsText, atsSections,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
