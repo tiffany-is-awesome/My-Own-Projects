@@ -180,7 +180,7 @@
     $$(".gallery .tpl", root).forEach((b) => b.onclick = () => pick(b.dataset.kind, b.dataset.tpl, b));
   }
   /** A few strong picks, so nobody has to compare 20 looks to get started. */
-  const RECOMMENDED = { resume: ["classic", "modern", "minimal"], blog: ["clean", "magazine", "cozy"] };
+  const RECOMMENDED = { resume: ["classic", "editorial", "swiss"], blog: ["journal", "clean", "gallery"] };
   const recBadge = (kind, id) => RECOMMENDED[kind].includes(id) ? `<span class="rec" title="A safe, polished choice">⭐ Top pick</span>` : "";
   function tplCard(kind, t, on) {
     const doc = kind === "resume"
