@@ -335,6 +335,63 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     if (place === "bottom") return html + `<div class="g-place-bottom">${b}</div>`;
     return html + `<div class="g-place-${place}">${b}</div>`;
   }
+  /* ---------- ready-made animations (CSS only, so they work everywhere and respect "reduce motion") ---------- */
+  const ANIM_ENTER = [
+    { id: "", name: "None" }, { id: "fade", name: "Fade in" }, { id: "rise", name: "Rise up" }, { id: "zoom", name: "Zoom in" },
+    { id: "slide", name: "Slide in" }, { id: "pop", name: "Pop" }, { id: "flip", name: "Flip up" }, { id: "blur", name: "Focus" },
+  ];
+  const ANIM_NAME = [
+    { id: "", name: "None" }, { id: "type", name: "Typewriter" }, { id: "shimmer", name: "Shimmer" }, { id: "glow", name: "Glow" },
+    { id: "bounce", name: "Bounce" }, { id: "rainbow", name: "Rainbow" },
+  ];
+  const ANIM_BTN = [
+    { id: "", name: "None" }, { id: "lift", name: "Lift" }, { id: "grow", name: "Grow" }, { id: "pulse", name: "Pulse" },
+    { id: "wiggle", name: "Wiggle" }, { id: "shine", name: "Shine" },
+  ];
+  const ANIM_BG = [
+    { id: "", name: "Still" }, { id: "flow", name: "Color flow" }, { id: "bubbles", name: "Bubbles" }, { id: "stars", name: "Twinkle" },
+  ];
+  const ANIM_SPEED = { slow: 1.6, "": 1, fast: 0.6 };
+  function animCss(d, kind, a) {
+    const an = d.anim || {}, k = ANIM_SPEED[an.speed || ""] || 1, dur = (x) => (x * k).toFixed(2) + "s";
+    let c = "";
+    const LIFT = "body>*:not(.g-place-left):not(.g-place-right):not(.g-place-corner){position:relative;z-index:1}";
+    const from = {
+      fade: "opacity:0", rise: "opacity:0;transform:translateY(28px)", zoom: "opacity:0;transform:scale(.92)",
+      slide: "opacity:0;transform:translateX(-36px)", pop: "opacity:0;transform:scale(.7)",
+      flip: "opacity:0;transform:perspective(700px) rotateX(-55deg);transform-origin:50% 0", blur: "opacity:0;filter:blur(10px)",
+    }[an.enter];
+    if (from) {
+      const ease = an.enter === "pop" ? "cubic-bezier(.34,1.56,.64,1)" : "cubic-bezier(.2,.7,.2,1)";
+      const targets = kind === "resume"
+        ? [".g-navbar", ".page>header", ".page>aside", ".r-bold .body>*", ".r-modern main>*", ".page>section,.page>.summary", ".g-page-in>*", ".g-place-top,.g-place-bottom"]
+        : [".site-head", ".post-list>li", ".article>*", ".about", ".g-place-top,.g-place-bottom"];
+      c += `@keyframes g-in{from{${from}}to{opacity:1;transform:none;filter:none}}`;
+      c += targets.map((t) => t.split(",").map((x) => x + "").join(",") + `{animation:g-in ${dur(0.7)} ${ease} both}`).join("");
+      // stagger: each next block starts a little later
+      for (let i = 2; i <= 14; i++) c += (kind === "resume"
+        ? `.page>section:nth-of-type(${i}),.r-modern main>*:nth-child(${i}),.r-bold .body>*:nth-child(${i}),.g-page-in>*:nth-child(${i})`
+        : `.post-list>li:nth-child(${i}),.article>*:nth-child(${i})`) + `{animation-delay:${(0.09 * i * k).toFixed(2)}s}`;
+    }
+    const name = kind === "resume" ? ".page h1:not(.g-title)" : ".site-name a";
+    if (an.name === "type") c += `@keyframes g-type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}${name}{display:inline-block;animation:g-type ${dur(1.4)} steps(24) .2s both}`;
+    if (an.name === "shimmer") c += `@keyframes g-shim{to{background-position:200% 0}}${name}{background:linear-gradient(100deg,currentColor 35%,${a} 50%,currentColor 65%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:g-shim ${dur(3.2)} linear infinite}`;
+    if (an.name === "glow") c += `@keyframes g-glow{50%{text-shadow:0 0 18px ${a}aa,0 0 36px ${a}55}}${name}{animation:g-glow ${dur(2.6)} ease-in-out infinite}`;
+    if (an.name === "bounce") c += `@keyframes g-bounce{0%{transform:translateY(-40px);opacity:0}55%{transform:translateY(6px);opacity:1}75%{transform:translateY(-3px)}100%{transform:none}}${name}{display:inline-block;animation:g-bounce ${dur(0.9)} .15s both}`;
+    if (an.name === "rainbow") c += `@keyframes g-hue{to{filter:hue-rotate(360deg)}}${name}{display:inline-block;color:${a}!important;animation:g-hue ${dur(6)} linear infinite}`;
+    const b = ".g-btn";
+    if (an.btn === "lift") c += `${b}:hover{transform:translateY(-4px)!important;box-shadow:0 10px 22px rgba(0,0,0,.18)}`;
+    if (an.btn === "grow") c += `${b}{transition:transform .18s}${b}:hover{transform:scale(1.08)!important}`;
+    if (an.btn === "pulse") c += `@keyframes g-pulse{0%{box-shadow:0 0 0 0 ${a}66}70%{box-shadow:0 0 0 14px ${a}00}100%{box-shadow:0 0 0 0 ${a}00}}${b}{animation:g-pulse ${dur(2)} infinite}`;
+    if (an.btn === "wiggle") c += `@keyframes g-wig{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}${b}:hover{animation:g-wig .35s ease-in-out 2}`;
+    if (an.btn === "shine") c += `@keyframes g-shine{from{left:-60%}to{left:130%}}${b}{position:relative;overflow:hidden}${b}:after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);animation:g-shine ${dur(2.8)} ease-in-out infinite;pointer-events:none}`;
+    if (an.bg === "flow") c += `@keyframes g-flow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(120deg,${a}30,transparent 30%,${a}1f 60%,${a}3a);background-size:300% 300%;animation:g-flow ${dur(14)} ease infinite}${LIFT}`;
+    if (an.bg === "bubbles") c += `@keyframes g-float{from{transform:translateY(0)}to{transform:translateY(-110vh)}}body:before{content:"";position:fixed;left:0;right:0;top:100vh;height:110vh;z-index:0;pointer-events:none;background:radial-gradient(circle at 10% 20%,${a}33 0 18px,transparent 19px),radial-gradient(circle at 30% 70%,${a}26 0 10px,transparent 11px),radial-gradient(circle at 55% 40%,${a}2e 0 26px,transparent 27px),radial-gradient(circle at 75% 85%,${a}22 0 14px,transparent 15px),radial-gradient(circle at 90% 30%,${a}30 0 8px,transparent 9px);animation:g-float ${dur(22)} linear infinite}${LIFT}`;
+    if (an.bg === "stars") c += `@keyframes g-twinkle{50%{opacity:.25}}body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(circle at 12% 18%,${a} 0 1.6px,transparent 2.4px),radial-gradient(circle at 34% 64%,${a} 0 1.2px,transparent 2px),radial-gradient(circle at 58% 22%,${a} 0 2px,transparent 2.8px),radial-gradient(circle at 81% 71%,${a} 0 1.4px,transparent 2.2px),radial-gradient(circle at 92% 12%,${a} 0 1.2px,transparent 2px),radial-gradient(circle at 6% 88%,${a} 0 1.8px,transparent 2.6px),radial-gradient(circle at 47% 92%,${a} 0 1.2px,transparent 2px);opacity:.8;animation:g-twinkle ${dur(3)} ease-in-out infinite}${LIFT}`;
+    if (!c) return "";
+    return `@media (prefers-reduced-motion:no-preference){${c}}@media print{*{animation:none!important}}`;
+  }
+
   /** The site's menu: Home, extra pages, and Blog (portfolio mode). Empty when there's only one page. */
   function menuItems(d, o) {
     const items = list(d.pages).filter((p) => has(p.title) && has(p.slug)).map((p) => ({ t: "page:" + p.slug, label: p.title }));
@@ -583,7 +640,7 @@ a{color:inherit}h1,h2,h3{margin:0}
     const nav = navHtml(d, o, view);
     const btns = buttonsHtml(d, o);
     const wrap = (h) => placeButtons(d, o, h);
-    const css = RESUME_BASE_CSS + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t);
+    const css = RESUME_BASE_CSS + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t) + (o.animate === false ? "" : animCss(d, "resume", a));
     const fonts = fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]);
 
     // An extra page (Portfolio, About me, …)
@@ -822,7 +879,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       main = `<ul class="post-list">${items}</ul>${about}`;
     }
     return { title, description: plainText(description, 160),
-      css: BLOG_BASE_CSS + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t),
+      css: BLOG_BASE_CSS + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + (o.animate === false ? "" : animCss(d, "blog", a)),
       fonts: fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]),
       html: placeButtons(d, o, `${head}<main class="wrap">${main}</main>${foot}`) };
   }
@@ -842,7 +899,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView,
+  const api = { esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

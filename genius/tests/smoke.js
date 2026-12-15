@@ -111,6 +111,12 @@ function filt(rows, url) {
   const s4 = await p.locator('#secList [data-sort="3"] .grip').boundingBox(), s0 = await p.locator('#secList [data-sort="0"]').boundingBox();
   await p.mouse.move(s4.x + 5, s4.y + 5); await p.mouse.down(); await p.mouse.move(s0.x + 20, s0.y + 4, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(900);
   console.log('section order after drag:', site().data.order.slice(0, 3).join(','));
+  // ---- animations ----
+  await p.click('[data-tab=animate]'); await p.click('[data-akit=elegant]'); await p.click('[data-an=enter][data-v=pop]'); await p.waitForTimeout(900);
+  const pvCss = async () => (await pv().locator('style').first().textContent());
+  console.log('anim:', JSON.stringify(site().data.anim), '| preview animates on Animate tab:', (await pvCss()).includes('@keyframes g-in'));
+  await p.screenshot({ path: '/tmp/genius-9-animate.png' });
+  await p.click('[data-tab=content]'); await p.waitForTimeout(400); console.log('preview still while editing content:', !(await pvCss()).includes('@keyframes g-in'));
   // collapse panel
   await p.click('#togglePanel'); const w = await p.locator('#pv').evaluate(e => e.getBoundingClientRect().width); console.log('preview width with panel hidden:', Math.round(w));
   await p.screenshot({ path: '/tmp/genius-3-fullpreview.png' });
@@ -157,6 +163,7 @@ function filt(rows, url) {
   await v.goto(base + 'site.html?s=' + blog.slug); await v.waitForSelector('.post-list'); await v.click('.post-list a >> nth=0'); await v.waitForSelector('.article'); console.log('post url:', v.url().replace(base, ''));
   await v.goto(base + 'site.html?s=tiffany-test'); await v.waitForSelector('.page');
   console.log('live: menu', (await v.locator('.g-nav a').allTextContents()).join(' | '), '| proof href', await v.locator('a.proof').getAttribute('href'));
+  console.log('live page animates:', (await v.locator('#siteCss').textContent()).includes('@keyframes g-in'));
   await v.goto(base + 'site.html?s=tiffany-test&v=blog'); await v.waitForSelector('.g-post'); console.log('live blog page posts:', await v.locator('.g-post').count());
   // phone editor
   await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/genius-7-mobile.png' });
