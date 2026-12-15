@@ -47,6 +47,7 @@
     blocks: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="17" height="7" rx="1.5"/>',
     bulb: '<path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.9c.4.3.5.8.5 1.3v1.8h6v-1.8c0-.5.2-1 .5-1.3A6 6 0 0 0 12 3.5z"/>',
     trash: '<path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1l1-13M10.5 10.5v6M13.5 10.5v6"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="1.5"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>',
     wrench: '<path d="M14.5 4a4.5 4.5 0 0 0 5.5 5.5L10 19.5a2.1 2.1 0 0 1-3-3L17 6.5"/>',
@@ -428,6 +429,10 @@
       if (!error || error.code !== "23505") break;
     }
     if (error) throw error;
+    if (R.privateSet(data).size) {   // the copy keeps your private details too (still owner-only)
+      const pr = await sb.from("genius_private").select("data").eq("site_id", src.id).maybeSingle();
+      if (pr.data && pr.data.data) await sb.from("genius_private").upsert({ site_id: row.id, data: pr.data.data }, { onConflict: "site_id" });
+    }
     if (src.kind === "blog") {
       const { data: posts } = await sb.from("genius_posts").select("title,slug,excerpt,body,cover_url").eq("site_id", src.id);
       if (posts && posts.length) {
@@ -702,7 +707,13 @@
     if (!S.site || !S._dirtySite) return;
     const s = S.site; S._dirtySite = false; setSave("saving");
     s.title = ((s.kind === "resume" ? s.data.docName || s.data.name : s.data.blogName) || "").slice(0, 120);
-    const { error } = await sb.from("genius_sites").update({ data: s.data, template: s.template, title: s.title }).eq("id", s.id);
+    const { pub, priv } = splitPrivate(s.data);
+    if (Object.keys(priv).length || s._hadPrivate) {
+      const r = await sb.from("genius_private").upsert({ site_id: s.id, data: priv }, { onConflict: "site_id" });
+      if (r.error) { S._dirtySite = true; setSave("error: " + why(r.error)); setTimeout(() => saveSite(), 5000); return; }
+      s._hadPrivate = true;
+    }
+    const { error } = await sb.from("genius_sites").update({ data: pub, template: s.template, title: s.title }).eq("id", s.id);
     if (error) { S._dirtySite = true; setSave("error: " + why(error)); setTimeout(() => saveSite(), 5000); return; }
     setSave("saved");
   }
@@ -755,6 +766,10 @@
       const { data, error } = await sb.from("genius_sites").select(SITE_COLS).eq("id", siteId).maybeSingle();
       if (error || !data) { $("#app").innerHTML = `<div class="page"><div class="empty-state"><div class="big">${ic("search")}</div><h2>We couldn't find that one</h2><p class="muted">${esc(error ? why(error) : "It may have been deleted.")}</p><div class="cta"><a class="btn primary" href="#/sites">Back to my projects</a></div></div></div>`; return; }
       S.site = data; S.site.data = S.site.data || {}; S._dirtySite = false; S.posts = []; S.pageIdx = null;
+      if (R.privateSet(data.data).size) {
+        const pr = await sb.from("genius_private").select("data").eq("site_id", siteId).maybeSingle();
+        if (pr.data && pr.data.data) { Object.assign(S.site.data, pr.data.data); S.site._hadPrivate = true; }
+      }
       if (data.kind === "blog") {
         const r = await sb.from("genius_posts").select(POST_COLS).eq("site_id", siteId);
         S.posts = r.data || [];
@@ -974,9 +989,22 @@
             <button class="icon-btn" data-remove="${sec.list}:${n}" title="Remove">✕</button></div></div>
             ${fieldsHtml(`${sec.list}.${n}.`, sec.fields, it || {})}</div>`).join("")
           + `<button class="btn sm" data-add="${sec.list}">+ Add ${sec.item}</button>`;
-      } else inner = fieldsHtml("", sec.fields, data);
+      } else inner = fieldsHtml("", sec.fields, data) + (sec.sec === "Contact" && S.site && S.site.kind === "resume" ? privacyBox(data) : "");
       return `<details class="sec" ${sec.open || i === 0 ? "open" : ""}><summary>${esc(sec.sec)}</summary><div class="sec-body">${inner}</div></details>`;
     }).join("");
+  }
+  const PRIV_NAMES = { email: "Email", phone: "Phone", location: "City", website: "Website", linkedin: "LinkedIn", portfolio: "Portfolio", photo: "Photo" };
+  function privacyBox(d) {
+    const on = R.privateSet(d);
+    return `<div class="priv-box"><div class="flabel">${ic("lock")} Keep private</div>
+      <p class="muted">Private details stay off your live website and out of its public data. They still print on your PDF, so employers get them.</p>
+      <div class="chips-row">${R.PRIVATE_KEYS.map((k) => `<button class="chip priv-chip${on.has(k) ? " on" : ""}" data-priv="${k}" aria-pressed="${on.has(k)}">${on.has(k) ? ic("lock") : ""}${PRIV_NAMES[k]}</button>`).join("")}</div></div>`;
+  }
+  /** Splits a site's data into what the world may read and what only its owner keeps. */
+  function splitPrivate(data) {
+    const pub = Object.assign({}, data), priv = {};
+    R.privateSet(data).forEach((k) => { if (pub[k] != null && pub[k] !== "") priv[k] = pub[k]; delete pub[k]; });
+    return { pub, priv };
   }
   function setPath(obj, path, value) {
     const keys = path.split("."); let o = obj;
@@ -1526,7 +1554,7 @@
   /* ---------- portability: backups, link-preview tags, whole-site .zip ---------- */
   function siteImage(site, posts) {
     const d = site.data || {}, ok = (u) => { const x = R.safeImg(u); return x && /^https:/.test(x) ? x : ""; };
-    return ok(d.photo) || ok((d.style || {}).bgImage) || ok(((posts || []).find((p) => p.published && p.cover_url) || {}).cover_url) || "";
+    return (!R.privateSet(d).has("photo") && ok(d.photo)) || ok((d.style || {}).bgImage) || ok(((posts || []).find((p) => p.published && p.cover_url) || {}).cover_url) || "";
   }
   /** Open Graph + Twitter tags so shared links show a title, description and picture. */
   function ogHead(r, url, image) {
@@ -2390,7 +2418,11 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
         <p>${s.published ? "Right now it's online at the link below." : "Once you switch it on, it gets a link like the one below."} We host it for free, and every change shows up instantly. Switch it off any time and it disappears.</p>
         <p>Want your own copy too? Download the whole website and put it on GitHub Pages, Netlify or any web host, or keep a backup file you can open here again.</p>
         <div class="lives-btns"><button class="btn sm" id="zipBtn">${ic("download")} Whole website (.zip)</button><button class="btn sm" id="jsonBtn">${ic("save")} Backup file (.json)</button></div></div>`;
-    return banner + lives + `<div class="publish-box">
+    const d = s.data, pv = R.privateSet(d), shown = R.PRIVATE_KEYS.filter((k) => !pv.has(k) && (k === "photo" ? R.safeImg(d.photo) : d[k] && String(d[k]).trim()));
+    const pub = s.kind === "resume" ? `<div class="lives"><b>${ic("eye")} What visitors will see</b>
+        <p>${shown.length ? "Your " + shown.map((k) => PRIV_NAMES[k].toLowerCase()).join(", ") + " will be on the page." : "No contact details are on the page."}
+        ${pv.size ? ` Kept private (PDF only): <b>${[...pv].map((k) => PRIV_NAMES[k]).join(", ")}</b>.` : ""} <button class="linkish" data-gocontact>Change</button></p></div>` : "";
+    return banner + lives + pub + `<div class="publish-box">
         <label class="switch"><input type="checkbox" id="pubToggle" ${s.published ? "checked" : ""}> <span id="pubLabel">${s.published ? "Your " + s.kind + " website is live" : "Not live yet"}</span></label>
         <p class="muted" style="margin:8px 0 0;font-size:13.5px">${s.published ? "Anyone with the link can see it. Changes show up right away." : "Switch this on to get a real website link you can share. Only you can see drafts."}</p>
         ${s.kind === "blog" ? `<p class="muted" style="margin:6px 0 0;font-size:13.5px">Each post also has its own switch, so unfinished posts stay private.</p>` : ""}
@@ -2520,6 +2552,11 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       try { setPath(d, el.dataset.photo, await readPhoto(el.files[0])); siteChanged(); redrawKeepOpen(); toast("Photo added. Try a frame in Design!"); }
       catch (e) { toast(e.message); }
     });
+    on("[data-priv]", "click", (el) => {
+      const k = el.dataset.priv, set = R.privateSet(d);
+      set.has(k) ? set.delete(k) : set.add(k); d.private = [...set]; if (!d.private.length) delete d.private;
+      siteChanged(); redrawKeepOpen(); toast(set.has(k) ? `${PRIV_NAMES[k]} is private now. Only your PDF shows it.` : `${PRIV_NAMES[k]} shows on your website again.`);
+    });
     on("[data-photo-clear]", "click", (el) => { setPath(d, el.dataset.photoClear, ""); siteChanged(); redrawKeepOpen(); });
     on("[data-add]", "click", (el) => { const k = el.dataset.add; if (!Array.isArray(d[k])) d[k] = []; d[k].push({}); siteChanged(); redrawKeepOpen(); });
     on("[data-dupe]", "click", (el) => { const [k, n] = el.dataset.dupe.split(":"); d[k].splice(+n + 1, 0, JSON.parse(JSON.stringify(d[k][+n] || {}))); siteChanged(); redrawKeepOpen(); toast("Copied. Edit the new one below."); });
@@ -2598,6 +2635,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     };
     const cl = $("#copyLive", body); if (cl) cl.onclick = () => copy(liveUrl(s.slug));
     const zb = $("#zipBtn", body); if (zb) zb.onclick = async () => { await flushSaves(); downloadZip(s, S.posts); };
+    const gc = $("[data-gocontact]", body); if (gc) gc.onclick = () => checkGo({ tab: "content", path: "email" });
     const jb = $("#jsonBtn", body); if (jb) jb.onclick = async () => { await flushSaves(); downloadBackup(s, S.posts); };
     if (S.tab === "publish") wireQr(body);
     const slugIn = $("#slugIn", body);

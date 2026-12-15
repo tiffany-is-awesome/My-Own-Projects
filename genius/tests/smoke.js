@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const SB = fs.readFileSync(process.env.SUPABASE_UMD || 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
-const db = { genius_sites: [], genius_posts: [], genius_versions: [], genius_comments: [] };
+const db = { genius_sites: [], genius_posts: [], genius_versions: [], genius_comments: [], genius_private: [] };
 const store = [];
 const uid = '11111111-1111-1111-1111-111111111111';
 let n = 0; const id = () => '00000000-0000-0000-0000-' + String(++n).padStart(12, '0');
@@ -38,6 +38,8 @@ function filt(rows, url) {
     const single = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
     const out = (x) => r.fulfill({ headers: H, body: JSON.stringify(single ? (x[0] ?? null) : x) });
     if (m === 'GET') { let got = filt(rows, url); if ((url.searchParams.get('order') || '').endsWith('.desc')) got = got.slice().reverse(); return out(got); }
+    if (m === 'POST' && t === 'genius_private') { let body = JSON.parse(req.postData()); if (!Array.isArray(body)) body = [body];
+      for (const x of body) { const hit = rows.find(y => y.site_id === x.site_id); if (hit) Object.assign(hit, x); else rows.push({ user_id: uid, ...x }); } return out(body); }
     if (m === 'POST') { let body = JSON.parse(req.postData()); if (!Array.isArray(body)) body = [body];
       const now = new Date().toISOString();
       const made = body.map(x => ({ id: id(), user_id: uid, created_at: now, updated_at: now, published: false, published_at: null, excerpt: '', cover_url: '', ...x }));
@@ -97,6 +99,14 @@ function filt(rows, url) {
   { const n0=site().data.experience.length; await p.evaluate(()=>{const b=document.querySelector('[data-dupe="experience:0"]'); b.click();}); await p.waitForTimeout(900);
     console.log('duplicate entry:', n0,'->',site().data.experience.length, '| same title:', site().data.experience[1].title===site().data.experience[0].title);
     await p.evaluate(()=>document.querySelector('[data-remove="experience:1"]').click()); await p.waitForTimeout(600); }
+  { const phone0 = site().data.phone;
+    await p.evaluate(()=>document.querySelector('[data-priv=phone]').click()); await p.waitForTimeout(1200);
+    const Rn = require('../render.js'); const live = Rn.renderResume(site().data, site().template, { view: 'home' }).html;
+    console.log('private phone: public data has it?', 'phone' in site().data, '| private table:', JSON.stringify(db.genius_private.map(x => x.data)), '| live shows it?', !!phone0 && live.includes(phone0), '| editor shows it marked:', await pv().locator('.g-priv').count());
+    await p.click('[data-tab=publish]'); await p.waitForTimeout(400); console.log('go live summary:', (await p.locator('.lives').nth(1).textContent()).replace(/\s+/g, ' ').trim());
+    await p.click('[data-gocontact]'); await p.waitForTimeout(400);
+    await p.evaluate(()=>document.querySelector('[data-priv=phone]').click()); await p.waitForTimeout(1200);
+    console.log('phone public again:', site().data.phone === phone0, '| private table now:', JSON.stringify(db.genius_private.map(x => x.data))); }
   await p.click('#hlSuggest'); await p.waitForTimeout(1200);
   console.log('highlights suggested:', JSON.stringify(site().data.highlights), '| at a glance in preview:', await pv().locator('.g-hl li').count());
   await p.screenshot({ path: '/tmp/genius-16-highlights.png' });

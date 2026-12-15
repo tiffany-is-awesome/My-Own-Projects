@@ -836,7 +836,11 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     languages: "English, Filipino, basic Japanese",
   };
 
+  /** Contact details marked private never reach the live site (they still print on your PDF). */
+  const PRIVATE_KEYS = ["email", "phone", "location", "website", "linkedin", "portfolio", "photo"];
+  function privateSet(d) { return new Set(list(d && d.private).filter((k) => PRIVATE_KEYS.includes(k))); }
   function resumeParts(d, ed) {
+    const priv = privateSet(d);
     // In the editor (ed), text carries data-gp="path" so it can be tapped and edited right on the preview.
     const g = (path, line) => ed ? ` data-gp="${esc(path)}"${line != null ? ` data-gl="${line}"` : ""}` : "";
     const contact = [
@@ -846,10 +850,10 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
       has(d.website) && { k: "website", label: prettyUrl(d.website), href: safeUrl(d.website), icon: "↗" },
       has(d.linkedin) && { k: "linkedin", label: prettyUrl(d.linkedin), href: safeUrl(d.linkedin), icon: "in" },
       has(d.portfolio) && { k: "portfolio", label: prettyUrl(d.portfolio), href: safeUrl(d.portfolio), icon: "↗" },
-    ].filter(Boolean);
+    ].filter(Boolean).filter((c) => ed || !priv.has(c.k));
     const contactHtml = (sep) => contact.map((c) => {
-      const inner = `<span class="ico" aria-hidden="true">${c.icon}</span><span${g(c.k)}>${esc(c.label)}</span>`;
-      return c.href ? `<a href="${esc(c.href)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<span>${inner}</span>`;
+      const inner = `<span class="ico" aria-hidden="true">${c.icon}</span><span${g(c.k)}>${esc(c.label)}</span>`, pc = ed && priv.has(c.k) ? ' class="g-priv" title="Private: only you see this. It stays off your live site."' : "";
+      return c.href ? `<a href="${esc(c.href)}"${pc} target="_blank" rel="noopener noreferrer">${inner}</a>` : `<span${pc}>${inner}</span>`;
     }).join(sep || "");
     const skills = String(d.skills || "").split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
     const languages = String(d.languages || "").split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
@@ -883,13 +887,14 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     }).join("");
     const section = (title, body, key) => body ? `<section${ed && key ? ` data-gsec="${esc(key)}"` : ""}><h2>${title}</h2>${body}</section>` : "";
     const chips = (arr, path) => arr.length ? `<div class="chips"${path ? g(path) : ""}>${arr.map((s) => `<span>${esc(s)}</span>`).join("")}</div>` : "";
-    const photo = safeImg(d.photo);
+    const photo = ed || !priv.has("photo") ? safeImg(d.photo) : null, phPriv = ed && priv.has("photo") ? " g-priv" : "";
     return { contact, contactHtml, skills, languages, experience, education, projects, section, chips,
-      photoHtml: photo ? `<img class="photo" src="${esc(photo)}" alt="${esc(d.name || "Photo")}">` : "",
+      photoHtml: photo ? `<img class="photo${phPriv}" src="${esc(photo)}" alt="${esc(d.name || "Photo")}">` : "",
       g, summary: has(d.summary) ? `<p class="summary"${g("summary")}${ed ? ' data-gsec="summary"' : ""}>${inline(d.summary)}</p>` : "" };
   }
 
-  const RESUME_BASE_CSS = `
+  const RESUME_BASE_CSS = `.g-priv{outline:1.5px dashed rgba(127,127,127,.6);outline-offset:2px;border-radius:4px;opacity:.75}@media print{.g-priv{outline:0;opacity:1}}
+
 *{box-sizing:border-box}html,body{margin:0}
 body{background:#e9e7e2;color:#1d1d1f;font:15px/1.55 Inter,system-ui,-apple-system,'Segoe UI',Arial,sans-serif;-webkit-font-smoothing:antialiased}
 .page{max-width:860px;margin:32px auto;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.08);border-radius:6px;overflow:hidden}
@@ -1343,7 +1348,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
+  const api = { PRIVATE_KEYS, privateSet, pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

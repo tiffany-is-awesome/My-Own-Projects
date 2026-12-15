@@ -128,3 +128,21 @@ create policy "Genius: add own pictures" on storage.objects for insert to authen
   with check (bucket_id = 'genius-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "Genius: delete own pictures" on storage.objects for delete to authenticated
   using (bucket_id = 'genius-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- 8) Private details (migration "genius_private", 15 Dec 2026). Contact details a person marks private
+--    live here instead of in genius_sites.data, so the public API never returns them. Owner-only.
+create table if not exists public.genius_private (
+  site_id    uuid primary key references public.genius_sites(id) on delete cascade,
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  data       jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+create index if not exists genius_private_user_idx on public.genius_private (user_id);
+alter table public.genius_private enable row level security;
+create policy "Owners read own private details"   on public.genius_private for select to authenticated using ((select auth.uid()) = user_id);
+create policy "Owners add private details"        on public.genius_private for insert to authenticated with check (
+  (select auth.uid()) = user_id and exists (select 1 from public.genius_sites s where s.id = site_id and s.user_id = (select auth.uid())));
+create policy "Owners change own private details" on public.genius_private for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "Owners delete own private details" on public.genius_private for delete to authenticated using ((select auth.uid()) = user_id);
+revoke all on public.genius_private from anon;
+revoke truncate, trigger, references on public.genius_private from authenticated;

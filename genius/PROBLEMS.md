@@ -9,7 +9,7 @@ Waves still to come, in order:
 2. **Smooth & draggable**: calmer animations and duplicate entries shipped in PR 134
 2b. **Links everywhere + link map**: shipped in PR 135 (text, pictures, stickers and buttons link to any page, post or address; link map with drag or tap to connect)
 2c. **Site overview**: shipped in PR 136 (every page as a thumbnail, tap to edit, Design styles every page, each page can have its own look)
-3. **One source of truth + privacy**: shared profile (name, title, bio, contact) feeding resume and blog, per-field "private" switch, "what will be public" summary at Go live
+3. **One source of truth + privacy**: privacy part shipped in PR 137 (private contact details live in an owner-only table, Go live shows what's public). Still to do: shared profile (name, title, bio, contact) feeding resume and blog, per-field "private" switch, "what will be public" summary at Go live
 4. **Applications**: job matcher (paste a job ad: keywords, what they really want, what to trim), application kit checklist (cover letter, portfolio, file names), resume versions with "sent to" notes
 5. **Maintenance**: site checkup (stale posts, review dates, broken links, expired certifications), reminders, "last updated" dates on posts
 6. **Blog writing extras**: table of contents, heading checks, footnotes, code blocks that keep indentation, notes to self that never publish, related posts at the end
