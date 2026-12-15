@@ -130,6 +130,12 @@ function filt(rows, url) {
   const ckScore = await p.locator('.ck-ring span').textContent(), nFix = await p.locator('.ck-item.fix').count(), nGood = await p.locator('.ck-item.good').count();
   console.log('checker: score', ckScore, '| fix', nFix, '| good', nGood, '|', (await p.locator('.ck-item').allTextContents()).map(t => t.replace(/Fix →$/, '').slice(0, 60)).join(' / '));
   await p.screenshot({ path: '/tmp/genius-10-check.png' });
+  await p.click('#atsPrev'); await p.waitForTimeout(400);
+  console.log('ATS preview:', await pv().locator('.ats').count(), '| imgs', await pv().locator('img').count(), '| svgs', await pv().locator('svg').count(), '| h2s', (await pv().locator('h2').allTextContents()).join(','));
+  await p.screenshot({ path: '/tmp/genius-12-ats.png' });
+  const tdl = p.waitForEvent('download'); await p.click('#atsTxt'); const tf = await tdl; const txtPath = '/tmp/genius-ats.txt'; await tf.saveAs(txtPath);
+  console.log('ATS txt:', tf.suggestedFilename(), '| starts:', JSON.stringify(fs.readFileSync(txtPath, 'utf8').slice(0, 40)));
+  await p.click('#atsExit'); await p.waitForTimeout(300); console.log('back to design:', await pv().locator('.ats').count() === 0);
   if (await p.locator('[data-ckgo]').count()) { await p.locator('[data-ckgo]').first().click(); await p.waitForTimeout(300); console.log('fix button went to tab:', await p.locator('.st-rail .on').getAttribute('data-tab')); }
   // ---- version history ----
   await p.click('#histBtn'); await p.waitForSelector('#verList .ver');

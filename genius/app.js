@@ -638,14 +638,14 @@
           <button id="moreTools" class="rail-more" title="${S.allTools ? "Show fewer tools" : "Show all tools: sections, animations, pages, buttons"}"><span class="ri">${S.allTools ? "−" : "＋"}</span><span class="rl">${S.allTools ? "Fewer" : "More tools"}</span></button>
           <button id="togglePanel" class="rail-toggle" title="${S.panelOpen ? "Hide panel for a bigger preview" : "Show panel"}"><span class="ri">${S.panelOpen ? "⟨" : "⟩"}</span><span class="rl">${S.panelOpen ? "Hide" : "Show"}</span></button></nav>
         <div class="st-panel"><div class="panel-body" id="panelBody"></div></div>
-        <div class="st-stage ${S.device}" id="stage">${S.peek ? `<div class="peek-bar"><span>👀 Looking at <b>${esc(verName(S.peek))}</b> from ${esc(ago(S.peek.created_at))}. Nothing has changed yet.</span><button class="btn sm primary" id="peekRestore">↩ Restore this</button><button class="btn sm" id="peekExit">Back to now</button></div>` : ""}<div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
+        <div class="st-stage ${S.device}" id="stage">${S.atsView && !S.peek ? `<div class="peek-bar"><span>🤖 This is your ATS version: plain on purpose, so hiring robots can read every word.</span><button class="btn sm" id="atsExit">Back to my design</button></div>` : ""}${S.peek ? `<div class="peek-bar"><span>👀 Looking at <b>${esc(verName(S.peek))}</b> from ${esc(ago(S.peek.created_at))}. Nothing has changed yet.</span><button class="btn sm primary" id="peekRestore">↩ Restore this</button><button class="btn sm" id="peekExit">Back to now</button></div>` : ""}<div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
       </div>
       <div class="mobile-switch"><button class="btn primary" id="showPrev">👀 Preview</button></div>
     </div>`;
     setSave(S.save === "saving" ? "saving" : S.save); histButtons();
     $$("[data-tab]").forEach((b) => b.onclick = () => {
       if (S.tab === b.dataset.tab && S.panelOpen && !S.postId && S.pageIdx == null) { S.panelOpen = false; return drawEditor(); }
-      S.tab = b.dataset.tab; S.panelOpen = true; S.pageIdx = null; S.peek = null;
+      S.tab = b.dataset.tab; S.panelOpen = true; S.pageIdx = null; S.peek = null; S.atsView = false;
       if (S.postId && S.tab !== "posts") { S.postId = null; history.replaceState(null, "", "#/edit/" + s.id); }
       if (S.tab !== "posts" && S.tab !== "pages") S.previewView = "home";
       if (S.tab === "posts" && !S.postId) S.previewView = "home";
@@ -659,6 +659,7 @@
     };
     $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
     $("#histBtn").onclick = () => { S.tab = "history"; S.panelOpen = true; S.pageIdx = null; if (S.postId) { S.postId = null; history.replaceState(null, "", "#/edit/" + s.id); } S.previewView = "home"; drawEditor(); };
+    if (S.atsView && $("#atsExit")) $("#atsExit").onclick = () => { S.atsView = false; drawEditor(); };
     if (S.peek) { $("#peekExit").onclick = () => { S.peek = null; drawEditor(); }; $("#peekRestore").onclick = () => restoreVersion(S.peek); }
     $("#goLive").onclick = () => { S.tab = "publish"; S.panelOpen = true; S.postId = null; S.pageIdx = null; drawEditor(); };
     $$("[data-dev]").forEach((b) => b.onclick = () => { S.device = b.dataset.dev; $("#stage").className = "st-stage " + S.device; $$("[data-dev]").forEach((x) => x.classList.toggle("on", x === b)); });
@@ -692,6 +693,7 @@
       } catch (e) {}
     };
     const pk = S.peek;
+    if (S.atsView && S.site.kind === "resume" && !pk) { f.srcdoc = R.toDocument(R.renderAts(S.site.data)); return; }
     f.srcdoc = pk ? siteDoc({ ...S.site, template: pk.template, data: pk.data }, sortPosts(S.site.kind === "blog" ? (pk.posts || []) : S.posts), S.previewView)
       : siteDoc(S.site, sortPosts(S.posts), S.previewView);
   }
@@ -1277,9 +1279,48 @@
     const group = (title, arr, kind) => arr.length ? `<div class="ck-group"><h3>${title}</h3><ul>${arr.map((it, i) => row(it, kind, i)).join("")}</ul></div>` : "";
     return `<div class="ck-score ${ring}"><div class="ck-ring" style="--p:${c.score}"><span>${c.score}</span></div>
         <div><b>${esc(c.label)}</b><p>${c.fix.length ? `${c.fix.length} to fix, ${c.tips.length} tip${c.tips.length === 1 ? "" : "s"}.` : c.tips.length ? "Nothing broken. A few tips if you want extra polish." : "Nothing to fix. Go show it off!"}</p></div></div>
-      ${group("🔧 Fix these first", c.fix, "fix")}${group("💡 Tips", c.tips, "tips")}${group("🌟 What's great", c.good, "good")}
+      ${S.site.kind === "resume" ? atsCard() : ""}${group("🔧 Fix these first", c.fix, "fix")}${group("💡 Tips", c.tips, "tips")}${group("🌟 What's great", c.good, "good")}
       <p class="muted ck-note">The checker reads your ${S.site.kind} right here in your browser. It checks that links are written correctly, but it doesn't visit outside websites.</p>`;
   }
+  /* ---------- ATS (job-application robots) version ---------- */
+  const fileBase = () => (R.slugify(S.site.data.name || "") ? R.slugify(S.site.data.name).split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join("-") + "-Resume" : "Resume");
+  function atsCard() {
+    const d = S.site.data, tpl = R.RESUME_TEMPLATES.find((t) => t.id === S.site.template) || {};
+    const notes = [];
+    if ((tpl.layout || tpl.id) === "modern") notes.push("Your design has two columns. Robots can read them out of order, so send this version to online forms.");
+    if (R.safeImg(d.photo)) notes.push("Your photo is left out here. Many robots skip pictures, and some employers prefer none.");
+    if (d.titles && Object.values(d.titles).some(Boolean)) notes.push("Your custom section names become standard ones (like “Experience”) so robots recognize them.");
+    if (R.safeImg(d.photo) || (d.buttons || []).length) notes.push("Buttons, icons and animations are removed. Links stay clickable.");
+    const secs = R.atsSections(d).slice(1);
+    return `<div class="ats-card"><div class="ats-top"><span class="ats-ico">🤖</span><div><b>Job-application version (ATS)</b>
+        <p>Many companies use software called an ATS that reads resumes before a person does. Fancy layouts confuse it, so this version is plain on purpose. Your designed resume stays as it is.</p></div></div>
+      <div class="ats-btns"><button class="btn sm${S.atsView ? " on" : ""}" id="atsPrev">👀 ${S.atsView ? "Showing ATS version" : "Preview"}</button><button class="btn sm" id="atsPdf">🖨 Save as PDF</button>
+        <button class="btn sm" id="atsCopy">📋 Copy all text</button><button class="btn sm" id="atsTxt">⬇ .txt file</button></div>
+      ${notes.length ? `<ul class="ats-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+      <details class="sec ats-secs"><summary>Copy one section at a time (for forms with a character limit)</summary><div class="sec-body">
+        ${secs.map((x, i) => { const t = x.lines.join("\n").trim(); return `<div class="ats-sec"><div><b>${esc(x.title)}</b><small>${t.length.toLocaleString()} characters · ${(t.match(/\S+/g) || []).length} words</small></div><button class="btn sm ghost" data-atscopy="${i}">📋 Copy</button></div>`; }).join("")}
+      </div></details></div>`;
+  }
+  function wireAts(body) {
+    const b = $("#atsPrev", body); if (!b) return;
+    const secs = () => R.atsSections(S.site.data).slice(1);
+    b.onclick = () => { S.atsView = !S.atsView; S.peek = null; drawEditor(); };
+    $("#atsCopy", body).onclick = () => copyText(R.atsText(S.site.data), "Plain-text resume copied! Paste it into any application form.");
+    $("#atsTxt", body).onclick = () => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([R.atsText(S.site.data)], { type: "text/plain;charset=utf-8" }));
+      a.download = fileBase() + ".txt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
+    $("#atsPdf", body).onclick = () => {
+      S.atsView = true; drawEditor();
+      const f = $("#pv"); f.addEventListener("load", () => setTimeout(() => { try { f.contentDocument.title = fileBase() + "-ATS"; } catch (e) {} f.contentWindow.focus(); f.contentWindow.print(); }, 150), { once: true });
+    };
+    $$("[data-atscopy]", body).forEach((x) => x.onclick = () => { const sec = secs()[+x.dataset.atscopy]; copyText(sec.lines.join("\n").trim(), `“${sec.title}” copied.`); });
+  }
+  async function copyText(text, msg) {
+    try { await navigator.clipboard.writeText(text); toast(msg); }
+    catch (e) { modal(`<h2>Copy this</h2><p class="sub">Select it all and copy.</p><textarea class="input" rows="12" readonly>${esc(text)}</textarea><div class="foot"><button class="btn primary" data-close>Done</button></div>`); }
+  }
+
   function checkGo(go) {
     if (go.post) { S.tab = "posts"; location.hash = `#/edit/${S.site.id}/post/${go.post}`; return; }
     S.tab = go.tab; S.panelOpen = true; S.pageIdx = go.page != null ? go.page : null;
@@ -1376,6 +1417,7 @@
     on("[data-ckgo]", "click", (el) => { const [k, i] = el.dataset.ckgo.split(":"); const it = S.check && S.check[k] && S.check[k][+i]; if (it && it.go) checkGo(it.go); });
     on("[data-goto-check]", "click", () => { S.tab = "check"; drawEditor(); });
     if (S.tab === "history") wireHistory(body);
+    if (S.tab === "check") wireAts(body);
     // content fields
     on("[data-path]", "input", (el) => {
       setPath(d, el.dataset.path, el.value);
