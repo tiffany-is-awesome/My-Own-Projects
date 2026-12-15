@@ -124,7 +124,7 @@
     } else {
       nav.innerHTML = `<button class="btn sm ghost" id="navIn">Sign in</button><button class="btn sm primary" id="navUp">Get started</button>`;
       $("#navIn").onclick = () => authModal("signin", () => go("#/sites"));
-      $("#navUp").onclick = () => authModal("signup", () => go("#/sites"));
+      $("#navUp").onclick = () => { if (location.hash && location.hash !== "#/") go("#/"); guidedStart(); };
     }
   }
 
@@ -135,9 +135,9 @@
     leaveEditor();
     $("#app").innerHTML = `
       <section class="hero">
-        <div><span class="kicker">Resumes and blogs, done beautifully</span>
-          <h1>Your work deserves a <em>real website.</em></h1>
-          <p>Answer four quick questions and get a polished resume or blog in minutes. Edit it like a design app, share one link, and print a clean PDF when you need it.</p>
+        <div><span class="kicker">Resumes and blogs, almost effortless</span>
+          <h1>A real website for your work. <em>Almost no effort.</em></h1>
+          <p>Two clicks and your name, and your resume or blog is designed, filled in and ready to edit. It saves itself, checks itself, and goes live with one switch. A clean PDF is one more click.</p>
           <div class="cta">
             <button class="btn primary lg" data-start="resume">Make my resume</button>
             <button class="btn lg" data-start="blog">Start my blog</button>
@@ -149,10 +149,10 @@
         </div>
       </section>
       <div class="steps">
-        <div class="step"><b>1 · Pick</b><span>${R.RESUME_TEMPLATES.length + R.BLOG_TEMPLATES.length} templates for job hunting, school, travel, food, weddings and more.</span></div>
-        <div class="step"><b>2 · Design</b><span>${R.FONT_CHOICES.length} fonts, style kits, colors, photo frames, buttons and extra pages.</span></div>
-        <div class="step"><b>3 · Preview</b><span>A big live preview on desktop, tablet or phone. Undo anything.</span></div>
-        <div class="step"><b>4 · Go live</b><span>One switch gives you a website link. Come back and edit any day.</span></div>
+        <div class="step"><b>No blank page</b><span>Say what it's for and get a finished design with example text to swap.</span></div>
+        <div class="step"><b>Saves itself</b><span>Every change is kept, with a version history to undo anything.</span></div>
+        <div class="step"><b>Checks itself</b><span>Catches typos, missing details, broken links and pages that run long.</span></div>
+        <div class="step"><b>Live in one switch</b><span>A link, a QR code and a PDF. Update a job or a post in seconds.</span></div>
       </div>
       <div class="gallery-wrap">
         <h2>Resume templates</h2><p>Websites that also print beautifully as a PDF.</p>
@@ -190,19 +190,18 @@
       <div class="cap"><b>${esc(t.name)}</b>${recBadge(kind, t.id)}<span class="occ">${esc(t.occasion)}</span><span>${esc(t.blurb)}</span></div></button>`;
   }
   function startNew(kind, tpl) {
-    const open = () => (tpl ? newSiteModal(kind, tpl) : guidedStart(kind));
-    if (!S.user) return authModal("signup", open);
-    open();
+    if (tpl && !S.user) return authModal("signup", () => newSiteModal(kind, tpl));
+    tpl ? newSiteModal(kind, tpl) : guidedStart(kind);   // the guided start asks for an account only at the very end
   }
 
   /* ================================================================
      SIGN IN / SIGN UP
      ================================================================ */
-  function authModal(mode, after) {
+  function authModal(mode, after, lastStep) {
     const isUp = mode === "signup";
     const m = modal(`
-      <h2>${isUp ? "Create your free account" : "Welcome back"}</h2>
-      <p class="sub">${isUp ? "So your resume and blog are saved and can go live." : "Sign in to edit your sites."}</p>
+      <h2>${lastStep ? "Last step: save it to your account" : isUp ? "Create your free account" : "Welcome back"}</h2>
+      <p class="sub">${lastStep ? "Your site is ready to build. An account keeps it safe so you can edit it any day and put it online." : isUp ? "So your resume and blog are saved and can go live." : "Sign in to edit your sites."}</p>
       <form id="authForm" novalidate>
         <label class="field"><span>Email</span><input class="input" type="email" name="email" autocomplete="email" required></label>
         <label class="field"><span>Password</span><input class="input" type="password" name="password" autocomplete="${isUp ? "new-password" : "current-password"}" minlength="6" required>
@@ -216,7 +215,7 @@
         ${isUp ? "" : `<br><button class="linkish" id="authForgot" type="button" style="margin-top:8px">Forgot password?</button>`}</div>`);
     const form = $("#authForm", m.el), err = $("#authErr", m.el);
     const fail = (t) => { err.textContent = t; err.hidden = false; };
-    $("#authSwitch", m.el).onclick = () => { m.close(); authModal(isUp ? "signin" : "signup", after); };
+    $("#authSwitch", m.el).onclick = () => { m.close(); authModal(isUp ? "signin" : "signup", after, lastStep); };
     const forgot = $("#authForgot", m.el);
     if (forgot) forgot.onclick = async () => {
       const email = form.email.value.trim();
@@ -386,7 +385,7 @@
     const m = modal("", { wide: true });
     m.el.classList.add("wizard");
     const tplsFor = () => (W.kind === "blog" ? R.BLOG_TEMPLATES : R.RESUME_TEMPLATES);
-    const dots = () => `<div class="wz-dots">${[0, 1, 2, 3].map((i) => `<i class="${i <= W.step ? "on" : ""}"></i>`).join("")}</div>`;
+    const dots = () => `<div class="wz-dots">${[0, 1, 2].map((i) => `<i class="${i <= W.step ? "on" : ""}"></i>`).join("")}</div>`;
     const back = () => W.step > 0 ? `<button class="btn ghost" data-wback>← Back</button>` : `<button class="btn ghost" data-close>Cancel</button>`;
     const draw = () => {
       let h;
@@ -395,13 +394,13 @@
         <button data-wk="blog"><span>✍️</span><b>A blog</b><small>Share stories, tips, trips or recipes</small></button></div>`;
       else if (W.step === 1) h = `<h2>What's it for?</h2><p class="sub">We'll pick a design that fits.</p>
         <div class="wz-grid">${[...new Set(tplsFor().map((t) => t.occasion))].map((o) => `<button data-wo="${esc(o)}"><span>${OCC_EMOJI[o] || "⭐"}</span><b>${esc(o)}</b></button>`).join("")}</div>`;
-      else if (W.step === 2) h = `<h2>Pick a vibe</h2><p class="sub">Colors and fonts that go together. Change them any time.</p>
-        <div class="wz-grid vibes"><button data-wv=""><span>🎯</span><b>Keep it simple</b><small>The design's own look</small></button>
-        ${R.STYLE_KITS.map((k) => `<button data-wv="${k.id}" style="background:${k.bg};color:${k.text}"><span class="sw" style="background:${k.accent}"></span><b>${esc(k.name)}</b></button>`).join("")}
-        <button data-wv="surprise"><span>🎲</span><b>Surprise me!</b></button></div>`;
-      else h = `<h2>${W.kind === "blog" ? "What's your blog called?" : "What's your name?"}</h2><p class="sub">That's all we need. We'll fill in example text you can change.</p>
-        <label class="field big"><span>${W.kind === "blog" ? "Blog name" : "Your name"}</span><input class="input" id="wzName" maxlength="80" placeholder="${W.kind === "blog" ? "Kape & Code" : "Juan dela Cruz"}" value="${esc(W.name)}"></label>
+      else h = `<h2>${W.kind === "blog" ? "What's your blog called?" : "What's your name?"}</h2><p class="sub">That's all we need. We design it and fill in example text you can change.</p>
+        <label class="field big"><span>${W.kind === "blog" ? "Blog name" : "Your name"}</span><input class="input" id="wzName" maxlength="80" placeholder="${W.kind === "blog" ? "Kape & Code" : "Harper Sorelia"}" value="${esc(W.name)}"></label>
         <label class="field big"><span>${W.kind === "blog" ? "Your name (optional)" : "What do you do? (optional)"}</span><input class="input" id="wzSub" maxlength="80" placeholder="${W.kind === "blog" ? "Maria Santos" : "Student, Designer, Baker…"}" value="${esc(W.sub)}"></label>
+        <div class="wz-vibe"><span>Colors <small>(optional)</small></span><div class="wz-sw">
+          <button type="button" data-wv="" class="${W.kit ? "" : "on"}" title="The design's own look">Simple</button>
+          ${R.STYLE_KITS.map((k) => `<button type="button" data-wv="${k.id}" class="dot${W.kit === k.id ? " on" : ""}" title="${esc(k.name)}" aria-label="${esc(k.name)}" style="background:${k.bg};border-color:${k.accent}"><i style="background:${k.accent}"></i></button>`).join("")}
+          <button type="button" data-wv="surprise" title="Surprise me">🎲</button></div></div>
         <p class="err" id="wzErr" hidden></p>
         <div class="wz-go"><button class="btn primary lg" id="wzMake">✨ Make it!</button></div>`;
       m.el.innerHTML = `${dots()}${h}<div class="foot">${back()}<button class="linkish" data-wadv>I'd rather choose everything myself</button></div>`;
@@ -412,7 +411,7 @@
       $$("[data-wo]", m.el).forEach((b) => b.onclick = () => { W.occ = b.dataset.wo; W.step = 2; draw(); });
       $$("[data-wv]", m.el).forEach((b) => b.onclick = () => {
         W.kit = b.dataset.wv === "surprise" ? R.STYLE_KITS[Math.floor(Math.random() * R.STYLE_KITS.length)].id : b.dataset.wv;
-        W.step = 3; draw();
+        draw();
       });
       const nm = $("#wzName", m.el);
       if (nm) {
@@ -421,6 +420,7 @@
         const make = async () => {
           const btn = $("#wzMake", m.el);
           if (!W.name.trim()) { const e = $("#wzErr", m.el); e.textContent = W.kind === "blog" ? "Give your blog a name first." : "Type your name first."; e.hidden = false; nm.focus(); return; }
+          if (!S.user) { m.close(); return authModal("signup", async () => { try { const id = await createGuided(W); toast("🎉 Here it is! Click anything on the left to change it."); go("#/edit/" + id); } catch (ex) { toast(why(ex)); } }, true); }
           btn.disabled = true; btn.textContent = "Making your site…";
           try { const id = await createGuided(W); m.close(); toast("🎉 Here it is! Click anything on the left to change it."); go("#/edit/" + id); }
           catch (ex) { const e = $("#wzErr", m.el); e.textContent = why(ex); e.hidden = false; btn.disabled = false; btn.textContent = "✨ Make it!"; }
@@ -507,7 +507,7 @@
      ================================================================ */
   const RESUME_FIELDS = [
     { sec: "About you", open: true, fields: [
-      ["name", "Full name", "text", "Juan dela Cruz"], ["headline", "Job title or headline", "text", "Product Designer"],
+      ["name", "Full name", "text", "Harper Sorelia"], ["headline", "Job title or headline", "text", "Product Designer"],
       ["summary", "Short summary", "textarea", "Two or three sentences about what you do and what you're great at."],
       ["photo", "Photo", "photo"]] },
     { sec: "Contact", fields: [
@@ -1776,7 +1776,7 @@
       ${qrBox()}
       <details class="sec" open><summary>Your address</summary><div class="sec-body">
         <div class="addr-box"><span>…site.html?s=</span><input id="slugIn" value="${esc(s.slug)}" maxlength="40" autocomplete="off" spellcheck="false"></div>
-        <small class="muted" style="display:block;margin-top:6px">Lowercase letters, numbers and dashes. For example: <b>juan-dela-cruz</b></small>
+        <small class="muted" style="display:block;margin-top:6px">Lowercase letters, numbers and dashes. For example: <b>harper-sorelia</b></small>
         <p class="err" id="slugErr" hidden></p>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm primary" id="slugSave">Save address</button>
           <button class="btn sm" id="slugSuggest">Suggest one from my name</button></div>

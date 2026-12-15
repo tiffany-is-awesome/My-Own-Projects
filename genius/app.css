@@ -547,3 +547,11 @@ details.sec{border-radius:12px}
 .focus-top{width:100%;max-width:760px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px}
 .focus-title{width:100%;max-width:760px;margin-top:6vh;border:0;background:none;outline:none;font:600 40px/1.15 Fraunces,Georgia,serif;letter-spacing:-.02em;color:var(--ink)}
 .focus-text{flex:1;width:100%;max-width:760px;margin-top:18px;border:0;background:none;outline:none;resize:none;font:19px/1.8 Lora,Georgia,serif;color:var(--ink)}
+
+/* guided start: optional colors on the last step */
+.wz-vibe{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 8px}
+.wz-vibe>span{font-size:13px;font-weight:600;color:var(--muted)}.wz-vibe small{font-weight:400}
+.wz-sw{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.wz-sw button{height:30px;min-width:30px;border-radius:999px;border:2px solid var(--line);background:#fff;cursor:pointer;font:600 12px/1 inherit;padding:0 10px}
+.wz-sw button.dot{padding:0;width:30px;display:grid;place-items:center}.wz-sw button.dot i{width:12px;height:12px;border-radius:50%}
+.wz-sw button.on{outline:2px solid var(--ink);outline-offset:2px}
