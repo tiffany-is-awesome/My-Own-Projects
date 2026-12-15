@@ -12,6 +12,7 @@
 <!-- A live resume or blog. Address: site.html?s=<site address>  (blog post: &p=<post>, extra page: &pg=<page>) -->
 <script src="config.js"></script>
 <script src="render.js"></script>
+<script src="sound.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 <style id="siteCss">body{font:16px/1.5 system-ui,sans-serif;color:#555;margin:0}.msg{max-width:520px;margin:18vh auto;padding:0 24px;text-align:center}.msg h1{color:#16142b}</style>
 <style>
@@ -76,6 +77,7 @@
     const f = document.createElement("link"); f.rel = "stylesheet"; f.href = r.fonts || R.FONTS; document.head.appendChild(f);
     document.getElementById("siteCss").textContent = r.css;
     document.body.innerHTML = r.html + `<div class="genius-badge">${site.kind === "resume" ? `<button type="button" onclick="print()">⬇ Save PDF</button>` : ""}<a href="./">Made with ${esc(CFG.APP_NAME)} ✨</a></div>`;
+    if (window.GeniusSound) window.GeniusSound.attach(document, site.data && site.data.sound, site.kind);
   } catch (e) {
     console.error(e);
     say("Couldn't load this page", "Please check your internet connection and try again.");

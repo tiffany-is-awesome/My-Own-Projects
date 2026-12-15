@@ -450,3 +450,14 @@ body.editing .topbar{display:none}
 .lives b{font-size:14.5px}.lives p{margin:6px 0 0;line-height:1.45}
 .lives-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .rec{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;vertical-align:middle}
+
+/* ---------- sound ---------- */
+.snd-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.snd,.trk{display:flex;align-items:stretch;border:1px solid #e5e7eb;border-radius:10px;background:#fff;overflow:hidden}
+.snd.on,.trk.on{border-color:#7c3aed;box-shadow:0 0 0 2px #ddd6fe}
+.snd-use,.trk-use{flex:1;border:0;background:none;font:inherit;font-size:13.5px;text-align:left;padding:9px 10px;cursor:pointer}
+.trk-use b{display:block;font-size:13.5px}.trk-use span{font-size:12px;color:#64748b}
+.snd-play{border:0;border-left:1px solid #eef2f7;background:#f8fafc;width:38px;cursor:pointer;font-size:12px}
+.snd-play:hover{background:#ede9fe}
+.trk-list{display:flex;flex-direction:column;gap:6px}
+.snd-note{font-size:12.5px;margin-top:12px}

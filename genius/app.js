@@ -530,8 +530,8 @@
   const BGS = ["#ffffff", "#fafaf9", "#fff8f0", "#fdf2f8", "#f0fdfa", "#eff6ff", "#f5f3ff", "#fefce8", "#111827", "#0b1020"];
   const TEXTS = ["#111827", "#1f2937", "#3b2414", "#0b2a33", "#ffffff", "#e5e7eb"];
   const RAIL = {
-    resume: [["templates", "🎨", "Templates"], ["content", "✏️", "Content"], ["sections", "🧩", "Sections"], ["design", "🖌️", "Design"], ["graphics", "✨", "Graphics"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
-    blog: [["templates", "🎨", "Templates"], ["posts", "📝", "Posts"], ["content", "✏️", "Blog info"], ["design", "🖌️", "Design"], ["graphics", "✨", "Graphics"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
+    resume: [["templates", "🎨", "Templates"], ["content", "✏️", "Content"], ["sections", "🧩", "Sections"], ["design", "🖌️", "Design"], ["graphics", "✨", "Graphics"], ["animate", "🎬", "Animate"], ["sound", "🔊", "Sound"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
+    blog: [["templates", "🎨", "Templates"], ["posts", "📝", "Posts"], ["content", "✏️", "Blog info"], ["design", "🖌️", "Design"], ["graphics", "✨", "Graphics"], ["animate", "🎬", "Animate"], ["sound", "🔊", "Sound"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
   };
 
   const saveSite = debounce(() => doSaveSite(), 700);
@@ -541,7 +541,7 @@
   let pendingPostIds = new Set();
   const H = { past: [], future: [] };   // undo / redo for the site's design and content
 
-  function leaveEditor() { if (S.site) { saveVersion("", true); flushSaves(); } S.site = null; S.postId = null; S.pageIdx = null; document.body.classList.remove("editing"); }
+  function leaveEditor() { if (window.GeniusSound) GeniusSound.stopMusic(); if (S.site) { saveVersion("", true); flushSaves(); } S.site = null; S.postId = null; S.pageIdx = null; document.body.classList.remove("editing"); }
   async function flushSaves() { if (S.site && S._dirtySite) await doSaveSite(); if (pendingPostIds.size) await doSavePost(); }
 
   function setSave(state) {
@@ -657,6 +657,7 @@
     $$("[data-tab]").forEach((b) => b.onclick = () => {
       if (S.tab === b.dataset.tab && S.panelOpen && !S.postId && S.pageIdx == null) { S.panelOpen = false; return drawEditor(); }
       S.tab = b.dataset.tab; S.panelOpen = true; S.pageIdx = null; S.peek = null; S.atsView = false;
+      if (S.tab !== "sound" && window.GeniusSound) GeniusSound.stopMusic();
       if (S.postId && S.tab !== "posts") { S.postId = null; history.replaceState(null, "", "#/edit/" + s.id); }
       if (S.tab !== "posts" && S.tab !== "pages") S.previewView = "home";
       if (S.tab === "posts" && !S.postId) S.previewView = "home";
@@ -720,6 +721,7 @@
     if (T === "templates") html = head("Templates", "Pick a look for the occasion. Your words stay the same.") + templatesPanel();
     else if (T === "design") html = head("Design", "Tap a style kit for an instant makeover. Open the boxes below for more.") + designPanel();
     else if (T === "graphics") html = head("Graphics", "Backgrounds, stickers and your own pictures. Drag stickers right on the preview.") + graphicsPanel();
+    else if (T === "sound") html = head("Sound", s.kind === "blog" ? "Click sounds for your buttons and background music for readers. Nothing plays until a visitor taps." : "Little click sounds for your buttons. Nothing plays until a visitor taps.") + soundPanel();
     else if (T === "animate") html = head("Animate", "Pick a ready-made combo, or mix your own.") + animatePanel();
     else if (T === "sections") html = head("Sections", "Drag order with the arrows, hide what you don't need, add your own.") + sectionsPanel();
     else if (T === "pages") html = S.pageIdx != null ? pagePanel() : head("Pages", "Add more pages to your site, like a portfolio or an About me. They appear in a menu.") + pagesPanel();
@@ -1243,6 +1245,32 @@
     toast(`📦 Downloaded ${files.length - 1} page${files.length > 2 ? "s" : ""}. Unzip and open index.html.`);
   }
 
+  /* ---------- sound: click effects for everyone, music for blogs ---------- */
+  function soundPanel() {
+    const G = window.GeniusSound, d = S.site.data, sd = d.sound || {}, playing = G.playing();
+    return `<details class="sec" open><summary>Click sounds</summary><div class="sec-body">
+        <div class="snd-grid">${[{ id: "", name: "None" }].concat(G.FX).map((x) => `<div class="snd${(sd.fx || "") === x.id ? " on" : ""}"><button class="snd-use" data-fx="${x.id}">${esc(x.name)}</button>${x.id ? `<button class="snd-play" data-fxplay="${x.id}" title="Listen">▶</button>` : ""}</div>`).join("")}</div>
+        ${sd.fx ? `<div class="seg sm" style="margin-top:10px">${[["", "Buttons only"], ["links", "Buttons and links"]].map(([v, l]) => `<button data-fxon="${v}" class="${(sd.fxOn || "") === v ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
+      </div></details>
+      ${S.site.kind === "blog" ? `<details class="sec" open><summary>Background music</summary><div class="sec-body">
+        <p class="muted" style="font-size:12.5px;margin:0 0 8px">Original music made right in the browser, free to use. Readers press ♪ to start it; it never plays by itself.</p>
+        <div class="trk-list">${[{ id: "", name: "No music", mood: "Quiet is nice too" }].concat(G.MUSIC).map((x) => `<div class="trk${(sd.music || "") === x.id ? " on" : ""}">
+          <button class="trk-use" data-music="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.mood)}</span></button>
+          ${x.id ? `<button class="snd-play" data-mplay="${x.id}" title="${playing === x.id ? "Stop" : "Listen"}">${playing === x.id ? "■" : "▶"}</button>` : ""}</div>`).join("")}</div>
+        ${sd.music ? `<label class="field" style="margin-top:10px"><span>Volume</span><input type="range" id="mVol" min="0.1" max="1" step="0.05" value="${sd.vol == null ? 0.6 : sd.vol}"></label>` : ""}
+      </div></details>` : `<p class="muted snd-note">🎵 Background music is for blogs, so a recruiter opening your resume in a quiet office doesn't get a surprise concert.</p>`}
+      <p class="muted snd-note">Sounds play on your live site. The downloaded .zip stays silent.</p>`;
+  }
+  function wireSound(body) {
+    const G = window.GeniusSound, d = S.site.data, sd = () => (d.sound = d.sound || {});
+    $$("[data-fx]", body).forEach((b) => b.onclick = () => { if (b.dataset.fx) { sd().fx = b.dataset.fx; G.playFx(b.dataset.fx); } else delete sd().fx; siteChanged(); drawPanel(); });
+    $$("[data-fxplay]", body).forEach((b) => b.onclick = () => G.playFx(b.dataset.fxplay));
+    $$("[data-fxon]", body).forEach((b) => b.onclick = () => { sd().fxOn = b.dataset.fxon; siteChanged(); drawPanel(); });
+    $$("[data-music]", body).forEach((b) => b.onclick = () => { if (b.dataset.music) sd().music = b.dataset.music; else { delete sd().music; G.stopMusic(); } siteChanged(); drawPanel(); });
+    $$("[data-mplay]", body).forEach((b) => b.onclick = () => { if (G.playing() === b.dataset.mplay) G.stopMusic(); else G.startMusic(b.dataset.mplay, sd().vol); drawPanel(); });
+    const v = $("#mVol", body); if (v) v.oninput = () => { sd().vol = +v.value; G.setVolume(+v.value); siteChanged("type"); };
+  }
+
   /* ---------- graphics: backgrounds, stickers, my pictures ---------- */
   const BUCKET = "genius-media";
   const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
@@ -1727,6 +1755,7 @@
     if (S.tab === "history") wireHistory(body);
     if (S.tab === "check") wireAts(body);
     if (S.tab === "graphics") wireGraphics(body);
+    if (S.tab === "sound") wireSound(body);
     const mt = $("#museToggle", body); if (mt) mt.onchange = () => { localStorage.setItem("genius.muse", mt.checked ? "on" : "off"); drawEditor(); };
     // content fields
     on("[data-path]", "input", (el) => {

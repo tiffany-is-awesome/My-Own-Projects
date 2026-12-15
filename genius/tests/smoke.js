@@ -226,7 +226,11 @@ function filt(rows, url) {
   await p.screenshot({ path: '/tmp/genius-13-muse.png' });
   await p.click('[data-md=img]'); await p.waitForSelector('#pkGrid .pic-pick'); await p.locator('#pkGrid .pic-pick').first().click(); await p.waitForTimeout(300);
   console.log('post picture inserted:', (await p.inputValue('#pBody')).includes('![describe the picture](https://hvhbygkgvxdpvwvclyns.supabase.co/storage/v1/object/public/genius-media/'));
-  await p.click('[data-tab=posts]'); await p.waitForTimeout(200);
+  // sound
+  await p.click('[data-tab=sound]'); await p.click('[data-fx=pop]'); await p.click('[data-music=calm]'); await p.click('[data-mplay=calm]'); await p.waitForTimeout(600);
+  console.log('sound: playing in editor', await p.evaluate(() => GeniusSound.playing()), '| saved after wait');
+  await p.click('[data-tab=posts]'); await p.waitForTimeout(900);
+  console.log('sound data:', JSON.stringify(db.genius_sites.find(x => x.kind === 'blog').data.sound), '| stopped on leave:', await p.evaluate(() => GeniusSound.playing()));
   await p.screenshot({ path: '/tmp/genius-5-blog.png' });
   const blog = db.genius_sites.find(s => s.kind === 'blog'); blog.published = true;
   // ---- wave 3: portfolio mode + skills proven by posts ----
@@ -248,6 +252,7 @@ function filt(rows, url) {
   await v.screenshot({ path: '/tmp/genius-6-live.png', fullPage: false });
   await v.click('.g-nav a >> nth=1'); await v.waitForSelector('h1.g-title'); console.log('live page url:', v.url().replace(base, ''));
   await v.goto(base + 'site.html?s=' + blog.slug); await v.waitForSelector('.post-list'); await v.click('.post-list a >> nth=0'); await v.waitForSelector('.article'); console.log('post url:', v.url().replace(base, ''));
+  await v.click('.g-music'); await v.waitForTimeout(300); console.log('live music:', await v.evaluate(() => GeniusSound.playing()), '|', await v.locator('.g-music').textContent());
   await v.goto(base + 'site.html?s=tiffany-test'); await v.waitForSelector('.page');
   console.log('live: menu', (await v.locator('.g-nav a').allTextContents()).join(' | '), '| proof href', await v.locator('a.proof').getAttribute('href'));
   console.log('live page animates:', (await v.locator('#siteCss').textContent()).includes('@keyframes g-in'));
