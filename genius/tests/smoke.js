@@ -51,7 +51,7 @@ function filt(rows, url) {
   const base = 'http://localhost:8765/genius/';
   const pv = () => p.frameLocator('#pv');
   const site = () => db.genius_sites[db.genius_sites.length - 1];
-  await p.goto(base); await p.waitForSelector('.hero'); await p.waitForSelector('#navIn');
+  await p.goto(base); await p.waitForSelector('.hero'); await p.waitForSelector('#navIn'); await p.waitForTimeout(400); await p.screenshot({ path: '/tmp/genius-0-hero.png' });
   console.log('landing templates:', await p.locator('.gallery .tpl').count());
   await p.click('[data-gal=lr] [data-gocc="Tech & IT"]'); console.log('tech filter visible:', await p.locator('[data-galgrid=lr] .tpl:not([hidden])').count());
   await p.screenshot({ path: '/tmp/genius-1-landing.png' });
