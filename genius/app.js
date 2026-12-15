@@ -530,7 +530,7 @@
   let pendingPostIds = new Set();
   const H = { past: [], future: [] };   // undo / redo for the site's design and content
 
-  function leaveEditor() { if (S.site) { flushSaves(); } S.site = null; S.postId = null; S.pageIdx = null; document.body.classList.remove("editing"); }
+  function leaveEditor() { if (S.site) { saveVersion("", true); flushSaves(); } S.site = null; S.postId = null; S.pageIdx = null; document.body.classList.remove("editing"); }
   async function flushSaves() { if (S.site && S._dirtySite) await doSaveSite(); if (pendingPostIds.size) await doSavePost(); }
 
   function setSave(state) {
@@ -603,6 +603,7 @@
       S.tab = data.kind === "blog" ? "posts" : "content"; S.previewView = "home"; S.panelOpen = true;
       await loadLinkedBlog();
       histReset();
+      S.peek = null; startVersions();
     }
     S.postId = postId && S.posts.some((p) => p.id === postId) ? postId : null;
     if (S.postId) { S.tab = "posts"; S.previewView = "post:" + S.posts.find((p) => p.id === S.postId).slug; }
@@ -614,7 +615,7 @@
   function drawEditor() {
     const s = S.site;
     S.allTools = localStorage.getItem("genius.allTools") === "1";
-    const SIMPLE = ["templates", "content", "posts", "design", "check", "publish"];
+    const SIMPLE = ["templates", "content", "posts", "design", "check", "publish", "history"];
     if (!S.allTools && !SIMPLE.includes(S.tab)) S.allTools = true;   // never hide the tool you're using
     const rail = RAIL[s.kind].filter(([id]) => S.allTools || SIMPLE.includes(id));
     $("#app").innerHTML = `<div class="studio${S.panelOpen ? "" : " closed"}" id="editor">
@@ -624,7 +625,7 @@
           <span class="badge ${s.published ? "live" : "draft"}" id="liveBadge">${s.published ? "Live" : "Draft"}</span>
           <span class="save-state" id="saveState"></span></div>
         <div class="st-tools">
-          <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">↶</button><button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">↷</button>
+          <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">↶</button><button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">↷</button><button class="btn sm${S.tab === "history" && S.panelOpen ? " on" : ""}" id="histBtn" title="Version history: see and restore earlier versions">🕘<span> History</span></button>
           <div class="seg device">${[["desktop", "🖥", "Desktop"], ["tablet", "▭", "Tablet"], ["phone", "📱", "Phone"]].map(([id, i, l]) => `<button data-dev="${id}" class="${S.device === id ? "on" : ""}" title="${l}">${i}<span> ${l}</span></button>`).join("")}</div>
           ${s.kind === "resume" ? `<button class="btn sm" id="printBtn" title="Save as PDF from the print window">🖨 PDF</button>` : ""}
           <button class="btn sm" id="dlBtn" title="Download this page as an HTML file">⬇ HTML</button>
@@ -637,14 +638,14 @@
           <button id="moreTools" class="rail-more" title="${S.allTools ? "Show fewer tools" : "Show all tools: sections, animations, pages, buttons"}"><span class="ri">${S.allTools ? "−" : "＋"}</span><span class="rl">${S.allTools ? "Fewer" : "More tools"}</span></button>
           <button id="togglePanel" class="rail-toggle" title="${S.panelOpen ? "Hide panel for a bigger preview" : "Show panel"}"><span class="ri">${S.panelOpen ? "⟨" : "⟩"}</span><span class="rl">${S.panelOpen ? "Hide" : "Show"}</span></button></nav>
         <div class="st-panel"><div class="panel-body" id="panelBody"></div></div>
-        <div class="st-stage ${S.device}" id="stage"><div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
+        <div class="st-stage ${S.device}" id="stage">${S.peek ? `<div class="peek-bar"><span>👀 Looking at <b>${esc(verName(S.peek))}</b> from ${esc(ago(S.peek.created_at))}. Nothing has changed yet.</span><button class="btn sm primary" id="peekRestore">↩ Restore this</button><button class="btn sm" id="peekExit">Back to now</button></div>` : ""}<div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
       </div>
       <div class="mobile-switch"><button class="btn primary" id="showPrev">👀 Preview</button></div>
     </div>`;
     setSave(S.save === "saving" ? "saving" : S.save); histButtons();
     $$("[data-tab]").forEach((b) => b.onclick = () => {
       if (S.tab === b.dataset.tab && S.panelOpen && !S.postId && S.pageIdx == null) { S.panelOpen = false; return drawEditor(); }
-      S.tab = b.dataset.tab; S.panelOpen = true; S.pageIdx = null;
+      S.tab = b.dataset.tab; S.panelOpen = true; S.pageIdx = null; S.peek = null;
       if (S.postId && S.tab !== "posts") { S.postId = null; history.replaceState(null, "", "#/edit/" + s.id); }
       if (S.tab !== "posts" && S.tab !== "pages") S.previewView = "home";
       if (S.tab === "posts" && !S.postId) S.previewView = "home";
@@ -653,10 +654,12 @@
     $("#togglePanel").onclick = () => { S.panelOpen = !S.panelOpen; drawEditor(); };
     $("#moreTools").onclick = () => {
       const all = !S.allTools; localStorage.setItem("genius.allTools", all ? "1" : "0");
-      if (!all && !["templates", "content", "posts", "design", "check", "publish"].includes(S.tab)) { S.tab = s.kind === "blog" ? "posts" : "content"; S.pageIdx = null; }
+      if (!all && !["templates", "content", "posts", "design", "check", "publish", "history"].includes(S.tab)) { S.tab = s.kind === "blog" ? "posts" : "content"; S.pageIdx = null; }
       drawEditor(); if (all) toast("More tools: Sections, Animate, Pages and Buttons.");
     };
     $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
+    $("#histBtn").onclick = () => { S.tab = "history"; S.panelOpen = true; S.pageIdx = null; if (S.postId) { S.postId = null; history.replaceState(null, "", "#/edit/" + s.id); } S.previewView = "home"; drawEditor(); };
+    if (S.peek) { $("#peekExit").onclick = () => { S.peek = null; drawEditor(); }; $("#peekRestore").onclick = () => restoreVersion(S.peek); }
     $("#goLive").onclick = () => { S.tab = "publish"; S.panelOpen = true; S.postId = null; S.pageIdx = null; drawEditor(); };
     $$("[data-dev]").forEach((b) => b.onclick = () => { S.device = b.dataset.dev; $("#stage").className = "st-stage " + S.device; $$("[data-dev]").forEach((x) => x.classList.toggle("on", x === b)); });
     const ed = $("#editor");
@@ -688,7 +691,9 @@
         });
       } catch (e) {}
     };
-    f.srcdoc = siteDoc(S.site, sortPosts(S.posts), S.previewView);
+    const pk = S.peek;
+    f.srcdoc = pk ? siteDoc({ ...S.site, template: pk.template, data: pk.data }, sortPosts(S.site.kind === "blog" ? (pk.posts || []) : S.posts), S.previewView)
+      : siteDoc(S.site, sortPosts(S.posts), S.previewView);
   }
 
   /* ---------- the panel ---------- */
@@ -703,6 +708,7 @@
     else if (T === "sections") html = head("Sections", "Drag order with the arrows, hide what you don't need, add your own.") + sectionsPanel();
     else if (T === "pages") html = S.pageIdx != null ? pagePanel() : head("Pages", "Add more pages to your site, like a portfolio or an About me. They appear in a menu.") + pagesPanel();
     else if (T === "buttons") html = head("Buttons", "Make buttons with icons, pick their look, and drag them where you want.") + buttonsPanel();
+    else if (T === "history") html = head("Version history", `Every saved version of this ${s.kind}. Peek at any of them and bring one back with one click.`) + historyPanel();
     else if (T === "check") html = head("Check", "A friendly second pair of eyes. It looks for mistakes and tells you what already works.") + checkPanel();
     else if (T === "publish") html = head(s.published ? "You're live 🎉" : "Go live", "Your site gets its own link that anyone can open.") + publishPanel();
     else if (T === "posts") html = S.postId ? postPanel() : head("Posts", "Write, edit and publish your blog posts.") + postsPanel();
@@ -1133,6 +1139,131 @@
     };
   }
 
+  /* ---------- version history ---------- */
+  const VER_COLS = "id,label,auto,template,data,posts,created_at";
+  const KEEP_AUTO = 30;
+  const postSnap = (site, posts) => site.kind === "blog" ? posts.map((p) => ({ id: p.id, title: p.title, slug: p.slug, excerpt: p.excerpt, body: p.body, cover_url: p.cover_url, published: p.published })) : [];
+  const verKey = (t, d, posts) => JSON.stringify([t, d, posts || []]);
+  const verName = (v) => v.label || (v.auto ? "Autosave" : "Saved version");
+  function startVersions() {
+    S.versions = null; S.lastVerKey = null;
+    const site = S.site;
+    loadVersions().then((vs) => {
+      if (S.site !== site) return;
+      if (vs[0]) S.lastVerKey = verKey(vs[0].template, vs[0].data, vs[0].posts);
+      saveVersion(vs.length ? "" : "First version", true);
+    });
+    if (!S.verTimer) S.verTimer = setInterval(() => { if (S.site && document.body.classList.contains("editing")) saveVersion("", true); }, 4 * 60 * 1000);
+  }
+  async function loadVersions() {
+    const site = S.site;
+    const { data, error } = await sb.from("genius_versions").select(VER_COLS).eq("site_id", site.id).order("created_at", { ascending: false }).limit(100);
+    if (S.site !== site) return [];
+    S.versionsErr = error ? why(error) : "";
+    S.versions = error ? [] : (data || []);
+    return S.versions;
+  }
+  /** Saves a snapshot. Automatic ones are skipped when nothing changed since the last snapshot. */
+  async function saveVersion(label, auto) {
+    const site = S.site; if (!site) return null;
+    const posts = postSnap(site, S.posts || []), data = clone(site.data), template = site.template;
+    const key = verKey(template, data, posts);
+    if (auto && S.lastVerKey === key) return null;
+    if (auto) S.lastVerKey = key;
+    const { data: v, error } = await sb.from("genius_versions").insert({ site_id: site.id, label: label || "", auto: !!auto, template, data, posts }).select(VER_COLS).single();
+    if (error) { if (auto) S.lastVerKey = null; else toast("Couldn't save the version: " + why(error)); return null; }
+    if (S.site !== site) return v;
+    S.lastVerKey = key;
+    if (S.versions) { S.versions.unshift(v); if (auto) pruneVersions(); }
+    if (S.tab === "history" && $("#verList")) drawPanel();
+    return v;
+  }
+  async function pruneVersions() {
+    const old = (S.versions || []).filter((v) => v.auto).slice(KEEP_AUTO).map((v) => v.id);
+    if (!old.length) return;
+    const { error } = await sb.from("genius_versions").delete().in("id", old);
+    if (!error) S.versions = S.versions.filter((v) => !old.includes(v.id));
+  }
+  const FRIENDLY = { name: "name", headline: "headline", summary: "summary", photo: "photo", email: "contact", phone: "contact", location: "contact", website: "contact",
+    experience: "experience", education: "education", projects: "projects", skills: "skills", languages: "languages", custom: "extra sections", order: "section order",
+    hidden: "hidden sections", titles: "section titles", accent: "colors", style: "colors & fonts", anim: "animations", buttons: "buttons", btnLayout: "button layout",
+    pages: "pages", blogName: "blog name", tagline: "tagline", about: "about", blogLink: "portfolio", skillProof: "skill proofs", photoShape: "photo frame" };
+  function diffSummary(v, older) {
+    if (!older) return "the oldest saved version";
+    const out = new Set();
+    if (v.template !== older.template) out.add("template");
+    const keys = new Set([...Object.keys(v.data || {}), ...Object.keys(older.data || {})]);
+    keys.forEach((k) => { if (JSON.stringify((v.data || {})[k]) !== JSON.stringify((older.data || {})[k])) out.add(FRIENDLY[k] || "design"); });
+    const pa = v.posts || [], pb = older.posts || [];
+    if (pa.length !== pb.length) out.add(`posts (${pa.length - pb.length > 0 ? "+" : ""}${pa.length - pb.length})`);
+    else if (JSON.stringify(pa) !== JSON.stringify(pb)) out.add("posts");
+    const arr = [...out];
+    if (!arr.length) return "no changes";
+    return "changed " + (arr.length > 3 ? arr.slice(0, 3).join(", ") + ` and ${arr.length - 3} more` : arr.join(", "));
+  }
+  function historyPanel() {
+    const vs = S.versions;
+    if (!vs) { loadVersions().then(() => { if (S.tab === "history") drawPanel(); }); return `<p class="muted">Loading your history…</p>`; }
+    return `<div class="ver-save"><input class="input" id="verName" maxlength="80" placeholder="Name it, like “Sent to Acme”"><button class="btn primary" id="verSave">💾 Save</button></div>
+      <p class="muted ver-note">We also save automatically every few minutes while you edit, and when you open or close a project. Versions you name are kept forever. The newest ${KEEP_AUTO} automatic ones are kept too.</p>
+      ${S.versionsErr ? `<p class="ck-banner warn">History isn't available right now: ${esc(S.versionsErr)}</p>` : ""}
+      <ul class="ver-list" id="verList">${vs.map((v, i) => `<li class="ver${v.auto ? "" : " named"}${S.peek && S.peek.id === v.id ? " on" : ""}">
+        <div class="ver-main"><b>${v.auto ? "" : "⭐ "}${esc(verName(v))}</b><small title="${esc(new Date(v.created_at).toLocaleString())}">${esc(ago(v.created_at))} · ${esc(diffSummary(v, vs[i + 1]))}</small></div>
+        <div class="ver-act"><button class="btn sm ghost" data-vpeek="${v.id}" title="Preview without changing anything">👀 Peek</button><button class="btn sm" data-vrestore="${v.id}">↩ Restore</button>
+          <button class="btn sm ghost" data-vdel="${v.id}" title="Delete this version">✕</button></div></li>`).join("") || `<li class="muted">No versions yet. Save one above!</li>`}</ul>`;
+  }
+  function wireHistory(body) {
+    const find = (id) => (S.versions || []).find((v) => v.id === id);
+    const save = async () => {
+      const name = $("#verName", body).value.trim().slice(0, 80) || "Saved " + new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      $("#verSave", body).disabled = true;
+      await flushSaves();
+      if (await saveVersion(name, false)) toast("💾 Saved “" + name + "”");
+      drawPanel();
+    };
+    $("#verSave", body).onclick = save;
+    $("#verName", body).onkeydown = (e) => { if (e.key === "Enter") save(); };
+    $$("[data-vpeek]", body).forEach((b) => b.onclick = () => { const v = find(b.dataset.vpeek); S.peek = S.peek && S.peek.id === v.id ? null : v; S.previewView = "home"; drawEditor(); });
+    $$("[data-vrestore]", body).forEach((b) => b.onclick = () => restoreVersion(find(b.dataset.vrestore)));
+    $$("[data-vdel]", body).forEach((b) => b.onclick = async () => {
+      const v = find(b.dataset.vdel);
+      if (!await confirmBox("Delete this version?", `“${verName(v)}” will be gone for good. Your current work stays as it is.`)) return;
+      const { error } = await sb.from("genius_versions").delete().eq("id", v.id);
+      if (error) return toast(why(error));
+      S.versions = S.versions.filter((x) => x.id !== v.id); if (S.peek && S.peek.id === v.id) S.peek = null;
+      drawEditor();
+    });
+  }
+  async function restoreVersion(v) {
+    if (!v) return;
+    if (!await confirmBox("Bring back this version?", "We'll save what you have now as a version first, so you can always switch back.", "↩ Restore")) return;
+    await flushSaves();
+    await saveVersion("Before restoring “" + verName(v).slice(0, 50) + "”", false);
+    S.site.template = v.template; S.site.data = clone(v.data);
+    let note = "";
+    if (S.site.kind === "blog") {
+      const r = await restorePosts(v.posts || []);
+      if (r.made) note = ` ${r.made} deleted post${r.made > 1 ? "s were" : " was"} brought back as draft${r.made > 1 ? "s" : ""}.`;
+    }
+    S.peek = null; siteChanged();
+    toast("↩ Restored “" + verName(v) + "”." + note);
+    drawEditor();
+  }
+  /** Puts posts back the way they were. Posts written after the version stay; deleted ones come back as drafts. */
+  async function restorePosts(snap) {
+    let made = 0;
+    const F = ["title", "slug", "excerpt", "body", "cover_url"];
+    for (const sp of snap) {
+      const cur = S.posts.find((p) => p.id === sp.id);
+      if (cur) { if (F.some((k) => cur[k] !== sp[k])) { F.forEach((k) => cur[k] = sp[k]); pendingPostIds.add(cur.id); } continue; }
+      let slug = sp.slug; if (S.posts.some((p) => p.slug === slug)) slug = (slug.slice(0, 70) + "-restored");
+      const { data, error } = await sb.from("genius_posts").insert({ site_id: S.site.id, title: sp.title, slug, excerpt: sp.excerpt, body: sp.body, cover_url: sp.cover_url, published: false }).select(POST_COLS).single();
+      if (!error && data) { S.posts.push(data); made++; }
+    }
+    if (pendingPostIds.size) await doSavePost();
+    return { made };
+  }
+
   /* ---------- the checker ---------- */
   function runCheck() {
     const s = S.site, tpl = (s.kind === "blog" ? R.BLOG_TEMPLATES : R.RESUME_TEMPLATES).find((t) => t.id === s.template) || {};
@@ -1244,6 +1375,7 @@
     const s = S.site, d = s.data, body = $("#panelBody"), on = (sel, ev, fn) => $$(sel, body).forEach((el) => el.addEventListener(ev, (e) => fn(el, e)));
     on("[data-ckgo]", "click", (el) => { const [k, i] = el.dataset.ckgo.split(":"); const it = S.check && S.check[k] && S.check[k][+i]; if (it && it.go) checkGo(it.go); });
     on("[data-goto-check]", "click", () => { S.tab = "check"; drawEditor(); });
+    if (S.tab === "history") wireHistory(body);
     // content fields
     on("[data-path]", "input", (el) => {
       setPath(d, el.dataset.path, el.value);
@@ -1319,6 +1451,7 @@
       pt.disabled = false;
       if (error) { pt.checked = !pt.checked; return toast(why(error)); }
       s.published = pt.checked; toast(s.published ? "🎉 Your website is live!" : "Taken offline. Only you can see it now.");
+      if (s.published) saveVersion("Went live 🚀", false);
       drawEditor();
     };
     const cl = $("#copyLive", body); if (cl) cl.onclick = () => copy(liveUrl(s.slug));

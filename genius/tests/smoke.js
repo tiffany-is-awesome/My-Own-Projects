@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const SB = fs.readFileSync(process.env.SUPABASE_UMD || 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
-const db = { genius_sites: [], genius_posts: [] };
+const db = { genius_sites: [], genius_posts: [], genius_versions: [] };
 const uid = '11111111-1111-1111-1111-111111111111';
 let n = 0; const id = () => '00000000-0000-0000-0000-' + String(++n).padStart(12, '0');
 function filt(rows, url) {
@@ -29,7 +29,7 @@ function filt(rows, url) {
     const t = url.pathname.split('/').pop(); const m = req.method(); let rows = db[t];
     const single = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
     const out = (x) => r.fulfill({ headers: H, body: JSON.stringify(single ? (x[0] ?? null) : x) });
-    if (m === 'GET') return out(filt(rows, url));
+    if (m === 'GET') { let got = filt(rows, url); if ((url.searchParams.get('order') || '').endsWith('.desc')) got = got.slice().reverse(); return out(got); }
     if (m === 'POST') { let body = JSON.parse(req.postData()); if (!Array.isArray(body)) body = [body];
       const now = new Date().toISOString();
       const made = body.map(x => ({ id: id(), user_id: uid, created_at: now, updated_at: now, published: false, published_at: null, excerpt: '', cover_url: '', ...x }));
@@ -131,6 +131,21 @@ function filt(rows, url) {
   console.log('checker: score', ckScore, '| fix', nFix, '| good', nGood, '|', (await p.locator('.ck-item').allTextContents()).map(t => t.replace(/Fix →$/, '').slice(0, 60)).join(' / '));
   await p.screenshot({ path: '/tmp/genius-10-check.png' });
   if (await p.locator('[data-ckgo]').count()) { await p.locator('[data-ckgo]').first().click(); await p.waitForTimeout(300); console.log('fix button went to tab:', await p.locator('.st-rail .on').getAttribute('data-tab')); }
+  // ---- version history ----
+  await p.click('#histBtn'); await p.waitForSelector('#verList .ver');
+  console.log('versions on open:', db.genius_versions.length, '|', await p.locator('.ver-main b').first().textContent());
+  const nameBefore = site().data.name;
+  await p.fill('#verName', 'Before big change'); await p.click('#verSave'); await p.waitForTimeout(400);
+  await p.click('[data-tab=content]'); await p.fill('[data-path=name]', 'Totally Different'); await p.waitForTimeout(1000);
+  await p.click('#histBtn'); await p.waitForSelector('#verList .ver');
+  const named = p.locator('.ver.named').filter({ hasText: 'Before big change' });
+  await named.locator('[data-vpeek]').click(); await p.waitForSelector('.peek-bar'); await p.waitForTimeout(300);
+  console.log('peek shows old name:', (await pv().locator('body').textContent()).includes(nameBefore), '| site still changed:', site().data.name);
+  await p.screenshot({ path: '/tmp/genius-11-history.png' });
+  await p.click('#peekRestore'); await p.click('#cOk'); await p.waitForTimeout(1200);
+  console.log('restored name:', site().data.name, '| versions now:', db.genius_versions.length, '|', db.genius_versions.filter(v => !v.auto).map(v => v.label).join(' / '));
+  await p.keyboard.press('Control+z'); await p.waitForTimeout(900); console.log('undo after restore:', site().data.name);
+  await p.keyboard.press('Control+y'); await p.waitForTimeout(900); console.log('redo:', site().data.name);
   // go live
   await p.click('#goLive'); console.log('publish banner:', (await p.locator('.ck-banner').textContent()).trim()); await p.fill('#slugIn', 'tiffany-test'); await p.click('#slugSave'); await p.waitForTimeout(300);
   await p.click('.publish-box .switch'); await p.waitForSelector('#liveA'); console.log('live:', site().published);
@@ -150,6 +165,13 @@ function filt(rows, url) {
   await p.fill('#pTitle', 'Hello World'); await p.fill('#pBody', '## Hi\n\n**bold** <script>alert(1)</script>');
   await p.click('#postPub'); await p.waitForTimeout(1200);
   console.log('blog preview post:', await pv().locator('.article h1').textContent(), '| script tags:', await pv().locator('script').count());
+  // blog history: save, change a post, restore
+  await p.click('#histBtn'); await p.waitForSelector('#verName'); await p.fill('#verName', 'Blog v1'); await p.click('#verSave'); await p.waitForTimeout(400);
+  const bpost = db.genius_posts[db.genius_posts.length - 1];
+  await p.click('[data-tab=posts]'); await p.click('.post-row'); await p.waitForSelector('#pTitle'); await p.fill('#pTitle', 'Oops Changed'); await p.waitForTimeout(1100);
+  const changedTitle = bpost.title;
+  await p.click('#histBtn'); await p.waitForSelector('.ver.named'); await p.locator('.ver.named').filter({ hasText: 'Blog v1' }).locator('[data-vrestore]').click(); await p.click('#cOk'); await p.waitForTimeout(1300);
+  console.log('blog post title:', changedTitle, '->', bpost.title, '| slug', bpost.slug);
   await p.screenshot({ path: '/tmp/genius-5-blog.png' });
   const blog = db.genius_sites.find(s => s.kind === 'blog'); blog.published = true;
   // ---- wave 3: portfolio mode + skills proven by posts ----

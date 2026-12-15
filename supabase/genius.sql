@@ -1,5 +1,5 @@
 -- Resume & Blog Genius: saved sites (resumes + blogs) and blog posts.
--- Applied 15 Dec 2026 to the shared project (migrations "genius_tables" and "genius_public_read_grants").
+-- Applied 15 Dec 2026 to the shared project (migrations "genius_tables", "genius_public_read_grants" and "genius_versions").
 -- Safe to read top to bottom; it describes exactly what is live.
 
 -- 1) Sites: one row per resume or blog. Its live link is genius/view.html?s=<slug>.
@@ -90,3 +90,28 @@ revoke truncate, trigger, references on public.genius_sites, public.genius_posts
 revoke all on public.genius_sites, public.genius_posts from anon;
 grant select (id, kind, slug, title, template, data, published, updated_at) on public.genius_sites to anon;
 grant select (id, site_id, title, slug, excerpt, body, cover_url, published, published_at, updated_at) on public.genius_posts to anon;
+
+-- 6) Version history: snapshots of a site (and, for blogs, its posts). Private to the owner, never public.
+create table if not exists public.genius_versions (
+  id         uuid primary key default gen_random_uuid(),
+  site_id    uuid not null references public.genius_sites(id) on delete cascade,
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  label      text not null default '' check (char_length(label) <= 80),
+  auto       boolean not null default true,
+  template   text not null default 'classic' check (template ~ '^[a-z0-9-]{1,30}$'),
+  data       jsonb not null default '{}'::jsonb check (pg_column_size(data) <= 200000),
+  posts      jsonb not null default '[]'::jsonb check (pg_column_size(posts) <= 1000000),
+  created_at timestamptz not null default now()
+);
+create index if not exists genius_versions_site_idx on public.genius_versions (site_id, created_at desc);
+create index if not exists genius_versions_user_idx on public.genius_versions (user_id);
+
+alter table public.genius_versions enable row level security;
+create policy "Owners read own versions"   on public.genius_versions for select to authenticated using ((select auth.uid()) = user_id);
+create policy "Owners add versions"        on public.genius_versions for insert to authenticated with check (
+  (select auth.uid()) = user_id and exists (select 1 from public.genius_sites s where s.id = site_id and s.user_id = (select auth.uid())));
+create policy "Owners rename own versions" on public.genius_versions for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "Owners delete own versions" on public.genius_versions for delete to authenticated using ((select auth.uid()) = user_id);
+
+revoke all on public.genius_versions from anon;
+revoke truncate, trigger, references on public.genius_versions from authenticated;
