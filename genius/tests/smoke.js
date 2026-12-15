@@ -125,8 +125,14 @@ function filt(rows, url) {
   await p.click('#togglePanel'); const w = await p.locator('#pv').evaluate(e => e.getBoundingClientRect().width); console.log('preview width with panel hidden:', Math.round(w));
   await p.screenshot({ path: '/tmp/genius-3-fullpreview.png' });
   await p.click('#togglePanel');
+  // ---- checker ----
+  await p.click('[data-tab=check]'); await p.waitForSelector('.ck-score');
+  const ckScore = await p.locator('.ck-ring span').textContent(), nFix = await p.locator('.ck-item.fix').count(), nGood = await p.locator('.ck-item.good').count();
+  console.log('checker: score', ckScore, '| fix', nFix, '| good', nGood, '|', (await p.locator('.ck-item').allTextContents()).map(t => t.replace(/Fix →$/, '').slice(0, 60)).join(' / '));
+  await p.screenshot({ path: '/tmp/genius-10-check.png' });
+  if (await p.locator('[data-ckgo]').count()) { await p.locator('[data-ckgo]').first().click(); await p.waitForTimeout(300); console.log('fix button went to tab:', await p.locator('.st-rail .on').getAttribute('data-tab')); }
   // go live
-  await p.click('#goLive'); await p.fill('#slugIn', 'tiffany-test'); await p.click('#slugSave'); await p.waitForTimeout(300);
+  await p.click('#goLive'); console.log('publish banner:', (await p.locator('.ck-banner').textContent()).trim()); await p.fill('#slugIn', 'tiffany-test'); await p.click('#slugSave'); await p.waitForTimeout(300);
   await p.click('.publish-box .switch'); await p.waitForSelector('#liveA'); console.log('live:', site().published);
   await p.waitForSelector('#qrPrev svg'); await p.click('[data-qrs=dots]'); await p.click('[data-qrc="#6d28d9"]'); await p.waitForTimeout(900);
   console.log('qr:', JSON.stringify(site().data.qr), '| dots drawn:', await p.locator('#qrPrev circle').count() > 50);

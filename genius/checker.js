@@ -1,0 +1,240 @@
+/* Resume & Blog Genius: the checker.
+   Looks at a site's content and design and lists what to fix, small tips, and what is already good.
+   Pure function, no network: it never visits outside links, it only checks that they are well formed
+   and that links inside the site point at pages and posts that exist. */
+(function () {
+  const R = window.GeniusRender;
+  const has = (v) => v != null && String(v).trim() !== "";
+  const list = (v) => (Array.isArray(v) ? v : []);
+  const words = (t) => (String(t || "").match(/[\p{L}\p{N}'’-]+/gu) || []).length;
+  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const PRESENT = /^(present|current|now|today|ongoing)$/i;
+  const MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec";
+
+  /* ---------- colors ---------- */
+  function rgb(hex) {
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || "").trim()); if (!m) return null;
+    let h = m[1]; if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  }
+  function lum(c) { return c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0); }
+  function contrast(a, b) { const x = rgb(a), y = rgb(b); if (!x || !y) return null; const l1 = lum(x), l2 = lum(y); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); }
+
+  /* ---------- dates ---------- */
+  function dateKind(s) {
+    s = String(s || "").trim();
+    if (!s) return null;
+    if (PRESENT.test(s)) return "present";
+    if (/^\d{4}$/.test(s)) return "year (2022)";
+    if (new RegExp("^(" + MONTHS + ")[a-z]*\\.?,? \\d{4}$", "i").test(s)) return /^[a-z]{3,4}\.? /i.test(s) && !/^(may|june|july) /i.test(s) ? "short month (Jan 2022)" : "month (January 2022)";
+    if (/^\d{1,2}\/\d{4}$/.test(s)) return "number (01/2022)";
+    if (/^\d{4}-\d{1,2}$/.test(s)) return "number (2022-01)";
+    return "other";
+  }
+  const yearOf = (s) => { const m = /(\d{4})/.exec(String(s || "")); return m ? +m[1] : null; };
+  function monthOf(s) {
+    s = String(s || "").toLowerCase(); let m;
+    if ((m = /^(\d{1,2})\/\d{4}$/.exec(s))) return +m[1];
+    if ((m = /^\d{4}-(\d{1,2})$/.exec(s))) return +m[1];
+    const i = MONTHS.split("|").findIndex((x) => s.startsWith(x)); return i < 0 ? 0 : i > 8 ? i : i + 1;
+  }
+
+  /* ---------- markdown bits ---------- */
+  function mdIssues(text) {
+    const out = { noAlt: 0, badLinks: 0, httpImgs: 0, emptyLinks: 0 };
+    String(text || "").replace(/!\[([^\]]*)\]\(([^)\s]*)[^)]*\)/g, (_, alt, url) => {
+      if (!has(alt)) out.noAlt++;
+      if (/^http:\/\//i.test(url)) out.httpImgs++;
+      return "";
+    }).replace(/\[([^\]]*)\]\(([^)\s]*)[^)]*\)/g, (_, txt, url) => {
+      if (!has(url)) out.emptyLinks++;
+      else if (!/^#/.test(url) && !R.safeUrl(url, { allowMail: true })) out.badLinks++;
+      return "";
+    });
+    return out;
+  }
+
+  /**
+   * check(site, posts, extra) → { score, label, fix: [], tips: [], good: [] }
+   * Every item: { msg, why?, go?: { tab, path?, page?, post? } }. `go` tells the editor where to fix it.
+   */
+  function check(site, posts, extra) {
+    const d = site.data || {}, kind = site.kind, X = extra || {};
+    const fix = [], tips = [], good = [];
+    const F = (msg, why, go) => fix.push({ msg, why, go }), T = (msg, why, go) => tips.push({ msg, why, go }), G = (msg) => good.push({ msg });
+    posts = list(posts);
+    const pages = list(d.pages), postSlugs = new Set(posts.map((p) => p.slug));
+    const content = { tab: "content" };
+
+    /* ===== resume content ===== */
+    if (kind === "resume") {
+      if (!has(d.name)) F("Add your name.", "It's the first thing anyone looks for.", { tab: "content", path: "name" });
+      if (!has(d.headline)) T("Add a job title or headline under your name.", "It tells people what you do in two seconds.", { tab: "content", path: "headline" });
+      if (!has(d.email) && !has(d.phone)) F("Add an email or phone number.", "Otherwise nobody can contact you.", { tab: "content", path: "email" });
+      else if (has(d.email) && has(d.phone) && has(d.location)) G("Your contact details are complete.");
+      if (has(d.email) && !EMAIL.test(String(d.email).trim())) F(`"${d.email}" doesn't look like an email address.`, "It must look like name@example.com to be clickable.", { tab: "content", path: "email" });
+      if (/example\.(com|org)/i.test(String(d.email || "") + String(d.website || ""))) F("Your contact details still have example text.", "Swap in your real email and links so people can reach you.", { tab: "content", path: /example/i.test(d.email || "") ? "email" : "website" });
+      if (/555[ -]?0\d{3}/.test(String(d.phone || ""))) F("Your phone number is still the example one.", "", { tab: "content", path: "phone" });
+      if (has(d.phone)) { const n = String(d.phone).replace(/\D/g, "").length; if (n < 7 || n > 15) F("Your phone number looks too " + (n < 7 ? "short" : "long") + ".", "Double-check the digits.", { tab: "content", path: "phone" }); }
+      if (has(d.website) && !R.safeUrl(d.website)) F("Your website link doesn't look like a web address.", "Try something like linkedin.com/in/you.", { tab: "content", path: "website" });
+
+      const sumW = words(d.summary);
+      if (!sumW) T("Write a short summary.", "Two or three sentences help people get you fast.", { tab: "content", path: "summary" });
+      else if (sumW < 12) T("Your summary is very short.", "Aim for two or three sentences.", { tab: "content", path: "summary" });
+      else if (sumW > 90) T(`Your summary is long (${sumW} words).`, "Readers skim. Around 30 to 60 words works best.", { tab: "content", path: "summary" });
+      else G("Your summary is a nice, skimmable length.");
+
+      const jobs = list(d.experience), schools = list(d.education);
+      if (!jobs.length && !schools.length && !list(d.projects).length) F("Add some experience, school or projects.", "A resume needs at least one of these.", content);
+
+      // bullets
+      let withNumbers = 0, allBullets = [];
+      jobs.forEach((j, i) => {
+        const b = String(j.bullets || "").split("\n").map((x) => x.replace(/^\s*(?:[-–—•*·▪●◦‣➢>]|\d{1,2}[.)])\s+|^\s*[•▪●◦‣➢]\s*/, "").trim()).filter(Boolean);
+        const name = j.role || j.company || "job " + (i + 1);
+        if (!has(j.role) && !has(j.company)) F(`Job ${i + 1} has no title or company.`, "", { tab: "content", path: `experience.${i}.role` });
+        if (!b.length) T(`Add what you did at "${name}".`, "One line per achievement.", { tab: "content", path: `experience.${i}.bullets` });
+        if (b.length > 6) T(`"${name}" has ${b.length} bullet points.`, "Keep the best 3 to 5 so the strong ones stand out.", { tab: "content", path: `experience.${i}.bullets` });
+        if (b.some((x) => words(x) > 35)) T(`Some lines in "${name}" are very long.`, "Short lines are easier to skim.", { tab: "content", path: `experience.${i}.bullets` });
+        if (b.some((x) => /\d/.test(x))) withNumbers++;
+        allBullets = allBullets.concat(b.map((x) => ({ x, i })));
+      });
+      if (withNumbers) G("You show results with numbers. Recruiters love that.");
+      else if (jobs.length) T("Add a number to at least one achievement.", "Like \"grew sign-ups by 30%\" or \"served 200 customers a day\".", { tab: "content", path: "experience.0.bullets" });
+      const seenB = new Map(); let dupB = 0;
+      allBullets.forEach(({ x, i }) => { const k = x.toLowerCase().replace(/\W+/g, " ").trim(); if (seenB.has(k)) dupB++; else seenB.set(k, i); });
+      if (dupB) F(`The same achievement appears ${dupB + 1} times.`, "Remove the repeats so each line counts.", content);
+
+      // skills
+      const skills = String(d.skills || "").split(",").map((x) => x.trim()).filter(Boolean);
+      const dupS = skills.filter((x, i) => skills.findIndex((y) => y.toLowerCase() === x.toLowerCase()) !== i);
+      if (dupS.length) F(`Repeated skill${dupS.length > 1 ? "s" : ""}: ${[...new Set(dupS)].join(", ")}.`, "Each skill only needs to appear once.", { tab: "content", path: "skills" });
+      if (!skills.length) T("Add a few skills.", "They're quick to scan and help you match job posts.", { tab: "content", path: "skills" });
+      else if (skills.length > 20) T(`You list ${skills.length} skills.`, "Pick the 8 to 15 that matter most for the job you want.", { tab: "content", path: "skills" });
+
+      // dates
+      const dates = [], kinds = new Set(), now = new Date().getFullYear();
+      [["experience", jobs], ["education", schools]].forEach(([key, arr]) => arr.forEach((it, i) => {
+        const label = key === "experience" ? (it.role || it.company || "job " + (i + 1)) : (it.school || it.degree || "school " + (i + 1));
+        ["start", "end"].forEach((f) => { const k = dateKind(it[f]); if (k && k !== "present") kinds.add(k); });
+        const ys = yearOf(it.start), ye = PRESENT.test(String(it.end || "").trim()) ? now : yearOf(it.end);
+        if (ys && ye && (ye < ys || (ye === ys && monthOf(it.end) && monthOf(it.start) > monthOf(it.end))))
+          F(`"${label}" ends before it starts.`, "Check the start and end dates.", { tab: "content", path: `${key}.${i}.start` });
+        if (ys && ys > now + 1) T(`"${label}" starts in ${ys}.`, "Is that a typo?", { tab: "content", path: `${key}.${i}.start` });
+        if (key === "experience" && has(it.start) && !has(it.end)) T(`"${label}" has no end date.`, "Type \"Present\" if you still work there.", { tab: "content", path: `${key}.${i}.end` });
+        dates.push(ys);
+      }));
+      if (kinds.has("other")) T("Some dates are written in an unusual way.", "Stick to one style, like \"2022\" or \"Jan 2022\".", content);
+      const real = [...kinds].filter((k) => k !== "other");
+      if (real.length > 1) F("Your dates use different styles: " + real.join(", ") + ".", "Pick one style everywhere so it looks tidy.", content);
+      else if (real.length === 1 && dates.length > 1) G("Your dates all use the same style.");
+
+      // length (one page is roughly 450 to 600 words)
+      const total = words([d.name, d.headline, d.summary, d.skills, d.languages].join(" ")) +
+        jobs.reduce((s, j) => s + words([j.role, j.company, j.location, j.bullets].join(" ")) + 4, 0) +
+        schools.reduce((s, j) => s + words([j.school, j.degree, j.details].join(" ")) + 4, 0) +
+        list(d.projects).reduce((s, j) => s + words([j.name, j.description].join(" ")), 0) +
+        list(d.custom).reduce((s, c) => s + words(c.body), 0);
+      if (total > 650) T(`About ${total} words: this will probably print on 2 pages.`, "One page fits roughly 450 to 600 words. Trim older jobs or long lines.", content);
+      else if (total >= 120) G(`About ${total} words, so it should fit on one page.`);
+
+      // skill proofs pointing at deleted posts
+      if (d.skillProof && X.blogPosts) Object.entries(d.skillProof).forEach(([sk, slug]) => {
+        if (!X.blogPosts.some((p) => p.slug === slug)) F(`The proof link for "${sk}" points to a post that's gone or unpublished.`, "", { tab: "content" });
+      });
+      if (d.skillProof && Object.keys(d.skillProof).length) G("Your skills link to real proof in your blog.");
+    }
+
+    /* ===== blog content ===== */
+    if (kind === "blog") {
+      if (!has(d.blogName)) F("Give your blog a name.", "", { tab: "content", path: "blogName" });
+      if (!has(d.tagline)) T("Add a tagline.", "One line that tells visitors what your blog is about.", { tab: "content", path: "tagline" });
+      if (!has(d.about)) T("Write a few lines about yourself.", "Readers like to know who's writing.", { tab: "content", path: "about" });
+      const pub = posts.filter((p) => p.published);
+      if (!posts.length) F("Write your first post.", "A blog without posts looks empty.", { tab: "posts" });
+      else if (!pub.length) F("None of your posts are published yet.", "Switch on \"Published\" in a post when it's ready.", { tab: "posts" });
+      const drafts = posts.length - pub.length;
+      if (drafts && pub.length) T(drafts > 1 ? `${drafts} posts are still drafts.` : "1 post is still a draft.", "They stay private until you publish them. That's fine if they aren't ready.", { tab: "posts" });
+      const titles = new Map();
+      posts.forEach((p) => {
+        const name = p.title || "Untitled post", go = { tab: "posts", post: p.id };
+        const k = String(p.title || "").trim().toLowerCase();
+        if (k && titles.has(k)) F(`Two posts are called "${p.title}".`, "Rename or delete the copy so readers don't see it twice.", go); else titles.set(k, 1);
+        if (!p.published) return;
+        if (!has(p.title)) F("A published post has no title.", "", go);
+        const w = words(p.body);
+        if (!w) F(`"${name}" is published but empty.`, "", go);
+        else if (w < 60) T(`"${name}" is very short (${w} words).`, "That's okay for a quick note, but most posts are 300 words or more.", go);
+        if (!has(p.excerpt)) T(`"${name}" has no short description.`, "It shows on post cards and in search results.", go);
+        const m = mdIssues(p.body);
+        if (m.noAlt) F(`${m.noAlt} picture${m.noAlt > 1 ? "s" : ""} in "${name}" ${m.noAlt > 1 ? "have" : "has"} no description (alt text).`, "Write it inside the brackets: ![a dog on the beach](link). It helps blind readers and search engines.", go);
+        if (m.badLinks || m.emptyLinks) F(`"${name}" has ${m.badLinks + m.emptyLinks} broken link${m.badLinks + m.emptyLinks > 1 ? "s" : ""}.`, "Each link needs a full address like https://example.com.", go);
+        if (m.httpImgs) T(`"${name}" has pictures from http:// links.`, "Use https:// so browsers don't block them.", go);
+        if (has(p.cover_url) && !R.safeImg(p.cover_url)) F(`The cover picture link for "${name}" doesn't work.`, "", go);
+      });
+      if (pub.length >= 3) G(`${pub.length} published posts. Readers have plenty to explore.`);
+      if (pub.length && pub.every((p) => has(p.excerpt))) G("Every published post has a short description.");
+    }
+
+    /* ===== pages ===== */
+    const slugs = new Set();
+    pages.forEach((p, i) => {
+      const name = p.title || "page " + (i + 1), go = { tab: "pages", page: i };
+      if (!has(p.title)) F(`Page ${i + 1} has no name, so it won't show in the menu.`, "", go);
+      if (!has(p.body) || words(p.body) < 3) F(`The "${name}" page is empty.`, "Write something or delete it.", go);
+      if (/you@example\.com|\+63 900 000 0000|Service one/.test(p.body || "")) F(`The "${name}" page still has example text.`, "Swap in your own details.", go);
+      if (p.slug && slugs.has(p.slug)) F(`Two pages share the address "${p.slug}".`, "Rename one of them.", go); slugs.add(p.slug);
+      const m = mdIssues(p.body);
+      if (m.noAlt) F(`A picture on the "${name}" page has no description (alt text).`, "Write it inside the brackets: ![what it shows](link).", go);
+      if (m.badLinks || m.emptyLinks) F(`The "${name}" page has a broken link.`, "Each link needs a full address like https://example.com.", go);
+    });
+
+    /* ===== buttons and internal links ===== */
+    let btnOk = 0;
+    list(d.buttons).forEach((b, i) => {
+      const name = b.label || "button " + (i + 1), go = { tab: "buttons" }, to = String(b.to || "").trim();
+      if (!to) return F(`The "${name}" button doesn't lead anywhere.`, "Pick where it goes, or remove it.", go);
+      if (to.startsWith("page:") && !pages.some((p) => "page:" + p.slug === to)) return F(`The "${name}" button points to a page that no longer exists.`, "", go);
+      if (to === "about" && kind !== "blog") return F(`The "${name}" button points to an About page that resumes don't have.`, "", go);
+      if (to === "blog" && kind === "resume" && !(d.blogLink && d.blogLink.id)) return F(`The "${name}" button goes to your blog, but no blog is connected.`, "Connect one in Pages, or change the button.", go);
+      if (to.startsWith("post:") && !postSlugs.has(to.slice(5))) return F(`The "${name}" button points to a post that no longer exists.`, "", go);
+      if (!["home", "top", "next", "prev", "about", "blog"].includes(to) && !/^(page|post):/.test(to) && !R.safeUrl(to, { allowMail: true }))
+        return F(`The "${name}" button has a link that doesn't work.`, "Use a full address like https://example.com or an email.", go);
+      if (/example\.com/.test(to)) return F(`The "${name}" button still points to an example address.`, "", go);
+      btnOk++;
+    });
+    if (btnOk && btnOk === list(d.buttons).length) G(`All ${btnOk} button${btnOk > 1 ? "s" : ""} lead somewhere real.`);
+
+    /* ===== design ===== */
+    const st = d.style || {};
+    const bg = st.bg || "#ffffff", text = st.text, accent = d.accent || X.accent;
+    const tc = text ? contrast(text, bg) : null;
+    if (tc != null) {
+      if (tc < 4.5) F("Your text color is hard to read on that background.", `Contrast is ${tc.toFixed(1)}:1; it should be at least 4.5:1. Pick a darker text or lighter background in Design.`, { tab: "design" });
+      else if (tc >= 7) G("Your text is easy to read (strong contrast).");
+    }
+    const ac = accent ? contrast(accent, bg) : null;
+    if (ac != null && ac < 3) T("Your main color is faint against the background.", `Headings and buttons in it may be hard to see (contrast ${ac.toFixed(1)}:1). Try a stronger color.`, { tab: "design" });
+    const fancy = ["caveat", "fredoka", "pacifico", "dancing", "bebas", "abril"];
+    if (st.bodyFont && fancy.some((f) => String(st.bodyFont).startsWith(f))) T("Your body text uses a decorative font.", "Fancy fonts are great for headings but tiring for long text. Try a plain one for the body.", { tab: "design" });
+    if (st.headFont && st.bodyFont && st.headFont !== st.bodyFont) G("You pair a heading font with a different body font. Classy.");
+    const an = d.anim || {};
+    const moving = ["enter", "name", "btn", "bg"].filter((k) => an[k] && an[k] !== "none").length;
+    if (moving >= 4 && an.speed === "fast") T("Lots of fast animation.", "A calmer speed feels more professional. Change it in Animate.", { tab: "animate" });
+    else if (moving && moving <= 3) G("Your animations are lively without being too much.");
+    if (has(d.photo) && kind === "resume") {
+      if (!R.safeImg(d.photo)) F("Your photo link doesn't work.", "Upload the picture instead of pasting a link.", { tab: "content", path: "photo" });
+    }
+
+    /* ===== pasted-in junk characters (from Word, PDFs, other builders) ===== */
+    const allText = JSON.stringify(d) + posts.map((p) => (p.title || "") + (p.body || "") + (p.excerpt || "")).join("");
+    if (/\uFFFD/.test(allText)) F("Some characters didn't paste correctly (you'll see a � symbol).", "Retype the letters around it, often accents or quotes.", content);
+    if (/[\u200B-\u200D\u2060\uFEFF]/.test(allText)) T("There are invisible characters from copy and paste.", "They can break words in odd places. Retyping the line fixes it.", content);
+
+    const score = Math.max(0, Math.min(100, 100 - fix.length * 12 - tips.length * 4));
+    const label = !fix.length && score >= 85 ? "Ready to shine" : fix.length <= 1 && score >= 65 ? "Almost there" : "Needs a little love";
+    return { score, label, fix, tips, good };
+  }
+
+  window.GeniusCheck = { check, contrast, dateKind };
+})();

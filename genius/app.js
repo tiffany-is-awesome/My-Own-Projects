@@ -519,8 +519,8 @@
   const BGS = ["#ffffff", "#fafaf9", "#fff8f0", "#fdf2f8", "#f0fdfa", "#eff6ff", "#f5f3ff", "#fefce8", "#111827", "#0b1020"];
   const TEXTS = ["#111827", "#1f2937", "#3b2414", "#0b2a33", "#ffffff", "#e5e7eb"];
   const RAIL = {
-    resume: [["templates", "🎨", "Templates"], ["content", "✏️", "Content"], ["sections", "🧩", "Sections"], ["design", "🖌️", "Design"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["publish", "🚀", "Go live"]],
-    blog: [["templates", "🎨", "Templates"], ["posts", "📝", "Posts"], ["content", "✏️", "Blog info"], ["design", "🖌️", "Design"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["publish", "🚀", "Go live"]],
+    resume: [["templates", "🎨", "Templates"], ["content", "✏️", "Content"], ["sections", "🧩", "Sections"], ["design", "🖌️", "Design"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
+    blog: [["templates", "🎨", "Templates"], ["posts", "📝", "Posts"], ["content", "✏️", "Blog info"], ["design", "🖌️", "Design"], ["animate", "🎬", "Animate"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["check", "🩺", "Check"], ["publish", "🚀", "Go live"]],
   };
 
   const saveSite = debounce(() => doSaveSite(), 700);
@@ -614,7 +614,7 @@
   function drawEditor() {
     const s = S.site;
     S.allTools = localStorage.getItem("genius.allTools") === "1";
-    const SIMPLE = ["templates", "content", "posts", "design", "publish"];
+    const SIMPLE = ["templates", "content", "posts", "design", "check", "publish"];
     if (!S.allTools && !SIMPLE.includes(S.tab)) S.allTools = true;   // never hide the tool you're using
     const rail = RAIL[s.kind].filter(([id]) => S.allTools || SIMPLE.includes(id));
     $("#app").innerHTML = `<div class="studio${S.panelOpen ? "" : " closed"}" id="editor">
@@ -653,7 +653,7 @@
     $("#togglePanel").onclick = () => { S.panelOpen = !S.panelOpen; drawEditor(); };
     $("#moreTools").onclick = () => {
       const all = !S.allTools; localStorage.setItem("genius.allTools", all ? "1" : "0");
-      if (!all && !["templates", "content", "posts", "design", "publish"].includes(S.tab)) { S.tab = s.kind === "blog" ? "posts" : "content"; S.pageIdx = null; }
+      if (!all && !["templates", "content", "posts", "design", "check", "publish"].includes(S.tab)) { S.tab = s.kind === "blog" ? "posts" : "content"; S.pageIdx = null; }
       drawEditor(); if (all) toast("More tools: Sections, Animate, Pages and Buttons.");
     };
     $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
@@ -703,6 +703,7 @@
     else if (T === "sections") html = head("Sections", "Drag order with the arrows, hide what you don't need, add your own.") + sectionsPanel();
     else if (T === "pages") html = S.pageIdx != null ? pagePanel() : head("Pages", "Add more pages to your site, like a portfolio or an About me. They appear in a menu.") + pagesPanel();
     else if (T === "buttons") html = head("Buttons", "Make buttons with icons, pick their look, and drag them where you want.") + buttonsPanel();
+    else if (T === "check") html = head("Check", "A friendly second pair of eyes. It looks for mistakes and tells you what already works.") + checkPanel();
     else if (T === "publish") html = head(s.published ? "You're live 🎉" : "Go live", "Your site gets its own link that anyone can open.") + publishPanel();
     else if (T === "posts") html = S.postId ? postPanel() : head("Posts", "Write, edit and publish your blog posts.") + postsPanel();
     else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type and watch the preview update.") + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data) + (s.kind === "resume" ? proofHtml() : "");
@@ -1132,9 +1133,44 @@
     };
   }
 
+  /* ---------- the checker ---------- */
+  function runCheck() {
+    const s = S.site, tpl = (s.kind === "blog" ? R.BLOG_TEMPLATES : R.RESUME_TEMPLATES).find((t) => t.id === s.template) || {};
+    S.check = window.GeniusCheck.check(s, S.posts, { accent: tpl.accent, blogPosts: S.linkedBlog ? S.linkedBlog.posts : null });
+    return S.check;
+  }
+  function checkPanel() {
+    const c = runCheck();
+    const ring = c.fix.length ? (c.score >= 65 ? "mid" : "low") : "high";
+    const row = (it, kind, i) => `<li class="ck-item ${kind}"><div><b>${esc(it.msg)}</b>${it.why ? `<small>${esc(it.why)}</small>` : ""}</div>${it.go ? `<button class="btn sm" data-ckgo="${kind}:${i}">Fix →</button>` : ""}</li>`;
+    const group = (title, arr, kind) => arr.length ? `<div class="ck-group"><h3>${title}</h3><ul>${arr.map((it, i) => row(it, kind, i)).join("")}</ul></div>` : "";
+    return `<div class="ck-score ${ring}"><div class="ck-ring" style="--p:${c.score}"><span>${c.score}</span></div>
+        <div><b>${esc(c.label)}</b><p>${c.fix.length ? `${c.fix.length} to fix, ${c.tips.length} tip${c.tips.length === 1 ? "" : "s"}.` : c.tips.length ? "Nothing broken. A few tips if you want extra polish." : "Nothing to fix. Go show it off!"}</p></div></div>
+      ${group("🔧 Fix these first", c.fix, "fix")}${group("💡 Tips", c.tips, "tips")}${group("🌟 What's great", c.good, "good")}
+      <p class="muted ck-note">The checker reads your ${S.site.kind} right here in your browser. It checks that links are written correctly, but it doesn't visit outside websites.</p>`;
+  }
+  function checkGo(go) {
+    if (go.post) { S.tab = "posts"; location.hash = `#/edit/${S.site.id}/post/${go.post}`; return; }
+    S.tab = go.tab; S.panelOpen = true; S.pageIdx = go.page != null ? go.page : null;
+    if (go.page != null && S.site.data.pages[go.page]) S.previewView = "page:" + S.site.data.pages[go.page].slug;
+    else if (go.tab !== "pages") S.previewView = "home";
+    if (S.postId) { S.postId = null; history.replaceState(null, "", "#/edit/" + S.site.id); }
+    drawEditor();
+    if (go.path) {
+      const el = $(`#panelBody [data-path="${go.path}"]`); if (!el) return;
+      for (let x = el.parentElement; x; x = x.parentElement) if (x.tagName === "DETAILS") x.open = true;
+      el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true });
+      const f = el.closest(".field") || el; f.classList.add("ck-flash"); setTimeout(() => f.classList.remove("ck-flash"), 1600);
+    }
+  }
+
   function publishPanel() {
     const s = S.site, url = liveUrl(s.slug);
-    return `<div class="publish-box">
+    const ck = runCheck();
+    const banner = ck.fix.length
+      ? `<button class="ck-banner warn" data-goto-check>🩺 ${ck.fix.length} thing${ck.fix.length > 1 ? "s" : ""} to fix before you share. <u>Review</u></button>`
+      : `<button class="ck-banner ok" data-goto-check>🩺 Checker says: ${esc(ck.label)} (${ck.score}/100). <u>See details</u></button>`;
+    return banner + `<div class="publish-box">
         <label class="switch"><input type="checkbox" id="pubToggle" ${s.published ? "checked" : ""}> <span id="pubLabel">${s.published ? "Your " + s.kind + " website is live" : "Not live yet"}</span></label>
         <p class="muted" style="margin:8px 0 0;font-size:13.5px">${s.published ? "Anyone with the link can see it. Changes show up right away." : "Switch this on to get a real website link you can share. Only you can see drafts."}</p>
         ${s.kind === "blog" ? `<p class="muted" style="margin:6px 0 0;font-size:13.5px">Each post also has its own switch, so unfinished posts stay private.</p>` : ""}
@@ -1206,6 +1242,8 @@
 
   function wirePanel() {
     const s = S.site, d = s.data, body = $("#panelBody"), on = (sel, ev, fn) => $$(sel, body).forEach((el) => el.addEventListener(ev, (e) => fn(el, e)));
+    on("[data-ckgo]", "click", (el) => { const [k, i] = el.dataset.ckgo.split(":"); const it = S.check && S.check[k] && S.check[k][+i]; if (it && it.go) checkGo(it.go); });
+    on("[data-goto-check]", "click", () => { S.tab = "check"; drawEditor(); });
     // content fields
     on("[data-path]", "input", (el) => {
       setPath(d, el.dataset.path, el.value);

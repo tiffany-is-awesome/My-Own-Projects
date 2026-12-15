@@ -518,7 +518,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     const languages = String(d.languages || "").split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
     const dates = (a, b) => [a, b].filter(has).map(esc).join(" – ");
     const bullets = (t) => {
-      const items = String(t || "").split("\n").map((s) => s.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
+      const items = String(t || "").split("\n").map((s) => s.replace(/^\s*(?:[-–—•*·▪●◦‣➢>]|\d{1,2}[.)])\s+|^\s*[•▪●◦‣➢]\s*/, "").trim()).filter(Boolean);
       return items.length ? `<ul>${items.map((b) => `<li>${inline(b)}</li>`).join("")}</ul>` : "";
     };
     const experience = list(d.experience).filter((x) => has(x.role) || has(x.company)).map((x) => `
@@ -565,7 +565,7 @@ a{color:inherit}h1,h2,h3{margin:0}
 .photo{width:120px;height:120px;border-radius:50%;object-fit:cover}
 .empty{padding:80px 40px;text-align:center;color:#888}
 @media (max-width:640px){.page{margin:0;border-radius:0}}
-@media print{body{background:#fff}.page{margin:0;box-shadow:none;max-width:none}.no-print{display:none!important}a{text-decoration:none}}`;
+@media print{body{background:#fff}.page{margin:0;box-shadow:none;max-width:none}.no-print{display:none!important}a{text-decoration:none}h2,h3,.item-head{break-after:avoid;page-break-after:avoid}.item,li,.chips{break-inside:avoid;page-break-inside:avoid}}`;
 
   const RESUME_CSS = {
     classic: (a) => `

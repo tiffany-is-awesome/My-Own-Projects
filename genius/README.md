@@ -25,8 +25,10 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 
 - **Guided start:** four quick questions (resume or blog, the occasion, a vibe, your name) build a finished-looking draft with matching template, colors, fonts, animations and pages. "I'd rather choose everything myself" opens the full picker
 - **Simple mode:** the editor starts with 5 tools; "+ More tools" shows all of them (remembered per browser)
+- **Check (pre-publish checker + design evaluator):** a score, a "fix these first" list, tips, and what's already great, each with a Fix button that jumps to the right field. Catches missing contact info, leftover example text, bad emails/links, buttons that lead nowhere or to deleted pages, empty pages, repeated skills and achievements, mixed date styles, end-before-start dates, likely 2-page resumes, pictures without alt text, unpublished or duplicate posts, low-contrast colors, decorative body fonts, too much animation, and characters broken by copy and paste. The Go live panel shows how many things are left to fix
+- **Tidier printing:** headings never get stranded at the bottom of a PDF page, and pasted bullets (•, -, ➢, 1.) all come out the same
 
-Next: a pre-publish checker with design pros and cons, version history, an ATS-friendly resume mode, a graphics library and backgrounds, freer layouts, team editing and AI drafting.
+Next: version history, an ATS-friendly resume mode, a graphics library and backgrounds, freer layouts, team editing and AI drafting.
 
 ## Files
 | File | What it does |
