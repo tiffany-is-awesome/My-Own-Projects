@@ -131,7 +131,7 @@ function filt(rows, url) {
   await p.click('[data-newbtn="Next page"]'); await p.click('[data-newbtn="Hire me"]'); await p.click('[data-newbtn="Back to top"]');
   // icon maker on "Hire me": pick an icon, put it on the right with a circle
   await p.click('[data-bico="3:heart"]'); await p.click('[data-bf="3:iconPos:right"]'); await p.click('[data-bf="3:iconBg:circle"]');
-  await p.click('[data-sort="4"] .ico-maker summary'); await p.fill('[data-b="4:emoji"]', '🚀');
+  await p.click('[data-sort="4"] .ico-maker summary'); await p.click('[data-bico="4:rocket"]');
   // looks
   await p.click('[data-st=btnStyle][data-v=gradient]'); await p.click('[data-st=btnShape][data-v=leaf]'); await p.click('[data-st=btnSize][data-v=l]');
   await p.click('[data-lay=group][data-v=connected]');
@@ -148,6 +148,19 @@ function filt(rows, url) {
   console.log('buttons:', JSON.stringify(site().data.buttons.map(b => [b.label, b.to, b.icon || b.emoji, b.iconPos, b.iconBg])), JSON.stringify(site().data.style));
   console.log('preview: right-side group', await pv().locator('.g-place-right .g-btns.connected .g-btn').count(), '| svg icons', await pv().locator('.g-place-right svg').count(), '| emoji', await pv().locator('.g-emo').count());
   await p.screenshot({ path: '/tmp/genius-2b-buttons.png' });
+  // icon library + icon maker (no emoji option)
+  await p.locator('details.ico-maker').first().evaluate(e => e.open = true);
+  console.log('icon library icons:', await p.locator('.ico-lib [data-bico]').count(), '| emoji box gone:', await p.locator('[data-b$=":emoji"]').count() === 0);
+  await p.fill('#icoQ', 'coff'); await p.waitForTimeout(500); console.log('search coff:', await p.locator('.ico-lib .ico-grid [data-bico]').count());
+  await p.locator('.ico-lib .ico-grid [data-bico]').first().click(); await p.waitForTimeout(800); console.log('picked icon:', site().data.buttons[0].icon);
+  await p.locator('[data-bf="0:iconStroke:bold"]').click(); await p.waitForTimeout(600);
+  await p.locator('details.ico-make').first().evaluate(e => e.open = true);
+  await p.locator('[data-mk="1:shape"]').first().selectOption('heart'); await p.waitForTimeout(400);
+  await p.locator('[data-mksave="0"]').click(); await p.waitForTimeout(900);
+  const b0 = site().data.buttons[0];
+  console.log('custom icon on button:', b0.icon, JSON.stringify(b0.iconMy), '| saved icons:', (site().data.myIcons || []).length, '| stroke', b0.iconStroke);
+  console.log('custom icon drawn in preview:', await pv().locator('.g-ico svg g').count() > 0);
+  await p.screenshot({ path: '/tmp/genius-2c-icons.png' });
   await pv().locator('.g-nav a', { hasText: 'Home' }).click(); await p.waitForTimeout(300);
   await pv().locator('.g-place-right .g-btn', { hasText: 'Next page' }).click(); await p.waitForTimeout(400);
   console.log('Next page button opened:', await pv().locator('h1.g-title').textContent());
