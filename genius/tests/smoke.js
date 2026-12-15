@@ -2,7 +2,7 @@
 // Smoke test with an in-memory fake Supabase (the real host isn't reachable from here).
 const { chromium } = require('playwright');
 const fs = require('fs');
-const SB = fs.readFileSync('process.env.SUPABASE_UMD || 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'');
+const SB = fs.readFileSync(process.env.SUPABASE_UMD || 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
 const db = { genius_sites: [], genius_posts: [] };
 const uid = '11111111-1111-1111-1111-111111111111';
 let n = 0; const id = () => '00000000-0000-0000-0000-' + String(++n).padStart(12, '0');
@@ -42,13 +42,13 @@ function filt(rows, url) {
   const base = 'http://localhost:8765/genius/';
   const pv = () => p.frameLocator('#pv');
   const site = () => db.genius_sites[db.genius_sites.length - 1];
-  await p.goto(base); await p.waitForSelector('.hero');
+  await p.goto(base); await p.waitForSelector('.hero'); await p.waitForSelector('#navIn');
   console.log('landing templates:', await p.locator('.gallery .tpl').count());
   await p.click('[data-gal=lr] [data-gocc="Tech & IT"]'); console.log('tech filter visible:', await p.locator('[data-galgrid=lr] .tpl:not([hidden])').count());
   await p.screenshot({ path: '/tmp/genius-1-landing.png' });
-  await p.click('[data-start=resume]');
+  await p.click('[data-start=resume]'); await p.waitForSelector('input[name=password]'); await p.waitForTimeout(100);
   await p.fill('input[name=email]', 'test@example.com'); await p.fill('input[name=password]', 'secret123'); await p.click('button[type=submit]');
-  await p.waitForTimeout(1500); await p.waitForSelector('#create'); await p.click('.modal [data-tpl=creative]'); await p.click('#create');
+  await p.waitForTimeout(1500); await p.click('.modal [data-tpl=creative]'); await p.click('#create');
   await p.waitForSelector('#pv'); await p.waitForTimeout(500);
   console.log('template on create:', site().template);
   await p.fill('[data-path=name]', 'Tiffany Test'); await p.waitForTimeout(1200);
@@ -81,6 +81,36 @@ function filt(rows, url) {
   console.log('buttons:', JSON.stringify(site().data.buttons));
   await pv().locator('.g-btn', { hasText: 'See my work' }).click(); await p.waitForTimeout(400);
   console.log('button opens page in preview:', await pv().locator('h1.g-title').textContent());
+  // ---- wave 2: button studio ---- (the Buttons panel is already open)
+  await p.click('[data-newbtn="Next page"]'); await p.click('[data-newbtn="Hire me"]'); await p.click('[data-newbtn="Back to top"]');
+  // icon maker on "Hire me": pick an icon, put it on the right with a circle
+  await p.click('[data-bico="3:heart"]'); await p.click('[data-bf="3:iconPos:right"]'); await p.click('[data-bf="3:iconBg:circle"]');
+  await p.click('[data-sort="4"] .ico-maker summary'); await p.fill('[data-b="4:emoji"]', '🚀');
+  // looks
+  await p.click('[data-st=btnStyle][data-v=gradient]'); await p.click('[data-st=btnShape][data-v=leaf]'); await p.click('[data-st=btnSize][data-v=l]');
+  await p.click('[data-lay=group][data-v=connected]');
+  // drag the Buttons block to the right side
+  const tok = await p.locator('.bz-token').boundingBox(), zone = await p.locator('[data-zone=right]').boundingBox();
+  await p.mouse.move(tok.x + tok.width / 2, tok.y + tok.height / 2); await p.mouse.down();
+  await p.mouse.move(zone.x + zone.width / 2, zone.y + zone.height / 2, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(1000);
+  console.log('placed by drag:', site().data.btnLayout.place);
+  // drag "Back to top" (3rd) to the top of the list
+  await p.locator('#btnList [data-sort="4"] .grip').scrollIntoViewIfNeeded();
+  const g3 = await p.locator('#btnList [data-sort="4"] .grip').boundingBox(), g1 = await p.locator('#btnList [data-sort="3"]').boundingBox();
+  await p.mouse.move(g3.x + 5, g3.y + 5); await p.mouse.down(); await p.mouse.move(g1.x + 20, g1.y + 5, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(900);
+  console.log('order after drag:', site().data.buttons.map(b => b.label).join(' | '));
+  console.log('buttons:', JSON.stringify(site().data.buttons.map(b => [b.label, b.to, b.icon || b.emoji, b.iconPos, b.iconBg])), JSON.stringify(site().data.style));
+  console.log('preview: right-side group', await pv().locator('.g-place-right .g-btns.connected .g-btn').count(), '| svg icons', await pv().locator('.g-place-right svg').count(), '| emoji', await pv().locator('.g-emo').count());
+  await p.screenshot({ path: '/tmp/genius-2b-buttons.png' });
+  await pv().locator('.g-nav a', { hasText: 'Home' }).click(); await p.waitForTimeout(300);
+  await pv().locator('.g-place-right .g-btn', { hasText: 'Next page' }).click(); await p.waitForTimeout(400);
+  console.log('Next page button opened:', await pv().locator('h1.g-title').textContent());
+  // drag a page in the Pages list? (just one page here) and a section
+  await p.click('[data-tab=sections]');
+  await p.locator('#secList [data-sort="0"]').scrollIntoViewIfNeeded();
+  const s4 = await p.locator('#secList [data-sort="3"] .grip').boundingBox(), s0 = await p.locator('#secList [data-sort="0"]').boundingBox();
+  await p.mouse.move(s4.x + 5, s4.y + 5); await p.mouse.down(); await p.mouse.move(s0.x + 20, s0.y + 4, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(900);
+  console.log('section order after drag:', site().data.order.slice(0, 3).join(','));
   // collapse panel
   await p.click('#togglePanel'); const w = await p.locator('#pv').evaluate(e => e.getBoundingClientRect().width); console.log('preview width with panel hidden:', Math.round(w));
   await p.screenshot({ path: '/tmp/genius-3-fullpreview.png' });

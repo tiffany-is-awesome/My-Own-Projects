@@ -15,7 +15,10 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 - **My projects:** everything you've made, with search, filters, sorting, duplicate and delete
 - Publish switches for sites and for each blog post, custom addresses, autosave, Print / Save as PDF, download as HTML
 
-Plan: wave 2 adds the button studio (icon maker, more looks and shapes, drag-and-drop placement); wave 3 adds portfolio mode and skills that link to blog posts. AI drafting comes after.
+- **Button studio:** icon maker (24 icons or any emoji, position, background, color), 7 looks, 5 shapes, 3 sizes, separate / connected / stacked groups, drag the buttons to the top, bottom, sides or a floating corner, and point them at the next or previous page, back to top, a page, the blogger's profile, email or the web
+- **Drag to reorder** buttons, resume sections and pages
+
+Next: portfolio mode (your blog inside your resume site) and skills linked to blog posts, then QR codes, animations, a graphics library, freer layouts, team editing and AI drafting.
 
 ## Files
 | File | What it does |
