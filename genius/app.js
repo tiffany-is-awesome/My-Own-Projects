@@ -509,6 +509,7 @@
     { sec: "About you", open: true, fields: [
       ["name", "Full name", "text", "Harper Sorelia"], ["headline", "Job title or headline", "text", "Product Designer"],
       ["summary", "Short summary", "textarea", "Two or three sentences about what you do and what you're great at."],
+      ["highlights", "⚡ 10-second highlights (up to 3 lines)", "textarea", "6+ years as a product designer\nGrew sign-ups by 31%\nLed a team of 4", "What should someone remember after a 10-second look? Shown at the top, in bold."],
       ["photo", "Photo", "photo"]] },
     { sec: "Contact", fields: [
       ["email", "Email", "email", "you@example.com"], ["phone", "Phone", "tel", "+63 917 555 0123"],
@@ -756,7 +757,8 @@
     const input = type === "textarea"
       ? `<textarea class="input" id="${id}" data-path="${esc(path)}" placeholder="${esc(ph || "")}" rows="3">${v}</textarea>`
       : `<input class="input" id="${id}" data-path="${esc(path)}" type="${type === "url" ? "text" : type}" ${type === "url" ? 'inputmode="url"' : ""} placeholder="${esc(ph || "")}" value="${v}">`;
-    return `<label class="field" for="${id}"><span>${esc(label)}</span>${input}${help ? `<small>${esc(help)}</small>` : ""}</label>`;
+    const extra = key === "highlights" ? `<button type="button" class="btn sm hl-suggest" id="hlSuggest">✨ Suggest from my resume</button>` : "";
+    return `<label class="field" for="${id}"><span>${esc(label)}</span>${input}${help ? `<small>${esc(help)}</small>` : ""}</label>${extra}`;
   }
   function fieldsHtml(prefix, fields, obj) {
     let out = "", halves = [];
@@ -1864,6 +1866,7 @@
     return `<button class="btn sm ghost" id="backPosts" style="margin-bottom:10px">← All posts</button>
       <div class="publish-box">
         <label class="switch"><input type="checkbox" id="postPub" ${p.published ? "checked" : ""}> <span>${p.published ? "Published" : "Draft"}</span></label>
+        <label class="switch start-pin" title="Shown at the top of your blog for first-time visitors"><input type="checkbox" id="postPin" ${(S.site.data.startHere || []).includes(p.id) ? "checked" : ""}> <span>📌 Show in "Start here"</span></label>
         ${p.published && S.site.published ? `<div class="live-link"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><button class="btn sm" id="copyPost">Copy</button></div>` : ""}
         ${p.published && !S.site.published ? `<p class="muted" style="margin:8px 0 0;font-size:13px">Visitors will see it once your blog is live (press <b>Go live</b>).</p>` : ""}
       </div>
@@ -1920,6 +1923,10 @@
         if (sec) $(".repeat-head b", head).textContent = sec.label(d[sec.list][n] || {}); }
       if (el.dataset.path === "name" || el.dataset.path === "blogName") $("#stTitle").textContent = el.value || "Untitled";
       siteChanged("type");
+    });
+    on("#hlSuggest", "click", () => {
+      const sug = R.suggestHighlights(d); if (!sug.length) return toast("Add a job or two with numbers first, and I'll find your best lines.");
+      d.highlights = sug.join("\n"); siteChanged(); redrawKeepOpen(); toast("⚡ Highlights picked from your resume. Tweak them so they sound like you.");
     });
     on("[data-photo]", "change", async (el) => {
       try { setPath(d, el.dataset.photo, await readPhoto(el.files[0])); siteChanged(); redrawKeepOpen(); toast("Photo added. Try a frame in Design!"); }
@@ -2077,6 +2084,12 @@
     ta.oninput = () => { p.body = ta.value; postChanged(p); writeStats(ta); };
     wireWriting(ta, p);
     $$("[data-md]", body).forEach((b) => b.onclick = async () => { if (b.dataset.md === "img") { const u = await pickPicture(); if (!u) return; mdImage(ta, u); } else mdInsert(ta, b.dataset.md); p.body = ta.value; postChanged(p); });
+    $("#postPin", body).onchange = (e) => {
+      const d = S.site.data; let pins = (d.startHere || []).filter((id) => S.posts.some((x) => x.id === id) && id !== p.id);
+      if (e.target.checked) { if (pins.length >= 3) pins = pins.slice(1); pins.push(p.id); }
+      d.startHere = pins; siteChanged();
+      toast(e.target.checked ? (p.published ? "📌 Pinned. First-time visitors see it at the top." : "📌 Pinned. It shows once the post is published.") : "Unpinned.");
+    };
     $("#postPub", body).onchange = async (e) => { p.published = e.target.checked; slugTouched = true; postChanged(p); await savePost.flush(); drawPanel(); toast(p.published ? "Post published." : "Post moved back to drafts."); };
     const cp = $("#copyPost", body); if (cp) cp.onclick = () => copy(liveUrl(s.slug, p.slug));
     $("#delPost", body).onclick = async () => {
