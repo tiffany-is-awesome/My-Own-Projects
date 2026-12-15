@@ -81,13 +81,13 @@
   }
 
   /* ---------- rendering a site into a full HTML document ---------- */
-  function siteDoc(site, posts, view) {
+  function siteDoc(site, posts, view, forExport) {
     const o = { view: view || "home", link: (t) => (t ? "#" + t : "#") };   // preview links: #post:slug, #page:slug, #blog
     if (site.kind === "resume" && S.site && S.site.id === site.id && site.data.blogLink && S.linkedBlog) o.blog = blogOpts();
     if (S.site && S.site.id === site.id && S.tab !== "animate" && !S.replay) o.animate = false;
     if (S.site && S.site.id === site.id && S.tab === "graphics" && !S.replay && !S.peek) { o.editStickers = true; o.selSticker = S.stkSel; }
     const r = site.kind === "resume" ? R.renderResume(site.data, site.template, o) : R.renderBlog(site.data, site.template, posts, o);
-    return R.toDocument(r);
+    return R.toDocument(r, forExport ? ogHead(r, site.published ? liveUrl(site.slug) : "", siteImage(site, posts)) : "");
   }
   /** Posts a visitor would see, newest first. In the editor, drafts show too (marked by the badge in the list). */
   function sortPosts(posts) {
@@ -173,12 +173,15 @@
     });
     $$(".gallery .tpl", root).forEach((b) => b.onclick = () => pick(b.dataset.kind, b.dataset.tpl, b));
   }
+  /** A few strong picks, so nobody has to compare 20 looks to get started. */
+  const RECOMMENDED = { resume: ["classic", "modern", "minimal"], blog: ["clean", "magazine", "cozy"] };
+  const recBadge = (kind, id) => RECOMMENDED[kind].includes(id) ? `<span class="rec" title="A safe, polished choice">⭐ Top pick</span>` : "";
   function tplCard(kind, t, on) {
     const doc = kind === "resume"
       ? R.toDocument(R.renderResume(R.RESUME_SAMPLE, t.id))
       : R.toDocument(R.renderBlog(R.BLOG_SAMPLE, t.id, R.BLOG_SAMPLE_POSTS));
     return `<button class="tpl${on ? " on" : ""}" data-kind="${kind}" data-tpl="${esc(t.id)}" data-occ="${esc(t.occasion)}" type="button">${thumb(doc)}
-      <div class="cap"><b>${esc(t.name)}</b><span class="occ">${esc(t.occasion)}</span><span>${esc(t.blurb)}</span></div></button>`;
+      <div class="cap"><b>${esc(t.name)}</b>${recBadge(kind, t.id)}<span class="occ">${esc(t.occasion)}</span><span>${esc(t.blurb)}</span></div></button>`;
   }
   function startNew(kind, tpl) {
     const open = () => (tpl ? newSiteModal(kind, tpl) : guidedStart(kind));
@@ -262,7 +265,8 @@
     S.projFilter = S.projFilter || "all"; S.projSort = S.projSort || "edited"; S.projQuery = S.projQuery || "";
     $("#app").innerHTML = `<div class="page">
       <div class="page-head"><div><h1>My projects</h1><p>All your resumes and blogs, saved. Come back and edit them any day.</p></div>
-        <div style="display:flex;gap:8px"><button class="btn primary" data-start="resume">📄 New resume</button><button class="btn" data-start="blog">✍️ New blog</button></div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-start="resume">📄 New resume</button><button class="btn" data-start="blog">✍️ New blog</button>
+          <label class="btn ghost" title="Open a .json backup you saved earlier">⬆ Open a backup<input type="file" accept=".json,application/json" hidden id="importFile"></label></div></div>
       ${data.length ? `<div class="proj-bar">
         <input class="input" id="projSearch" placeholder="🔍 Search projects" value="${esc(S.projQuery)}">
         <div class="chips-row">${[["all", "All"], ["resume", "Resumes"], ["blog", "Blogs"], ["live", "Live"], ["draft", "Drafts"]].map(([id, l]) => `<button class="chip${S.projFilter === id ? " on" : ""}" data-pf="${id}">${l}</button>`).join("")}</div>
@@ -273,6 +277,11 @@
         <div class="cta"><button class="btn primary lg" data-start="resume">📄 Make my resume</button><button class="btn lg" data-start="blog">✍️ Start my blog</button></div></div>`}
     </div>`;
     $$("[data-start]").forEach((b) => b.onclick = () => guidedStart(b.dataset.start));
+    $("#importFile").onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try { const id = await importBackup(await f.text()); toast("📦 Backup opened as a new private draft."); go("#/edit/" + id); }
+      catch (err) { toast("Couldn't open that backup: " + why(err)); }
+    };
     if (!data.length) return;
     $("#projSearch").oninput = (e) => { S.projQuery = e.target.value; drawProjects(); };
     $("#projSort").onchange = (e) => { S.projSort = e.target.value; drawProjects(); };
@@ -303,7 +312,7 @@
         <div class="link">${s.published ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ""))}</a>` : "Not live yet"}</div>
         <div class="actions"><a class="btn sm primary" href="#/edit/${s.id}">Edit</a>
           ${s.published ? `<button class="btn sm" data-copy="${esc(url)}">Copy link</button><button class="btn sm" data-qr="${s.id}" title="Show QR code">▦ QR</button>` : ""}
-          <button class="btn sm" data-dup="${s.id}">Duplicate</button>
+          <button class="btn sm" data-dup="${s.id}">Duplicate</button><button class="btn sm" data-backup="${s.id}" title="Save a backup file you can open again later">💾 Backup</button>
           <button class="btn sm danger" data-del="${s.id}">Delete</button></div></div></div>`;
     };
     const el = $("#projCards");
@@ -316,6 +325,7 @@
         <p class="muted" style="text-align:center;font-size:13px;word-break:break-all">${esc(liveUrl(s.slug))}</p>
         <div class="foot"><a class="btn" href="#/edit/${s.id}" data-close>Style it in Go live</a><button class="btn primary" data-close>Done</button></div>`);
     });
+    $$("[data-backup]", el).forEach((b) => b.onclick = () => { const x = S.sites.find((y) => y.id === b.dataset.backup); downloadBackup(x, S.sitePosts.filter((q) => q.site_id === x.id)); });
     $$("[data-dup]", el).forEach((b) => b.onclick = async () => {
       b.disabled = true; b.textContent = "Copying…";
       try { await duplicateSite(S.sites.find((x) => x.id === b.dataset.dup)); toast("Duplicated! The copy is a private draft."); viewSites(); }
@@ -668,7 +678,7 @@
     const ed = $("#editor");
     $("#showPrev").onclick = () => { const on = ed.classList.toggle("show-preview"); $("#showPrev").textContent = on ? "✏️ Back to editing" : "👀 Preview"; };
     $("#dlBtn").onclick = () => {
-      S.replay = true; const html = siteDoc(s, sortPosts(S.posts), S.previewView); S.replay = false;   // downloads keep their animations
+      S.replay = true; const html = siteDoc(s, sortPosts(S.posts), S.previewView, true); S.replay = false;   // downloads keep their animations and get link-preview tags
       const blob = new Blob([html], { type: "text/html" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
       a.download = (R.slugify(s.title) || s.kind) + ".html"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -783,7 +793,7 @@
     return `<div class="chips-row">${occ.map((o) => `<button class="chip${o === f ? " on" : ""}" data-occ="${esc(o)}">${esc(o)}</button>`).join("")}</div>
       <div class="tpl-grid">${tpls.filter((t) => f === "All" || t.occasion === f).map((t) => {
         const doc = siteDoc(Object.assign({}, s, { template: t.id }), sortPosts(S.posts));
-        return `<button class="tpl${t.id === s.template ? " on" : ""}" data-tpl="${esc(t.id)}" type="button">${thumb(doc)}<div class="cap"><b>${esc(t.name)}</b><span>${esc(t.occasion)}</span></div></button>`;
+        return `<button class="tpl${t.id === s.template ? " on" : ""}" data-tpl="${esc(t.id)}" type="button">${thumb(doc)}<div class="cap"><b>${esc(t.name)}</b>${recBadge(s.kind, t.id)}<span>${esc(t.occasion)}</span></div></button>`;
       }).join("")}</div>`;
   }
 
@@ -1144,6 +1154,93 @@
       img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 1024; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 1024, 1024); g.drawImage(img, 0, 0, 1024, 1024); URL.revokeObjectURL(u); save(c.toDataURL("image/png"), name + ".png"); toast("QR code downloaded."); };
       img.src = u;
     };
+  }
+
+  /* ---------- portability: backups, link-preview tags, whole-site .zip ---------- */
+  function siteImage(site, posts) {
+    const d = site.data || {}, ok = (u) => { const x = R.safeImg(u); return x && /^https:/.test(x) ? x : ""; };
+    return ok(d.photo) || ok((d.style || {}).bgImage) || ok(((posts || []).find((p) => p.published && p.cover_url) || {}).cover_url) || "";
+  }
+  /** Open Graph + Twitter tags so shared links show a title, description and picture. */
+  function ogHead(r, url, image) {
+    const m = (k, v, attr = "property") => v ? `<meta ${attr}="${k}" content="${esc(v)}">` : "";
+    return "\n" + [m("og:type", "website"), m("og:title", r.title), m("og:description", r.description), m("og:url", url), m("og:image", image),
+      m("twitter:card", image ? "summary_large_image" : "summary", "name"), m("twitter:title", r.title, "name"), m("twitter:description", r.description, "name"), m("twitter:image", image, "name")].join("");
+  }
+  function saveBlob(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
+  const fileName = (s) => R.slugify(s.title || s.kind, 50) || s.kind;
+  function downloadBackup(site, posts) {
+    const b = { app: "resume-blog-genius", version: 1, saved: new Date().toISOString(), kind: site.kind, template: site.template, title: site.title || "", data: site.data || {},
+      posts: (posts || []).map((p) => ({ title: p.title, slug: p.slug, excerpt: p.excerpt, body: p.body, cover_url: p.cover_url, published: !!p.published, published_at: p.published_at || null })) };
+    saveBlob(new Blob([JSON.stringify(b, null, 2)], { type: "application/json" }), `${fileName(site)}-backup-${new Date().toISOString().slice(0, 10)}.json`);
+    toast("💾 Backup saved. Open it any time from My projects.");
+  }
+  async function importBackup(text) {
+    let b; try { b = JSON.parse(text); } catch (e) { throw new Error("it isn't a backup file"); }
+    if (!b || b.app !== "resume-blog-genius" || !["resume", "blog"].includes(b.kind) || typeof b.data !== "object" || Array.isArray(b.data)) throw new Error("it isn't a Resume & Blog Genius backup");
+    const tpls = b.kind === "resume" ? R.RESUME_TEMPLATES : R.BLOG_TEMPLATES;
+    const template = tpls.some((t) => t.id === b.template) ? b.template : tpls[0].id;
+    let row, error;
+    for (let i = 0; i < 4; i++) {
+      ({ data: row, error } = await sb.from("genius_sites").insert({ kind: b.kind, template, data: b.data, title: String(b.title || "Imported").slice(0, 120), slug: randomSlug(b.title || b.kind) }).select("id").single());
+      if (!error || error.code !== "23505") break;
+    }
+    if (error) throw error;
+    if (b.kind === "blog" && Array.isArray(b.posts) && b.posts.length) {
+      const seen = new Set();
+      const rows = b.posts.slice(0, 500).map((p, i) => {
+        let slug = R.slugify(p.slug || p.title || "post-" + (i + 1), 80) || "post-" + (i + 1); while (seen.has(slug)) slug = (slug.slice(0, 74) + "-" + i); seen.add(slug);
+        return { site_id: row.id, title: String(p.title || "").slice(0, 200), slug, excerpt: String(p.excerpt || "").slice(0, 400), body: String(p.body || "").slice(0, 100000), cover_url: String(p.cover_url || "").slice(0, 500), published: false };
+      });
+      const r = await sb.from("genius_posts").insert(rows);
+      if (r.error) toast("The posts couldn't all be copied: " + why(r.error));
+    }
+    return row.id;
+  }
+  /* A tiny .zip writer (files stored as-is, no compression), enough for a folder of web pages. */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function makeZip(files) {
+    const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+    const now = new Date(), dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xffff, dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xffff;
+    for (const f of files) {
+      const name = enc.encode(f.name), data = typeof f.data === "string" ? enc.encode(f.data) : f.data, crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true);
+      h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(new Uint8Array(h.buffer), name, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+      central.push(new Uint8Array(c.buffer), name);
+      offset += 30 + name.length + data.length;
+    }
+    const size = central.reduce((n, x) => n + x.length, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: "application/zip" });
+  }
+  /** Every page of the site as plain HTML files that link to each other. Works on any web host. */
+  function staticSiteFiles(site, posts) {
+    const d = site.data || {}, pub = sortPosts((posts || []).filter((p) => p.published));
+    const file = (t) => !t || t === "home" ? "index.html" : t.startsWith("page:") ? "page-" + t.slice(5) + ".html" : t.startsWith("post:") ? "post-" + t.slice(5) + ".html" : t + ".html";
+    const views = ["home"].concat((d.pages || []).filter((x) => x.title && x.slug).map((x) => "page:" + x.slug));
+    if (site.kind === "blog") { views.push("about"); pub.forEach((p) => views.push("post:" + p.slug)); }
+    const blog = site.kind === "resume" && S.site && S.site.id === site.id && d.blogLink && S.linkedBlog ? blogOpts() : null;
+    if (blog) views.push("blog");
+    const img = siteImage(site, pub), base = site.published ? liveUrl(site.slug) : "";
+    const files = views.map((v) => {
+      const o = { view: v, link: (t) => file(t) };
+      if (blog) o.blog = blog;
+      const r = site.kind === "resume" ? R.renderResume(d, site.template, o) : R.renderBlog(d, site.template, pub, o);
+      return { name: file(v), data: R.toDocument(r, ogHead(r, base, img)) };
+    });
+    files.push({ name: "README.txt", data: `${site.title || "My site"}\n\nThis folder is your whole website, made with Resume & Blog Genius.\nOpen index.html to see it. To put it online, upload every file in this folder to any web host,\nfor example GitHub Pages (a new repository, then Settings > Pages) or Netlify (drag the folder onto app.netlify.com/drop).\n\nPictures you uploaded stay hosted on Resume & Blog Genius, so keep them in My pictures.\nSaved ${new Date().toLocaleString()}.\n` });
+    return files;
+  }
+  function downloadZip(site, posts) {
+    const files = staticSiteFiles(site, posts);
+    saveBlob(makeZip(files), fileName(site) + "-website.zip");
+    toast(`📦 Downloaded ${files.length - 1} page${files.length > 2 ? "s" : ""}. Unzip and open index.html.`);
   }
 
   /* ---------- graphics: backgrounds, stickers, my pictures ---------- */
@@ -1549,7 +1646,11 @@
     const banner = ck.fix.length
       ? `<button class="ck-banner warn" data-goto-check>🩺 ${ck.fix.length} thing${ck.fix.length > 1 ? "s" : ""} to fix before you share. <u>Review</u></button>`
       : `<button class="ck-banner ok" data-goto-check>🩺 Checker says: ${esc(ck.label)} (${ck.score}/100). <u>See details</u></button>`;
-    return banner + `<div class="publish-box">
+    const lives = `<div class="lives"><b>📍 Where does my site live?</b>
+        <p>${s.published ? "Right now it's online at the link below." : "Once you switch it on, it gets a link like the one below."} We host it for free, and every change shows up instantly. Switch it off any time and it disappears.</p>
+        <p>Want your own copy too? Download the whole website and put it on GitHub Pages, Netlify or any web host, or keep a backup file you can open here again.</p>
+        <div class="lives-btns"><button class="btn sm" id="zipBtn">⬇ Whole website (.zip)</button><button class="btn sm" id="jsonBtn">💾 Backup file (.json)</button></div></div>`;
+    return banner + lives + `<div class="publish-box">
         <label class="switch"><input type="checkbox" id="pubToggle" ${s.published ? "checked" : ""}> <span id="pubLabel">${s.published ? "Your " + s.kind + " website is live" : "Not live yet"}</span></label>
         <p class="muted" style="margin:8px 0 0;font-size:13.5px">${s.published ? "Anyone with the link can see it. Changes show up right away." : "Switch this on to get a real website link you can share. Only you can see drafts."}</p>
         ${s.kind === "blog" ? `<p class="muted" style="margin:6px 0 0;font-size:13.5px">Each post also has its own switch, so unfinished posts stay private.</p>` : ""}
@@ -1706,6 +1807,8 @@
       drawEditor();
     };
     const cl = $("#copyLive", body); if (cl) cl.onclick = () => copy(liveUrl(s.slug));
+    const zb = $("#zipBtn", body); if (zb) zb.onclick = async () => { await flushSaves(); downloadZip(s, S.posts); };
+    const jb = $("#jsonBtn", body); if (jb) jb.onclick = async () => { await flushSaves(); downloadBackup(s, S.posts); };
     if (S.tab === "publish") wireQr(body);
     const slugIn = $("#slugIn", body);
     if (slugIn) {

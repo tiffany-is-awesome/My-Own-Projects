@@ -184,6 +184,14 @@ function filt(rows, url) {
   // go live
   await p.click('#goLive'); console.log('publish banner:', (await p.locator('.ck-banner').textContent()).trim()); await p.fill('#slugIn', 'tiffany-test'); await p.click('#slugSave'); await p.waitForTimeout(300);
   await p.click('.publish-box .switch'); await p.waitForSelector('#liveA'); console.log('live:', site().published);
+  console.log('where it lives box:', await p.locator('.lives').count());
+  let dlz = p.waitForEvent('download'); await p.click('#zipBtn'); const zf = await dlz; await zf.saveAs('/tmp/genius-site.zip');
+  const { execSync } = require('child_process');
+  console.log('zip:', zf.suggestedFilename(), '|', execSync('cd /tmp && rm -rf genius-unzip && mkdir genius-unzip && cd genius-unzip && unzip -q ../genius-site.zip && ls').toString().trim().split('\n').join(','));
+  const idx = fs.readFileSync('/tmp/genius-unzip/index.html', 'utf8');
+  console.log('zip index: og:title', /og:title/.test(idx), '| links to page file', /href="page-portfolio.html"/.test(idx), '| og:url', (idx.match(/og:url" content="([^"]+)/) || [])[1]);
+  dlz = p.waitForEvent('download'); await p.click('#jsonBtn'); const jf = await dlz; await jf.saveAs('/tmp/genius-backup.json');
+  const bk = JSON.parse(fs.readFileSync('/tmp/genius-backup.json', 'utf8')); console.log('backup:', jf.suggestedFilename(), bk.kind, bk.template, bk.data.name);
   await p.waitForSelector('#qrPrev svg'); await p.click('[data-qrs=dots]'); await p.click('[data-qrc="#6d28d9"]'); await p.waitForTimeout(900);
   console.log('qr:', JSON.stringify(site().data.qr), '| dots drawn:', await p.locator('#qrPrev circle').count() > 50);
   const dl = p.waitForEvent('download'); await p.click('#qrPng'); const file = await dl; await file.saveAs('/tmp/genius-qr.png'); console.log('qr png:', file.suggestedFilename());
@@ -192,6 +200,9 @@ function filt(rows, url) {
   await p.click('[data-dup]'); await p.waitForTimeout(800); await p.waitForSelector('.card >> nth=1');
   console.log('projects after duplicate:', await p.locator('#projCards .card').count(), '| copy title:', site().title, '| copy live?', site().published);
   await p.click('#projCards [data-qr]'); await p.waitForSelector('.qr-wrap.big svg'); console.log('qr modal ok'); await p.click('.modal .btn.primary');
+  const nSites = db.genius_sites.length; await p.setInputFiles('#importFile', '/tmp/genius-backup.json'); await p.waitForSelector('#editor'); await p.waitForTimeout(300);
+  console.log('import: sites', nSites, '->', db.genius_sites.length, '| title', site().title, '| live?', site().published, '| rec badges on templates:', await p.locator('[data-tab=templates]').count());
+  await p.goto(base + '#/sites'); await p.waitForSelector('#projCards .card');
   await p.fill('#projSearch', 'copy'); console.log('search "copy":', await p.locator('#projCards .card').count()); await p.fill('#projSearch', '');
   await p.screenshot({ path: '/tmp/genius-4-projects.png' });
   // blog
