@@ -34,6 +34,7 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 - **Take it with you:** Go live explains where the site lives and offers ⬇ Whole website (.zip), every page as plain HTML with working links and link-preview tags plus a README on putting it on GitHub Pages or Netlify, and 💾 Backup file (.json). My projects has 💾 Backup on each card and ⬆ Open a backup, which brings a backup back as a new private draft (posts included)
 - **Link previews:** downloads include Open Graph and Twitter tags (title, description, photo). Live links show a friendly generic preview, because GitHub Pages can't build a page per site
 - **⭐ Top picks:** 3 recommended templates for resumes and 3 for blogs are marked, so you don't have to compare all 20
+- **Sound:** 🔊 Sound tool with 6 click sounds (pop, click, chime, bubble, sparkle, whoosh) for buttons or all links, and for blogs only, 5 background music pieces (Calm keys, Lo-fi study, Sunny pluck, Cozy rain, Dreamy space) with volume. Everything is synthesized live in the browser (`sound.js`), so it's original and needs no audio files. Music only starts when a reader presses ♪
 
 Next: an ATS-friendly resume mode, a graphics library and backgrounds, freer layouts, team editing and AI drafting.
 
