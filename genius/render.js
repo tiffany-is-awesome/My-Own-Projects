@@ -271,7 +271,7 @@ ${buttonCss(st, a)}
   }
   /* ---------- buttons: looks, shapes, groups and where they go ---------- */
   const BTN_STYLES = [
-    { id: "", name: "Solid" }, { id: "outline", name: "Outline" }, { id: "soft", name: "Soft" }, { id: "gradient", name: "Gradient" },
+    { id: "", name: "Solid" }, { id: "outline", name: "Outline" }, { id: "soft", name: "Soft" }, { id: "gradient", name: "Raised" },
     { id: "3d", name: "3D" }, { id: "glass", name: "Glass" }, { id: "link", name: "Text link" },
   ];
   const BTN_SHAPES = [{ id: "", name: "Pill" }, { id: "rounded", name: "Rounded" }, { id: "square", name: "Square" }, { id: "leaf", name: "Leaf" }, { id: "circle", name: "Circle (icon)" }];
@@ -288,7 +288,7 @@ ${buttonCss(st, a)}
       "": `background:${a};color:#fff;border-color:${a}`,
       outline: `background:transparent;color:${a};border-color:${a}`,
       soft: `background:${a}22;color:${a};border-color:transparent`,
-      gradient: `background:linear-gradient(135deg,${a},${a}b3 60%,${a}80);color:#fff;border-color:transparent`,
+      gradient: `background:${a};color:#fff;border-color:transparent;box-shadow:0 4px 0 rgba(0,0,0,.22)`,
       "3d": `background:${a};color:#fff;border-color:${a};box-shadow:0 5px 0 rgba(0,0,0,.28)`,
       glass: `background:rgba(255,255,255,.22);color:inherit;border-color:rgba(255,255,255,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 18px rgba(0,0,0,.12)`,
       link: `background:transparent;color:${a};border-color:transparent;text-decoration:underline;text-underline-offset:3px;padding-left:4px;padding-right:4px`,
@@ -339,11 +339,6 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     { id: "waves", name: "Waves", css: (a) => `background-image:${enc(`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="24"><path d="M0 12 Q20 0 40 12 T80 12" fill="none" stroke="${a}" stroke-opacity=".22" stroke-width="2"/></svg>`)};background-size:80px 24px` },
     { id: "confetti", name: "Confetti", css: (a) => `background-image:radial-gradient(circle at 20% 30%,${a}55 0 3px,transparent 4px),radial-gradient(circle at 70% 60%,#f59e0b66 0 3px,transparent 4px),radial-gradient(circle at 45% 85%,#10b98155 0 2.5px,transparent 3.5px),radial-gradient(circle at 85% 15%,#ec489966 0 2.5px,transparent 3.5px);background-size:90px 90px` },
     { id: "stars", name: "Stars", css: (a) => `background-image:${enc(`<svg xmlns="http://www.w3.org/2000/svg" width="70" height="70"><path d="M18 8l2.4 5 5.4.6-4 3.7 1.1 5.3L18 20l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z" fill="${a}" fill-opacity=".25"/><circle cx="52" cy="48" r="2" fill="${a}" fill-opacity=".3"/><circle cx="40" cy="20" r="1.3" fill="${a}" fill-opacity=".3"/></svg>`)};background-size:70px 70px` },
-    { id: "sunset", name: "Sunset", css: () => `background-image:linear-gradient(160deg,#ffe8d1 0%,#ffd1dc 45%,#e4dcff 100%);background-attachment:fixed` },
-    { id: "ocean", name: "Ocean", css: () => `background-image:linear-gradient(160deg,#dff7f6 0%,#d6ecff 55%,#e7f9e7 100%);background-attachment:fixed` },
-    { id: "peach", name: "Peach", css: () => `background-image:radial-gradient(circle at 15% 10%,#ffe1cc 0,transparent 45%),radial-gradient(circle at 85% 80%,#ffd6e7 0,transparent 45%)` },
-    { id: "mint", name: "Mint", css: () => `background-image:radial-gradient(circle at 80% 10%,#d5f5e3 0,transparent 45%),radial-gradient(circle at 10% 90%,#dcefff 0,transparent 45%)` },
-    { id: "lavender", name: "Lavender", css: () => `background-image:linear-gradient(180deg,#f3e8ff 0%,#fdf4ff 60%,#ffffff 100%)` },
   ];
   const P = (d) => `<path d="${d}"/>`;
   const STICKERS = [
@@ -426,7 +421,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     { id: "slide", name: "Slide in" }, { id: "pop", name: "Pop" }, { id: "flip", name: "Flip up" }, { id: "blur", name: "Focus" },
   ];
   const ANIM_NAME = [
-    { id: "", name: "None" }, { id: "type", name: "Typewriter" }, { id: "shimmer", name: "Shimmer" }, { id: "glow", name: "Glow" },
+    { id: "", name: "None" }, { id: "type", name: "Typewriter" }, { id: "shimmer", name: "Underline" }, { id: "glow", name: "Glow" },
     { id: "bounce", name: "Bounce" }, { id: "rainbow", name: "Rainbow" },
   ];
   const ANIM_BTN = [
@@ -434,7 +429,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     { id: "wiggle", name: "Wiggle" }, { id: "shine", name: "Shine" },
   ];
   const ANIM_BG = [
-    { id: "", name: "Still" }, { id: "flow", name: "Color flow" }, { id: "bubbles", name: "Bubbles" }, { id: "stars", name: "Twinkle" },
+    { id: "", name: "Still" }, { id: "flow", name: "Breathing color" }, { id: "bubbles", name: "Bubbles" }, { id: "stars", name: "Twinkle" },
   ];
   const ANIM_SPEED = { slow: 1.6, "": 1, fast: 0.6 };
   function animCss(d, kind, a) {
@@ -460,7 +455,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     }
     const name = kind === "resume" ? ".page h1:not(.g-title)" : ".site-name a";
     if (an.name === "type") c += `@keyframes g-type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}${name}{display:inline-block;animation:g-type ${dur(1.4)} steps(24) .2s both}`;
-    if (an.name === "shimmer") c += `@keyframes g-shim{to{background-position:200% 0}}${name}{background:linear-gradient(100deg,currentColor 35%,${a} 50%,currentColor 65%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:g-shim ${dur(3.2)} linear infinite}`;
+    if (an.name === "shimmer") c += `@keyframes g-shim{from{text-decoration-color:transparent;text-underline-offset:22px}}${name}{text-decoration:underline;text-decoration-color:${a};text-decoration-thickness:.08em;text-underline-offset:.18em;animation:g-shim ${dur(1.4)} ease .3s both}`;
     if (an.name === "glow") c += `@keyframes g-glow{50%{text-shadow:0 0 18px ${a}aa,0 0 36px ${a}55}}${name}{animation:g-glow ${dur(2.6)} ease-in-out infinite}`;
     if (an.name === "bounce") c += `@keyframes g-bounce{0%{transform:translateY(-40px);opacity:0}55%{transform:translateY(6px);opacity:1}75%{transform:translateY(-3px)}100%{transform:none}}${name}{display:inline-block;animation:g-bounce ${dur(0.9)} .15s both}`;
     if (an.name === "rainbow") c += `@keyframes g-hue{to{filter:hue-rotate(360deg)}}${name}{display:inline-block;color:${a}!important;animation:g-hue ${dur(6)} linear infinite}`;
@@ -469,8 +464,8 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     if (an.btn === "grow") c += `${b}{transition:transform .18s}${b}:hover{transform:scale(1.08)!important}`;
     if (an.btn === "pulse") c += `@keyframes g-pulse{0%{box-shadow:0 0 0 0 ${a}66}70%{box-shadow:0 0 0 14px ${a}00}100%{box-shadow:0 0 0 0 ${a}00}}${b}{animation:g-pulse ${dur(2)} infinite}`;
     if (an.btn === "wiggle") c += `@keyframes g-wig{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}${b}:hover{animation:g-wig .35s ease-in-out 2}`;
-    if (an.btn === "shine") c += `@keyframes g-shine{from{left:-60%}to{left:130%}}${b}{position:relative;overflow:hidden}${b}:after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);animation:g-shine ${dur(2.8)} ease-in-out infinite;pointer-events:none}`;
-    if (an.bg === "flow") c += `@keyframes g-flow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(120deg,${a}30,transparent 30%,${a}1f 60%,${a}3a);background-size:300% 300%;animation:g-flow ${dur(14)} ease infinite}${LIFT}`;
+    if (an.btn === "shine") c += `@keyframes g-shine{0%,84%,100%{filter:none}92%{filter:brightness(1.2)}}${b}{animation:g-shine ${dur(3)} ease-in-out infinite}`;
+    if (an.bg === "flow") c += `@keyframes g-flow{50%{opacity:.09}}body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:${a};opacity:.03;animation:g-flow ${dur(10)} ease-in-out infinite}${LIFT}`;
     if (an.bg === "bubbles") c += `@keyframes g-float{from{transform:translateY(0)}to{transform:translateY(-110vh)}}body:before{content:"";position:fixed;left:0;right:0;top:100vh;height:110vh;z-index:0;pointer-events:none;background:radial-gradient(circle at 10% 20%,${a}33 0 18px,transparent 19px),radial-gradient(circle at 30% 70%,${a}26 0 10px,transparent 11px),radial-gradient(circle at 55% 40%,${a}2e 0 26px,transparent 27px),radial-gradient(circle at 75% 85%,${a}22 0 14px,transparent 15px),radial-gradient(circle at 90% 30%,${a}30 0 8px,transparent 9px);animation:g-float ${dur(22)} linear infinite}${LIFT}`;
     if (an.bg === "stars") c += `@keyframes g-twinkle{50%{opacity:.25}}body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(circle at 12% 18%,${a} 0 1.6px,transparent 2.4px),radial-gradient(circle at 34% 64%,${a} 0 1.2px,transparent 2px),radial-gradient(circle at 58% 22%,${a} 0 2px,transparent 2.8px),radial-gradient(circle at 81% 71%,${a} 0 1.4px,transparent 2.2px),radial-gradient(circle at 92% 12%,${a} 0 1.2px,transparent 2px),radial-gradient(circle at 6% 88%,${a} 0 1.8px,transparent 2.6px),radial-gradient(circle at 47% 92%,${a} 0 1.2px,transparent 2px);opacity:.8;animation:g-twinkle ${dur(3)} ease-in-out infinite}${LIFT}`;
     if (!c) return "";
@@ -552,7 +547,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
       extra: () => `.t-executive h1{font-family:'Playfair Display',Georgia,serif;letter-spacing:.02em}.t-executive header{border-bottom:3px double #b08d3c}.t-executive h2{color:#b08d3c;border-color:#e8dfc8}.t-executive .headline{font-family:'Playfair Display',Georgia,serif}` },
     { id: "bold", layout: "bold", name: "Bold", blurb: "Big header, made to be remembered", accent: "#c2410c", occasion: "Creative jobs" },
     { id: "creative", layout: "modern", name: "Creative", blurb: "Gradient sidebar and playful type for designers and artists", accent: "#7c3aed", occasion: "Creative jobs", fonts: ["poppins"],
-      extra: (a) => `.t-creative aside{background:linear-gradient(160deg,${a},#db2777)}.t-creative,.t-creative h1,.t-creative main h2{font-family:Poppins,sans-serif}.t-creative main h2:after{background:linear-gradient(90deg,${a},#db2777);opacity:.5}.t-creative .item{background:#faf7ff;border-radius:12px;padding:12px 14px}` },
+      extra: (a) => `.t-creative aside{background:${a}}.t-creative,.t-creative h1,.t-creative main h2{font-family:Poppins,sans-serif}.t-creative main h2:after{background:${a};opacity:.5}.t-creative .item{background:#faf7ff;border-radius:12px;padding:12px 14px}` },
     { id: "student", layout: "minimal", name: "Fresh Start", blurb: "Friendly and light for students and first jobs", accent: "#0891b2", occasion: "Students & first job", fonts: ["nunito"],
       extra: (a) => `.t-student{font-family:Nunito,sans-serif;border-top:10px solid ${a}}.t-student h1{font-weight:800}.t-student h2{color:${a}}.t-student .chips span{background:${a}1a;padding:4px 10px;color:${a};border-radius:99px}.t-student .chips span:not(:last-child):after{content:""}` },
     { id: "tech", layout: "minimal", name: "Terminal", blurb: "Monospace headers for developers and engineers", accent: "#16a34a", occasion: "Tech & IT", fonts: ["space-mono"],
@@ -874,7 +869,7 @@ p{margin:0 0 3px}p.t{font-weight:bold;margin-top:8px}ul{margin:2px 0 6px;padding
     { id: "night", layout: "clean", name: "Night Owl", blurb: "Dark mode for tech, games and late thoughts", accent: "#a78bfa", occasion: "Tech & gaming", fonts: ["space-grotesk"],
       extra: () => `body{background:#0b1020;color:#e2e8f0}.site-name{font-family:'Space Grotesk',sans-serif}.site-head,.post-list li{border-color:#1e293b}.post-list p{color:#94a3b8}.about{background:#111a33}.content code{background:#1e293b}` },
     { id: "confetti", layout: "magazine", name: "Confetti", blurb: "Bright and bouncy for hobbies, kids and clubs", accent: "#f97316", occasion: "Hobbies & fun", fonts: ["fredoka"],
-      extra: () => `body{background:#fffbeb;font-family:Fredoka,sans-serif}.site-name,.post-list h2,.article h1{font-family:Fredoka,sans-serif;font-weight:600}.post-list li{border-radius:24px;border:3px solid #fde68a;box-shadow:6px 6px 0 #fde68a}.post-list li:nth-child(3n+2) .thumb{background:linear-gradient(135deg,#06b6d4,#a5f3fc)}.post-list li:nth-child(3n) .thumb{background:linear-gradient(135deg,#a855f7,#f0abfc)}.site-head:after{height:8px;width:120px;background:repeating-linear-gradient(90deg,#f97316 0 12px,#06b6d4 12px 24px,#a855f7 24px 36px)}` },
+      extra: () => `body{background:#fffbeb;font-family:Fredoka,sans-serif}.site-name,.post-list h2,.article h1{font-family:Fredoka,sans-serif;font-weight:600}.post-list li{border-radius:24px;border:3px solid #fde68a;box-shadow:6px 6px 0 #fde68a}.post-list li:nth-child(3n+2) .thumb{background:#06b6d4}.post-list li:nth-child(3n) .thumb{background:#a855f7}.site-head:after{height:8px;width:120px;background:repeating-linear-gradient(90deg,#f97316 0 12px,#06b6d4 12px 24px,#a855f7 24px 36px)}` },
     { id: "showcase", layout: "magazine", name: "Showcase", blurb: "Square tiles for portfolios and photography", accent: "#111827", occasion: "Portfolio & photos", fonts: ["montserrat"],
       extra: () => `body{background:#fff}.site-name{font-family:Montserrat,sans-serif;font-weight:700;letter-spacing:-.03em}.post-list{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}.post-list li{border-radius:0;box-shadow:none}.post-list .thumb{aspect-ratio:1}.post-list .txt{padding:12px 4px}.post-list h2{font-family:Montserrat,sans-serif;font-size:17px}` },
     { id: "diary", layout: "cozy", name: "Dear Diary", blurb: "Soft pink and handwriting for journals and poems", accent: "#be185d", occasion: "Journals & poetry", fonts: ["dancing"],
@@ -946,7 +941,7 @@ body{background:#fafafa;color:#111}
 .post-list li{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 14px rgba(0,0,0,.06);transition:transform .15s}
 .post-list li:hover{transform:translateY(-3px)}
 .post-list a.card{display:block;text-decoration:none}
-.post-list .thumb{aspect-ratio:16/10;background:linear-gradient(135deg,${a},${a}66);display:flex;align-items:center;justify-content:center;color:#fff;font:700 42px Fraunces,Georgia,serif}
+.post-list .thumb{aspect-ratio:16/10;background:${a};display:flex;align-items:center;justify-content:center;color:#fff;font:700 42px Fraunces,Georgia,serif}
 .post-list .thumb img{width:100%;height:100%;object-fit:cover;border-radius:0}
 .post-list .txt{padding:18px 20px 22px}
 .post-list h2{font:700 22px/1.25 Fraunces,Georgia,serif;margin:0 0 6px}

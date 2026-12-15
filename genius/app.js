@@ -135,11 +135,17 @@
     leaveEditor();
     $("#app").innerHTML = `
       <section class="hero">
-        <h1>Design your resume and blog<br><em>as a real website.</em></h1>
-        <p>Pick a template for the occasion, make it yours with fonts, colors, photo frames, pages and buttons, then share one live link. PDF too, if you need it.</p>
-        <div class="cta">
-          <button class="btn primary lg" data-start="resume">📄 Make my resume site</button>
-          <button class="btn lg" data-start="blog">✍️ Start my blog</button>
+        <div><span class="kicker">Resumes and blogs, done beautifully</span>
+          <h1>Your work deserves a <em>real website.</em></h1>
+          <p>Answer four quick questions and get a polished resume or blog in minutes. Edit it like a design app, share one link, and print a clean PDF when you need it.</p>
+          <div class="cta">
+            <button class="btn primary lg" data-start="resume">Make my resume</button>
+            <button class="btn lg" data-start="blog">Start my blog</button>
+          </div></div>
+        <div class="show" aria-hidden="true">
+          <div class="sheet s1">${thumb(R.toDocument(Object.assign(R.renderResume(R.RESUME_SAMPLE, "classic", { animate: false }), {}, { css: R.renderResume(R.RESUME_SAMPLE, "classic", { animate: false }).css + "body{background:#fff!important}.page{margin:0!important;box-shadow:none!important;max-width:none!important;border-radius:0!important}" })))}</div>
+          <div class="sheet s2">${thumb(R.toDocument(R.renderBlog(R.BLOG_SAMPLE, "clean", R.BLOG_SAMPLE_POSTS, { animate: false })))}</div>
+          <span class="tag t1">Resume · Classic</span><span class="tag t2">Blog · Clean</span>
         </div>
       </section>
       <div class="steps">
