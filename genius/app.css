@@ -324,3 +324,8 @@ body.editing .topbar{display:none}
 .pf-card.on{border-color:#d9c9fb}
 .pf-card b{font-size:14.5px}.pf-card p{margin:6px 0 10px;font-size:13px;color:var(--muted)}
 .proof-row{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;align-items:center}.proof-row>span{margin:0}
+
+/* ---------- QR codes ---------- */
+.qr-wrap{display:flex;justify-content:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.qr-wrap svg{width:200px;height:200px}
+.qr-wrap.big svg{width:260px;height:260px}

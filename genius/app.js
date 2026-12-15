@@ -299,13 +299,20 @@
         <div class="link">Edited ${esc(ago(s.updated_at))}${s.kind === "blog" ? ` · ${posts} post${posts === 1 ? "" : "s"}` : ""}</div>
         <div class="link">${s.published ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ""))}</a>` : "Not live yet"}</div>
         <div class="actions"><a class="btn sm primary" href="#/edit/${s.id}">Edit</a>
-          ${s.published ? `<button class="btn sm" data-copy="${esc(url)}">Copy link</button>` : ""}
+          ${s.published ? `<button class="btn sm" data-copy="${esc(url)}">Copy link</button><button class="btn sm" data-qr="${s.id}" title="Show QR code">▦ QR</button>` : ""}
           <button class="btn sm" data-dup="${s.id}">Duplicate</button>
           <button class="btn sm danger" data-del="${s.id}">Delete</button></div></div></div>`;
     };
     const el = $("#projCards");
     el.innerHTML = list.length ? list.map(card).join("") : `<p class="muted">Nothing matches. Try another search or filter.</p>`;
     $$("[data-copy]", el).forEach((b) => b.onclick = () => copy(b.dataset.copy));
+    $$("[data-qr]", el).forEach((b) => b.onclick = () => {
+      const s = S.sites.find((x) => x.id === b.dataset.qr), q = (s.data && s.data.qr) || {};
+      const c = /^#[0-9a-f]{6}$/i.test(q.color || "") ? q.color : "#111111";
+      modal(`<h2>Scan to open</h2><p class="sub">${esc(s.title || "Your site")}</p><div class="qr-wrap big">${qrSvg(liveUrl(s.slug), { color: c, style: q.style || "square", size: 300 })}</div>
+        <p class="muted" style="text-align:center;font-size:13px;word-break:break-all">${esc(liveUrl(s.slug))}</p>
+        <div class="foot"><a class="btn" href="#/edit/${s.id}" data-close>Style it in Go live</a><button class="btn primary" data-close>Done</button></div>`);
+    });
     $$("[data-dup]", el).forEach((b) => b.onclick = async () => {
       b.disabled = true; b.textContent = "Copying…";
       try { await duplicateSite(S.sites.find((x) => x.id === b.dataset.dup)); toast("Duplicated! The copy is a private draft."); viewSites(); }
@@ -938,6 +945,57 @@
     on("[data-bcol-reset]", "click", (el) => { d.buttons[+el.dataset.bcolReset].iconColor = ""; siteChanged(); });
   }
 
+  /* ---------- QR codes for the live link ---------- */
+  /** An SVG QR code. style: "square" | "dots" | "rounded"; the three corner "eyes" stay solid so phones read it easily. */
+  function qrSvg(text, { color = "#111111", bg = "#ffffff", style = "square", size = 240 } = {}) {
+    const q = window.qrcode(0, "M"); q.addData(text); q.make();
+    const n = q.getModuleCount(), m = 4, cell = size / (n + m * 2);
+    const eye = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+    let dots = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (!q.isDark(r, c)) continue;
+      const x = (c + m) * cell, y = (r + m) * cell;
+      if (style === "dots" && !eye(r, c)) dots += `<circle cx="${(x + cell / 2).toFixed(2)}" cy="${(y + cell / 2).toFixed(2)}" r="${(cell * 0.52).toFixed(2)}"/>`;
+      else if (style === "rounded" && !eye(r, c)) dots += `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${cell.toFixed(2)}" height="${cell.toFixed(2)}" rx="${(cell * 0.32).toFixed(2)}"/>`;
+      else dots += `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${(cell + 0.3).toFixed(2)}" height="${(cell + 0.3).toFixed(2)}"/>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="QR code"><rect width="100%" height="100%" fill="${bg}" rx="${style === "square" ? 0 : 12}"/><g fill="${color}">${dots}</g></svg>`;
+  }
+  function qrBox() {
+    const s = S.site, q = s.data.qr || {};
+    if (!s.published) return "";
+    const color = /^#[0-9a-f]{6}$/i.test(q.color || "") ? q.color : "#111111";
+    return `<details class="sec" open><summary>QR code</summary><div class="sec-body">
+      <p class="muted" style="margin:0 0 10px;font-size:13px">Put it on a printed resume, a business card or a poster. Phones open your site when they scan it.</p>
+      <div class="qr-wrap" id="qrPrev">${qrSvg(liveUrl(s.slug), { color, style: q.style || "square" })}</div>
+      <div class="flabel" style="margin-top:10px">Style</div>
+      <div class="opt-grid three">${[["square", "Classic"], ["rounded", "Rounded"], ["dots", "Dots"]].map(([v, l]) => `<button data-qrs="${v}" class="${(q.style || "square") === v ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="flabel" style="margin-top:10px">Color</div>
+      <div class="colors">${["#111111", s.data.accent || "", "#1f3a5f", "#6d28d9", "#be123c", "#0f766e"].filter((c, i, a) => /^#[0-9a-f]{6}$/i.test(c) && a.indexOf(c) === i).map((c) => `<button data-qrc="${c}" class="${color === c ? "on" : ""}" style="background:${c}"></button>`).join("")}
+        <input type="color" id="qrPick" value="${color}" title="Pick any color"></div>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">Dark colors scan best.</p>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm primary" id="qrPng">⬇ Download PNG</button><button class="btn sm" id="qrSvgBtn">⬇ SVG</button></div>
+    </div></details>`;
+  }
+  function wireQr(body) {
+    const s = S.site;
+    if (!$("#qrPrev", body)) return;
+    const q = () => (s.data.qr = s.data.qr || {});
+    const redraw = () => { const c = /^#[0-9a-f]{6}$/i.test(q().color || "") ? q().color : "#111111"; $("#qrPrev", body).innerHTML = qrSvg(liveUrl(s.slug), { color: c, style: q().style || "square" }); };
+    $$("[data-qrs]", body).forEach((b) => b.onclick = () => { q().style = b.dataset.qrs; siteChanged(); $$("[data-qrs]", body).forEach((x) => x.classList.toggle("on", x === b)); redraw(); });
+    $$("[data-qrc]", body).forEach((b) => b.onclick = () => { q().color = b.dataset.qrc; siteChanged(); $$("[data-qrc]", body).forEach((x) => x.classList.toggle("on", x === b)); redraw(); });
+    $("#qrPick", body).oninput = (e) => { q().color = e.target.value; siteChanged("type"); redraw(); };
+    const svgText = () => { const c = /^#[0-9a-f]{6}$/i.test(q().color || "") ? q().color : "#111111"; return qrSvg(liveUrl(s.slug), { color: c, style: q().style || "square", size: 1024 }); };
+    const save = (url, name) => { const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+    const name = (R.slugify(s.title) || s.slug) + "-qr";
+    $("#qrSvgBtn", body).onclick = () => { const u = URL.createObjectURL(new Blob([svgText()], { type: "image/svg+xml" })); save(u, name + ".svg"); setTimeout(() => URL.revokeObjectURL(u), 2000); };
+    $("#qrPng", body).onclick = () => {
+      const img = new Image(), u = URL.createObjectURL(new Blob([svgText()], { type: "image/svg+xml" }));
+      img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 1024; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 1024, 1024); g.drawImage(img, 0, 0, 1024, 1024); URL.revokeObjectURL(u); save(c.toDataURL("image/png"), name + ".png"); toast("QR code downloaded."); };
+      img.src = u;
+    };
+  }
+
   function publishPanel() {
     const s = S.site, url = liveUrl(s.slug);
     return `<div class="publish-box">
@@ -947,6 +1005,7 @@
         ${s.published ? `<div class="live-link"><a href="${esc(url)}" target="_blank" rel="noopener" id="liveA">${esc(url)}</a>
           <button class="btn sm" id="copyLive">Copy link</button><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a></div>` : ""}
       </div>
+      ${qrBox()}
       <details class="sec" open><summary>Your address</summary><div class="sec-body">
         <div class="addr-box"><span>…site.html?s=</span><input id="slugIn" value="${esc(s.slug)}" maxlength="40" autocomplete="off" spellcheck="false"></div>
         <small class="muted" style="display:block;margin-top:6px">Lowercase letters, numbers and dashes. For example: <b>juan-dela-cruz</b></small>
@@ -1088,6 +1147,7 @@
       drawEditor();
     };
     const cl = $("#copyLive", body); if (cl) cl.onclick = () => copy(liveUrl(s.slug));
+    if (S.tab === "publish") wireQr(body);
     const slugIn = $("#slugIn", body);
     if (slugIn) {
       const err = $("#slugErr", body);
