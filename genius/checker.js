@@ -277,5 +277,39 @@
       .replace(/^[ \t]*[•●▪◦‣➢·][ \t]*/gm, "- ").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n");
   }
 
-  window.GeniusCheck = { check, contrast, dateKind, proof, cleanPaste };
+
+  /* ---------- ideas → paragraph: a small, private, offline writing helper ---------- */
+  const TONES = {
+    friendly: { open: [""], links: ["", "Also, ", "On top of that, ", "And honestly, "], last: "In the end, " },
+    pro: { open: [""], links: ["", "In addition, ", "Furthermore, ", "Beyond that, "], last: "Overall, " },
+    excited: { open: ["", "Okay, this is exciting!"], links: ["", "Plus, ", "Even better, ", "And guess what? "], last: "Best of all, " },
+  };
+  const DOING = new Set("went tried made built learned got saw found met ate had took gave wrote love loved like liked want wanted need think thought feel felt know knew am was can could will would should started finished visited won led helped created designed taught spent bought cooked baked read watched played ran moved decided realized hope plan believe enjoy enjoyed".split(" "));
+  function tidyIdea(x) {
+    let t = String(x).replace(/^\s*(?:[-*•●▪◦➢>]|\d+[.)])\s*/, "").replace(/\s+/g, " ").trim();
+    if (!t) return "";
+    t = t.replace(/\bi\b/g, "I").replace(/\bim\b/gi, "I'm").replace(/\bdont\b/gi, "don't").replace(/\bcant\b/gi, "can't").replace(/\bive\b/gi, "I've");
+    t = t.replace(/[.!?…]*$/, (m) => m || ".");
+    // "went to the market" has no subject: notes are usually about the writer, so add "I"
+    const w = t.split(" ")[0].toLowerCase();
+    if (/^[a-z]/.test(t) && (DOING.has(w) || (/ed$/.test(w) && w.length > 4))) t = "I " + t;
+    return t;
+  }
+  function lowerFirst(t) { return /^(I\b|I'|[A-Z]{2})/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); }
+  /** Turn rough notes (one idea per line) into a paragraph. Deterministic, no network. */
+  function ideasToParagraph(text, tone, seed) {
+    const T = TONES[tone] || TONES.friendly;
+    const ideas = String(text || "").split(/\n|;\s*/).map(tidyIdea).filter(Boolean);
+    if (!ideas.length) return "";
+    const n = seed || 0;
+    const out = [];
+    const open = T.open[n % T.open.length]; if (open && ideas.length > 1) out.push(open);
+    ideas.forEach((t, i) => {
+      let link = i === 0 ? "" : i === ideas.length - 1 && ideas.length > 2 ? T.last : T.links[(i + n) % T.links.length];
+      const s = link && !/[?!]\s$/.test(link) ? link + lowerFirst(t) : link + t.charAt(0).toUpperCase() + t.slice(1);
+      out.push(s);
+    });
+    return out.join(" ");
+  }
+  window.GeniusCheck = { check, contrast, dateKind, proof, cleanPaste, ideasToParagraph };
 })();

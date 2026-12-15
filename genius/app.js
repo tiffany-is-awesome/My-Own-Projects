@@ -1306,7 +1306,71 @@
         });
       }
       if (m === "focus") openFocus(ta, p);
+      if (m === "ideas") ideasModal(ta, p);
     });
+  }
+  /* Optional AI rewrite through Puter (user-pays: each writer uses their own free Puter allowance).
+     The script loads only when someone presses the button. */
+  let puterLoading;
+  function loadPuter() {
+    if (window.puter) return Promise.resolve();
+    return puterLoading || (puterLoading = new Promise((res, rej) => {
+      const sc = document.createElement("script"); sc.src = "https://js.puter.com/v2/";
+      sc.onload = () => { try { window.puter.quiet = true; } catch (e) { } res(); };
+      sc.onerror = () => { puterLoading = null; rej(new Error("load")); }; document.head.appendChild(sc);
+    }));
+  }
+  const PUTER_MODELS = ["google/gemini-3.5-flash", "google/gemini-2.5-flash"];
+  async function puterParagraph(notes, tone, title) {
+    await loadPuter();
+    if (!(await window.puter.auth.isSignedIn())) {
+      try { await window.puter.auth.signIn(); } catch (e) { throw { code: "sign_in" }; }
+      if (!(await window.puter.auth.isSignedIn())) throw { code: "sign_in" };
+    }
+    const voice = { friendly: "warm and friendly", pro: "clear and professional", excited: "upbeat and excited" }[tone] || "friendly";
+    const prompt = `Turn these rough notes into one ${voice} paragraph for a personal blog${title ? ` post titled "${title}"` : ""}. Write in the first person, keep every fact, add nothing made up, use plain everyday words, and keep it under 120 words. Reply with the paragraph only.\n\nNotes:\n${notes}`;
+    let last;
+    for (const model of PUTER_MODELS) {
+      try {
+        const r = await window.puter.ai.chat(prompt, { model });
+        const c = r && r.message && r.message.content;
+        const t = typeof r === "string" ? r : typeof c === "string" ? c : Array.isArray(c) ? c.map((x) => (x && x.text) || "").join("") : (r && r.text) || "";
+        if (t.trim()) return t.trim().replace(/^["“]|["”]$/g, "");
+      } catch (e) { last = e; }
+    }
+    throw last || new Error("empty");
+  }
+  function ideasModal(ta, p) {
+    let tone = "friendly", seed = 0;
+    const md = modal(`<h2>💡 Ideas → paragraph</h2><p class="sub">Jot your ideas, one per line. Half sentences are fine. We'll turn them into a paragraph you can edit.</p>
+      <textarea class="input" id="idIn" rows="5" placeholder="went to the night market\ntried 6 kinds of street food\nthe isaw was the best\nim going back next week"></textarea>
+      <div class="seg sm" style="margin:10px 0">${[["friendly", "😊 Friendly"], ["pro", "💼 Professional"], ["excited", "🎉 Excited"]].map(([v, l]) => `<button data-tone="${v}" class="${v === tone ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="id-out" id="idOut"><span class="muted">Your paragraph shows up here as you type.</span></div>
+      <div class="id-ai"><button class="btn sm" id="idAi">✨ Smarter AI (Puter)</button><span class="muted">Optional. Needs a free Puter account; your notes go to Puter's AI to be rewritten. <a href="https://docs.puter.com/user-pays-model/" target="_blank" rel="noopener">How it works</a></span></div>
+      <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn" id="idAgain" title="Try different linking words">🔀 Mix it up</button><button class="btn primary" id="idAdd" disabled>Add to my post</button></div>`);
+    const inp = $("#idIn", md.el), outEl = $("#idOut", md.el), add = $("#idAdd", md.el);
+    const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd); if (sel.trim()) inp.value = sel;
+    let result = "";
+    const run = () => { result = window.GeniusCheck.ideasToParagraph(inp.value, tone, seed); outEl.textContent = result || "Your paragraph shows up here as you type."; outEl.classList.toggle("muted", !result); add.disabled = !result; };
+    inp.oninput = run; setTimeout(() => inp.focus(), 30);
+    $$("[data-tone]", md.el).forEach((b) => b.onclick = () => { tone = b.dataset.tone; $$("[data-tone]", md.el).forEach((x) => x.classList.toggle("on", x === b)); run(); });
+    $("#idAgain", md.el).onclick = () => { seed++; run(); };
+    $("#idAi", md.el).onclick = async (e) => {
+      const btn = e.currentTarget, notes = inp.value.trim();
+      if (!notes) { inp.focus(); return toast("Jot a few ideas first."); }
+      btn.disabled = true; btn.textContent = "✨ Writing…";
+      try {
+        result = await puterParagraph(notes, tone, p.title);
+        outEl.textContent = result; outEl.classList.remove("muted"); add.disabled = !result;
+      } catch (ex) { toast(ex && ex.code === "sign_in" ? "Sign in to Puter to use the smarter AI. The built-in helper still works without it." : "The smarter AI didn't answer. The built-in helper still works."); }
+      btn.disabled = false; btn.textContent = "✨ Smarter AI (Puter)";
+    };
+    add.onclick = () => {
+      const a = ta.selectionStart, b = ta.selectionEnd, hasSel = sel.trim() && ta.value.slice(a, b) === sel;
+      ta.value = hasSel ? ta.value.slice(0, a) + result + ta.value.slice(b) : (ta.value.trim() ? ta.value.replace(/\s*$/, "\n\n") + result : result);
+      p.body = ta.value; postChanged(p); writeStats(ta); md.close(); toast("💡 Paragraph added. Make it sound like you!");
+    };
+    run();
   }
   function openFocus(ta, p) {
     const ov = document.createElement("div"); ov.className = "focus-mode";
@@ -1808,7 +1872,7 @@
         <small>Part of the link to this post. Lowercase letters, numbers and dashes.</small><p class="err" id="postSlugErr" hidden>Another post already uses that address.</p></label>
       <label class="field"><span>Cover photo link (optional)</span><div class="pick-row"><input class="input" id="pCover" value="${esc(p.cover_url)}" maxlength="500" placeholder="https://…/photo.jpg"><button type="button" class="btn sm" id="pCoverPick">🖼 Pick</button></div></label>
       <div class="field"><span class="flabel">Your post</span>
-        <div class="wmodes"><button type="button" data-wm="focus" title="Full-screen writing with nothing else around">🎯 Focus</button><button type="button" data-wm="starter" title="Start from a structure">🧱 Starters</button><button type="button" data-wm="review" class="${S.proofOpen ? "on" : ""}" title="Proofread and check readability">🔍 Review</button></div>
+        <div class="wmodes"><button type="button" data-wm="focus" title="Full-screen writing with nothing else around">🎯 Focus</button><button type="button" data-wm="starter" title="Start from a structure">🧱 Starters</button><button type="button" data-wm="review" class="${S.proofOpen ? "on" : ""}" title="Proofread and check readability">🔍 Review</button><button type="button" data-wm="ideas" title="Turn rough notes into a paragraph">💡 Ideas → paragraph</button></div>
         ${mdBar()}<textarea class="input tall" id="pBody" maxlength="100000" spellcheck="true" placeholder="Start writing…">${esc(p.body)}</textarea>
         <div class="wcount" id="wCount"></div><div id="proofBox"${S.proofOpen ? "" : " hidden"}></div></div>
       ${mdHelp()}
