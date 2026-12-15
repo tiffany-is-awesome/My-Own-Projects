@@ -217,6 +217,14 @@
     });
     if (btnOk && btnOk === list(d.buttons).length) G(`All ${btnOk} button${btnOk > 1 ? "s" : ""} lead somewhere real.`);
 
+    /* ===== writing: headings help long posts ===== */
+    posts.forEach((p) => {
+      const body = R.stripNotes(p.body || ""), words = (body.match(/\S+/g) || []).length, hs = (body.match(/^#{1,3}\s/gm) || []).map((h) => h.trim().length);
+      const name = p.title || "Untitled", go = { post: p.id };
+      if (words > 700 && !hs.length) T(`"${name}" is long with no headings.`, "Add a few ## headings so readers can skim, and [toc] for a table of contents.", go);
+      for (let i = 1; i < hs.length; i++) if (hs[i] - hs[i - 1] > 1) { T(`"${name}" jumps from a big heading to a tiny one.`, "Go from ## to ### in order. It helps screen readers and skimmers.", go); break; }
+      if (/\b(TODO|TK|lorem ipsum)\b/.test(body)) F(`"${name}" still has a placeholder (TODO, TK or lorem ipsum).`, "Notes to yourself belong in %% double percent signs %%, which never show on your site.", go);
+    });
     /* ===== upkeep: things that quietly go stale ===== */
     const DAY = 864e5, now = X.now || Date.now(), age = (t) => (now - Date.parse(t || "")) / DAY;
     if (kind === "blog") {

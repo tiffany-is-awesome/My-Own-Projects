@@ -125,9 +125,18 @@
     s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[+i]}</code>`);
     return s;
   }
+  /** Notes to self never publish: %% anything %% (even across lines) and lines starting with "// ". */
+  function stripNotes(src) {
+    return String(src || "").replace(/\r\n?/g, "\n").replace(/%%[\s\S]*?%%/g, "").split("\n").filter((l) => !/^\s*\/\/\s/.test(l)).join("\n");
+  }
+  function plainText(t, n) { return plainText_(stripNotes(t), n); }
   function markdown(src) {
-    const lines = String(src || "").replace(/\r\n?/g, "\n").split("\n");
-    const out = [];
+    src = stripNotes(src);
+    // footnotes: [^1]: text lines become a list at the end; [^1] in text becomes a small linked number
+    const notes = [];
+    src = src.replace(/^\[\^([\w-]{1,20})\]:\s*(.+)$/gm, (m, k, t) => { notes.push([k, t]); return ""; });
+    const lines = src.split("\n");
+    const out = [], heads = [];
     let i = 0;
     while (i < lines.length) {
       const line = lines[i];
@@ -146,7 +155,8 @@
         while (i < lines.length && !/^:::\s*$/.test(lines[i])) buf.push(lines[i++]);
         i++; out.push(fxBlock(m[1], m[2], m[3], buf.join("\n"))); continue;
       }
-      if ((m = line.match(/^(#{1,3})\s+(.*)$/))) { const n = m[1].length + 1; out.push(`<h${n}>${inline(m[2])}</h${n}>`); i++; continue; }
+      if (/^\s*\[toc\]\s*$/i.test(line)) { out.push("\u0001TOC\u0001"); i++; continue; }
+      if ((m = line.match(/^(#{1,3})\s+(.*)$/))) { const n = m[1].length + 1, id = "h-" + (slugify(m[2], 50) || heads.length); heads.push([n, id, m[2]]); out.push(`<h${n} id="${id}">${inline(m[2])}</h${n}>`); i++; continue; }
       if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { out.push("<hr>"); i++; continue; }
       if (/^\s*>/.test(line)) {
         const buf = [];
@@ -167,7 +177,15 @@
       while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|```|::|\s*>|\s*[-*]\s+|\s*\d+[.)]\s+|\s*(-{3,}|\*{3,})\s*$)/.test(lines[i])) buf.push(lines[i++]);
       out.push(`<p>${buf.map(inline).join("<br>")}</p>`);
     }
-    return out.join("\n");
+    let html = out.join("\n");
+    const toc = heads.length ? `<nav class="g-toc"><b>In this post</b><ol>${heads.map(([n, id, t]) => `<li class="l${n}"><a href="#${id}">${inline(t)}</a></li>`).join("")}</ol></nav>` : "";
+    html = html.replace("\u0001TOC\u0001", toc).replace(/\u0001TOC\u0001/g, "");
+    if (notes.length) {
+      const keys = notes.map((x) => x[0]);
+      html = html.replace(/\[\^([\w-]{1,20})\]/g, (m, k) => keys.includes(k) ? `<sup class="g-fn"><a href="#fn-${esc(k)}" id="fr-${esc(k)}">${keys.indexOf(k) + 1}</a></sup>` : m);
+      html += `<ol class="g-fns">${notes.map(([k, t]) => `<li id="fn-${esc(k)}">${inline(t)} <a href="#fr-${esc(k)}" aria-label="Back to the text">↩</a></li>`).join("")}</ol>`;
+    }
+    return html;
   }
   /** Tap-to-reveal blocks. Pure HTML + CSS (details/summary), so they work everywhere, even with scripts off, and with a keyboard. */
   const FX_HINT = { scroll: "Tap to unroll", note: "Tap to read", book: "Tap to open", letter: "Tap to open" };
@@ -202,7 +220,11 @@
 @keyframes eff-gone{to{visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.g-eff{display:none}}
 @media print{.g-eff{display:none}}`;
-  const FX_CSS = `.g-fx{--fx:#d9b26a;margin:28px auto;max-width:560px;text-align:center}
+  const FX_CSS = `.g-toc{margin:18px 0 26px;padding:14px 18px;border-left:3px solid currentColor;background:rgba(127,127,127,.07);border-radius:0 10px 10px 0}.g-toc b{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px;opacity:.75}.g-toc ol{margin:0;padding-left:18px}.g-toc li{margin:3px 0}.g-toc li.l4{margin-left:14px;font-size:.95em}.g-toc a{text-decoration:none}.g-toc a:hover{text-decoration:underline}
+.g-fn a{text-decoration:none;font-weight:600;padding:0 1px}.g-fns{margin-top:34px;padding-top:14px;border-top:1px solid rgba(127,127,127,.3);font-size:.9em;opacity:.9}.g-fns a{text-decoration:none}
+pre code{white-space:pre;tab-size:2}pre{overflow:auto}
+.g-related{margin:40px 0 10px}.g-related h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 12px;opacity:.8}.g-related ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.g-related a{display:block;padding:12px 14px;border:1px solid rgba(127,127,127,.28);border-radius:10px;text-decoration:none;color:inherit}.g-related a:hover{border-color:currentColor}.g-related small{display:block;opacity:.6;margin-top:4px}
+.g-fx{--fx:#d9b26a;margin:28px auto;max-width:560px;text-align:center}
 .g-fx summary{list-style:none;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}.g-fx summary::-webkit-details-marker{display:none}
 .g-fx summary:focus-visible{outline:2px dashed currentColor;outline-offset:6px}
 .g-fx .fx-t{font-weight:700;font-size:1.1em;display:block}.g-fx .fx-h{display:block;font-size:.78em;opacity:.65;margin-top:4px;letter-spacing:.03em}
@@ -244,7 +266,7 @@
 @media (prefers-reduced-motion:reduce){.g-fx *{animation:none!important;transition:none!important}}
 @media print{.g-fx .fx-h{display:none}.g-fx .fx-body,.fx-note .fx-msg{display:block!important}}`;
   /** Plain text from Markdown, for excerpts. */
-  function plainText(src, max = 180) {
+  function plainText_(src, max = 180) {
     const t = String(src || "").replace(/^::.*$/gm, " ").replace(/```[\s\S]*?```/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[#>*`_-]+/g, " ").replace(/\s+/g, " ").trim();
     return t.length > max ? t.slice(0, max).replace(/\s+\S*$/, "") + "…" : t;
@@ -1478,7 +1500,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
           <a class="back" href="${esc(o.link(null))}">← All posts</a>
           <h1>${esc(post.title || "Untitled")}</h1><div class="meta">${esc(metaLine(post))}${has(d.author) ? " · " + esc(d.author) : ""}</div>
           ${cover ? `<img class="cover" src="${esc(cover)}" alt="">` : ""}
-          <div class="content">${markdown(post.body) || "<p class=\"empty\">This post is empty so far.</p>"}</div></article>${about}`;
+          <div class="content">${markdown(post.body) || "<p class=\"empty\">This post is empty so far.</p>"}</div>${relatedHtml(post, all, o)}</article>${about}`;
       } else main = `<p class="empty">That post isn't here. It may have been unpublished.</p><a class="back" href="${esc(o.link(null))}">← All posts</a>`;
     } else if (!all.length) {
       main = `<p class="empty">No posts yet. Good things are brewing.</p>${about}`;
@@ -1507,6 +1529,14 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       html: placeButtons(d, o, `${head}<main class="wrap">${main}</main>${foot}`) };
   }
 
+  /** Up to 3 posts that share the most title/body words with this one (newest break ties). */
+  function relatedHtml(post, all, o) {
+    const words = (p) => new Set(plainText((p.title || "") + " " + (p.title || "") + " " + (p.body || ""), 4000).toLowerCase().match(/[a-z]{4,}/g) || []);
+    const mine = words(post);
+    const scored = all.filter((p) => p !== post && p.slug).map((p, n) => { let sc = 0; words(p).forEach((w) => { if (mine.has(w)) sc++; }); return [sc, -n, p]; })
+      .sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, 3).map((x) => x[2]);
+    return scored.length ? `<section class="g-related"><h2>Keep reading</h2><ul>${scored.map((p) => `<li><a href="${esc(o.link("post:" + p.slug))}"><b>${esc(p.title || "Untitled")}</b><small>${esc(readingTime(p.body))}</small></a></li>`).join("")}</ul></section>` : "";
+  }
   /** A complete, stand-alone HTML file (for the live preview and for "Download"). */
   function toDocument(r, extraHead) {
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -1522,7 +1552,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { SHAPE_FORMS, SHAPE_PATTERNS, SHAPE_PALETTES, shapeSvg, PRIVATE_KEYS, privateSet, pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
+  const api = { stripNotes, SHAPE_FORMS, SHAPE_PATTERNS, SHAPE_PALETTES, shapeSvg, PRIVATE_KEYS, privateSet, pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
