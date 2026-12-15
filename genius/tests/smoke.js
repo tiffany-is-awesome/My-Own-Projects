@@ -118,10 +118,14 @@ function filt(rows, url) {
   // go live
   await p.click('#goLive'); await p.fill('#slugIn', 'tiffany-test'); await p.click('#slugSave'); await p.waitForTimeout(300);
   await p.click('.publish-box .switch'); await p.waitForSelector('#liveA'); console.log('live:', site().published);
+  await p.waitForSelector('#qrPrev svg'); await p.click('[data-qrs=dots]'); await p.click('[data-qrc="#6d28d9"]'); await p.waitForTimeout(900);
+  console.log('qr:', JSON.stringify(site().data.qr), '| dots drawn:', await p.locator('#qrPrev circle').count() > 50);
+  const dl = p.waitForEvent('download'); await p.click('#qrPng'); const file = await dl; await file.saveAs('/tmp/genius-qr.png'); console.log('qr png:', file.suggestedFilename());
   // projects
   await p.click('text=← Projects'); await p.waitForSelector('.card');
   await p.click('[data-dup]'); await p.waitForTimeout(800); await p.waitForSelector('.card >> nth=1');
   console.log('projects after duplicate:', await p.locator('#projCards .card').count(), '| copy title:', site().title, '| copy live?', site().published);
+  await p.click('#projCards [data-qr]'); await p.waitForSelector('.qr-wrap.big svg'); console.log('qr modal ok'); await p.click('.modal .btn.primary');
   await p.fill('#projSearch', 'copy'); console.log('search "copy":', await p.locator('#projCards .card').count()); await p.fill('#projSearch', '');
   await p.screenshot({ path: '/tmp/genius-4-projects.png' });
   // blog

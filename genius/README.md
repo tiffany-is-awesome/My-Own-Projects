@@ -20,8 +20,9 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 
 - **Portfolio mode:** connect your blog to your resume site for a Blog page in the menu and your latest posts on the resume (only live blogs and published posts show)
 - **Prove your skills:** link any skill to a blog post; it becomes a ✓ link on your resume
+- **QR codes** for live sites: classic, rounded or dots, any color, download as PNG or SVG, also from My projects
 
-Next: QR codes, animations, a graphics library, freer layouts, team editing and AI drafting.
+Next: animations, a graphics library, freer layouts, team editing and AI drafting.
 
 ## Files
 | File | What it does |
@@ -30,6 +31,7 @@ Next: QR codes, animations, a graphics library, freer layouts, team editing and 
 | `site.html` | The public live page for a resume or blog |
 | `render.js` | Turns saved data into the finished page. Used by both the preview and the live page, so they always match. Escapes everything people type |
 | `config.js` | App name and the Supabase address + publishable key (safe to be public) |
+| `vendor/qrcode.js` | QR code generator by Kazuhiko Arase (MIT license, unchanged copy of qrcode-generator 1.4.4) |
 | `tests/smoke.js` | Clicks through the whole app in Chromium against a fake in-memory Supabase |
 
 ## Backend
