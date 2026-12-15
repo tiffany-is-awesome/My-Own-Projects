@@ -27,8 +27,9 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 - **Simple mode:** the editor starts with 5 tools; "+ More tools" shows all of them (remembered per browser)
 - **Check (pre-publish checker + design evaluator):** a score, a "fix these first" list, tips, and what's already great, each with a Fix button that jumps to the right field. Catches missing contact info, leftover example text, bad emails/links, buttons that lead nowhere or to deleted pages, empty pages, repeated skills and achievements, mixed date styles, end-before-start dates, likely 2-page resumes, pictures without alt text, unpublished or duplicate posts, low-contrast colors, decorative body fonts, too much animation, and characters broken by copy and paste. The Go live panel shows how many things are left to fix
 - **Tidier printing:** headings never get stranded at the bottom of a PDF page, and pasted bullets (•, -, ➢, 1.) all come out the same
+- **Version history:** 🕘 History in the top bar. Name and save a version any time; it also saves automatically every few minutes, when you open or close a project, and when you go live. Each version says what changed since the one before. Peek at an old version in the preview without touching your work, then restore it in one click (your current work is saved first, and Undo still works). For blogs, posts come back too, and deleted posts return as drafts. Versions are private (table `genius_versions`)
 
-Next: version history, an ATS-friendly resume mode, a graphics library and backgrounds, freer layouts, team editing and AI drafting.
+Next: an ATS-friendly resume mode, a graphics library and backgrounds, freer layouts, team editing and AI drafting.
 
 ## Files
 | File | What it does |
