@@ -583,6 +583,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
   const RESUME_SAMPLE = {
     name: "Harper Sorelia",
     headline: "Product Designer",
+    highlights: "6+ years designing apps people love\nCut sign-up drop-off by 31%\nOrdering app used by 200,000 people a month",
     email: "harper@example.com",
     phone: "+63 917 555 0123",
     location: "Makati, Philippines",
@@ -658,6 +659,11 @@ a{color:inherit}h1,h2,h3{margin:0}
 .item{margin:0 0 18px}.item:last-child{margin-bottom:0}
 .item-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
 .item h3{font-size:16px;font-weight:650}.at{font-weight:500;color:#555}
+.g-hl{margin:0 0 26px;padding:14px 18px;border-left:3px solid #1f3a5f;background:rgba(127,127,127,.06);border-radius:0 8px 8px 0;break-inside:avoid}
+.g-hl-k{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-bottom:6px}
+.g-hl ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 22px}
+.g-hl li{font-weight:600;font-size:14.5px;line-height:1.4}
+.r-minimal .g-hl{grid-column:1/-1}
 .when{color:#6b6b6b;font-size:13.5px;white-space:nowrap;text-decoration:none}
 .where{color:#6b6b6b;font-size:13.5px;margin-top:1px}
 .item ul{margin:6px 0 0;padding-left:18px}.item li{margin:3px 0}
@@ -743,7 +749,7 @@ a{color:inherit}h1,h2,h3{margin:0}
     const nav = navHtml(d, o, view);
     const btns = buttonsHtml(d, o);
     const wrap = (h) => placeButtons(d, o, h);
-    const css = RESUME_BASE_CSS + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t) + bgCss(d, "resume", a) + (o.animate === false ? "" : animCss(d, "resume", a));
+    const css = RESUME_BASE_CSS + `.g-hl{border-left-color:${a}}` + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t) + bgCss(d, "resume", a) + (o.animate === false ? "" : animCss(d, "resume", a));
     const fonts = fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]);
 
     // An extra page (Portfolio, About me, …)
@@ -778,7 +784,9 @@ a{color:inherit}h1,h2,h3{margin:0}
     for (const c of list(d.custom)) if (c && c.id) blocks["c:" + c.id] = () => has(c.title) || has(c.body)
       ? `<section class="g-custom"><h2>${esc(c.title || "")}</h2><div class="content">${markdown(c.body)}</div></section>` : "";
     const order = resumeOrder(d);
-    const body = order.filter((k) => !hidden.has(k) && blocks[k]).map((k) => blocks[k]()).join("");
+    const hl = hidden.has("highlights") ? [] : highlightLines(d);
+    const hlHtml = hl.length ? `<div class="g-hl"><span class="g-hl-k">At a glance</span><ul>${hl.map((x) => `<li>${inline(x)}</li>`).join("")}</ul></div>` : "";
+    const body = hlHtml + order.filter((k) => !hidden.has(k) && blocks[k]).map((k) => blocks[k]()).join("");
     const contact = hidden.has("contact") ? "" : p.contactHtml();
 
     let html;
@@ -799,6 +807,20 @@ a{color:inherit}h1,h2,h3{margin:0}
     }
     if (nav) html = `<div class="g-navbar">${nav}</div>` + html;
     return { title: (d.name || "Resume") + (d.headline ? " · " + d.headline : ""), description: plainText(d.summary || d.headline || "", 160), css, html: `<a id="top"></a>` + wrap(html), fonts };
+  }
+  /** Up to 3 "at a glance" lines: what a reader should know in 10 seconds. */
+  function highlightLines(d) { return String((d && d.highlights) || "").split("\n").map((x) => x.replace(/^\s*(?:[-*•●▪◦➢]|\d+[.)])\s*/, "").trim()).filter(Boolean).slice(0, 3); }
+  /** Suggest highlights from the resume itself: years of experience, then the strongest numbers. */
+  function suggestHighlights(d) {
+    d = d || {}; const out = [];
+    const years = list(d.experience).map((x) => +(String(x.start || "").match(/(19|20)\d\d/) || [0])[0]).filter(Boolean);
+    if (years.length) { const n = new Date().getFullYear() - Math.min(...years); if (n >= 2) out.push(`${n}+ years${has(d.headline) ? " as a " + String(d.headline).trim().replace(/^an? /i, "") : " of experience"}`); }
+    const bullets = list(d.experience).flatMap((x) => String(x.bullets || "").split("\n")).map((x) => x.replace(/^\s*(?:[-*•●▪◦➢]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+    const score = (b) => (/\d/.test(b) ? 2 : 0) + (/%|\$|₱|users|people|customers|clients|team/i.test(b) ? 1 : 0) - b.length / 200;
+    bullets.filter((b) => /\d/.test(b)).sort((a, b) => score(b) - score(a)).slice(0, 3 - out.length).forEach((b) => out.push(b.replace(/[.;]\s*$/, "")));
+    if (out.length < 3) { const top = list(d.education)[0]; if (top && has(top.degree)) out.push([top.degree, top.school].filter(has).join(", ")); }
+    if (out.length < 3) { const sk = splitList(d.skills).slice(0, 3); if (sk.length) out.push("Skilled in " + sk.join(", ")); }
+    return out.slice(0, 3);
   }
   const RESUME_SECTIONS = [["summary", "Summary"], ["experience", "Experience"], ["education", "Education"], ["projects", "Projects"], ["skills", "Skills"], ["languages", "Languages"]];
   /** Every section key in display order: the saved order first, then anything new at the end. */
@@ -822,6 +844,7 @@ a{color:inherit}h1,h2,h3{margin:0}
     const d = data || {}, hidden = new Set(list(d.hidden)), out = [];
     const contact = [d.email, d.phone, d.location, d.website].filter(has).map((x) => String(x).trim());
     out.push({ key: "header", title: d.name || "Your Name", lines: [d.headline, contact.join(" | ")].filter(has) });
+    const hl = hidden.has("highlights") ? [] : highlightLines(d); if (hl.length) out.push({ key: "highlights", title: "Highlights", lines: hl.map((x) => "• " + x.replace(/[*_`]+/g, "")) });
     for (const k of resumeOrder(d)) {
       if (hidden.has(k)) continue;
       let lines = [];
@@ -1052,10 +1075,14 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
         }
         return `<li><div class="meta">${esc(metaLine(p))}</div><h2><a href="${href}">${esc(p.title || "Untitled")}</a></h2><p>${ex}</p></li>`;
       }).join("");
-      main = `<ul class="post-list">${items}</ul>${about}`;
+      // "Start here": the 1-3 posts the writer wants a first-time visitor to read
+      const pins = list(d.startHere).map((id) => all.find((p) => p.id === id)).filter(Boolean).slice(0, 3);
+      const start = pins.length ? `<section class="g-start"><h2>New here? Start with ${pins.length === 1 ? "this" : "these"}</h2><div class="g-start-grid">${pins.map((p) =>
+        `<a class="g-start-card" href="${esc(o.link("post:" + p.slug))}"><b>${esc(p.title || "Untitled")}</b><span>${esc(plainText(p.excerpt || p.body, 110))}</span><i>Read →</i></a>`).join("")}</div></section>` : "";
+      main = `${start}<ul class="post-list">${items}</ul>${about}`;
     }
     return { title, description: plainText(description, 160),
-      css: BLOG_BASE_CSS + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)),
+      css: BLOG_BASE_CSS + `.g-start{margin:6px 0 40px}.g-start h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;color:${a}}.g-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.g-start-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgba(127,127,127,.25);border-top:3px solid ${a};border-radius:10px;text-decoration:none;color:inherit;background:rgba(255,255,255,.5)}.g-start-card b{font-size:17px;line-height:1.3}.g-start-card span{font-size:14px;opacity:.75;line-height:1.5}.g-start-card i{font-style:normal;font-weight:600;color:${a};font-size:14px;margin-top:auto}.g-start-card:hover{border-color:${a}}` + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)),
       fonts: fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]),
       html: placeButtons(d, o, `${head}<main class="wrap">${main}</main>${foot}`) };
   }
@@ -1075,7 +1102,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections,
+  const api = { esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

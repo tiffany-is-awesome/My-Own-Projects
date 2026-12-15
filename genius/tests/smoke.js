@@ -66,6 +66,9 @@ function filt(rows, url) {
   await p.click('#moreTools'); console.log('all tools:', await p.locator('.st-rail [data-tab]').count());
   
   await p.fill('[data-path=name]', 'Tiffany Test'); await p.waitForTimeout(1200);
+  await p.click('#hlSuggest'); await p.waitForTimeout(1200);
+  console.log('highlights suggested:', JSON.stringify(site().data.highlights), '| at a glance in preview:', await pv().locator('.g-hl li').count());
+  await p.screenshot({ path: '/tmp/genius-16-highlights.png' });
   console.log('preview name:', await pv().locator('h1').first().textContent(), '| saved:', site().data.name);
   // photo upload
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVQI12P8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
@@ -219,6 +222,9 @@ function filt(rows, url) {
   await p.fill('#pTitle', 'Hello World'); await p.fill('#pBody', '## Hi\n\n**bold** <script>alert(1)</script>');
   await p.click('#postPub'); await p.waitForTimeout(1200);
   console.log('blog preview post:', await pv().locator('.article h1').textContent(), '| script tags:', await pv().locator('script').count());
+  await p.click('#postPin'); await p.waitForTimeout(1000); await p.click('#backPosts'); await p.waitForTimeout(400);
+  console.log('start here pinned:', JSON.stringify(db.genius_sites.find(x => x.kind === 'blog').data.startHere || []).length > 2, '| start-here cards:', await pv().locator('.g-start-card').count());
+  await p.click('.post-row'); await p.waitForSelector('#pTitle');
   // blog history: save, change a post, restore
   await p.click('#histBtn'); await p.waitForSelector('#verName'); await p.fill('#verName', 'Blog v1'); await p.click('#verSave'); await p.waitForTimeout(400);
   const bpost = db.genius_posts[db.genius_posts.length - 1];
