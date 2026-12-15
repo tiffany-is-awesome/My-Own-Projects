@@ -41,6 +41,7 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 
 - **Layout & spacing:** Snug, Normal or Airy spacing, narrow/standard/wide pages and three text sizes, applied to every section at once. Resumes get ✨ Squeeze onto one page, and Check points to it when a resume runs long. Stickers can be nudged pixel by pixel with arrow buttons or the keyboard
 - **Writing editor (blog posts):** live word and character count, reading time and reading level. 🎯 Focus opens a full-screen page with just you and your words (Esc to leave). 🧱 Starters add a ready structure (Story, How-to, List, Review, Reflection). 🔍 Review proofreads as you type: repeated words, very long sentences, small-letter starts, lowercase "i", double spaces, "!!!", filler words, walls of text and broken characters, and clicking an issue highlights it. Pasting from Word or Google Docs is cleaned up automatically (bullets, odd spaces, extra blank lines)
+- **Almost effortless start:** the guided start is now two clicks and your name (colors are optional on the last step), and you only make an account at the very end, to save what you built. The home page leads with what the app does for you: no blank page, saves itself, checks itself, live in one switch. Example name: Harper Sorelia
 
 Next: AI drafting (ideas to paragraphs), quick updates, team editing.
 

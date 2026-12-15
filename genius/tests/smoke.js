@@ -55,10 +55,12 @@ function filt(rows, url) {
   console.log('landing templates:', await p.locator('.gallery .tpl').count());
   await p.click('[data-gal=lr] [data-gocc="Tech & IT"]'); console.log('tech filter visible:', await p.locator('[data-galgrid=lr] .tpl:not([hidden])').count());
   await p.screenshot({ path: '/tmp/genius-1-landing.png' });
-  await p.click('[data-start=resume]'); await p.waitForSelector('input[name=password]'); await p.waitForTimeout(100);
+  await p.click('[data-start=resume]');
+  await p.waitForSelector('.modal.wizard [data-wo]'); console.log('guided start opened before any sign-up, at step 2 of 3:', await p.locator('.wz-dots i.on').count() === 2, await p.locator('.wz-dots i').count() === 3);
+  await p.click('[data-wo="Job hunting"]'); await p.fill('#wzName', 'Tiffany Test'); await p.click('[data-wv="sunset"]'); await p.fill('#wzSub', 'Product Designer');
+  console.log('name kept after picking colors:', await p.inputValue('#wzName')); await p.click('#wzMake');
+  await p.waitForSelector('input[name=password]'); console.log('account asked last:', await p.locator('.modal h2').last().textContent());
   await p.fill('input[name=email]', 'test@example.com'); await p.fill('input[name=password]', 'secret123'); await p.click('button[type=submit]');
-  await p.waitForSelector('.modal.wizard [data-wo]'); console.log('guided start opened at step 2 (occasion):', await p.locator('.wz-dots i.on').count() === 2);
-  await p.click('[data-wo="Job hunting"]'); await p.click('[data-wv="sunset"]'); await p.fill('#wzName', 'Tiffany Test'); await p.fill('#wzSub', 'Product Designer'); await p.click('#wzMake');
   await p.waitForSelector('#pv'); await p.waitForTimeout(500);
   console.log('guided result:', site().template, JSON.stringify(site().data.style), '| name', site().data.name, '| simple rail tools:', await p.locator('.st-rail [data-tab]').count());
   await p.click('#moreTools'); console.log('all tools:', await p.locator('.st-rail [data-tab]').count());

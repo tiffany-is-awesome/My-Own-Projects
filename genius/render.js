@@ -26,7 +26,7 @@
     try { if (/^https?:/i.test(u)) new URL(u); } catch (e) { return ""; }
     return u;
   }
-  /** "https://www.juan.dev/" → "juan.dev" for display. */
+  /** "https://www.harper.dev/" → "harper.dev" for display. */
   const prettyUrl = (u) => String(u || "").replace(/^(https?:\/\/)?(www\.)?/i, "").replace(/\/$/, "");
   const safeColor = (c, fallback) => /^#[0-9a-f]{6}$/i.test(String(c || "")) ? c : fallback;
 
@@ -581,12 +581,12 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
   ];
 
   const RESUME_SAMPLE = {
-    name: "Juan dela Cruz",
+    name: "Harper Sorelia",
     headline: "Product Designer",
-    email: "juan@example.com",
+    email: "harper@example.com",
     phone: "+63 917 555 0123",
     location: "Makati, Philippines",
-    website: "juandesigns.example.com",
+    website: "harpersorelia.example.com",
     photo: "",
     summary: "Product designer with 6 years of experience turning messy problems into simple, friendly apps. I love research, tidy design systems and teams that ship.",
     experience: [
@@ -600,7 +600,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     ],
     skills: "Figma, User research, Prototyping, Design systems, HTML & CSS, Workshop facilitation",
     projects: [
-      { name: "Jeepney Route Finder", link: "github.com/juan/jeepney", description: "Side project that helps commuters find the right jeepney. 12,000 users." },
+      { name: "Jeepney Route Finder", link: "github.com/harpersorelia/jeepney", description: "Side project that helps commuters find the right jeepney. 12,000 users." },
     ],
     languages: "English, Filipino, basic Japanese",
   };
