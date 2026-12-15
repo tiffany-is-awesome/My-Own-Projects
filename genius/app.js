@@ -707,6 +707,7 @@
     if (!S.site || !S._dirtySite) return;
     const s = S.site; S._dirtySite = false; setSave("saving");
     s.title = ((s.kind === "resume" ? s.data.docName || s.data.name : s.data.blogName) || "").slice(0, 120);
+    if (s.data.applications && s.data.applications.length) s.data.hasApps = 1; else delete s.data.hasApps;
     const { pub, priv } = splitPrivate(s.data);
     if (Object.keys(priv).length || s._hadPrivate) {
       const r = await sb.from("genius_private").upsert({ site_id: s.id, data: priv }, { onConflict: "site_id" });
@@ -767,7 +768,7 @@
       const { data, error } = await sb.from("genius_sites").select(SITE_COLS).eq("id", siteId).maybeSingle();
       if (error || !data) { $("#app").innerHTML = `<div class="page"><div class="empty-state"><div class="big">${ic("search")}</div><h2>We couldn't find that one</h2><p class="muted">${esc(error ? why(error) : "It may have been deleted.")}</p><div class="cta"><a class="btn primary" href="#/sites">Back to my projects</a></div></div></div>`; return; }
       S.site = data; S.site.data = S.site.data || {}; S._dirtySite = false; S.posts = []; S.pageIdx = null;
-      if (R.privateSet(data.data).size) {
+      if (R.privateSet(data.data).size || data.data.hasApps) {
         const pr = await sb.from("genius_private").select("data").eq("site_id", siteId).maybeSingle();
         if (pr.data && pr.data.data) { Object.assign(S.site.data, pr.data.data); S.site._hadPrivate = true; }
       }
@@ -1063,6 +1064,7 @@
   function splitPrivate(data) {
     const pub = Object.assign({}, data), priv = {};
     R.privateSet(data).forEach((k) => { if (pub[k] != null && pub[k] !== "") priv[k] = pub[k]; delete pub[k]; });
+    if (pub.applications) { priv.applications = pub.applications; delete pub.applications; }
     return { pub, priv };
   }
   function setPath(obj, path, value) {
@@ -2469,8 +2471,64 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     const group = (title, arr, kind) => arr.length ? `<div class="ck-group"><h3>${title}</h3><ul>${arr.map((it, i) => row(it, kind, i)).join("")}</ul></div>` : "";
     return `<div class="ck-score ${ring}"><div class="ck-ring" style="--p:${c.score}"><span>${c.score}</span></div>
         <div><b>${esc(c.label)}</b><p>${c.fix.length ? `${c.fix.length} to fix, ${c.tips.length} tip${c.tips.length === 1 ? "" : "s"}.` : c.tips.length ? "Nothing broken. A few tips if you want extra polish." : "Nothing to fix. Go show it off!"}</p></div></div>
-      ${S.site.kind === "resume" ? atsCard() : ""}${group(ic("wrench") + "Fix these first", c.fix, "fix")}${group(ic("bulb") + "Tips", c.tips, "tips")}${group(ic("star") + "What's great", c.good, "good")}
+      ${S.site.kind === "resume" ? atsCard() + jobCard() + appsCard() : ""}${group(ic("wrench") + "Fix these first", c.fix, "fix")}${group(ic("bulb") + "Tips", c.tips, "tips")}${group(ic("star") + "What's great", c.good, "good")}
       <p class="muted ck-note">The checker reads your ${S.site.kind} right here in your browser. It checks that links are written correctly, but it doesn't visit outside websites.</p>`;
+  }
+  /* ---------- job matcher: paste a job ad, see what matches and what's missing ---------- */
+  const STOP = new Set("a about above after again all also am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers him his how i if in into is it its itself just me more most my no nor not now of off on once only or other our ours out over own same she should so some such than that the their them then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours yourself able across etc must strong excellent good great work working team role job candidate candidates looking seeking ideal required requirements preferred plus years year experience experienced including ability skills skill knowledge using use new well within across company our us join responsibilities responsible qualifications".split(" "));
+  function jobTerms(text) {
+    const t = String(text || "").toLowerCase().replace(/[’']/g, "");
+    const counts = {};
+    const add = (w, n) => { if (w.length < 3 || STOP.has(w) || /^\d+$/.test(w)) return; counts[w] = (counts[w] || 0) + n; };
+    const words = t.match(/[a-z][a-z0-9+#.\-]*[a-z0-9+#]|[a-z]/g) || [];
+    words.forEach((w) => add(w, 1));
+    for (let i = 0; i < words.length - 1; i++) if (!STOP.has(words[i]) && !STOP.has(words[i + 1]) && words[i].length > 2 && words[i + 1].length > 2) add(words[i] + " " + words[i + 1], 0.8);
+    return Object.entries(counts).filter(([w, n]) => n >= 1.6 || /[+#.]|^[a-z]{2,}\d/.test(w) || (w.includes(" ") && n >= 1.6)).sort((a, b) => b[1] - a[1]).slice(0, 24).map((x) => x[0]);
+  }
+  function jobMatch(ad, d) {
+    const mine = R.atsText(d).toLowerCase(), terms = jobTerms(ad);
+    const got = terms.filter((w) => mine.includes(w)), miss = terms.filter((w) => !mine.includes(w));
+    const score = terms.length ? Math.round((got.length / terms.length) * 100) : 0;
+    const asks = (String(ad).match(/[^.\n]*(?:must|required|need|you will|you'll|responsib)[^.\n]*/gi) || []).map((x) => x.trim()).filter((x) => x.length > 20).slice(0, 4);
+    return { terms, got, miss, score, asks };
+  }
+  function jobCard() {
+    const j = S.job || {};
+    const m = j.ad ? jobMatch(j.ad, S.site.data) : null;
+    return `<details class="sec jm"${j.ad ? " open" : ""}><summary>${ic("target")} Match a job ad</summary><div class="sec-body">
+      <p class="muted" style="font-size:12.5px;margin:0 0 8px">Paste a job ad. Genius compares it with your resume, right here in your browser.</p>
+      <textarea class="input" id="jmAd" rows="5" placeholder="Paste the job description here…">${esc(j.ad || "")}</textarea>
+      <button class="btn sm primary" id="jmGo" style="margin-top:8px">${ic("search")} Compare</button>
+      ${m ? `<div class="jm-res"><div class="jm-score"><b>${m.score}%</b><span>of the ad's key words are in your resume</span></div>
+        ${m.got.length ? `<div class="flabel">You already have</div><div class="jm-chips ok">${m.got.map((w) => `<span>${esc(w)}</span>`).join("")}</div>` : ""}
+        ${m.miss.length ? `<div class="flabel">Missing (add them only if they're true)</div><div class="jm-chips miss">${m.miss.map((w) => `<button data-jmadd="${esc(w)}" title="Add to my skills">+ ${esc(w)}</button>`).join("")}</div>` : ""}
+        ${m.asks.length ? `<div class="flabel">What they really want</div><ul class="jm-asks">${m.asks.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p class="muted" style="font-size:12.5px">Make sure a bullet in your experience proves each of these, ideally with a number.</p>` : ""}
+        <button class="btn sm" id="jmLog">${ic("send")} I applied to this job</button></div>` : ""}
+    </div></details>`;
+  }
+  function appsCard() {
+    const apps = S.site.data.applications || [];
+    const STAT = [["sent", "Sent"], ["interview", "Interview"], ["offer", "Offer"], ["no", "No luck"]];
+    return `<details class="sec"${apps.length ? " open" : ""}><summary>${ic("briefcase")} Where I've applied <small class="muted">${apps.length ? "(" + apps.length + ")" : ""}</small></summary><div class="sec-body">
+      <p class="muted" style="font-size:12.5px;margin:0 0 8px">Private notes: which version went where. Never shown on your site.</p>
+      ${apps.map((a, i) => `<div class="app-row"><div><b>${esc(a.role || "Role")}</b> at ${esc(a.company || "Company")}<small>${esc(a.date || "")} · sent "${esc(a.version || "")}"</small></div>
+        <select class="input sm" data-appst="${i}">${STAT.map(([v, l]) => `<option value="${v}" ${a.status === v ? "selected" : ""}>${l}</option>`).join("")}</select><button class="icon-btn" data-appdel="${i}" title="Remove">${ic("trash")}</button></div>`).join("")}
+      <div class="app-add"><input class="input sm" id="apRole" placeholder="Role"><input class="input sm" id="apCo" placeholder="Company"><button class="btn sm" id="apAdd">${ic("plus")} Add</button></div>
+    </div></details>`;
+  }
+  function wireJobs(body) {
+    const d = S.site.data;
+    const go = $("#jmGo", body); if (go) go.onclick = () => { S.job = { ad: $("#jmAd", body).value }; drawPanel(); };
+    $$("[data-jmadd]", body).forEach((b) => b.onclick = () => { const w = b.dataset.jmadd; d.skills = (String(d.skills || "").trim() ? String(d.skills).trim().replace(/,?\s*$/, ", ") : "") + w; siteChanged(); drawPanel(); toast(`Added "${w}" to your skills.`); });
+    const addApp = (role, company) => { d.applications = d.applications || []; d.applications.unshift({ role, company, date: new Date().toISOString().slice(0, 10), version: d.docName || d.name || "Resume", status: "sent" }); siteChanged(); drawPanel(); toast("Logged. Good luck!"); };
+    const lg = $("#jmLog", body); if (lg) lg.onclick = () => {
+      const ad = (S.job && S.job.ad) || "", first = ad.split("\n").map((x) => x.trim()).filter(Boolean)[0] || "";
+      const co = (ad.match(/(?:[Aa]t|[Jj]oin)\s+([A-Z][\w&.\- ]{1,40}?)(?:[,.!\n]| is | we )/) || [])[1] || "";
+      addApp(first.slice(0, 60), co.trim());
+    };
+    const aa = $("#apAdd", body); if (aa) aa.onclick = () => { const r = $("#apRole", body).value.trim(), c = $("#apCo", body).value.trim(); if (!r && !c) return toast("Type the role or company first."); addApp(r, c); };
+    $$("[data-appst]", body).forEach((x) => x.onchange = () => { d.applications[+x.dataset.appst].status = x.value; siteChanged(); });
+    $$("[data-appdel]", body).forEach((b) => b.onclick = () => { d.applications.splice(+b.dataset.appdel, 1); if (!d.applications.length) delete d.applications; siteChanged(); drawPanel(); });
   }
   /* ---------- ATS (job-application robots) version ---------- */
   const fileBase = () => (R.slugify(S.site.data.name || "") ? R.slugify(S.site.data.name).split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join("-") + "-Resume" : "Resume");
@@ -2645,7 +2703,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     on("[data-ckgo]", "click", (el) => { const [k, i] = el.dataset.ckgo.split(":"); const it = S.check && S.check[k] && S.check[k][+i]; if (it && it.go) checkGo(it.go); });
     on("[data-goto-check]", "click", () => { S.tab = "check"; drawEditor(); });
     if (S.tab === "history") wireHistory(body);
-    if (S.tab === "check") wireAts(body);
+    if (S.tab === "check") { wireAts(body); if (S.site.kind === "resume") wireJobs(body); }
     if (S.tab === "graphics") wireGraphics(body);
     if (S.tab === "sound") wireSound(body);
     const mt = $("#museToggle", body); if (mt) mt.onchange = () => { localStorage.setItem("genius.muse", mt.checked ? "on" : "off"); drawEditor(); };
