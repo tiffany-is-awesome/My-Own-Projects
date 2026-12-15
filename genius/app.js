@@ -969,6 +969,7 @@
         inner = items.map((it, n) => `<div class="repeat"><div class="repeat-head"><b>${esc(sec.label(it || {}))}</b><div class="tools">
             <button class="icon-btn" data-move="${sec.list}:${n}:-1" title="Move up" ${n === 0 ? "disabled" : ""}>↑</button>
             <button class="icon-btn" data-move="${sec.list}:${n}:1" title="Move down" ${n === items.length - 1 ? "disabled" : ""}>↓</button>
+            <button class="icon-btn" data-dupe="${sec.list}:${n}" title="Duplicate">${ic("copy")}</button>
             <button class="icon-btn" data-remove="${sec.list}:${n}" title="Remove">✕</button></div></div>
             ${fieldsHtml(`${sec.list}.${n}.`, sec.fields, it || {})}</div>`).join("")
           + `<button class="btn sm" data-add="${sec.list}">+ Add ${sec.item}</button>`;
@@ -2398,6 +2399,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     });
     on("[data-photo-clear]", "click", (el) => { setPath(d, el.dataset.photoClear, ""); siteChanged(); redrawKeepOpen(); });
     on("[data-add]", "click", (el) => { const k = el.dataset.add; if (!Array.isArray(d[k])) d[k] = []; d[k].push({}); siteChanged(); redrawKeepOpen(); });
+    on("[data-dupe]", "click", (el) => { const [k, n] = el.dataset.dupe.split(":"); d[k].splice(+n + 1, 0, JSON.parse(JSON.stringify(d[k][+n] || {}))); siteChanged(); redrawKeepOpen(); toast("Copied. Edit the new one below."); });
     on("[data-remove]", "click", (el) => { const [k, n] = el.dataset.remove.split(":"); d[k].splice(+n, 1); siteChanged(); redrawKeepOpen(); });
     on("[data-move]", "click", (el) => { const [k, n, dd] = el.dataset.move.split(":"); if (move(d[k], +n, +dd)) { siteChanged(); redrawKeepOpen(); } });
     // templates
