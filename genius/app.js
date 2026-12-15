@@ -760,7 +760,7 @@
       S.tab = data.kind === "blog" ? "posts" : "content"; S.previewView = "home"; S.panelOpen = true;
       await loadLinkedBlog();
       histReset();
-      S.peek = null; startVersions();
+      S.peek = null; S.comments = undefined; startVersions();
     }
     S.postId = postId && S.posts.some((p) => p.id === postId) ? postId : null;
     if (S.postId) { S.tab = "posts"; S.previewView = "post:" + S.posts.find((p) => p.id === S.postId).slug; }
@@ -2253,7 +2253,31 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
           <div class="t"><b>${esc(p.title || "Untitled")}</b><span>${p.published ? "Published " + esc(R.fmtDate(p.published_at)) : "Draft · only you can see it"}</span></div>
           <span class="badge ${p.published ? "live" : "draft"}">${p.published ? "Live" : "Draft"}</span></div>`).join("")
         : `<p class="muted">No posts yet. Your first one is a click away.</p>`}
-      ${!S.site.published && posts.some((p) => p.published) ? `<p class="muted" style="font-size:13px">Tip: your blog itself isn't live yet. Press <b>Go live</b>.</p>` : ""}`;
+      ${!S.site.published && posts.some((p) => p.published) ? `<p class="muted" style="font-size:13px">Tip: your blog itself isn't live yet. Press <b>Go live</b>.</p>` : ""}
+      ${commentsBox()}`;
+  }
+  /* ---------- comments: the blog's setting and the moderation list ---------- */
+  function commentsBox() {
+    const mode = S.site.data.commentMode || "open", c = S.comments;
+    const postTitle = (id) => { const p = S.posts.find((x) => x.id === id); return p ? p.title || "Untitled" : "a deleted post"; };
+    const waiting = c && c.filter((x) => x.status === "pending").length;
+    const rows = !c ? `<p class="muted">Loading comments…</p>` : c.error ? `<p class="muted">${esc(c.error)}</p>` : !c.length ? `<p class="muted">No comments yet. They'll show up here.</p>`
+      : c.slice().sort((a, b) => (a.status === "pending" ? 0 : 1) - (b.status === "pending" ? 0 : 1) || new Date(b.created_at) - new Date(a.created_at)).slice(0, 60).map((x) => `
+        <div class="cm-row ${x.status}"><div class="cm-h"><b>${esc(x.name)}</b><span>on ${esc(postTitle(x.post_id))} · ${esc(ago(x.created_at))}</span>
+          <em class="cm-st">${x.status === "pending" ? "Waiting for you" : x.status === "hidden" ? "Hidden" : "Showing"}</em></div>
+          <p>${esc(x.body)}</p>
+          <div class="cm-act">${x.status !== "approved" ? `<button class="btn sm" data-cmset="${x.id}:approved">${ic("check")} Show</button>` : ""}
+            ${x.status !== "hidden" ? `<button class="btn sm ghost" data-cmset="${x.id}:hidden">${ic("eyeoff")} Hide</button>` : ""}
+            <button class="btn sm ghost" data-cmdel="${x.id}">${ic("trash")} Delete</button></div></div>`).join("");
+    return `<details class="sec cm-box" ${waiting ? "open" : ""}><summary>Comments${waiting ? ` <span class="cm-badge">${waiting} waiting</span>` : ""}</summary><div class="sec-body">
+      <div class="seg sm cm-mode">${[["open", "Open"], ["review", "I approve each one"], ["off", "Off"]].map(([v, l]) => `<button data-cmmode="${v}" class="${mode === v ? "on" : ""}">${l}</button>`).join("")}</div>
+      <p class="muted" style="font-size:12.5px;margin:6px 0 10px">${mode === "open" ? "Comments show right away. Ones with links or spammy words wait for you." : mode === "review" ? "Every comment waits until you press Show." : "Nobody can comment on this blog."}</p>
+      ${rows}</div></details>`;
+  }
+  async function loadComments() {
+    const { data, error } = await sb.from("genius_comments").select("id,post_id,name,body,status,created_at").eq("site_id", S.site.id).order("created_at", { ascending: false }).limit(200);
+    S.comments = error ? Object.assign([], { error: /relation|does not exist|schema cache/i.test(error.message || "") ? "Comments are being switched on. Check back soon." : why(error) }) : data || [];
+    if (S.tab === "posts" && !S.postId) redrawKeepOpen();
   }
 
   function postPanel() {
@@ -2263,6 +2287,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       <div class="publish-box">
         <label class="switch"><input type="checkbox" id="postPub" ${p.published ? "checked" : ""}> <span>${p.published ? "Published" : "Draft"}</span></label>
         <label class="switch start-pin" title="Shown at the top of your blog for first-time visitors"><input type="checkbox" id="postPin" ${(S.site.data.startHere || []).includes(p.id) ? "checked" : ""}> <span>${ic("pin")} Show in "Start here"</span></label>
+        <label class="switch" title="Readers can leave comments under this post"><input type="checkbox" id="postCm" ${(S.site.data.commentsOff || []).includes(p.id) || S.site.data.commentMode === "off" ? "" : "checked"} ${S.site.data.commentMode === "off" ? "disabled" : ""}> <span>Comments${S.site.data.commentMode === "off" ? " (off for the whole blog)" : ""}</span></label>
         ${p.published && S.site.published ? `<div class="live-link"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><button class="btn sm" id="copyPost">Copy</button></div>` : ""}
         ${p.published && !S.site.published ? `<p class="muted" style="margin:8px 0 0;font-size:13px">Visitors will see it once your blog is live (press <b>Go live</b>).</p>` : ""}
       </div>
@@ -2417,6 +2442,26 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
         s.slug = v; toast(s.published ? "Address updated. Your old link no longer works." : "Address saved."); drawEditor();
       };
     }
+    // comments
+    if (S.tab === "posts" && !S.postId && S.comments === undefined) { S.comments = null; loadComments(); }
+    on("[data-cmmode]", "click", (el) => { d.commentMode = el.dataset.cmmode; siteChanged(); redrawKeepOpen(); });
+    on("[data-cmset]", "click", async (el) => {
+      const [id, st] = el.dataset.cmset.split(":");
+      const { error } = await sb.from("genius_comments").update({ status: st }).eq("id", id);
+      if (error) return toast(why(error));
+      const x = (S.comments || []).find((c) => c.id === id); if (x) x.status = st; redrawKeepOpen(); toast(st === "approved" ? "Comment is showing." : "Comment hidden. Visitors can't see it.");
+    });
+    on("[data-cmdel]", "click", async (el) => {
+      if (!(await confirmBox("Delete this comment for good?"))) return;
+      const { error } = await sb.from("genius_comments").delete().eq("id", el.dataset.cmdel);
+      if (error) return toast(why(error));
+      S.comments = (S.comments || []).filter((c) => c.id !== el.dataset.cmdel); redrawKeepOpen(); toast("Comment deleted.");
+    });
+    const pc = $("#postCm", body);
+    if (pc) pc.onchange = () => {
+      const off = new Set(d.commentsOff || []); pc.checked ? off.delete(S.postId) : off.add(S.postId); d.commentsOff = [...off];
+      siteChanged(); toast(pc.checked ? "Comments are on for this post." : "Comments are off for this post.");
+    };
     // posts
     const np = $("#newPost", body);
     if (np) np.onclick = async () => {
