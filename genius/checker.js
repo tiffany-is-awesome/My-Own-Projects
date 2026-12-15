@@ -217,6 +217,19 @@
     });
     if (btnOk && btnOk === list(d.buttons).length) G(`All ${btnOk} button${btnOk > 1 ? "s" : ""} lead somewhere real.`);
 
+    /* ===== upkeep: things that quietly go stale ===== */
+    const DAY = 864e5, now = X.now || Date.now(), age = (t) => (now - Date.parse(t || "")) / DAY;
+    if (kind === "blog") {
+      const old = posts.filter((p) => p.published && age(p.updated_at || p.published_at) > 365);
+      if (old.length) T(`${old.length} published post${old.length > 1 ? "s haven't" : " hasn't"} been touched in over a year.`, "Give them a quick look: fix old facts and dead links. Visitors see an \u201cUpdated\u201d date when you do.", { tab: "posts" });
+      const due = posts.filter((p) => p.published && /review by:?\s*(\d{4}-\d{2}-\d{2})/i.test(p.body || "") && Date.parse(RegExp.$1) < now);
+      if (due.length) F(`${due.length} post${due.length > 1 ? "s are" : " is"} past the review date you set.`, "Update it, then change or remove the \u201creview by\u201d note.", { tab: "posts" });
+    } else if (site.updated_at && age(site.updated_at) > 180) {
+      T(`Your resume hasn't changed in ${Math.round(age(site.updated_at) / 30)} months.`, "Add your latest wins while you still remember the numbers.", content);
+    }
+    const exp = String(JSON.stringify(d.custom || []) + " " + (d.skills || "")).match(/(?:expires?|valid until|until)\s*:?\s*([A-Z][a-z]{2,8}\.? \d{4}|\d{4}(?:-\d{2})?)/g) || [];
+    exp.forEach((m) => { const t = Date.parse(m.replace(/^\D+/, "")); if (t && t < now) F(`A certification looks expired (${m.trim()}).`, "Renew it, or show it as past so nobody is misled.", content); });
+
     /* ===== design ===== */
     const st = d.style || {};
     const bg = st.bg || "#ffffff", text = st.text, accent = d.accent || X.accent;
