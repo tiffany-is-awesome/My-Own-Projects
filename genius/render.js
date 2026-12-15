@@ -44,6 +44,53 @@
   /* ---------- a small, safe Markdown ----------
      Supports: # headings, **bold**, *italic*, `code`, [links](https://…), ![images](https://…),
      - bullet lists, 1. numbered lists, > quotes, ``` code blocks ```, --- lines, and blank-line paragraphs. */
+  /** Links that stay inside the site: home, top, next, prev, about, blog, page:slug, post:slug, #section. */
+  function innerTarget(raw) {
+    const t = String(raw || "").trim();
+    return /^(home|top|next|prev|about|blog|(page|post):[a-z0-9][a-z0-9-]*|#[A-Za-z0-9_-]+)$/.test(t) ? t : "";
+  }
+  /** Every link in a site, for the link map and the checker.
+   *  Returns { nodes:[{key,title,kind,draft}], links:[{from,src,kind,label,to,broken,draft,i}] }.
+   *  from = node key ("home", "page:x", "post:x", "about") or "all" (buttons and stickers show on every page). */
+  const MD_LINK_RE = /(!?)\[((?:!\[[^\]]*\]\([^)]*\)|[^\]])*)\]\(([^)\s]*)\)/g;
+  /** Points the i-th Markdown link (counting pictures too, the same way linkGraph counts) at a new address. */
+  function setMdLink(text, i, to) {
+    let n = 0;
+    return String(text || "").replace(MD_LINK_RE, (m, bang, label) => (n++ === i && !bang ? `[${label}](${to})` : m));
+  }
+  function linkGraph(d, posts, kind) {
+    d = d || {}; posts = list(posts);
+    const nodes = [{ key: "home", title: d.homeLabel || "Home", kind: "home" }];
+    if (kind === "blog") nodes.push({ key: "about", title: "About the blogger", kind: "about" });
+    if (kind === "resume" && d.blogLink && d.blogLink.id) nodes.push({ key: "blog", title: "My blog", kind: "blog" });
+    list(d.pages).forEach((p) => { if (has(p.slug)) nodes.push({ key: "page:" + p.slug, title: p.title || "Untitled page", kind: "page", hidden: !has(p.title) }); });
+    posts.forEach((p) => { if (has(p.slug)) nodes.push({ key: "post:" + p.slug, title: p.title || "Untitled post", kind: "post", draft: !p.published }); });
+    const has_ = (to) => nodes.some((n) => n.key === to);
+    const links = [];
+    const add = (from, src, k, label, to, i) => {
+      to = String(to || "").trim();
+      const inner = innerTarget(to);
+      let broken = !to, draft = false, ext = false;
+      if (inner && /^(page|post|about|blog)/.test(inner)) { broken = !has_(inner); draft = !broken && nodes.find((n) => n.key === inner).draft; }
+      else if (inner) broken = false;
+      else if (to) { ext = true; broken = !safeUrl(to, { allowMail: true }); }
+      links.push({ from, src, kind: k, label: label || "", to, broken, draft, ext, i });
+    };
+    list(d.buttons).forEach((b, i) => add("all", "button", "Button", b.label || "Button " + (i + 1), b.to, i));
+    list(d.stickers).forEach((k, i) => { if (has(k.to)) add("all", "sticker", "Sticker", k.alt || (k.img ? "Picture " : "Sticker ") + (i + 1), k.to, i); });
+    const scan = (from, src, text) => {
+      let n = 0;
+      String(text || "").replace(MD_LINK_RE, (m, bang, label, url) => {
+        if (!bang) add(from, src, label.indexOf("![") === 0 ? "Picture link" : "Text link", label.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1 (picture)") || url, url, n);
+        n++; return m;
+      });
+    };
+    if (kind === "blog") scan("about", "about", d.about);
+    else { scan("home", "summary", d.summary); scan("home", "highlights", d.highlights); list(d.custom).forEach((c, i) => scan("home", "custom:" + i, c.body)); }
+    list(d.pages).forEach((p, i) => scan("page:" + p.slug, "page:" + i, p.body));
+    posts.forEach((p) => scan("post:" + p.slug, "post:" + p.id, p.body));
+    return { nodes, links };
+  }
   function inline(text) {
     let s = esc(text);
     const codes = [];
@@ -53,6 +100,8 @@
       return u ? `<img src="${esc(u)}" alt="${alt}" loading="lazy">` : m;
     });
     s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, url) => {
+      const t = innerTarget(unesc(url));
+      if (t) return t.charAt(0) === "#" ? `<a href="${esc(t)}">${label}</a>` : `<a href="#g:${esc(t)}">${label}</a>`;
       const u = safeUrl(unesc(url), { allowMail: true });
       return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${label}</a>` : m;
     });
@@ -558,6 +607,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     // Stickers
     if (list(d.stickers).length) c += `body{position:relative;overflow-x:hidden}.g-stk{position:absolute;z-index:3;pointer-events:none;line-height:0;transform-origin:center}
 .g-stk svg,.g-stk img{width:100%;height:auto;display:block;overflow:visible}.g-stk img{border-radius:10px}
+.g-stk-a{pointer-events:auto;cursor:pointer;transition:transform .25s cubic-bezier(.16,1,.3,1)}.g-stk-a:hover{translate:0 -3px}.g-stk-a:focus-visible{outline:2px dashed currentColor;outline-offset:4px}
 .g-stk.edit{pointer-events:auto;cursor:grab;touch-action:none}.g-stk.edit:hover,.g-stk.sel{outline:2px dashed #8b5cf6;outline-offset:4px}
 @media (max-width:640px){.g-stk{scale:.7}}@media print{.g-stk{display:none}}`;
     return c;
@@ -570,14 +620,20 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
       let inner;
       if (k.img) { const u = safeImg(k.img); if (!u) return ""; inner = `<img src="${esc(u)}" alt="${esc(k.alt || "")}">`; }
       else { inner = stickerSvg(k.g); if (!inner) return ""; }
-      return `<div class="g-stk${o.editStickers ? " edit" : ""}${o.editStickers && o.selSticker === i ? " sel" : ""}" data-stk="${i}" style="left:${x}%;top:${y}px;width:${size}px;margin-left:-${size / 2}px;color:${color};opacity:${op};transform:rotate(${rot}deg)">${inner}</div>`;
+      const sty = `left:${x}%;top:${y}px;width:${size}px;margin-left:-${size / 2}px;color:${color};opacity:${op};transform:rotate(${rot}deg)`;
+      const to = !o.editStickers && has(k.to) ? (innerTarget(k.to) ? { href: "#g:" + k.to, ext: false } : (safeUrl(k.to, { allowMail: true }) ? { href: safeUrl(k.to, { allowMail: true }), ext: true } : null)) : null;
+      if (to) return `<a class="g-stk g-stk-a" href="${esc(to.href)}"${to.ext ? ' target="_blank" rel="noopener noreferrer"' : ""} aria-label="${esc(k.alt || "Open link")}" style="${sty}">${inner}</a>`;
+      return `<div class="g-stk${o.editStickers ? " edit" : ""}${o.editStickers && o.selSticker === i ? " sel" : ""}${has(k.to) ? " linked" : ""}" data-stk="${i}" style="${sty}">${inner}</div>`;
     }).join("");
   }
   function okColor(c) { return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(c || "")); }
 
   function placeButtons(d, o, html) {
     const stk = list(d.stickers).length ? stickersHtml(d, o, o._a || "#7c3aed") : "";
-    return placeButtonsOnly(d, o, html) + stk;
+    return (placeButtonsOnly(d, o, html) + stk).replace(/href="#g:([^"]+)"/g, (m, t) => {
+      const h = buttonHref(t.replace(/&amp;/g, "&"), d, o);
+      return h ? `href="${esc(h.href)}"` : 'href="#top"';
+    });
   }
   function placeButtonsOnly(d, o, html) {
     const place = (d.btnLayout || {}).place || "";
@@ -663,7 +719,8 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     const view = normView(o.view);
     if (to === "home") return { href: o.link(null) };
     if (to === "top") return { href: "#top" };
-    if (to === "about" || to === "blog" || to.startsWith("page:")) return { href: o.link(to) };
+    if (to === "about" || to === "blog" || to.startsWith("page:") || to.startsWith("post:")) return { href: o.link(to) };
+    if (/^#[A-Za-z0-9_-]+$/.test(to)) return { href: to };
     if (to === "next" || to === "prev") {
       const step = to === "next" ? 1 : -1;
       let seq, cur;
@@ -1271,7 +1328,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
+  const api = { innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

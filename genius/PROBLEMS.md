@@ -6,7 +6,9 @@ Every problem Tiffany listed, and where Genius stands on it. Updated as each wav
 
 Waves still to come, in order:
 1. **Blog comments**: shipped in PR 132, database live
-2. **Smooth & draggable**: calmer animations, drag for more elements (photo, highlights, buttons on the page)
+2. **Smooth & draggable**: calmer animations and duplicate entries shipped in PR 134
+2b. **Links everywhere + link map**: shipped in PR 135 (text, pictures, stickers and buttons link to any page, post or address; link map with drag or tap to connect)
+2c. **Blog project home**: homepage plus page thumbnails, each editable, site-wide Style with per-page overrides
 3. **One source of truth + privacy**: shared profile (name, title, bio, contact) feeding resume and blog, per-field "private" switch, "what will be public" summary at Go live
 4. **Applications**: job matcher (paste a job ad: keywords, what they really want, what to trim), application kit checklist (cover letter, portfolio, file names), resume versions with "sent to" notes
 5. **Maintenance**: site checkup (stale posts, review dates, broken links, expired certifications), reminders, "last updated" dates on posts
@@ -95,7 +97,9 @@ Waves still to come, in order:
 | Problem | Status | Where / plan |
 |---|---|---|
 | No reliable backup / lock-in | Solved | Backup file, full-site zip, version history (PR 112, 116) |
-| Broken links | Solved | Checker (PR 111); scheduled checkup: wave 5 |
+| Broken links | Solved | Checker (PR 111), link map flags broken and draft links (PR 135); scheduled checkup: wave 5 |
+| Hard to see how pages connect | Solved | Link map: every page as a card, drag a link onto a page to reconnect (PR 135) |
+| Want a sticker, picture or word to open a page | Solved | Any sticker, picture or text link can go to a page, post or web address (PR 135) |
 | Stale information | Planned | Wave 5 |
 | One bio, many places | Planned | Wave 3 |
 | Public vs private details | Planned | Wave 3 |
