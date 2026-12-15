@@ -82,7 +82,8 @@
 
   /* ---------- rendering a site into a full HTML document ---------- */
   function siteDoc(site, posts, view) {
-    const o = { view: view || "home", link: (t) => (t ? "#" + t : "#") };   // preview links: #post:slug, #page:slug
+    const o = { view: view || "home", link: (t) => (t ? "#" + t : "#") };   // preview links: #post:slug, #page:slug, #blog
+    if (site.kind === "resume" && S.site && S.site.id === site.id && site.data.blogLink && S.linkedBlog) o.blog = blogOpts();
     const r = site.kind === "resume" ? R.renderResume(site.data, site.template, o) : R.renderBlog(site.data, site.template, posts, o);
     return R.toDocument(r);
   }
@@ -507,6 +508,7 @@
         S.posts = r.data || [];
       }
       S.tab = data.kind === "blog" ? "posts" : "content"; S.previewView = "home"; S.panelOpen = true;
+      await loadLinkedBlog();
       histReset();
     }
     S.postId = postId && S.posts.some((p) => p.id === postId) ? postId : null;
@@ -598,7 +600,7 @@
     else if (T === "buttons") html = head("Buttons", "Make buttons with icons, pick their look, and drag them where you want.") + buttonsPanel();
     else if (T === "publish") html = head(s.published ? "You're live 🎉" : "Go live", "Your site gets its own link that anyone can open.") + publishPanel();
     else if (T === "posts") html = S.postId ? postPanel() : head("Posts", "Write, edit and publish your blog posts.") + postsPanel();
-    else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type and watch the preview update.") + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data);
+    else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type and watch the preview update.") + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data) + (s.kind === "resume" ? proofHtml() : "");
     body.innerHTML = html;
     wirePanel();
   }
@@ -705,7 +707,7 @@
   /* Sections (resumes) */
   function sectionsPanel() {
     const d = S.site.data, order = R.resumeOrder(d), hidden = new Set(d.hidden || []);
-    const names = Object.fromEntries(R.RESUME_SECTIONS);
+    const names = Object.assign(Object.fromEntries(R.RESUME_SECTIONS), { blog: "From my blog" });
     const titles = d.titles || {};
     const rows = order.map((k, i) => {
       const custom = k.startsWith("c:") && (d.custom || []).find((c) => "c:" + c.id === k);
@@ -728,7 +730,7 @@
   /* Pages */
   function pagesPanel() {
     const pages = S.site.data.pages || [];
-    return `<div id="pageList">${pages.map((p, i) => `<div class="post-row" data-page="${i}" data-sort="${i}" tabindex="0" role="button"><span class="grip" title="Drag to reorder">⠿</span><div class="t"><b>${esc(p.title || "Untitled page")}</b><span>…&amp;pg=${esc(p.slug)}</span></div>
+    return `${S.site.kind === "resume" ? portfolioCard() : ""}<div id="pageList">${pages.map((p, i) => `<div class="post-row" data-page="${i}" data-sort="${i}" tabindex="0" role="button"><span class="grip" title="Drag to reorder">⠿</span><div class="t"><b>${esc(p.title || "Untitled page")}</b><span>…&amp;pg=${esc(p.slug)}</span></div>
         <div class="tools"><button class="icon-btn" data-pmove="${i}:-1" ${i === 0 ? "disabled" : ""}>↑</button><button class="icon-btn" data-pmove="${i}:1" ${i === pages.length - 1 ? "disabled" : ""}>↓</button></div></div>`).join("")}</div>
       ${pages.length ? "" : `<p class="muted">No extra pages yet. Your site has just its home page.</p>`}
       <div class="add-sec"><b>Add a page</b><div class="chips-row">${["About me", "Portfolio", "Services", "Contact", "Gallery", "Blank page"].map((x) => `<button class="chip" data-newpage="${x}">+ ${x}</button>`).join("")}</div></div>
@@ -754,6 +756,72 @@
     <button type="button" data-md="ul">• List</button><button type="button" data-md="ol">1. List</button><button type="button" data-md="q">❝ Quote</button>
     <button type="button" data-md="a">🔗 Link</button><button type="button" data-md="img">🖼 Photo</button><button type="button" data-md="hr">― Line</button></div>`;
   const mdHelp = () => `<div class="md-help">Tips: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>- list item</code> · <code>&gt; quote</code> · <code>[text](https://link)</code></div>`;
+
+  /* ---------- portfolio mode: a resume site that shows its owner's blog ---------- */
+  /** Loads the blog a resume is connected to (only what visitors would see: published posts). */
+  async function loadLinkedBlog() {
+    S.linkedBlog = null;
+    const id = S.site && S.site.kind === "resume" && S.site.data.blogLink && S.site.data.blogLink.id;
+    if (!id) return;
+    const { data: b } = await sb.from("genius_sites").select("id,slug,title,data,published").eq("id", id).maybeSingle();
+    if (!b) return;
+    const { data: posts } = await sb.from("genius_posts").select("title,slug,excerpt,body,cover_url,published,published_at").eq("site_id", id).eq("published", true);
+    S.linkedBlog = { id: b.id, slug: b.slug, name: (b.data && b.data.blogName) || b.title || "Blog", published: b.published, posts: sortPosts(posts || []) };
+  }
+  function blogOpts() {
+    const b = S.linkedBlog;
+    return b ? { name: b.name, posts: b.posts, url: (slug) => liveUrl(b.slug, slug) } : null;
+  }
+  async function myBlogs() {
+    const { data } = await sb.from("genius_sites").select("id,slug,title,published").eq("user_id", S.user.id).eq("kind", "blog").order("updated_at", { ascending: false });
+    return data || [];
+  }
+  function portfolioCard() {
+    const d = S.site.data, bl = d.blogLink || {}, b = S.linkedBlog;
+    if (!bl.id) return `<div class="pf-card"><b>✨ Portfolio mode</b><p>Show your blog inside your resume site: a Blog page in the menu and your latest posts on your resume. Skills can link to the posts that prove them.</p>
+      <button class="btn sm primary" id="pfOn">Turn on portfolio mode</button><p class="err" id="pfErr" hidden></p></div>`;
+    return `<div class="pf-card on"><div style="display:flex;justify-content:space-between;align-items:center"><b>✨ Portfolio mode is on</b><button class="btn sm ghost" id="pfOff">Turn off</button></div>
+      <label class="field"><span>Blog</span><select class="input" id="pfBlog"><option value="${esc(bl.id)}">${esc(b ? b.name : "Loading…")}</option></select></label>
+      ${b && !b.published ? `<p class="muted" style="font-size:12.5px;margin:-4px 0 8px">That blog isn't live yet, so visitors won't see its posts. Turn it on in the blog's <b>Go live</b>.</p>` : ""}
+      <label class="switch" style="font-weight:500"><input type="checkbox" id="pfMenu" ${bl.menu ? "checked" : ""}> Add a Blog page to my menu</label>
+      ${bl.menu ? `<label class="field" style="margin-top:8px"><span>Menu name</span><input class="input" id="pfLabel" value="${esc(bl.label || "")}" placeholder="Blog" maxlength="30"></label>` : ""}
+      <label class="switch" style="font-weight:500;margin-top:8px"><input type="checkbox" id="pfLatest" ${bl.latest ? "checked" : ""}> Show my 3 latest posts on my resume</label>
+      <p class="muted" style="font-size:12.5px;margin:8px 0 0">${b ? `${b.posts.length} published post${b.posts.length === 1 ? "" : "s"}.` : ""} Link skills to posts in <b>Content → Prove your skills</b>.</p></div>`;
+  }
+  function proofHtml() {
+    const d = S.site.data, b = S.linkedBlog;
+    const skills = String(d.skills || "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+    if (!d.blogLink || !d.blogLink.id) return `<details class="sec"><summary>Prove your skills</summary><div class="sec-body"><p class="muted" style="margin:0;font-size:13.5px">Link each skill to a blog post that shows it off. Turn on <b>portfolio mode</b> in Pages first.</p></div></details>`;
+    if (!b) return "";
+    return `<details class="sec" open><summary>Prove your skills</summary><div class="sec-body">
+      <p class="muted" style="margin:0 0 10px;font-size:13px">Pick a post for any skill. On your resume, that skill becomes a link with a ✓.</p>
+      ${skills.length ? skills.map((sk) => `<label class="field proof-row"><span>${esc(sk)}</span><select class="input" data-proof="${esc(sk)}"><option value="">No post</option>
+        ${b.posts.map((p) => `<option value="${esc(p.slug)}" ${(d.skillProof || {})[sk] === p.slug ? "selected" : ""}>${esc(p.title || p.slug)}</option>`).join("")}</select></label>`).join("")
+        : `<p class="muted" style="margin:0">Add some skills above first.</p>`}
+      ${skills.length && !b.posts.length ? `<p class="muted" style="font-size:12.5px">Your blog has no published posts yet.</p>` : ""}</div></details>`;
+  }
+  function wirePortfolio(body) {
+    const d = S.site.data;
+    const on = $("#pfOn", body);
+    if (on) on.onclick = async () => {
+      on.disabled = true;
+      const blogs = await myBlogs();
+      if (!blogs.length) { const e = $("#pfErr", body); e.innerHTML = `You don't have a blog yet. <a href="#/sites">Make one from My projects</a>, then come back.`; e.hidden = false; on.disabled = false; return; }
+      d.blogLink = { id: blogs[0].id, menu: true, latest: true };
+      siteChanged(); await loadLinkedBlog(); drawPanel(); refreshPreview(); toast("Portfolio mode on. Your blog is now part of your site!");
+    };
+    const off = $("#pfOff", body);
+    if (off) off.onclick = () => { delete d.blogLink; S.linkedBlog = null; siteChanged(); drawPanel(); if (S.previewView === "blog") S.previewView = "home"; };
+    const sel = $("#pfBlog", body);
+    if (sel) {
+      myBlogs().then((blogs) => { sel.innerHTML = blogs.map((b) => `<option value="${esc(b.id)}" ${b.id === d.blogLink.id ? "selected" : ""}>${esc(b.title || "Untitled blog")}${b.published ? "" : " (not live)"}</option>`).join(""); });
+      sel.onchange = async () => { d.blogLink.id = sel.value; d.skillProof = {}; siteChanged(); await loadLinkedBlog(); drawPanel(); refreshPreview(); };
+    }
+    const m = $("#pfMenu", body); if (m) m.onchange = () => { d.blogLink.menu = m.checked; siteChanged(); drawPanel(); };
+    const l = $("#pfLatest", body); if (l) l.onchange = () => { d.blogLink.latest = l.checked; siteChanged(); };
+    const lb = $("#pfLabel", body); if (lb) lb.oninput = () => { d.blogLink.label = lb.value; siteChanged("type"); };
+    $$("[data-proof]", body).forEach((s) => s.onchange = () => { d.skillProof = d.skillProof || {}; if (s.value) d.skillProof[s.dataset.proof] = s.value; else delete d.skillProof[s.dataset.proof]; siteChanged(); });
+  }
 
   /* Buttons: a little studio. Where they go (drag onto the map), how they look, and each button's icon and target. */
   function buttonsPanel() {
@@ -1006,6 +1074,7 @@
     on("[data-pmove]", "click", (el) => { const [i, dd] = el.dataset.pmove.split(":").map(Number); if (move(d.pages, i, dd)) { siteChanged(); drawPanel(); } });
     const hl = $("#homeLabel", body); if (hl) hl.oninput = () => { d.homeLabel = hl.value; siteChanged("type"); };
     if (S.tab === "pages" && S.pageIdx != null) wirePage(body);
+    if (S.site.kind === "resume") wirePortfolio(body);
     // buttons
     if (S.tab === "buttons") wireButtons(body);
     // publish

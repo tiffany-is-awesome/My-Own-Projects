@@ -132,12 +132,28 @@ function filt(rows, url) {
   console.log('blog preview post:', await pv().locator('.article h1').textContent(), '| script tags:', await pv().locator('script').count());
   await p.screenshot({ path: '/tmp/genius-5-blog.png' });
   const blog = db.genius_sites.find(s => s.kind === 'blog'); blog.published = true;
+  // ---- wave 3: portfolio mode + skills proven by posts ----
+  await p.goto(base + '#/sites'); await p.waitForSelector('#projCards .card');
+  const resumeId = db.genius_sites.find(s => s.kind === 'resume' && s.slug === 'tiffany-test').id;
+  await p.goto(base + '#/edit/' + resumeId); await p.waitForSelector('#pv'); await p.waitForTimeout(400);
+  await p.click('[data-tab=pages]'); await p.click('#pfOn'); await p.waitForSelector('#pfMenu'); await p.waitForTimeout(900);
+  const rs = () => db.genius_sites.find(s => s.id === resumeId);
+  console.log('blogLink:', JSON.stringify(rs().data.blogLink));
+  console.log('preview menu:', (await pv().locator('.g-nav a').allTextContents()).join(' | '), '| latest posts on resume:', await pv().locator('.g-posts .g-post').count());
+  await p.click('[data-tab=content]'); await p.selectOption('[data-proof="Figma"]', 'hello-world'); await p.waitForTimeout(900);
+  console.log('skillProof:', JSON.stringify(rs().data.skillProof), '| proof chip:', await pv().locator('a.proof').textContent());
+  await p.screenshot({ path: '/tmp/genius-8-portfolio.png' });
+  await pv().locator('.g-nav a', { hasText: 'Blog' }).click(); await p.waitForTimeout(400);
+  console.log('blog page in preview:', await pv().locator('h1.g-title').textContent(), '| cards:', await pv().locator('.g-post').count());
   // visitor
   const v = await ctx.newPage(); v.on('pageerror', e => errs.push(e.message));
   await v.goto(base + 'site.html?s=tiffany-test'); await v.waitForSelector('.page'); console.log('live resume title:', await v.title(), '| nav links:', await v.locator('.g-nav a').count());
   await v.screenshot({ path: '/tmp/genius-6-live.png', fullPage: false });
   await v.click('.g-nav a >> nth=1'); await v.waitForSelector('h1.g-title'); console.log('live page url:', v.url().replace(base, ''));
   await v.goto(base + 'site.html?s=' + blog.slug); await v.waitForSelector('.post-list'); await v.click('.post-list a >> nth=0'); await v.waitForSelector('.article'); console.log('post url:', v.url().replace(base, ''));
+  await v.goto(base + 'site.html?s=tiffany-test'); await v.waitForSelector('.page');
+  console.log('live: menu', (await v.locator('.g-nav a').allTextContents()).join(' | '), '| proof href', await v.locator('a.proof').getAttribute('href'));
+  await v.goto(base + 'site.html?s=tiffany-test&v=blog'); await v.waitForSelector('.g-post'); console.log('live blog page posts:', await v.locator('.g-post').count());
   // phone editor
   await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/genius-7-mobile.png' });
   console.log('errors:', errs);

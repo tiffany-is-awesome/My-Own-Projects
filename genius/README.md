@@ -3,7 +3,7 @@
 Design a resume or a blog as a real website: pick a template for the occasion, make it yours in a full-screen editor with a big live preview, then flip one switch to get a link you can share. PDF too, for resumes.
 
 - **Builder:** [`genius/`](https://tiffany-is-awesome.github.io/My-Own-Projects/genius/)
-- **Live pages:** `genius/site.html?s=<address>` (blog posts add `&p=<post>`, extra pages add `&pg=<page>`)
+- **Live pages:** `genius/site.html?s=<address>` (blog posts add `&p=<post>`, extra pages add `&pg=<page>`, the portfolio Blog page is `&v=blog`, a blogger's profile is `&v=about`)
 
 ## Features
 - **20 templates for different occasions:** job hunting, senior & corporate, creative jobs, students & first job, tech, school & scholarships, freelance; blogs for everyday, news, personal stories, travel, food & recipes, tech & gaming, hobbies, portfolios, journals, weddings & events
@@ -18,7 +18,10 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 - **Button studio:** icon maker (24 icons or any emoji, position, background, color), 7 looks, 5 shapes, 3 sizes, separate / connected / stacked groups, drag the buttons to the top, bottom, sides or a floating corner, and point them at the next or previous page, back to top, a page, the blogger's profile, email or the web
 - **Drag to reorder** buttons, resume sections and pages
 
-Next: portfolio mode (your blog inside your resume site) and skills linked to blog posts, then QR codes, animations, a graphics library, freer layouts, team editing and AI drafting.
+- **Portfolio mode:** connect your blog to your resume site for a Blog page in the menu and your latest posts on the resume (only live blogs and published posts show)
+- **Prove your skills:** link any skill to a blog post; it becomes a ✓ link on your resume
+
+Next: QR codes, animations, a graphics library, freer layouts, team editing and AI drafting.
 
 ## Files
 | File | What it does |
