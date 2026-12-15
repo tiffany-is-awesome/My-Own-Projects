@@ -29,6 +29,7 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 - **Tidier printing:** headings never get stranded at the bottom of a PDF page, and pasted bullets (•, -, ➢, 1.) all come out the same
 - **Version history:** 🕘 History in the top bar. Name and save a version any time; it also saves automatically every few minutes, when you open or close a project, and when you go live. Each version says what changed since the one before. Peek at an old version in the preview without touching your work, then restore it in one click (your current work is saved first, and Undo still works). For blogs, posts come back too, and deleted posts return as drafts. Versions are private (table `genius_versions`)
 - **ATS version (resumes):** in Check, a plain one-column version that job-application robots can read: standard headings, no photo, icons or columns, clickable links. Preview it, save it as a PDF, copy all of it as plain text, download a neatly named .txt (like Maria-Santos-Resume.txt), or copy one section at a time with character and word counts for forms with limits
+- **Encouraging prompts:** a gentle question floats above the preview ("What inspires you?", "Which result can you put a number on?") with a cheer now and then. Blog prompts have "Write about this", which starts a new post with that question as its title. Hide them with ✕, bring them back in Design. Never shown on published sites
 
 Next: an ATS-friendly resume mode, a graphics library and backgrounds, freer layouts, team editing and AI drafting.
 
