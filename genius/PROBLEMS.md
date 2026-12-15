@@ -103,7 +103,7 @@ Waves still to come, in order:
 | Hard to see how pages connect | Solved | Link map: every page as a card, drag a link onto a page to reconnect (PR 135) |
 | Want a sticker, picture or word to open a page | Solved | Any sticker, picture or text link can go to a page, post or web address (PR 135) |
 | Stale information | Planned | Wave 5 |
-| One bio, many places | Planned | Wave 3 |
+| One bio, many places | Solved | Same details everywhere: link projects, change name/title/bio/photo/contact once (PR 142); private details are never copied where they'd show |
 | Public vs private details | Planned | Wave 3 |
 | Keyboard focus visibility | Solved | Clear dashed focus rings (PR 130) |
 | Reduced motion | Solved | Respected in the app (PR 130); visitor sites: wave 2 |

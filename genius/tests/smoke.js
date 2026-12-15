@@ -405,7 +405,14 @@ function filt(rows, url) {
     await p.fill('#pgBody', 'Say hi! [my work](page:nowhere-here) and [home](home)'); await p.waitForTimeout(900);
     await p.click('#xferPage'); await p.waitForSelector('[data-xf]'); await p.click(`[data-xf="${rs0.id}"]`); await p.click('#xfCopy'); await p.waitForTimeout(900);
     const got = db.genius_sites.find(x => x.id === rs0.id).data.pages; console.log('page copied to resume:', n0, '->', got.length, '| body:', got[got.length - 1].body, '| toast:', await p.locator('.toast').last().textContent());
-    await p.click('#backPages'); await p.click('[data-tab=posts]'); await p.waitForTimeout(300); }
+    await p.click('#backPages'); await p.waitForTimeout(300);
+    await p.click('[data-tab=content]'); await p.click('#syncPick'); await p.waitForSelector('[data-sy]');
+    await p.evaluate((id) => { const c = document.querySelector(`[data-sy="${id}"]`); c.checked = true; }, rs0.id); await p.click('#syGo'); await p.waitForTimeout(1200);
+    const rsd = () => db.genius_sites.find(x => x.id === rs0.id).data;
+    console.log('sync linked:', !!rsd().syncGroup, '| resume name now blog author:', rsd().name === db.genius_sites.find(x => x.kind === 'blog').data.author);
+    await p.fill('[data-path=author]', 'Harper Sync'); await p.waitForTimeout(2500);
+    console.log('sync push: resume name ->', rsd().name, '| toast:', await p.locator('.toast').last().textContent());
+    await p.click('[data-tab=posts]'); await p.waitForTimeout(300); }
   // import an existing resume (docx, pdf, pasted text) and start from scratch
   for (const f of ['/tmp/r1.docx', '/tmp/r1.pdf']) {
     await p.goto(base + '#/sites'); await p.waitForSelector('[data-start=resume]'); await p.click('[data-start=resume]');
