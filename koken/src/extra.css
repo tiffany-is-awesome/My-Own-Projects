@@ -897,3 +897,32 @@ svg.mi-swing{transform-origin:50% 10%;animation:miSwing .6s cubic-bezier(.33,0,.
 .more-slots{display:inline-flex;align-items:center;gap:6px;margin:6px 0 2px;font-weight:600}
 .more-slots .ic{width:18px;height:18px}
 @media (max-width:520px){.rescue-bar{flex-wrap:wrap}.rescue-bar span:first-of-type{flex:1 1 calc(100% - 40px)}.rb-go{margin-left:36px}}
+
+/* ---- Simplification pass 2: quick amounts, readiness, plan preview, shopping list, slot picker ---- */
+.home-guide{margin:18px 0 0;font-weight:600;color:var(--ink);font-size:max(20px,1em)}
+.home-guide:empty{display:none}
+.qstep{display:inline-flex;align-items:center;gap:6px}
+.qstep span{min-width:4.5ch;text-align:center;font-weight:700}
+.qstep .btn{min-width:48px;min-height:48px;padding:0;justify-content:center}
+.qstep .btn .ic{margin:0}
+.ready-tag{display:inline-block;align-self:flex-start;font-weight:700;font-size:17px;padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--ink);margin-bottom:4px}
+.ready-tag::before{content:"✓ "}
+.ready-tag.check{background:color-mix(in srgb,#B7791F 30%,transparent)}
+.ready-tag.check::before{content:"! "}
+.proposal{list-style:none;padding:0;margin:14px 0;display:grid;gap:12px}
+.proposal li{display:grid;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
+.proposal small{display:inline}
+.slot-grid{display:grid;gap:10px;margin:12px 0;max-height:60vh;overflow:auto}
+.sg-day{display:grid;gap:6px}
+.sg-slots{display:flex;flex-wrap:wrap;gap:8px}
+.shop li{position:relative;padding-right:56px}
+.shop-x{position:absolute;right:0;top:50%;transform:translateY(-50%)}
+#shopToKitchen:disabled{opacity:.6;cursor:default}
+#shopAdd{margin-top:12px}
+.rcard .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#shopAdd{display:flex;gap:10px;align-items:stretch;flex-wrap:nowrap}
+#shopAdd input{flex:1 1 auto;min-width:0;width:auto}
+#shopAdd .btn{flex:0 0 auto}
+.shop label{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.shop label input{width:28px;height:28px;flex:0 0 auto}
+#authBox .form-actions .btn{white-space:normal;text-align:left;max-width:100%}

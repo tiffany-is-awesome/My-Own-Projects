@@ -30,7 +30,7 @@ const S = {
   aiChecking: true
 };
 const STORE_KEY = "p2p.v3";
-function snapshot() { return { v: 3, owner: S.owner || null, feedback: S.feedback || {}, pantry: S.pantry, staples: S.staples, customFoods: S.customFoods || [], customBasics: S.customBasics || [], saved: S.saved, collections: S.collections, week: S.week, history: S.history, plan: S.plan, cooking: S.cooking, prefs: S.prefs, sample: S.sample, savedAt: S.savedAt || 0 }; }
+function snapshot() { return { v: 3, owner: S.owner || null, feedback: S.feedback || {}, pantry: S.pantry, staples: S.staples, customFoods: S.customFoods || [], customBasics: S.customBasics || [], saved: S.saved, collections: S.collections, week: S.week, history: S.history, plan: S.plan, shop: S.shop || null, cooking: S.cooking, prefs: S.prefs, sample: S.sample, savedAt: S.savedAt || 0 }; }
 function saveLocal() { try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) {} }
 // Each save is always newer than anything this device has already seen, even if another device's clock runs ahead.
 let wasSample = false;
@@ -57,7 +57,7 @@ function applySnapshot(d) {
   if (!d.sample && autoBasics() && !(d.prefs && d.prefs.staplesChosen)) S.staples = [];
   wasSample = !!d.sample;
   S.saved = d.saved || []; S.collections = d.collections || []; S.week = d.week || [];
-  S.plan = d.plan && d.plan.days ? d.plan : { days: {} }; S.cooking = d.cooking && d.cooking.rid ? d.cooking : null;
+  S.plan = d.plan && d.plan.days ? d.plan : { days: {} }; S.shop = d.shop && typeof d.shop === "object" ? d.shop : null; S.cooking = d.cooking && d.cooking.rid ? d.cooking : null;
   S.history = d.history || []; S.prefs = Object.assign({ servings: null, maxTime: 0, cuisine: "any", diet: [], equipment: ["stove", "blender"], kind: "meals" }, d.prefs || {});
   if ((S.prefs.v || 1) < 2) { if (!S.prefs.equipment.includes("blender")) S.prefs.equipment.push("blender"); S.prefs.kind = S.prefs.kind || "meals"; S.prefs.v = 2; }
   S.owner = d.owner || null;
@@ -114,6 +114,7 @@ function load() {
   if (!d) { try { const old = JSON.parse(localStorage.getItem("p2p.v2") || "null"); if (old && Array.isArray(old.pantry)) { d = migrateV2(old); migrated = true; } } catch (e) {} }
   if (d) applySnapshot(d); else seedKitchen();
   if (migrated) saveLocal(); // convert old data once, so its dates don't move forward on every visit
+  loadUi();
 }
 function resetToSample() { try { localStorage.removeItem(STORE_KEY); } catch (e) {} seedKitchen(); S.savedAt = 0; S.owner = null; }
 /* After signing in on a device that had its own kitchen: ask before combining. */
@@ -170,6 +171,7 @@ function fillLevel(p) {
   const g = E.toGrams(p.key, p.qty, p.unit), pk = E.ING[p.key].pk;
   return g == null ? null : g / pk;
 }
+const COUNTABLE = /^(pcs|can|pack|servings|clove|stalk|bunch)$/;
 const LEVELS = [[1, "Full"], [0.75, "¾"], [0.5, "Half"], [0.25, "¼"], [0.1, "Almost out"]];
 function levelWord(f) { if (f >= 0.95) return "Full"; if (f <= 0.12) return "Almost out"; const q = Math.round(f * 4) / 4; return ({ 0.25: "¼", 0.5: "Half", 0.75: "¾" })[q] || ""; }
 function amountLabel(p) {
@@ -219,8 +221,28 @@ let tt; function toast(m, action) {
   if (action) { const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.dataset.act = action.act; b.textContent = action.label; t.append(" ", b); }
   t.classList.toggle("has-act", !!action); t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), action ? 8000 : 3800);
 }
+/* Undo: a removal can be taken back from the message that confirms it. */
+let undoFn = null;
+function undoable(msg, restore) { undoFn = restore; toast(msg, { act: "undo", label: "Undo" }); }
+/* Take a food out of the kitchen, remembering exactly where it was so Undo puts it back. */
+function takeOut(p, msg) {
+  const i = S.pantry.indexOf(p); if (i < 0) return;
+  S.pantry.splice(i, 1); S.ui.pins = S.ui.pins.filter(x => x !== p.id); persist();
+  undoable(msg, () => { S.pantry.splice(Math.min(i, S.pantry.length), 0, p); });
+}
+/* Choices you make (sort order, which shelf, recipe mode, cookbook order) are remembered on this device. */
+const UI_KEY = "p2p.ui", UI_KEEP = ["loc", "sort", "mode", "savedSort"];
+function saveUi() { try { const o = {}; UI_KEEP.forEach(k => o[k] = S.ui[k]); localStorage.setItem(UI_KEY, JSON.stringify(o)); } catch (e) {} }
+function loadUi() {
+  try { const o = JSON.parse(localStorage.getItem(UI_KEY) || "null") || {};
+    if (["all", "fridge", "freezer", "pantry"].includes(o.loc)) S.ui.loc = o.loc;
+    if (["fresh", "date", "name", "loc"].includes(o.sort)) S.ui.sort = o.sort;
+    if (["urgent", "most", "everything"].includes(o.mode)) S.ui.mode = o.mode; // "Cook with one" needs a food chosen each time
+    if (["new", "ready", "quick", "az"].includes(o.savedSort)) S.ui.savedSort = o.savedSort;
+  } catch (e) {}
+}
 function openModal(html, focusSel) { $("#authBox").innerHTML = html; $("#authModal").hidden = false; const f = focusSel ? $("#authBox " + focusSel) : $("#authBox input, #authBox button"); if (f) f.focus(); }
-function closeAuth() { $("#authModal").hidden = true; if (S.ui.photoDraft) { if (S.ui.photoDraft.url) URL.revokeObjectURL(S.ui.photoDraft.url); S.ui.photoDraft = null; } }
+function closeAuth() { $("#authModal").hidden = true; S.ui.afterCommit = null; S.ui.slotPick = null; if (S.ui.photoDraft) { if (S.ui.photoDraft.url) URL.revokeObjectURL(S.ui.photoDraft.url); S.ui.photoDraft = null; } }
 
 /* ---------- Tabs ---------- */
 const TABS = ["home", "kitchen", "cook"];
@@ -312,6 +334,12 @@ function renderHome() {
          <li><span class="n">2</span><div><b>See what to use first</b><span>Freshness estimates put food that's about to spoil at the top.</span></div></li>
          <li><span class="n">3</span><div><b>Cook something delicious</b><span>Recipes use only what you have, with smart swaps. Your kitchen updates when you're done.</span></div></li>
        </ol>`;
+  { const g = $("#homeGuide"); if (g) {
+    const today = (S.plan && S.plan.days && S.plan.days[E.todayISO()]) || {}, plannedToday = ["b", "l", "d", "s"].some(k => (today[k] || []).length);
+    g.textContent = !S.pantry.length ? "Add a few foods to get recipe suggestions."
+      : urgent.length || check.length ? "Start with the foods below: they need using soon."
+      : plannedToday ? "Your meals for today are planned. Check them in the Planner."
+      : pick ? "You have enough ingredients to start cooking." : "Add a few more foods to unlock recipes."; } }
   $("#homeSample").innerHTML = S.sample ? `<div class="note-bar"><span>You're looking at an <b>example kitchen</b>, so you can try everything right away.</span><button class="btn small" data-act="clear-sample">Start with my own food</button></div>` : "";
 }
 function whyLine(m) {
@@ -345,6 +373,7 @@ function renderKitchen() {
         ${isCondiment(p) ? (() => { const lv = fillLevel(p); return lv == null ? "" : `<span class="level" title="About ${Math.round(Math.min(lv, 1) * 100)}% of a ${containerWord(p.key)}"><i style="width:${Math.max(4, Math.min(lv, 1) * 100)}%"></i></span>`; })() : ""}
         <span class="tags">${tags.map(t => `<i>${esc(t)}</i>`).join("")}</span>
       </button>
+      ${p.qty != null && COUNTABLE.test(p.unit || "") && !isCondiment(p) && f.group !== "check" ? `<div class="qstep" role="group" aria-label="Amount of ${esc(p.name)}"><button class="btn small" data-act="qty-step" data-id="${p.id}" data-d="-1" aria-label="One less ${esc(p.name)}">${icon("minus")}</button><span aria-live="polite">${esc(E.fmtAmount(p.qty, p.unit))}</span><button class="btn small" data-act="qty-step" data-id="${p.id}" data-d="1" aria-label="One more ${esc(p.name)}">${icon("plus")}</button></div>` : ""}
       ${isCondiment(p) && f.group !== "check" ? `<button class="btn small" data-act="level" data-id="${p.id}">${icon("jar")}How full?</button>` : ""}
       ${f.group === "check" ? `<button class="btn small danger" data-act="item-toss" data-id="${p.id}">Throw out</button>`
         : f.group === "first" || f.group === "soon" ? `<button class="btn small pinbtn" data-act="rescue-item" data-id="${p.id}">${icon("rescue")}Rescue it</button>`
@@ -420,11 +449,11 @@ function addFromText(text, where) {
 }
 /* A quick look before adding when something's unclear: cooked food (when was it cooked?),
    vague amounts ("a little"), or foods the app doesn't know. Nothing is added until you confirm. */
-function openReview(items) {
+function openReview(items, title, intro) {
   S.ui.review = items;
   const unitOpts = u => E.UNITS.map(x => `<option value="${x}"${(u || "pcs") === x ? " selected" : ""}>${x === "pcs" ? "pieces" : x}</option>`).join("");
   const why = x => [x.cooked ? "When was it cooked?" : "", x.vague || x.qty == null ? "How much is there?" : "", !x.key ? "I don't know this food yet: I'll use a cautious estimate." : ""].filter(Boolean).join(" ");
-  openModal(`<h2 id="authTitle">Check before adding</h2><p>A few details make the freshness and recipes accurate.</p>
+  openModal(`<h2 id="authTitle">${esc(title || "Check before adding")}</h2><p>${esc(intro || "A few details make the freshness and recipes accurate.")}</p>
     <form id="reviewForm">${items.map((x, i) => `<div class="rv" data-i="${i}">
       <div class="rv-head"><input type="text" id="rvName${i}" value="${esc(x.name)}" aria-label="Food name"><button type="button" class="linkbtn" data-act="rv-remove" data-i="${i}" aria-label="Don't add ${esc(x.name)}">Remove</button></div>
       <small class="muted">${esc(why(x))}</small>
@@ -456,18 +485,20 @@ function submitReview() {
     items.push(it);
   });
   if (errs.length) { $("#formErr").innerHTML = `<div class="msg err" role="alert">${errs.map(esc).join("<br>")}</div>`; return; }
-  closeAuth(); if (items.length) commitItems(items);
+  const after = S.ui.afterCommit; S.ui.afterCommit = null;
+  closeAuth(); if (items.length) { S.ui.keepFood = !!after; commitItems(items); S.ui.keepFood = false; if (after) after(); }
 }
 function commitItems(items) {
   // Adding your own food to the example kitchen starts YOUR kitchen: the example foods go (one tap brings them back).
   let leftExample = false;
-  if (S.sample && S.pantry.length) {
+  // (Not when it comes from the shopping list: that plan was built on this food.)
+  if (S.sample && S.pantry.length && !S.ui.keepFood) {
     S.ui.exampleBackup = { pantry: S.pantry, staples: S.staples.slice() };
     S.pantry = []; leftExample = true;
   }
   const before = S.pantry.length;
   const r = E.addToPantry(S.pantry, items.map(x => ({ ...x, added: x.added || E.todayISO() })));
-  S.sample = false; persist();
+  if (!S.ui.keepFood) S.sample = false; persist();
   const unknown = r.added.filter(p => !p.key).map(p => p.name);
   let msg = r.added.length ? "Added " + r.added.map(p => p.name).join(", ") : "";
   if (r.merged.length) msg += (msg ? ". " : "") + "Updated " + r.merged.map(p => p.name + " (now " + amountLabel(p) + ")").join(", ");
@@ -507,7 +538,7 @@ function itemForm(p) {
     <label for="fNotes">Notes (optional)<input type="text" id="fNotes" value="${esc(p.notes || "")}" maxlength="200"></label>
     <div id="formErr"></div>
     <div class="form-actions"><button class="btn primary" type="submit">${isNew ? "Add to my kitchen" : "Save changes"}</button>
-    ${isNew ? "" : `<button class="btn danger" type="button" data-act="item-delete" data-id="${p.id}">Remove</button>`}
+    ${isNew ? "" : `<button class="btn" type="button" data-act="item-used" data-id="${p.id}">I used it up</button><button class="btn danger" type="button" data-act="item-delete" data-id="${p.id}">Throw out</button>`}
     <button class="linkbtn" type="button" data-act="auth-close">Cancel</button></div>
   </form>`;
 }
@@ -599,7 +630,8 @@ function renderCook() {
     <div class="field"><span>People</span><div class="stepper"><button data-act="serv" data-d="-1" aria-label="Fewer people">−</button><b>${P.servings || "Recipe"}</b><button data-act="serv" data-d="1" aria-label="More people">+</button></div></div>
     <label class="field">Time<select id="timeSel">${[[0, "Any time"], [20, "20 min or less"], [30, "30 min or less"], [45, "45 min or less"], [60, "1 hour or less"]].map(([v, l]) => `<option value="${v}"${P.maxTime === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="field">Cuisine<select id="cuisineSel"><option value="any">Any cuisine</option>${CUISINES.filter(c => c !== "Any").map(c => `<option${P.cuisine === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>
-    <button class="btn small" data-act="prefs">Diet & equipment${P.diet.length ? " (" + P.diet.length + ")" : ""}</button></div>`;
+    <button class="btn small" data-act="prefs">Diet & equipment${P.diet.length ? " (" + P.diet.length + ")" : ""}</button>
+    ${(P.kind || "meals") !== "meals" || P.maxTime || (P.cuisine && P.cuisine !== "any") || P.servings ? `<button class="linkbtn" data-act="filters-clear">Clear filters</button>` : ""}</div>`;
   renderIdeas();
 }
 /* Your ratings shape what's suggested: loved it ranks up, problems rank down, "didn't work" ranks well down. */
@@ -615,7 +647,7 @@ function ideaCard(m, extra = "") {
   const r = m.recipe;
   return `<button class="pick" data-act="pick" data-id="${esc(r.id)}" aria-pressed="${S.ui.currentId === r.id}">
     <canvas width="128" height="160" data-pthumb="${esc(r.id)}" aria-hidden="true"></canvas>
-    <span class="pt"><span class="label">${esc(r.cuisine)} · ${styleLabel(r)}${isSaved(r) ? ' · <span class="savedmark">Saved</span>' : ""}</span><strong>${esc(r.title)}</strong>
+    <span class="pt"><span class="ready-tag${m.unconfirmed && m.unconfirmed.length ? " check" : ""}">${m.unconfirmed && m.unconfirmed.length ? "Check amounts" : "Ready to cook"}</span><span class="label">${esc(r.cuisine)} · ${styleLabel(r)}${isSaved(r) ? ' · <span class="savedmark">Saved</span>' : ""}</span><strong>${esc(r.title)}</strong>
     <span class="meta">${r.prep + r.cook} min · ${esc(r.difficulty || "Easy")} · uses ${m.usedCount} of yours${m.urgentUsed.length ? ` · <span class="urg">saves ${m.urgentUsed.length} that need using</span>` : ""}${m.swaps.length ? " · " + m.swaps.length + " swap" + (m.swaps.length > 1 ? "s" : "") : ""}${m.scaledDown ? " · smaller batch" : ""}${m.unconfirmed && m.unconfirmed.length ? ` · <span class="urg">check ${m.unconfirmed.length} amount${m.unconfirmed.length > 1 ? "s" : ""}</span>` : ""}</span>${extra}</span></button>`;
 }
 function styleLabel(r) { return r.ai ? "AI recipe" : esc(r.style || "Classic"); }
@@ -964,8 +996,8 @@ function renderSaved() {
       <div class="body"><span class="label">${esc(r.cuisine)} · ${r.prep + r.cook} min · ${styleLabel(r)}</span><strong>${esc(r.title)}</strong>
       <span class="status-line" style="color:${m.ok ? "var(--accent)" : "var(--urgent)"}">${m.ok ? "Ready to cook from your kitchen" : "Missing now: " + esc(m.missing.join(", "))}</span>
       <select data-move="${z.id}" aria-label="Cookbook for ${esc(r.title)}"><option value="">Unsorted</option>${cols.map(c => `<option${z.col === c ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
-      <div class="actions"><label class="wk"><input type="checkbox" data-week="${z.id}" ${S.week.includes(z.id) ? "checked" : ""}>This week</label>
-      <span style="flex:1"></span>${m.ok ? `<button class="btn small primary" data-act="open-saved" data-id="${z.id}">Cook</button>` : ""}<button class="btn small" data-act="unsave" data-id="${z.id}" aria-label="Remove ${esc(r.title)} from saved">Remove</button></div></div></div>`).join("")
+      <div class="actions">${m.ok ? `<button class="btn small primary" data-act="open-saved" data-id="${z.id}">Cook</button>` : `<button class="btn small" data-act="open-saved" data-id="${z.id}">Open</button>`}<button class="btn small" data-act="plan-saved" data-id="${z.id}">${icon("calendar")}Add to plan</button>
+      ${z.col && S.ui.savedCol === z.col ? `<button class="linkbtn" data-act="uncol" data-id="${z.id}">Take out of this cookbook</button>` : `<button class="linkbtn" data-act="unsave" data-id="${z.id}" aria-label="Delete ${esc(r.title)} from your saved recipes">Delete from saved</button>`}</div></div></div>`).join("")
     : `<div class="empty" style="grid-column:1/-1">${S.ui.savedQ ? "No recipes in this cookbook match your search." : S.saved.length ? (S.ui.savedCol === "all" ? "Nothing saved yet." : "This cookbook is empty. Save a recipe in Cook and choose this cookbook, or move one here from another.") : "Nothing saved yet. Tap “Save recipe” on any dish in Cook."}</div>`;
   document.querySelectorAll("canvas[data-thumb]").forEach(cv => { const z = S.saved.find(x => x.id === cv.dataset.thumb); if (z) paint(cv, savedRecipe(z)); });
   renderWeek(); renderNavCounts();
@@ -977,6 +1009,7 @@ function renderWeek() {
   const shared = [...use.values()].filter(v => v.by.size > 1);
   const unused = S.pantry.filter(p => { const f = fr(p); return (f.group === "first" || f.group === "soon") && !use.has(p.id); });
   const ready = picked.filter(x => x.m.ok).length;
+  $("#weekPanel").hidden = !picked.length; // the old "This week" ticks; planning now happens in the Planner
   $("#weekPanel").innerHTML = `<span class="label">This week · kitchen check</span><h3 style="margin-top:4px">${picked.length} meal${picked.length === 1 ? "" : "s"} planned</h3>
    <p class="small muted">${picked.length ? `${ready} of ${picked.length} ready to cook from what you have.` : "Tick “This week” on a few recipes to plan them."}</p>
    ${picked.length ? `<ul class="plan">${picked.map(({ r, m }) => `<li>${esc(r.title)}<span style="color:${m.ok ? "var(--accent)" : "var(--urgent)"}">${m.ok ? "Ready to cook" : "Missing now: " + esc(m.missing.join(", "))}</span></li>`).join("")}</ul>` : ""}
@@ -987,13 +1020,17 @@ function renderWeek() {
 /* =====================================================================
    EVENTS
    ===================================================================== */
+document.addEventListener("click", () => setTimeout(saveUi), true);
+document.addEventListener("change", () => setTimeout(saveUi), true);
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act]");
   const pop = $("#savePop"); if (pop && !pop.hidden && !e.target.closest(".save-wrap")) pop.hidden = true;
   if (e.target.id === "authModal") { closeAuth(); return; }
   if (!t) return;
   const act = t.dataset.act;
-  if (act === "tab") { e.preventDefault(); if (t.dataset.tab === "cook") S.ui.detailOpen = false; setTab(t.dataset.tab); return; }
+  if (act === "tab") { e.preventDefault(); if (t.dataset.tab === "cook") S.ui.detailOpen = false; setTab(t.dataset.tab);
+    if (t.dataset.focus === "add" && matchMedia("(pointer: fine)").matches) requestAnimationFrame(() => { const i = $("#qaText"); if (i) i.focus({ preventScroll: true }); });
+    return; }
   if (act === "ai-info") { openAiInfo(); return; }
   if (act === "puter-connect") { t.disabled = true; t.textContent = "Waiting for Puter…";
     Cloud.signIn().then(() => { if (!$("#authBox [data-act=merge-yes]")) closeAuth(); celebrate(); toast(Cloud.user ? `Signed in as ${Cloud.user.name}. Your kitchen is saved to your account and the free AI is on.` : "The free AI is on. Saving your kitchen to your account didn't work yet; it stays saved on this device."); renderAiStatus(); const f = S.afterPuter; S.afterPuter = null; if (f) f(); })
@@ -1029,10 +1066,17 @@ document.addEventListener("click", e => {
     case "loc": S.ui.loc = t.dataset.v; renderKitchen(); break;
     case "item-new": openModal(itemForm(null), "#fName"); break;
     case "item-edit": openModal(itemForm(S.pantry.find(p => p.id === t.dataset.id)), "#fName"); break;
-    case "item-delete": if (t.dataset.confirm) { const p = S.pantry.find(x => x.id === t.dataset.id); S.pantry = S.pantry.filter(x => x.id !== t.dataset.id); persist(); closeAuth(); rerender(); toast("Removed " + (p ? p.name : "it") + "."); }
-      else { t.dataset.confirm = "1"; t.textContent = "Tap again to remove"; } break;
-    case "item-toss": if (t.dataset.confirm) { const p = S.pantry.find(x => x.id === t.dataset.id); S.pantry = S.pantry.filter(x => x.id !== t.dataset.id); persist(); rerender(); toast("Removed " + (p ? p.name : "it") + ". Good call."); }
-      else { t.dataset.confirm = "1"; t.textContent = "Tap again to confirm"; } break;
+    case "item-delete": if (t.dataset.confirm) { const p = S.pantry.find(x => x.id === t.dataset.id); closeAuth(); if (p) takeOut(p, "Threw out " + p.name + "."); rerender(); }
+      else { t.dataset.confirm = "1"; t.textContent = "Tap again to throw out"; } break;
+    case "item-used": { const p = S.pantry.find(x => x.id === t.dataset.id); closeAuth(); if (p) takeOut(p, "Used up " + p.name + "."); rerender(); break; }
+    case "item-toss": if (t.dataset.confirm) { const p = S.pantry.find(x => x.id === t.dataset.id); if (p) takeOut(p, "Threw out " + p.name + ". Good call."); rerender(); }
+      else { t.dataset.confirm = "1"; t.textContent = "Tap again to throw out"; } break;
+    case "qty-step": { const p = S.pantry.find(x => x.id === t.dataset.id); if (!p || p.qty == null) break;
+      const d = +t.dataset.d, q = d > 0 ? Math.floor(p.qty + 1e-9) + 1 : Math.ceil(p.qty - 1e-9) - 1;
+      if (q <= 0) { takeOut(p, "Used up " + p.name + "."); rerender(); break; }
+      p.qty = q; persist(); renderKitchen();
+      requestAnimationFrame(() => { const b = document.querySelector(`[data-act="qty-step"][data-id="${p.id}"][data-d="${d}"]`); if (b) b.focus(); }); break; }
+    case "undo": if (undoFn) { const f = undoFn; undoFn = null; f(); persist(); rerender(); renderNavCounts(); $("#toast").classList.remove("show"); toast("Put back."); } break;
     case "pin": { const id = t.dataset.id; if (S.ui.pins.includes(id)) S.ui.pins = S.ui.pins.filter(x => x !== id); else if (S.ui.pins.length >= 3) toast("Pick up to 3 foods to build a meal around."); else S.ui.pins.push(id); renderKitchen(); break; }
     case "pins-clear": S.ui.pins = []; renderKitchen(); break;
     case "thaw": { const it = S.pantry.find(x => x.id === t.dataset.id); if (it) { it.loc = "fridge"; it.thawedOn = E.todayISO(); persist(); renderKitchen(); toast(`${it.name} moved to the fridge to thaw. Thaw in the fridge, never on the counter, and use it soon after.`); } break; }
@@ -1053,13 +1097,14 @@ document.addEventListener("click", e => {
     case "cook-view": S.ui.cookView = t.dataset.v === "saved" ? "saved" : "recipes"; history.replaceState(null, "", "#" + (S.ui.cookView === "saved" ? "saved" : "cook")); renderCookView(); break;
     case "focus-add": { const q = $("#qaText"); if (q) { q.focus(); q.scrollIntoView({ behavior: "smooth", block: "center" }); } break; }
     case "basics-done": S.prefs.staplesChosen = true; persist(); rerender(); toast(S.staples.length ? `Got it: ${S.staples.length} basic${S.staples.length > 1 ? "s" : ""} recipes can count on.` : "Got it: recipes will only use the food you've added."); break;
+    case "filters-clear": Object.assign(S.prefs, { kind: "meals", maxTime: 0, cuisine: "any", servings: null }); S.ui.servingsOverride = {}; S.ui.currentId = null; persist(); renderCook(); toast("Filters cleared. Your diet settings are kept."); break;
     case "filters-toggle": S.ui.filtersOpen = !S.ui.filtersOpen; renderCook(); break;
     case "basic-remove": {
       const k = t.dataset.k, name = E.ingName(k);
       S.staples = S.staples.filter(x => x !== k); S.customBasics = (S.customBasics || []).filter(x => x !== k); S.prefs.staplesChosen = true; persist();
       const inPicker = t.closest(".basics"); if (inPicker) $("#basicsAsk").innerHTML = basicsPicker(); else renderKitchen();
       if (S.tab === "cook") renderCook();
-      toast(`Removed ${name} from your basics.`); break;
+      undoable(`Removed ${name} from your basics.`, () => { if (!S.staples.includes(k)) S.staples.push(k); }); break;
     }
     case "photo-remove": S.ui.photoDraft = { remove: true }; refreshPhotoField(); break;
     case "rescue-toggle": S.ui.rescueOpen = !S.ui.rescueOpen; renderRescue(); afterRescuePaint(); if (S.ui.rescueOpen) requestAnimationFrame(() => $("#rescueWrap").scrollIntoView({ block: "start", behavior: "smooth" })); break;
@@ -1106,13 +1151,22 @@ document.addEventListener("click", e => {
       toast(moved ? `Deleted “${c}”. Its ${moved} recipe${moved === 1 ? " is" : "s are"} still saved, under Unsorted.` : `Deleted “${c}”.`); break;
     }
     case "open-saved": { const z = S.saved.find(x => x.id === t.dataset.id); const r = z && savedRecipe(z); if (r) { if (r.ai && !S.ui.aiRecipes.some(x => x.id === r.id)) S.ui.aiRecipes.push(r); S.ui.currentId = r.id; S.ui.detailOpen = true; S.ui.mode = "most"; S.ui.focus = []; setTab("cook"); } break; }
-    case "unsave": if (t.dataset.confirm) { S.saved = S.saved.filter(z => z.id !== t.dataset.id); S.week = S.week.filter(w => w !== t.dataset.id); persist(); renderSaved(); toast("Removed from saved."); } else { t.dataset.confirm = "1"; t.textContent = "Tap again"; } break;
+    case "unsave": if (t.dataset.confirm) { const i = S.saved.findIndex(z => z.id === t.dataset.id); if (i < 0) break; const [z] = S.saved.splice(i, 1), wk = S.week.includes(z.id); S.week = S.week.filter(w => w !== z.id); persist(); renderSaved();
+        undoable(`Deleted ${(savedRecipe(z) || {}).title || "the recipe"} from your saved recipes.`, () => { S.saved.splice(Math.min(i, S.saved.length), 0, z); if (wk) S.week.push(z.id); }); }
+      else { t.dataset.confirm = "1"; t.textContent = "Tap again to delete"; } break;
+    case "uncol": { const z = S.saved.find(x => x.id === t.dataset.id); if (!z) break; const was = z.col; z.col = ""; persist(); renderSaved();
+      undoable(`Took ${(savedRecipe(z) || {}).title || "it"} out of ${was}. It's still in your saved recipes, under Unsorted.`, () => { z.col = was; }); break; }
+    case "plan-saved": { const z = S.saved.find(x => x.id === t.dataset.id), r = z && savedRecipe(z); if (!r) break;
+      chooseSlot(`Plan ${r.title} for…`, null, (d, k) => { planDay(d)[k].push({ id: uid(), rid: r.id, sv: S.prefs.servings || r.serves }); persist();
+        toast(`${r.title} planned for ${d === E.todayISO() ? "today" : E.prettyDate(d)}. Missing food goes on the shopping list.`, { act: "tab-plan", label: "See the plan" }); }); break; }
+    case "tab-plan": setTab("plan"); break;
     case "copy": navigator.clipboard.writeText(S.ui.listText || "").then(() => toast("Copied."), () => toast("Couldn't copy.")); break;
   }
 });
 document.addEventListener("submit", e => {
   e.preventDefault();
   const id = e.target.id;
+  if (id === "shopAdd") { const i = $("#shopAddText"); if (i.value.trim()) addShopItem(i.value); return; }
   if (e.target.dataset && e.target.dataset.form === "add-basic") {
     const inp = e.target.querySelector("input"), added = addBasics(inp.value);
     if (!added.length) { toast("Type a food you always keep, like rice wine."); inp.focus(); return; }

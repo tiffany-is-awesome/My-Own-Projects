@@ -235,7 +235,7 @@ function rescueAct(act, t) {
   const p = S.pantry.find(x => x.id === t.dataset.id);
   switch (act) {
     case "rs-pick": S.ui.rescueId = t.dataset.id; renderRescue(); afterRescuePaint(); if (innerWidth < 820) $("#rescuePanel").scrollIntoView({ behavior: "smooth", block: "start" }); return true;
-    case "rs-toss": if (!p) return true; S.pantry = S.pantry.filter(x => x !== p); persist(); toast(`${p.name} removed from your kitchen.`); refreshRescue(); renderNavCounts(); return true;
+    case "rs-toss": if (!p) return true; takeOut(p, `${p.name} removed from your kitchen.`); refreshRescue(); renderNavCounts(); return true;
     case "rs-freeze": if (!p) return true;
       { const i = S.pantry.indexOf(p); S.pantry[i] = E.newItem({ ...p, loc: "freezer", thawedOn: null }); }
       persist(); toast(`${p.name} moved to the freezer. Write today's date on it.`); refreshRescue(); sparkle("#rescuePanel .rp-head", 6); return true;
@@ -305,7 +305,7 @@ function simulatePlan(skipId) {
 }
 /* Exactly how much of each essential is missing for this recipe at this size. */
 function shortfall(r, sv, pantry) {
-  const f = sv / r.serves, usable = E.usableItems(pantry), out = [];
+  const f = sv / r.serves, usable = E.usableItems(pantry).map(x => x.p), out = []; // the food itself, not its freshness wrapper
   for (const ing of r.ingredients) {
     if (ing.opt || ing.optional) continue;
     if (ing.any) {
@@ -314,7 +314,7 @@ function shortfall(r, sv, pantry) {
       if (have < needG * (ing.tol || 1) - 1e-6) out.push({ key: "any:" + (ing.label || ing.k), name: ing.label || "Vegetables (any mix)", g: needG - have, unitKey: ing.k, unit: ing.u });
       continue;
     }
-    const k = ing.k; if (!k || S.staples.includes(k)) continue;
+    const k = ing.k; if (!k || S.staples.includes(k) || (E.ING[k] || {}).free) continue; // your basics and free things (tap water) are never bought
     const needG = E.toGrams(k, ing.q * f, ing.u); if (needG == null) continue;
     const have = usable.filter(x => x.key === k).reduce((s, x) => s + (E.toGrams(k, x.qty, x.unit) || 0), 0);
     const subOk = (ing.subs || []).some(sb => usable.some(x => x.key === (sb.k || sb)));
@@ -359,6 +359,7 @@ function planEntry(d, k, e, st) {
     : st.state === "missing" ? `<span class="pchip warn">${icon("cart")}Needs ${esc(st.need.map(n => n.name.toLowerCase()).slice(0, 2).join(", "))}${st.need.length > 2 ? "…" : ""}</span>` : "";
   return `<div class="pentry${e.done ? " done" : ""}"><button class="pe-open" data-act="pl-open" data-d="${d}" data-k="${k}" data-id="${e.id}"><canvas data-pthumb="${esc(r.id)}" width="96" height="96"></canvas><span class="pe-t"><b>${esc(r.title)}</b>${chip}${(st.urgent || []).length ? `<small class="urg">Uses up ${esc(st.urgent.join(", "))}</small>` : ""}</span></button>
     <div class="pe-ctl"><div class="stepper sm" role="group" aria-label="Servings"><button data-act="pl-sv" data-d="${d}" data-k="${k}" data-id="${e.id}" data-v="-1" aria-label="Fewer servings">${icon("minus")}</button><span>${e.sv}</span><button data-act="pl-sv" data-d="${d}" data-k="${k}" data-id="${e.id}" data-v="1" aria-label="More servings">${icon("plus")}</button></div>
+    <button class="iconbtn" data-act="pl-move" data-d="${d}" data-k="${k}" data-id="${e.id}" aria-label="Move ${esc(r.title)} to another day" title="Move to another day">${icon("calendar")}</button>
     <button class="iconbtn" data-act="pl-swap" data-d="${d}" data-k="${k}" data-id="${e.id}" aria-label="Swap ${esc(r.title)} for another dish" title="Swap for another dish">${icon("reset")}</button>
     <button class="iconbtn" data-act="pl-del" data-d="${d}" data-k="${k}" data-id="${e.id}" aria-label="Remove ${esc(r.title)}" title="Remove">${icon("close")}</button></div></div>`;
 }
@@ -377,31 +378,91 @@ function openPlanPicker(d, k, replaceId) {
     <div class="form-actions"><button class="linkbtn" type="button" data-act="auth-close">Close</button></div>`, "#pickQ");
   document.querySelectorAll("#pickList canvas[data-pthumb]").forEach(cv => paint(cv, getRecipe(cv.dataset.pthumb)));
 }
-function autoPlan() {
+/* Suggest meals: work out a plan for the empty lunch and dinner slots, show it, and only add it once you say so.
+   "Try again" passes over the dishes it just offered. Meals you already planned are never touched. */
+function proposePlan(avoid) {
   cleanPlan();
-  const days = planDays(); let added = 0;
-  for (const d of days) for (const k of ["l", "d"]) {
+  const saved = JSON.stringify(S.plan), out = [];
+  for (const d of planDays()) for (const k of ["l", "d"]) {
     const day = planDay(d); if ((day[k] || []).length) continue;
     const sim = simulatePlan();
     const used = new Set(Object.values(S.plan.days).flatMap(v => SLOTS.flatMap(([s]) => (v[s] || []).map(e => e.rid))));
     const cands = LIB.filter(r => slotFits(r, k) && r.meal !== "snack" && !used.has(r.id) && !(S.feedback && S.feedback[r.id] && S.feedback[r.id].kind === "bad"))
       .map(r => ({ r, m: E.matchRecipe(r, sim.left, S.staples, opts({ servings: S.prefs.servings || r.serves })) })).filter(x => x.m.ok)
-      .sort((a, b) => (b.m.urgentUsed.length - a.m.urgentUsed.length) || ((b.r.q || 3) - (a.r.q || 3)) || (b.m.usedCount - a.m.usedCount));
+      .sort((a, b) => (avoid.has(a.r.id) - avoid.has(b.r.id)) || (b.m.urgentUsed.length - a.m.urgentUsed.length) || ((b.r.q || 3) - (a.r.q || 3)) || (b.m.usedCount - a.m.usedCount));
     if (!cands.length) continue;
-    day[k].push({ id: uid(), rid: cands[0].r.id, sv: cands[0].m.servings }); added++;
+    const e = { id: uid(), rid: cands[0].r.id, sv: cands[0].m.servings };
+    day[k].push(e); out.push({ d, k, rid: e.rid, sv: e.sv, urgent: cands[0].m.urgentUsed.map(p => p.name) });
   }
-  persist(); renderPlan();
-  if (added) requestAnimationFrame(() => document.querySelectorAll(".pentry").forEach((el, i) => i < 6 && setTimeout(() => sparkle(el, 3), i * 110)));
-  toast(added ? `Planned ${added} meal${added > 1 ? "s" : ""} from what you have, using what needs using first.` : "I couldn't fit more meals from what's in your kitchen. Add food, or pick recipes yourself (I'll list what's missing).");
+  S.plan = JSON.parse(saved);
+  return out;
+}
+function autoPlan() {
+  if (!S.ui.autoTry) S.ui.autoSeen = new Set();
+  const prop = proposePlan(S.ui.autoSeen || new Set());
+  if (!prop.length) { S.ui.autoTry = 0; closeAuth(); toast("I couldn't fit more meals from what's in your kitchen. Add food, or pick recipes yourself (I'll list what's missing)."); return; }
+  prop.forEach(x => S.ui.autoSeen.add(x.rid));
+  S.ui.proposal = prop;
+  const byDay = prop.reduce((m, x) => ((m[x.d] = m[x.d] || []).push(x), m), {});
+  openModal(`<h2 id="authTitle">Here's a plan from what you have</h2><p>${prop.length} meal${prop.length > 1 ? "s" : ""} for your empty lunch and dinner slots, using what needs using first. Meals you already planned stay as they are.</p>
+    <ul class="proposal">${Object.entries(byDay).map(([d, xs]) => `<li><b>${d === E.todayISO() ? "Today" : esc(E.prettyDate(d))}</b>${xs.map(x => `<span>${esc(slotName(x.k))}: ${esc((getRecipe(x.rid) || {}).title || "")}${x.urgent.length ? ` <small class="urg">uses up ${esc(x.urgent.slice(0, 2).join(", ").toLowerCase())}</small>` : ""}</span>`).join("")}</li>`).join("")}</ul>
+    <div class="form-actions"><button class="btn primary" data-act="pl-auto-use">Use this plan</button><button class="btn" data-act="pl-auto-again">${icon("reset")}Try again</button><button class="linkbtn" data-act="auth-close">Cancel</button></div>`, "[data-act=pl-auto-use]");
+  S.ui.autoTry = 0;
+}
+const slotName = k => (SLOTS.find(s => s[0] === k) || [k, k])[1];
+/* A small "which day, which meal?" picker used to move a planned meal or plan a saved recipe. */
+function chooseSlot(title, current, onPick) {
+  S.ui.slotPick = onPick;
+  openModal(`<h2 id="authTitle">${esc(title)}</h2>
+    <div class="slot-grid">${Array.from({ length: 7 }, (_, i) => E.addDays(E.todayISO(), i)).map(d => `<div class="sg-day"><b>${d === E.todayISO() ? "Today" : esc(new Date(E.parseISO(d)).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}</b>
+      <div class="sg-slots">${SLOTS.map(([k, l]) => `<button class="btn small" data-act="slot-pick" data-d="${d}" data-k="${k}"${current && current.d === d && current.k === k ? " disabled" : ""}>${esc(l)}</button>`).join("")}</div></div>`).join("")}</div>
+    <div class="form-actions"><button class="linkbtn" data-act="auth-close">Cancel</button></div>`);
+}
+/* The shopping list: what planned meals are missing (after counting your kitchen), plus anything you add yourself.
+   Ticks are kept, and ticked food can go straight into your kitchen. */
+function shopState() {
+  S.shop = S.shop && typeof S.shop === "object" ? S.shop : {};
+  S.shop.checked = S.shop.checked || {}; S.shop.extra = Array.isArray(S.shop.extra) ? S.shop.extra : []; S.shop.hidden = S.shop.hidden || {};
+  return S.shop;
+}
+function shopRows() {
+  const sh = shopState(), sim = simulatePlan();
+  const auto = sim.shop.filter(n => !sh.hidden[n.key]).map(n => ({ key: n.key, name: n.name, amt: shopAmount(n), why: "For " + [...new Set(n.meals)].join(", "), plan: true }));
+  const live = new Set(auto.map(x => x.key).concat(sh.extra.map(x => x.key)));
+  Object.keys(sh.checked).forEach(k => { if (!live.has(k)) delete sh.checked[k]; }); // ticks for things no longer on the list go
+  return { rows: auto.concat(sh.extra.map(x => ({ key: x.key, name: x.name, amt: "", why: "Added by you", plan: false }))), hiddenN: sim.shop.filter(n => sh.hidden[n.key]).length };
 }
 function openShopList() {
-  const sim = simulatePlan();
-  if (!sim.shop.length) { openModal(`${ill("basket")}<h2 id="authTitle">Nothing to buy</h2><p>Every planned meal can be made from what's already in your kitchen.</p><div class="form-actions"><button class="btn primary" data-act="auth-close">Great</button></div>`); return; }
-  const text = sim.shop.map(n => `${n.name}: ${shopAmount(n)}`).join("\n");
-  openModal(`<h2 id="authTitle">Shopping list</h2><p>Only what's genuinely missing for your planned meals, after counting what you already have.</p>
-    <ul class="shop">${sim.shop.map((n, i) => `<li><label><input type="checkbox" id="shop${i}"> <b>${esc(n.name)}</b> <span class="amt">${esc(shopAmount(n))}</span></label><small class="muted">For ${esc([...new Set(n.meals)].join(", "))}</small></li>`).join("")}</ul>
-    <div class="form-actions"><button class="btn primary" data-act="pl-copy" data-text="${esc(text)}">${icon("copy")}Copy list</button><button class="linkbtn" data-act="auth-close">Close</button></div>`);
+  const sh = shopState(), { rows, hiddenN } = shopRows();
+  const text = rows.map(n => n.name + (n.amt ? `: ${n.amt}` : "")).join("\n");
+  openModal(`<h2 id="authTitle">Shopping list</h2><p>${rows.some(r => r.plan) ? "What your planned meals are missing, after counting what you already have." : "Every planned meal can be made from what's already in your kitchen."}</p>
+    ${rows.length ? `<ul class="shop">${rows.map(n => `<li><label><input type="checkbox" data-act="shop-check" data-key="${esc(n.key)}"${sh.checked[n.key] ? " checked" : ""}> <b>${esc(n.name)}</b>${n.amt ? ` <span class="amt">${esc(n.amt)}</span>` : ""}</label>
+      <small class="muted">${esc(n.why)}</small><button class="iconbtn shop-x" data-act="shop-remove" data-key="${esc(n.key)}" data-name="${esc(n.name)}" aria-label="Remove ${esc(n.name)} from the list">${icon("close")}</button></li>`).join("")}</ul>` : ""}
+    ${hiddenN ? `<p class="small muted">${hiddenN} item${hiddenN > 1 ? "s" : ""} you removed. <button class="linkbtn" data-act="shop-restore">Show again</button></p>` : ""}
+    <form class="add-basic" id="shopAdd" novalidate><label class="sr" for="shopAddText">Add to the shopping list</label><input type="text" id="shopAddText" placeholder="Add something, e.g. bread" autocomplete="off" maxlength="80"><button class="btn small" type="submit">${icon("plus")}Add</button></form>
+    <div class="form-actions"><button class="btn primary" data-act="shop-to-kitchen" id="shopToKitchen"></button>${rows.length ? `<button class="btn" data-act="pl-copy" data-text="${esc(text)}">${icon("copy")}Copy list</button>` : ""}<button class="linkbtn" data-act="auth-close">Close</button></div>`);
+  updateShopButton();
 }
+function updateShopButton() {
+  const b = $("#shopToKitchen"); if (!b) return;
+  const n = Object.keys(shopState().checked).length;
+  b.disabled = !n; b.innerHTML = `${icon("cart")}${n ? `Add ${n} bought item${n > 1 ? "s" : ""} to my kitchen` : "Tick what you bought"}`;
+}
+function addShopItem(text) {
+  const sh = shopState(), names = String(text || "").split(/\s*[,;\n]\s*/).map(x => x.trim()).filter(Boolean).slice(0, 10);
+  names.forEach(n => { const key = "x:" + E.norm(n); if (!sh.extra.some(x => x.key === key)) sh.extra.push({ key, name: n.charAt(0).toUpperCase() + n.slice(1) }); });
+  if (names.length) { persist(); openShopList(); renderPlanTools(); const i = $("#shopAddText"); if (i) i.focus(); }
+}
+/* Ticked items go through the usual "check before adding" step, so you set the real amount and where it's kept. */
+function shopToKitchen() {
+  const sh = shopState(), { rows } = shopRows(), ticked = rows.filter(r => sh.checked[r.key]);
+  if (!ticked.length) return;
+  const items = ticked.map(r => { const it = (E.parseIngredientText(r.name)[0] || { name: r.name, key: E.resolveKey(r.name) });
+    const v = E.ING[it.key] || {}; return { ...it, name: r.name, qty: null, unit: v.u || null, loc: it.loc || v.loc || "fridge", uncertain: true, fromShop: r.key }; });
+  S.ui.afterCommit = () => { ticked.forEach(r => { delete sh.checked[r.key]; sh.extra = sh.extra.filter(x => x.key !== r.key); }); persist(); if (S.tab === "plan") renderPlan(); };
+  openReview(items, "Add what you bought", "Set how much you got and where it's kept. Nothing is added until you confirm.");
+}
+function renderPlanTools() { if (S.tab === "plan") renderPlan(); }
 function planAct(act, t) {
   const day = t.dataset.d && planDay(t.dataset.d), list = day && t.dataset.k ? day[t.dataset.k] : null;
   switch (act) {
@@ -413,14 +474,34 @@ function planAct(act, t) {
       else { planDay(d)[k].push({ id: uid(), rid: r.id, sv: S.prefs.servings || r.serves }); persist(); closeAuth(); renderPlan(); toast(`${r.title} planned for ${E.prettyDate(d)}.`); } requestAnimationFrame(() => sparkle([...document.querySelectorAll(`.pe-open[data-d="${d}"][data-k="${k}"]`)].pop(), 5)); return true; }
     case "pl-more": S.ui.extraSlots = { ...(S.ui.extraSlots || {}), [t.dataset.d]: true }; renderPlan(); return true;
     case "pl-swap": openPlanPicker(t.dataset.d, t.dataset.k, t.dataset.id); return true;
-    case "pl-del": if (list) { day[t.dataset.k] = list.filter(e => e.id !== t.dataset.id); persist(); renderPlan(); } return true;
+    case "pl-del": if (list) { const i = list.findIndex(e => e.id === t.dataset.id); if (i < 0) return true; const [e] = list.splice(i, 1), r = getRecipe(e.rid);
+        persist(); renderPlan(); undoable(`Removed ${r ? r.title : "the meal"} from the plan.`, () => { const l = planDay(t.dataset.d)[t.dataset.k]; l.splice(Math.min(i, l.length), 0, e); }); } return true;
+    case "pl-move": { const e = list && list.find(x => x.id === t.dataset.id); if (!e) return true; const r = getRecipe(e.rid);
+      chooseSlot(`Move ${r ? r.title : "this meal"} to…`, { d: t.dataset.d, k: t.dataset.k }, (d, k) => {
+        const from = planDay(t.dataset.d)[t.dataset.k], i = from.indexOf(e); if (i >= 0) from.splice(i, 1); planDay(d)[k].push(e);
+        persist(); renderPlan(); toast(`${r ? r.title : "Meal"} moved to ${slotName(k).toLowerCase()} on ${d === E.todayISO() ? "today" : E.prettyDate(d)}.`); });
+      return true; }
+    case "slot-pick": { const f = S.ui.slotPick; S.ui.slotPick = null; closeAuth(); if (f) f(t.dataset.d, t.dataset.k); return true; }
     case "pl-sv": if (list) { const e = list.find(x => x.id === t.dataset.id); if (e) { e.sv = Math.max(1, Math.min(20, e.sv + Number(t.dataset.v))); persist(); renderPlan(); } } return true;
     case "pl-open": { const e = list && list.find(x => x.id === t.dataset.id); if (!e) return true; S.ui.currentId = e.rid; S.ui.planEntry = { d: t.dataset.d, k: t.dataset.k, id: e.id }; S.ui.servingsOverride[e.rid] = e.sv; S.ui.mode = "urgent"; S.ui.focus = [];
       const r = getRecipe(e.rid); if (r) S.prefs.kind = r.kind === "drink" ? "drinks" : "meals"; setTab("cook"); return true; }
     case "pl-auto": autoPlan(); return true;
     case "pl-shop": openShopList(); return true;
     case "pl-clear": openModal(`<h2 id="authTitle">Clear the plan?</h2><p>This removes every planned meal. Your kitchen isn't changed.</p><div class="form-actions"><button class="btn danger" data-act="pl-clear-yes">Clear plan</button><button class="linkbtn" data-act="auth-close">Cancel</button></div>`); return true;
-    case "pl-clear-yes": S.plan = { days: {} }; persist(); closeAuth(); renderPlan(); return true;
+    case "pl-clear-yes": { const old = S.plan; S.plan = { days: {} }; persist(); closeAuth(); renderPlan(); undoable("Plan cleared.", () => { S.plan = old; }); return true; }
+    case "pl-auto-use": { const prop = S.ui.proposal; S.ui.proposal = null; closeAuth(); if (!prop) return true;
+      prop.forEach(x => { if (!(planDay(x.d)[x.k] || []).length) planDay(x.d)[x.k].push({ id: uid(), rid: x.rid, sv: x.sv }); });
+      persist(); renderPlan(); requestAnimationFrame(() => document.querySelectorAll(".pentry").forEach((el, i) => i < 6 && setTimeout(() => sparkle(el, 3), i * 110)));
+      toast(`Planned ${prop.length} meal${prop.length > 1 ? "s" : ""}. The shopping list follows the plan.`); return true; }
+    case "pl-auto-again": S.ui.autoTry = (S.ui.autoTry || 0) + 1; autoPlan(); return true;
+    case "shop-check": { const it = t.dataset.key; S.shop.checked[it] = t.checked; if (!t.checked) delete S.shop.checked[it]; persist(); updateShopButton(); return true; }
+    case "shop-remove": { const key = t.dataset.key, extra = S.shop.extra.find(x => x.key === key);
+      if (extra) S.shop.extra = S.shop.extra.filter(x => x !== extra); else S.shop.hidden[key] = true;
+      delete S.shop.checked[key]; persist(); openShopList(); renderPlanTools();
+      undoable(`Removed ${t.dataset.name} from the list.`, () => { if (extra) S.shop.extra.push(extra); else delete S.shop.hidden[key]; });
+      return true; }
+    case "shop-restore": S.shop.hidden = {}; persist(); openShopList(); renderPlanTools(); return true;
+    case "shop-to-kitchen": shopToKitchen(); return true;
     case "pl-copy": navigator.clipboard && navigator.clipboard.writeText(t.dataset.text).then(() => toast("Shopping list copied."), () => toast("Couldn't copy. Select the list and copy it instead.")); return true;
   }
   return false;
@@ -643,6 +724,7 @@ document.addEventListener("click", e => {
   const act = t.dataset.act;
   if (act.startsWith("rs-") && rescueAct(act, t)) return;
   if (act.startsWith("pl-") && planAct(act, t)) return;
+  if ((act.startsWith("shop-") || act === "slot-pick") && planAct(act, t)) return;
   if (act.startsWith("gc-") && cookAct(act)) return;
   if (act === "scan-photo") openScan("photo");
   else if (act === "scan-receipt") openScan("receipt");
