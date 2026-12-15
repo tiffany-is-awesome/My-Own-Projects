@@ -19,7 +19,7 @@ function filt(rows, url) {
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext(); const errs = [];
   await ctx.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ body: SB, contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
-  await ctx.route('https://fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
+  if (!process.env.REAL_FONTS) await ctx.route('https://fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
   await ctx.route('https://hvhbygkgvxdpvwvclyns.supabase.co/**', async (r) => {
     const req = r.request(), url = new URL(req.url()), H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'content-type': 'application/json' };
     if (req.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: H });
