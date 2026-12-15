@@ -248,6 +248,12 @@ function filt(rows, url) {
   await p.click('[data-selstk="0"]'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('ArrowDown'); await p.click('[data-nudge=down]'); await p.waitForTimeout(1000);
   console.log('nudge:', x0, y0, '->', site().data.stickers[0].x, site().data.stickers[0].y);
   await p.locator('[data-stkv=size]').fill('140'); await p.click('[data-stkc="#ef4444"]'); await p.waitForTimeout(1000); console.log('sticker edit:', site().data.stickers[0].size, site().data.stickers[0].color);
+  { const n0 = site().data.stickers.length; await p.click('[data-addshp=heart]'); await p.waitForTimeout(600);
+    await p.click('[data-shpp=gingham]'); await p.waitForTimeout(400); await p.click('[data-shppal="2"]'); await p.waitForTimeout(400);
+    await p.locator('[data-shpv=ps]').fill('20'); await p.waitForTimeout(900);
+    const k = site().data.stickers[n0]; console.log('pattern shape:', k.shape, k.pat, k.c1, k.c2, k.c3, k.ps, '| in preview:', await pv().locator('.g-stk pattern').count(), '| gradients:', (await pv().locator('linearGradient,radialGradient').count()));
+    await p.screenshot({ path: '/tmp/genius-shapes.png' });
+    await p.click('[data-selstk="0"]'); await p.waitForTimeout(300); }
   await p.click('#stkLink'); await p.waitForSelector('[data-lk^="page:"]'); await p.click('[data-lk^="page:"]'); await p.waitForTimeout(900);
   { const Rn = require('../render.js'); const h = Rn.renderResume(site().data, site().template, { view: 'home', link: (t) => '#' + (t || '') }).html;
     console.log('sticker link:', site().data.stickers[0].to, '| live sticker is a link:', /<a class="g-stk g-stk-a" href="#page:/.test(h)); }

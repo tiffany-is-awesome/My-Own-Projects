@@ -627,6 +627,55 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
 @media (max-width:640px){.g-stk{scale:.7}}@media print{.g-stk{display:none}}`;
     return c;
   }
+  /* ---------- pattern shapes: plain forms filled with stripes, dots, cloth and more (no gradients) ---------- */
+  const SHAPE_FORMS = [
+    { id: "circle", name: "Circle", d: "M50 4a46 46 0 1 0 .01 0z" },
+    { id: "square", name: "Square", d: "M6 6h88v88H6z" },
+    { id: "rounded", name: "Rounded", d: "M24 6h52a18 18 0 0 1 18 18v52a18 18 0 0 1-18 18H24A18 18 0 0 1 6 76V24A18 18 0 0 1 24 6z" },
+    { id: "band", name: "Band", d: "M2 34h96v32H2z" },
+    { id: "arch", name: "Arch", d: "M10 96V50a40 40 0 0 1 80 0v46z" },
+    { id: "triangle", name: "Triangle", d: "M50 6l46 86H4z" },
+    { id: "hexagon", name: "Hexagon", d: "M28 8h44l24 42-24 42H28L4 50z" },
+    { id: "blob", name: "Blob", d: "M54 6c20 2 38 16 40 38s-10 44-34 48-46-4-52-26S14 22 30 12 40 5 54 6z" },
+    { id: "heart", name: "Heart", d: "M50 88C22 68 6 52 6 32 6 18 17 8 30 8c9 0 16 5 20 12 4-7 11-12 20-12 13 0 24 10 24 24 0 20-16 36-44 56z" },
+    { id: "flower", name: "Flower", d: "M50 4a16 16 0 0 1 16 22 16 16 0 0 1 22 16 16 16 0 0 1-8 28 16 16 0 0 1-12 26 16 16 0 0 1-36 0 16 16 0 0 1-12-26 16 16 0 0 1-8-28 16 16 0 0 1 22-16A16 16 0 0 1 50 4z" },
+  ];
+  const SHAPE_PATTERNS = [
+    { id: "solid", name: "Solid" }, { id: "stripes", name: "Stripes" }, { id: "tri", name: "3 stripes" }, { id: "dots", name: "Dots" },
+    { id: "grid", name: "Grid" }, { id: "gingham", name: "Gingham" }, { id: "cloth", name: "Cloth" }, { id: "checks", name: "Checks" },
+    { id: "zigzag", name: "Zigzag" }, { id: "waves", name: "Waves" }, { id: "confetti", name: "Confetti" },
+  ];
+  const SHAPE_PALETTES = [
+    ["#f6d7c3", "#e07a5f", "#3d405b"], ["#fefae0", "#606c38", "#dda15e"], ["#f1faee", "#457b9d", "#e63946"], ["#fff1e6", "#f28482", "#84a59d"],
+    ["#ffffff", "#111827", "#f59e0b"], ["#e9f5db", "#52796f", "#cad2c5"], ["#fdf0d5", "#c1121f", "#003049"], ["#f3e8ff", "#7c3aed", "#f472b6"],
+  ];
+  function patternDefs(pid, k) {
+    const ok = (c, f) => /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(c || "")) ? c : f;
+    const c1 = ok(k.c1, "#f6d7c3"), c2 = ok(k.c2, "#e07a5f"), c3 = ok(k.c3, "#3d405b");
+    const z = Math.max(4, Math.min(40, +k.ps || 12)), h = z / 2, rot = Math.max(-180, Math.min(180, +k.pr || 0));
+    const base = `<rect width="${z}" height="${z}" fill="${c1}"/>`;
+    const body = {
+      solid: "",
+      stripes: `<rect width="${h}" height="${z}" fill="${c2}"/>`,
+      tri: `<rect width="${z / 3}" height="${z}" fill="${c2}"/><rect x="${z / 3}" width="${z / 3}" height="${z}" fill="${c3}"/>`,
+      dots: `<circle cx="${h}" cy="${h}" r="${z / 4.2}" fill="${c2}"/><circle cx="0" cy="0" r="${z / 9}" fill="${c3}"/><circle cx="${z}" cy="${z}" r="${z / 9}" fill="${c3}"/><circle cx="${z}" cy="0" r="${z / 9}" fill="${c3}"/><circle cx="0" cy="${z}" r="${z / 9}" fill="${c3}"/>`,
+      grid: `<path d="M0 0H${z}M0 0V${z}" stroke="${c2}" stroke-width="${Math.max(1, z / 10)}" fill="none"/><circle cx="0" cy="0" r="${z / 8}" fill="${c3}"/>`,
+      gingham: `<rect width="${h}" height="${z}" fill="${c2}" opacity=".45"/><rect width="${z}" height="${h}" fill="${c2}" opacity=".45"/>`,
+      cloth: `<path d="M0 ${z * .25}H${z}M0 ${z * .75}H${z}" stroke="${c2}" stroke-width="${z / 14}" opacity=".7"/><path d="M${z * .25} 0V${z}M${z * .75} 0V${z}" stroke="${c3}" stroke-width="${z / 14}" opacity=".55"/><path d="M0 ${h}H${z}" stroke="${c2}" stroke-width="${z / 30}" opacity=".4"/>`,
+      checks: `<rect width="${h}" height="${h}" fill="${c2}"/><rect x="${h}" y="${h}" width="${h}" height="${h}" fill="${c3}"/>`,
+      zigzag: `<path d="M0 ${z * .7}L${z / 4} ${z * .3}L${h} ${z * .7}L${z * .75} ${z * .3}L${z} ${z * .7}" stroke="${c2}" stroke-width="${z / 8}" fill="none" stroke-linejoin="round"/>`,
+      waves: `<path d="M0 ${h}Q${z / 4} 0 ${h} ${h}T${z} ${h}" stroke="${c2}" stroke-width="${z / 9}" fill="none"/><path d="M0 ${z}Q${z / 4} ${h} ${h} ${z}T${z} ${z}" stroke="${c3}" stroke-width="${z / 14}" fill="none"/>`,
+      confetti: `<rect x="${z * .1}" y="${z * .15}" width="${z * .22}" height="${z * .08}" fill="${c2}" transform="rotate(30 ${z * .2} ${z * .2})"/><circle cx="${z * .7}" cy="${z * .3}" r="${z * .07}" fill="${c3}"/><rect x="${z * .55}" y="${z * .7}" width="${z * .2}" height="${z * .08}" fill="${c3}" transform="rotate(-25 ${z * .65} ${z * .74})"/><circle cx="${z * .25}" cy="${z * .75}" r="${z * .06}" fill="${c2}"/>`,
+    }[k.pat || "stripes"];
+    if (body == null || k.pat === "solid") return { fill: c1, defs: "" };
+    return { fill: `url(#${pid})`, defs: `<pattern id="${pid}" patternUnits="userSpaceOnUse" width="${z}" height="${z}"${rot ? ` patternTransform="rotate(${rot})"` : ""}>${base}${body}</pattern>` };
+  }
+  /** A pattern shape as SVG. pid must be unique on the page. */
+  function shapeSvg(k, pid) {
+    const f = SHAPE_FORMS.find((x) => x.id === k.shape) || SHAPE_FORMS[0], pd = patternDefs(pid, k);
+    const edge = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(k.edge || "")) ? ` stroke="${k.edge}" stroke-width="3"` : "";
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">${pd.defs ? `<defs>${pd.defs}</defs>` : ""}<path d="${f.d}" fill="${pd.fill}"${edge}/></svg>`;
+  }
   function stickerSvg(id) { const s = STICKERS.find((x) => x.id === id); return s ? `<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">${s.svg}</svg>` : ""; }
   function stickersHtml(d, o, a) {
     return list(d.stickers).map((k, i) => {
@@ -634,6 +683,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
       const color = okColor(k.color) ? k.color : a, rot = Math.max(-180, Math.min(180, +k.rot || 0)), op = Math.max(0.15, Math.min(1, k.op == null ? 1 : +k.op));
       let inner;
       if (k.img) { const u = safeImg(k.img); if (!u) return ""; inner = `<img src="${esc(u)}" alt="${esc(k.alt || "")}">`; }
+      else if (k.shape) inner = shapeSvg(k, "gpat" + i);
       else { inner = stickerSvg(k.g); if (!inner) return ""; }
       const sty = `left:${x}%;top:${y}px;width:${size}px;margin-left:-${size / 2}px;color:${color};opacity:${op};transform:rotate(${rot}deg)`;
       const to = !o.editStickers && has(k.to) ? (innerTarget(k.to) ? { href: "#g:" + k.to, ext: false } : (safeUrl(k.to, { allowMail: true }) ? { href: safeUrl(k.to, { allowMail: true }), ext: true } : null)) : null;
@@ -1471,7 +1521,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { PRIVATE_KEYS, privateSet, pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
+  const api = { SHAPE_FORMS, SHAPE_PATTERNS, SHAPE_PALETTES, shapeSvg, PRIVATE_KEYS, privateSet, pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

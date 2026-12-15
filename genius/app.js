@@ -1884,15 +1884,20 @@
           <button class="btn sm ghost" id="bgClear">Remove picture</button></div></div>`
         : `<p class="muted" style="font-size:12.5px;margin:8px 0 0">Want your own picture as the background? Upload it under My pictures and tap its picture button.</p>`}
       </div></details>
+      <details class="sec" open><summary>Pattern shapes</summary><div class="sec-body">
+        <p class="muted" style="font-size:12.5px;margin:0 0 8px">Plain shapes filled with stripes, dots, cloth and more. Tap one to add it, then pick its pattern and colors.</p>
+        <div class="stk-grid shp-grid">${R.SHAPE_FORMS.map((x, n) => `<button data-addshp="${x.id}" title="${esc(x.name)}">${R.shapeSvg({ shape: x.id, pat: R.SHAPE_PATTERNS[(n % 10) + 1].id, ps: 10, c1: R.SHAPE_PALETTES[n % 8][0], c2: R.SHAPE_PALETTES[n % 8][1], c3: R.SHAPE_PALETTES[n % 8][2] }, "pk" + n)}</button>`).join("")}</div>
+      </div></details>
       <details class="sec" open><summary>Stickers</summary><div class="sec-body">
         <div class="stk-grid">${R.STICKERS.map((x) => `<button data-addstk="${x.id}" title="${esc(x.name)}" style="color:${esc(a)}">${R.stickerSvg(x.id)}</button>`).join("")}</div>
         ${stk.length ? `<p class="muted" style="font-size:12.5px;margin:10px 0 6px">Tap a sticker on the preview to pick it, then drag it anywhere.</p>
-          <div class="stk-list">${stk.map((k, i) => `<button data-selstk="${i}" class="${S.stkSel === i ? "on" : ""}" title="Sticker ${i + 1}" style="color:${esc(k.color || a)}">${k.img ? `<img src="${esc(R.safeImg(k.img) || "")}" alt="">` : R.stickerSvg(k.g)}</button>`).join("")}</div>` : ""}
+          <div class="stk-list">${stk.map((k, i) => `<button data-selstk="${i}" class="${S.stkSel === i ? "on" : ""}" title="Sticker ${i + 1}" style="color:${esc(k.color || a)}">${k.shape ? R.shapeSvg(k, "pl" + i) : k.img ? `<img src="${esc(R.safeImg(k.img) || "")}" alt="">` : R.stickerSvg(k.g)}</button>`).join("")}</div>` : ""}
         ${sel ? `<div class="stk-edit">
           <label class="field"><span>Size</span><input type="range" data-stkv="size" min="20" max="320" value="${+sel.size || 72}"></label>
           <label class="field"><span>Turn</span><input type="range" data-stkv="rot" min="-180" max="180" value="${+sel.rot || 0}"></label>
           <label class="field"><span>See-through</span><input type="range" data-stkv="op" min="0.15" max="1" step="0.05" value="${sel.op == null ? 1 : +sel.op}"></label>
-          ${sel.img ? "" : `<div class="flabel">Color</div><div class="sw-row">${R.STICKER_COLORS.map((c) => `<button data-stkc="${c}" class="sw${(sel.color || "") === c ? " on" : ""}" style="background:${c || a}" title="${c ? c : "Main color"}">${c ? "" : "★"}</button>`).join("")}</div>`}
+          ${sel.shape ? shapeEditor(sel) : ""}
+          ${sel.img || sel.shape ? "" : `<div class="flabel">Color</div><div class="sw-row">${R.STICKER_COLORS.map((c) => `<button data-stkc="${c}" class="sw${(sel.color || "") === c ? " on" : ""}" style="background:${c || a}" title="${c ? c : "Main color"}">${c ? "" : "★"}</button>`).join("")}</div>`}
           <div class="flabel">Nudge <small class="muted">(or use the arrow keys, Shift for bigger steps)</small></div>
           <div class="nudge">${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]].map(([d, l]) => `<button class="icon-btn" data-nudge="${d}" title="Move ${d}">${l}</button>`).join("")}</div>
           <div class="flabel">When tapped, go to</div><div class="stk-link"><button class="btn sm" id="stkLink">${ic("link")} ${esc(sel.to ? linkName(sel.to) : "Add a link")}</button>${sel.to ? `<button class="btn sm ghost" id="stkUnlink">Remove</button>` : ""}</div>
@@ -1905,6 +1910,15 @@
         ${S.pics ? picsGrid(S.pics, false) : `<p class="muted">Loading…</p>`}${S.picsErr ? `<p class="muted">${esc(S.picsErr)}</p>` : ""}
       </div></details>`;
   }
+  function shapeEditor(k) {
+    const col = (n, v) => `<label class="shp-col"><input type="color" data-shpc="${n}" value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#cccccc"}"><span>${["Base", "Pattern", "Extra"][n - 1]}</span></label>`;
+    return `<div class="flabel">Shape</div><div class="shp-forms">${R.SHAPE_FORMS.map((x) => `<button data-shpf="${x.id}" class="${k.shape === x.id ? "on" : ""}" title="${esc(x.name)}">${R.shapeSvg({ shape: x.id, pat: "solid", c1: "#2b2a27" }, "f" + x.id)}</button>`).join("")}</div>
+      <div class="flabel">Pattern</div><div class="shp-pats">${R.SHAPE_PATTERNS.map((x) => `<button data-shpp="${x.id}" class="${(k.pat || "stripes") === x.id ? "on" : ""}" title="${esc(x.name)}">${R.shapeSvg(Object.assign({}, k, { shape: "rounded", pat: x.id, ps: 9, pr: 0 }), "p" + x.id)}<span>${esc(x.name)}</span></button>`).join("")}</div>
+      <div class="flabel">Colors</div><div class="shp-cols">${col(1, k.c1)}${col(2, k.c2)}${col(3, k.c3)}</div>
+      <div class="flabel">Ready-made color sets</div><div class="shp-pal">${R.SHAPE_PALETTES.map((p, n) => `<button data-shppal="${n}" title="Color set ${n + 1}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}<button data-shppal="mix" title="Surprise me">${ic("shuffle")}</button></div>
+      <label class="field"><span>Pattern size</span><input type="range" data-shpv="ps" min="4" max="40" value="${+k.ps || 12}"></label>
+      <label class="field"><span>Pattern angle</span><input type="range" data-shpv="pr" min="-90" max="90" step="5" value="${+k.pr || 0}"></label>`;
+  }
   function wireGraphics(body) {
     const d = S.site.data, st = () => (d.style = d.style || {}), stk = () => (d.stickers = d.stickers || []);
     const redraw = () => { siteChanged(); drawPanel(); };
@@ -1912,6 +1926,22 @@
     $$("[data-bgfit]", body).forEach((b) => b.onclick = () => { st().bgFit = b.dataset.bgfit; redraw(); });
     const dim = $("#bgDim", body); if (dim) dim.oninput = () => { st().bgDim = +dim.value; siteChanged("type"); };
     const bc = $("#bgClear", body); if (bc) bc.onclick = () => { delete st().bgImage; redraw(); };
+    $$("[data-addshp]", body).forEach((b) => b.onclick = () => {
+      const n = stk().length, pal = R.SHAPE_PALETTES[n % R.SHAPE_PALETTES.length];
+      stk().push({ shape: b.dataset.addshp, pat: "stripes", c1: pal[0], c2: pal[1], c3: pal[2], ps: 12, pr: 45, x: 25 + ((n * 23) % 50), y: 40 + ((n * 57) % 220), size: 110, rot: 0 });
+      S.stkSel = n; siteChanged(); drawPanel(); toast("Shape added. Pick a pattern and colors below.");
+    });
+    const shp = () => stk()[S.stkSel];
+    $$("[data-shpf]", body).forEach((b) => b.onclick = () => { shp().shape = b.dataset.shpf; redraw(); });
+    $$("[data-shpp]", body).forEach((b) => b.onclick = () => { shp().pat = b.dataset.shpp; redraw(); });
+    $$("[data-shpc]", body).forEach((c) => c.oninput = () => { shp()["c" + c.dataset.shpc] = c.value; siteChanged("type"); });
+    $$("[data-shpc]", body).forEach((c) => c.onchange = () => drawPanel());
+    $$("[data-shpv]", body).forEach((r) => r.oninput = () => { shp()[r.dataset.shpv] = +r.value; siteChanged("type"); });
+    $$("[data-shppal]", body).forEach((b) => b.onclick = () => {
+      const k = shp(), v = b.dataset.shppal;
+      const pal = v === "mix" ? [0, 1, 2].map(() => R.SHAPE_PALETTES[Math.floor(Math.random() * R.SHAPE_PALETTES.length)][Math.floor(Math.random() * 3)]) : R.SHAPE_PALETTES[+v];
+      k.c1 = pal[0]; k.c2 = pal[1]; k.c3 = pal[2]; redraw();
+    });
     $$("[data-addstk]", body).forEach((b) => b.onclick = () => {
       const n = stk().length;
       stk().push({ g: b.dataset.addstk, x: 20 + ((n * 23) % 60), y: 40 + ((n * 57) % 220), size: 72, rot: 0 });
@@ -2717,8 +2747,8 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     });
     const plf = $("#plFont", body); if (plf) plf.onchange = () => { if (plf.value) look().headFont = plf.value; else delete look().headFont; lookDone(); };
     const pla = $("#plAll", body); if (pla) pla.onclick = () => {
-      const L = p.look || {}, st = (d.style = d.style || {});
-      if (L.accent) d.accent = L.accent; if (L.bg) { st.bg = L.bg; delete st.bgPattern; } if (L.text) st.text = L.text; if (L.headFont) st.headFont = L.headFont;
+      const L = p.look || {}, st = (d.style = d.style || {}), eff = R.pageLook(d, "page:" + p.slug).style || {};
+      if (L.accent) d.accent = L.accent; if (L.bg) { st.bg = L.bg; delete st.bgPattern; if (eff.text) st.text = eff.text; } if (L.text) st.text = L.text; if (L.headFont) st.headFont = L.headFont;
       (d.pages || []).forEach((x) => delete x.look); siteChanged(); drawPanel(); toast("Every page now has this look.");
     };
     $("#delPage", body).onclick = async () => {
