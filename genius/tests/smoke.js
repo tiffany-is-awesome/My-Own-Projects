@@ -178,6 +178,13 @@ function filt(rows, url) {
   const changedTitle = bpost.title;
   await p.click('#histBtn'); await p.waitForSelector('.ver.named'); await p.locator('.ver.named').filter({ hasText: 'Blog v1' }).locator('[data-vrestore]').click(); await p.click('#cOk'); await p.waitForTimeout(1300);
   console.log('blog post title:', changedTitle, '->', bpost.title, '| slug', bpost.slug);
+  // encouraging prompts: turn one into a post
+  const t1 = await p.locator('#museT').textContent(); await p.click('#museNext'); const t2 = await p.locator('#museT').textContent();
+  if (!(await p.locator('#museWrite').isVisible())) await p.click('#museNext');
+  const prompt = await p.locator('#museT').textContent(); await p.click('#museWrite'); await p.waitForSelector('#pTitle');
+  console.log('muse:', JSON.stringify(t1), '->', JSON.stringify(t2), '| new post from prompt:', await p.inputValue('#pTitle') === prompt, '|', prompt);
+  await p.screenshot({ path: '/tmp/genius-13-muse.png' });
+  await p.click('[data-tab=posts]'); await p.waitForTimeout(200);
   await p.screenshot({ path: '/tmp/genius-5-blog.png' });
   const blog = db.genius_sites.find(s => s.kind === 'blog'); blog.published = true;
   // ---- wave 3: portfolio mode + skills proven by posts ----

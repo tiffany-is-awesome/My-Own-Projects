@@ -638,7 +638,7 @@
           <button id="moreTools" class="rail-more" title="${S.allTools ? "Show fewer tools" : "Show all tools: sections, animations, pages, buttons"}"><span class="ri">${S.allTools ? "−" : "＋"}</span><span class="rl">${S.allTools ? "Fewer" : "More tools"}</span></button>
           <button id="togglePanel" class="rail-toggle" title="${S.panelOpen ? "Hide panel for a bigger preview" : "Show panel"}"><span class="ri">${S.panelOpen ? "⟨" : "⟩"}</span><span class="rl">${S.panelOpen ? "Hide" : "Show"}</span></button></nav>
         <div class="st-panel"><div class="panel-body" id="panelBody"></div></div>
-        <div class="st-stage ${S.device}" id="stage">${S.atsView && !S.peek ? `<div class="peek-bar"><span>🤖 This is your ATS version: plain on purpose, so hiring robots can read every word.</span><button class="btn sm" id="atsExit">Back to my design</button></div>` : ""}${S.peek ? `<div class="peek-bar"><span>👀 Looking at <b>${esc(verName(S.peek))}</b> from ${esc(ago(S.peek.created_at))}. Nothing has changed yet.</span><button class="btn sm primary" id="peekRestore">↩ Restore this</button><button class="btn sm" id="peekExit">Back to now</button></div>` : ""}<div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
+        <div class="st-stage ${S.device}" id="stage">${museHtml()}${S.atsView && !S.peek ? `<div class="peek-bar"><span>🤖 This is your ATS version: plain on purpose, so hiring robots can read every word.</span><button class="btn sm" id="atsExit">Back to my design</button></div>` : ""}${S.peek ? `<div class="peek-bar"><span>👀 Looking at <b>${esc(verName(S.peek))}</b> from ${esc(ago(S.peek.created_at))}. Nothing has changed yet.</span><button class="btn sm primary" id="peekRestore">↩ Restore this</button><button class="btn sm" id="peekExit">Back to now</button></div>` : ""}<div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
       </div>
       <div class="mobile-switch"><button class="btn primary" id="showPrev">👀 Preview</button></div>
     </div>`;
@@ -659,6 +659,7 @@
     };
     $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
     $("#histBtn").onclick = () => { S.tab = "history"; S.panelOpen = true; S.pageIdx = null; if (S.postId) { S.postId = null; history.replaceState(null, "", "#/edit/" + s.id); } S.previewView = "home"; drawEditor(); };
+    wireMuse();
     if (S.atsView && $("#atsExit")) $("#atsExit").onclick = () => { S.atsView = false; drawEditor(); };
     if (S.peek) { $("#peekExit").onclick = () => { S.peek = null; drawEditor(); }; $("#peekRestore").onclick = () => restoreVersion(S.peek); }
     $("#goLive").onclick = () => { S.tab = "publish"; S.panelOpen = true; S.postId = null; S.pageIdx = null; drawEditor(); };
@@ -815,7 +816,8 @@
         <div class="flabel">Shape</div>${opt(R.PHOTO_SHAPES, "photoShape")}
         <div class="flabel" style="margin-top:10px">Frame</div>${opt(R.PHOTO_FRAMES, "photoFrame")}
         <div class="flabel" style="margin-top:10px">Size</div>${opt([{ id: "", name: "Auto" }, { id: "s", name: "S" }, { id: "m", name: "M" }, { id: "l", name: "L" }, { id: "xl", name: "XL" }], "photoSize", "five")}
-      </div></details>`;
+      </div></details>
+      <label class="switch" style="margin-top:12px;font-weight:500"><input type="checkbox" id="museToggle" ${localStorage.getItem("genius.muse") === "off" ? "" : "checked"}> Show encouraging prompts above the preview</label>`;
   }
 
   /* Sections (resumes) */
@@ -1141,6 +1143,52 @@
     };
   }
 
+  /* ---------- encouraging prompts behind the preview ---------- */
+  const MUSE = {
+    resume: ["What inspires you?", "What are you proudest of this year?", "Which result can you put a number on?", "What problem do you love solving?",
+      "What would your favorite teammate say about you?", "What did you learn the hard way?", "Where do you want to be a year from now?",
+      "Which project still makes you smile?", "What do people always ask you for help with?"],
+    blog: ["What inspires you?", "What did you learn this week?", "What story do you tell at every party?", "What do your friends always ask you about?",
+      "What made you smile today?", "What would you tell your younger self?", "Which photo on your phone has a story behind it?",
+      "What's a small thing that changed your life?", "What are you curious about right now?"],
+    cheer: ["You're doing great. Small steps count. ✨", "Done is better than perfect. You can always edit later.", "Every expert was once a beginner. 🌱",
+      "Your story is worth telling.", "Take a breath. You've got this. 💜", "Nobody else can write this like you can."],
+  };
+  function museText(i) {
+    const kind = S.site.kind, a = MUSE[kind], c = MUSE.cheer;
+    return i % 3 === 2 ? { t: c[Math.floor(i / 3) % c.length], cheer: true } : { t: a[(i - Math.floor(i / 3)) % a.length] };
+  }
+  function museHtml() {
+    if (localStorage.getItem("genius.muse") === "off" || S.peek || S.atsView) return "";
+    if (S.museI == null) S.museI = Math.floor(Math.random() * 6) * 3;
+    const m = museText(S.museI);
+    return `<div class="muse" id="muse" aria-live="polite"><span class="muse-t" id="museT">${esc(m.t)}</span>
+      ${S.site.kind === "blog" ? `<button class="muse-btn" id="museWrite"${m.cheer ? " hidden" : ""} title="Start a new post with this question">✍️ Write about this</button>` : ""}
+      <button class="muse-btn" id="museNext" title="Another one">↻</button><button class="muse-x" id="museOff" title="Hide these prompts">✕</button></div>`;
+  }
+  function wireMuse() {
+    clearInterval(S.museTimer);
+    const el = $("#muse"); if (!el) return;
+    const show = () => {
+      const m = museText(S.museI), t = $("#museT"); if (!t) return clearInterval(S.museTimer);
+      t.classList.remove("in"); void t.offsetWidth; t.textContent = m.t; t.classList.add("in");
+      const w = $("#museWrite"); if (w) w.hidden = !!m.cheer;
+    };
+    const next = () => { S.museI = (S.museI + 1) % 1000; show(); };
+    S.museTimer = setInterval(() => { if (!document.hidden) next(); }, 15000);
+    $("#museNext").onclick = () => { next(); clearInterval(S.museTimer); S.museTimer = setInterval(() => { if (!document.hidden) next(); }, 15000); };
+    $("#museOff").onclick = () => { localStorage.setItem("genius.muse", "off"); clearInterval(S.museTimer); el.remove(); toast("Prompts hidden. Bring them back from Design."); };
+    const w = $("#museWrite");
+    if (w) w.onclick = async () => {
+      const title = museText(S.museI).t, s = S.site; w.disabled = true;
+      let slug = R.slugify(title) || "new-post", n = 1; const base = slug; while (S.posts.some((p) => p.slug === slug)) slug = base + "-" + ++n;
+      const { data, error } = await sb.from("genius_posts").insert({ site_id: s.id, title, slug, body: "", published: false }).select(POST_COLS).single();
+      w.disabled = false;
+      if (error) return toast(why(error));
+      S.posts.push(data); go(`#/edit/${s.id}/post/${data.id}`);
+    };
+  }
+
   /* ---------- version history ---------- */
   const VER_COLS = "id,label,auto,template,data,posts,created_at";
   const KEEP_AUTO = 30;
@@ -1418,6 +1466,7 @@
     on("[data-goto-check]", "click", () => { S.tab = "check"; drawEditor(); });
     if (S.tab === "history") wireHistory(body);
     if (S.tab === "check") wireAts(body);
+    const mt = $("#museToggle", body); if (mt) mt.onchange = () => { localStorage.setItem("genius.muse", mt.checked ? "on" : "off"); drawEditor(); };
     // content fields
     on("[data-path]", "input", (el) => {
       setPath(d, el.dataset.path, el.value);
