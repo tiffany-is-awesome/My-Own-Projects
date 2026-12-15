@@ -10,8 +10,9 @@ let n = 0; const id = () => '00000000-0000-0000-0000-' + String(++n).padStart(12
 function filt(rows, url) {
   for (const [k, v] of url.searchParams) {
     if (['select', 'order', 'limit', 'columns'].includes(k)) continue;
-    const m = v.match(/^(eq|in)\.(.*)$/); if (!m) continue;
+    const m = v.match(/^(eq|in|neq)\.(.*)$/); if (!m) continue;
     if (m[1] === 'eq') rows = rows.filter(r => String(r[k]) === m[2]);
+    else if (m[1] === 'neq') rows = rows.filter(r => String(r[k]) !== m[2]);
     else { const set = m[2].replace(/^\(|\)$/g, '').split(',').map(s => s.replace(/"/g, '')); rows = rows.filter(r => set.includes(String(r[k]))); }
   }
   return rows;
@@ -399,6 +400,12 @@ function filt(rows, url) {
   await p.locator('.cm-box').evaluate(e => e.open = true); console.log('moderation rows:', await p.locator('.cm-row').count());
   await p.click('[data-cmset$=":hidden"]'); await p.waitForTimeout(500); console.log('comment hidden:', db.genius_comments[0].status);
   await p.click('[data-cmmode=review]'); await p.waitForTimeout(900); console.log('comment mode saved:', db.genius_sites.find(x => x.id === blog.id).data.commentMode);
+  { const rs0 = db.genius_sites.find(x => x.kind === 'resume'), n0 = (rs0.data.pages || []).length;
+    await p.click('[data-tab=pages]'); await p.click('[data-newpage="Contact"]'); await p.waitForSelector('#pgBody');
+    await p.fill('#pgBody', 'Say hi! [my work](page:nowhere-here) and [home](home)'); await p.waitForTimeout(900);
+    await p.click('#xferPage'); await p.waitForSelector('[data-xf]'); await p.click(`[data-xf="${rs0.id}"]`); await p.click('#xfCopy'); await p.waitForTimeout(900);
+    const got = db.genius_sites.find(x => x.id === rs0.id).data.pages; console.log('page copied to resume:', n0, '->', got.length, '| body:', got[got.length - 1].body, '| toast:', await p.locator('.toast').last().textContent());
+    await p.click('#backPages'); await p.click('[data-tab=posts]'); await p.waitForTimeout(300); }
   // import an existing resume (docx, pdf, pasted text) and start from scratch
   for (const f of ['/tmp/r1.docx', '/tmp/r1.pdf']) {
     await p.goto(base + '#/sites'); await p.waitForSelector('[data-start=resume]'); await p.click('[data-start=resume]');

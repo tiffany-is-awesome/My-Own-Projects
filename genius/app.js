@@ -1130,7 +1130,37 @@
       <label class="field"><span>Page name (shown in the menu)</span><input class="input" id="pgTitle" value="${esc(p.title)}" maxlength="60"></label>
       <label class="field"><span>Page address</span><input class="input" id="pgSlug" value="${esc(p.slug)}" maxlength="60" spellcheck="false"><small>Lowercase letters, numbers and dashes.</small></label>
       <label class="field"><span>Page content</span>${mdBar()}<textarea class="input tall" id="pgBody" placeholder="Write anything…">${esc(p.body)}</textarea></label>
-      ${mdHelp()}${pageLookBox(p)}<button class="btn sm danger" id="delPage">Delete this page</button>`;
+      ${mdHelp()}${pageLookBox(p)}<div class="pg-acts"><button class="btn sm" id="xferPage">${ic("send")} Copy or move to another project</button><button class="btn sm danger" id="delPage">Delete this page</button></div>`;
+  }
+  /** Copies (or moves) a page into another of your projects. Links that would break there point home instead. */
+  async function transferPage(p, onMoved) {
+    const { data: sites, error } = await sb.from("genius_sites").select("id,kind,title,data").neq("id", S.site.id).order("updated_at", { ascending: false });
+    if (error) return toast(why(error));
+    if (!sites || !sites.length) return toast("Make another resume or blog first, then you can send pages to it.");
+    let pick = sites[0].id;
+    const m = modal(`<h2>Send "${esc(p.title || "this page")}" to…</h2><p class="sub">It shows up in that project's menu, ready to edit.</p>
+      <div class="xf-list">${sites.map((x) => `<button class="xf-site${x.id === pick ? " on" : ""}" data-xf="${x.id}">${ic(x.kind === "blog" ? "blog" : "resume")}<b>${esc(x.title || "Untitled")}</b><small>${x.kind === "blog" ? "Blog" : "Resume"} · ${(x.data && x.data.pages || []).length} page${(x.data && x.data.pages || []).length === 1 ? "" : "s"}</small></button>`).join("")}</div>
+      <label class="switch" style="margin:12px 0 4px"><input type="checkbox" id="xfLook" ${p.look ? "" : "disabled"}> Keep this page's own colors (otherwise it takes on the new project's style)</label>
+      <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn" id="xfMove">Move</button><button class="btn primary" id="xfCopy">Copy</button></div>`);
+    $$("[data-xf]", m.el).forEach((b) => b.onclick = () => { pick = b.dataset.xf; $$("[data-xf]", m.el).forEach((x) => x.classList.toggle("on", x === b)); });
+    const go = async (move) => {
+      const dest = sites.find((x) => x.id === pick), dd = clone(dest.data || {}), pages = (dd.pages = dd.pages || []);
+      const have = new Set(["home", "top", "next", "prev", ...(dest.kind === "blog" ? ["about"] : []), ...pages.map((x) => "page:" + x.slug)]);
+      const slug = uniqueSlug(p.slug || p.title || "page", pages.map((x) => x.slug));
+      have.add("page:" + slug);
+      let fixed = 0;
+      const body = String(p.body || "").replace(/\]\(((?:page|post):[a-z0-9-]+|about|blog)\)/g, (mm, t) => { if (t === "page:" + p.slug) return "](page:" + slug + ")"; if (have.has(t)) return mm; fixed++; return "](home)"; });
+      const np = { title: p.title, slug, body };
+      if ($("#xfLook", m.el).checked && p.look) np.look = clone(p.look);
+      pages.push(np);
+      const { error: e2 } = await sb.from("genius_sites").update({ data: dd }).eq("id", dest.id);
+      if (e2) return toast(why(e2));
+      m.close();
+      toast(`${move ? "Moved" : "Copied"} to "${dest.title || "your other project"}".${fixed ? ` ${fixed} link${fixed > 1 ? "s that had nowhere to go now point" : " that had nowhere to go now points"} home.` : ""}`);
+      if (move) onMoved();
+    };
+    $("#xfCopy", m.el).onclick = () => go(false);
+    $("#xfMove", m.el).onclick = () => go(true);
   }
   function pageLookBox(p) {
     const L = p.look || {}, own = Object.keys(L).length > 0, st = S.site.data.style || {};
@@ -2751,6 +2781,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       if (L.accent) d.accent = L.accent; if (L.bg) { st.bg = L.bg; delete st.bgPattern; if (eff.text) st.text = eff.text; } if (L.text) st.text = L.text; if (L.headFont) st.headFont = L.headFont;
       (d.pages || []).forEach((x) => delete x.look); siteChanged(); drawPanel(); toast("Every page now has this look.");
     };
+    $("#xferPage", body).onclick = () => transferPage(p, () => { fixButtons(p.slug, null); d.pages.splice(S.pageIdx, 1); S.pageIdx = null; S.previewView = "home"; siteChanged(); drawPanel(); });
     $("#delPage", body).onclick = async () => {
       if (!(await confirmBox("Delete this page?", `"${p.title || "Untitled"}" will be removed. You can undo it.`))) return;
       fixButtons(p.slug, null); d.pages.splice(S.pageIdx, 1); S.pageIdx = null; S.previewView = "home"; siteChanged(); drawPanel();
