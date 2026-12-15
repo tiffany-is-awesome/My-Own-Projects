@@ -135,7 +135,7 @@
         schools.reduce((s, j) => s + words([j.school, j.degree, j.details].join(" ")) + 4, 0) +
         list(d.projects).reduce((s, j) => s + words([j.name, j.description].join(" ")), 0) +
         list(d.custom).reduce((s, c) => s + words(c.body), 0);
-      if (total > 650) T(`About ${total} words: this will probably print on 2 pages.`, "One page fits roughly 450 to 600 words. Trim older jobs or long lines.", content);
+      if (total > 650) T(`About ${total} words: this will probably print on 2 pages.`, "One page fits roughly 450 to 600 words. Trim older jobs or long lines, or tap ✨ Squeeze onto one page in Design > Layout & spacing.", { tab: "design" });
       else if (total >= 120) G(`About ${total} words, so it should fit on one page.`);
 
       // skill proofs pointing at deleted posts

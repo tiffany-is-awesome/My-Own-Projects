@@ -221,6 +221,22 @@ ${buttonCss(st, a)}
     if (okc(st.bg)) c += kind === "resume"
       ? `.page{background:${st.bg}!important}.chips span{background:rgba(127,127,127,.14)!important}`
       : `body{background:${st.bg}!important}.post-list li,.about{background:rgba(127,127,127,.08)!important;box-shadow:none!important}.post-list li{border-color:rgba(127,127,127,.2)!important}`;
+    // Layout & spacing: one setting updates every section the same way.
+    if (kind === "resume") {
+      if (st.density === "compact") c += `.page section{margin-top:14px!important}.r-minimal section{padding:12px 0!important}.item{margin-bottom:10px!important}.item li{margin:1px 0!important}.r-classic,.r-minimal{padding-top:36px!important;padding-bottom:36px!important}.r-classic header{margin-bottom:14px!important;padding-bottom:12px!important}.r-minimal header{margin-bottom:22px!important}`;
+      if (st.density === "airy") c += `.page section{margin-top:40px!important}.r-minimal section{padding:34px 0!important}.item{margin-bottom:28px!important}.item li{margin:6px 0!important}`;
+      if (st.width === "narrow") c += `.page{max-width:720px!important}`;
+      if (st.width === "wide") c += `.page{max-width:1040px!important}`;
+      if (st.textSize === "s") c += `.page{font-size:13.5px}.page .item h3{font-size:15px}.page .summary{font-size:14.5px!important}.page li{font-size:13.5px}`;
+      if (st.textSize === "l") c += `.page{font-size:16.5px}.page .item h3{font-size:17.5px}.page li{font-size:16px}`;
+    } else {
+      if (st.density === "compact") c += `.post-list li{padding-top:12px!important;padding-bottom:12px!important}.post-list{gap:14px!important}.site-head{padding-top:28px!important;padding-bottom:20px!important;margin-bottom:20px!important}`;
+      if (st.density === "airy") c += `.post-list li{padding-top:36px!important;padding-bottom:36px!important}.post-list{gap:40px!important}.content p{margin:0 0 1.3em}`;
+      if (st.width === "narrow") c += `.wrap{max-width:640px!important}`;
+      if (st.width === "wide") c += `.wrap{max-width:1180px!important}`;
+      if (st.textSize === "s") c += `.content{font-size:16px!important}.post-list p{font-size:14px!important}`;
+      if (st.textSize === "l") c += `.content{font-size:20.5px!important;line-height:1.75!important}.post-list p{font-size:17px!important}`;
+    }
     if (okc(st.text)) c += kind === "resume"
       ? `.page:not(.r-modern),.r-modern main{color:${st.text}!important}.page .at,.page .when,.page .where,.page .details,.r-classic .summary,.r-minimal .summary,.r-bold .summary{color:inherit!important}.page .when,.page .where{opacity:.75}`
       : `body{color:${st.text}!important}.post-list p,.post-list h2 a{color:inherit!important}`;

@@ -39,6 +39,8 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 - **Designer templates:** Editorial, Swiss and Ledger resumes and Journal and Gallery blogs (25 templates in all). The ⭐ Top picks are now Classic, Editorial and Swiss for resumes and Journal, Clean and Gallery for blogs
 - **New look:** the app itself is paper, ink and one accent color, with serif headings and no gradients anywhere
 
+- **Layout & spacing:** Snug, Normal or Airy spacing, narrow/standard/wide pages and three text sizes, applied to every section at once. Resumes get ✨ Squeeze onto one page, and Check points to it when a resume runs long. Stickers can be nudged pixel by pixel with arrow buttons or the keyboard
+
 Next: an ATS-friendly resume mode, a graphics library and backgrounds, freer layouts, team editing and AI drafting.
 
 ## Files
