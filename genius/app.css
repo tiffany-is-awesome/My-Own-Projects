@@ -761,3 +761,18 @@ details.sec>summary{font-weight:650}
 .priv-box .flabel{display:flex;align-items:center;gap:6px}.priv-box p{font-size:12.5px;margin:4px 0 8px}
 .priv-chip{display:inline-flex;align-items:center;gap:4px}.priv-chip svg{width:14px;height:14px}
 .priv-chip.on{border-color:var(--ink);background:var(--ink);color:#fff}
+
+/* ---------- pattern shapes ---------- */
+.shp-grid button svg{width:100%;height:100%}
+.shp-forms{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
+.shp-forms button{aspect-ratio:1;padding:7px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:pointer}
+.shp-forms button.on,.shp-pats button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.shp-pats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.shp-pats button{display:grid;gap:3px;justify-items:center;padding:6px 4px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:pointer;font:inherit;font-size:11px}
+.shp-pats svg{width:34px;height:34px}
+.shp-cols{display:flex;gap:10px;margin-bottom:10px}.shp-col{display:grid;justify-items:center;gap:2px;font-size:11.5px;color:var(--muted)}
+.shp-col input{width:42px;height:32px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff}
+.shp-pal{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.shp-pal button{display:flex;padding:3px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;align-items:center}
+.shp-pal i{width:12px;height:18px;display:block}.shp-pal i:first-child{border-radius:4px 0 0 4px}.shp-pal i:last-child{border-radius:0 4px 4px 0}
+.shp-pal button svg{width:18px;height:18px}
