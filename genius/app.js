@@ -592,10 +592,10 @@
     const head = (title, sub) => `<div class="pn-head"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>`;
     let html;
     if (T === "templates") html = head("Templates", "Pick a look for the occasion. Your words stay the same.") + templatesPanel();
-    else if (T === "design") html = head("Design", "Fonts, colors, photo frames and buttons.") + designPanel();
+    else if (T === "design") html = head("Design", "Style kits, fonts, colors and photo frames.") + designPanel();
     else if (T === "sections") html = head("Sections", "Drag order with the arrows, hide what you don't need, add your own.") + sectionsPanel();
     else if (T === "pages") html = S.pageIdx != null ? pagePanel() : head("Pages", "Add more pages to your site, like a portfolio or an About me. They appear in a menu.") + pagesPanel();
-    else if (T === "buttons") html = head("Buttons", "Big clickable buttons near your name, leading to your pages or anywhere on the web.") + buttonsPanel();
+    else if (T === "buttons") html = head("Buttons", "Make buttons with icons, pick their look, and drag them where you want.") + buttonsPanel();
     else if (T === "publish") html = head(s.published ? "You're live 🎉" : "Go live", "Your site gets its own link that anyone can open.") + publishPanel();
     else if (T === "posts") html = S.postId ? postPanel() : head("Posts", "Write, edit and publish your blog posts.") + postsPanel();
     else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type and watch the preview update.") + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data);
@@ -699,9 +699,7 @@
         <div class="flabel">Shape</div>${opt(R.PHOTO_SHAPES, "photoShape")}
         <div class="flabel" style="margin-top:10px">Frame</div>${opt(R.PHOTO_FRAMES, "photoFrame")}
         <div class="flabel" style="margin-top:10px">Size</div>${opt([{ id: "", name: "Auto" }, { id: "s", name: "S" }, { id: "m", name: "M" }, { id: "l", name: "L" }, { id: "xl", name: "XL" }], "photoSize", "five")}
-      </div></details>
-      <details class="sec" open><summary>Button style</summary><div class="sec-body">
-        ${opt([{ id: "", name: "Pill" }, { id: "rounded", name: "Rounded" }, { id: "square", name: "Square" }], "btnShape", "three")}</div></details>`;
+      </div></details>`;
   }
 
   /* Sections (resumes) */
@@ -712,8 +710,8 @@
     const rows = order.map((k, i) => {
       const custom = k.startsWith("c:") && (d.custom || []).find((c) => "c:" + c.id === k);
       const label = custom ? (custom.title || "Untitled section") : (titles[k] || names[k]);
-      return `<div class="sec-row${hidden.has(k) ? " off" : ""}">
-        <div class="sec-row-head"><button class="icon-btn" data-eye="${esc(k)}" title="${hidden.has(k) ? "Show" : "Hide"}">${hidden.has(k) ? "🙈" : "👁"}</button>
+      return `<div class="sec-row${hidden.has(k) ? " off" : ""}" data-sort="${i}">
+        <div class="sec-row-head"><span class="grip" title="Drag to reorder">⠿</span><button class="icon-btn" data-eye="${esc(k)}" title="${hidden.has(k) ? "Show" : "Hide"}">${hidden.has(k) ? "🙈" : "👁"}</button>
           <b>${esc(label)}</b>${custom ? `<span class="badge kind">Yours</span>` : ""}
           <div class="tools"><button class="icon-btn" data-order="${i}:-1" ${i === 0 ? "disabled" : ""} title="Move up">↑</button>
           <button class="icon-btn" data-order="${i}:1" ${i === order.length - 1 ? "disabled" : ""} title="Move down">↓</button>
@@ -723,15 +721,15 @@
         : (k !== "summary" ? `<div class="sec-row-body"><input class="input sm" data-rename="${esc(k)}" value="${esc(titles[k] || "")}" placeholder="Rename heading (now: ${esc(names[k])})"></div>` : "")}
       </div>`;
     }).join("");
-    return `${rows}<div class="add-sec"><b>Add a section</b><div class="chips-row">${["Awards", "Certifications", "Volunteering", "Interests", "References", "Publications", "Custom"].map((x) => `<button class="chip" data-newsec="${x}">+ ${x}</button>`).join("")}</div></div>
+    return `<div id="secList">${rows}</div><div class="add-sec"><b>Add a section</b><div class="chips-row">${["Awards", "Certifications", "Volunteering", "Interests", "References", "Publications", "Custom"].map((x) => `<button class="chip" data-newsec="${x}">+ ${x}</button>`).join("")}</div></div>
       <label class="switch" style="margin-top:12px;font-weight:500"><input type="checkbox" id="hideContact" ${hidden.has("contact") ? "" : "checked"}> Show contact details</label>`;
   }
 
   /* Pages */
   function pagesPanel() {
     const pages = S.site.data.pages || [];
-    return `${pages.map((p, i) => `<div class="post-row" data-page="${i}" tabindex="0" role="button"><div class="t"><b>${esc(p.title || "Untitled page")}</b><span>…&amp;pg=${esc(p.slug)}</span></div>
-        <div class="tools"><button class="icon-btn" data-pmove="${i}:-1" ${i === 0 ? "disabled" : ""}>↑</button><button class="icon-btn" data-pmove="${i}:1" ${i === pages.length - 1 ? "disabled" : ""}>↓</button></div></div>`).join("")}
+    return `<div id="pageList">${pages.map((p, i) => `<div class="post-row" data-page="${i}" data-sort="${i}" tabindex="0" role="button"><span class="grip" title="Drag to reorder">⠿</span><div class="t"><b>${esc(p.title || "Untitled page")}</b><span>…&amp;pg=${esc(p.slug)}</span></div>
+        <div class="tools"><button class="icon-btn" data-pmove="${i}:-1" ${i === 0 ? "disabled" : ""}>↑</button><button class="icon-btn" data-pmove="${i}:1" ${i === pages.length - 1 ? "disabled" : ""}>↓</button></div></div>`).join("")}</div>
       ${pages.length ? "" : `<p class="muted">No extra pages yet. Your site has just its home page.</p>`}
       <div class="add-sec"><b>Add a page</b><div class="chips-row">${["About me", "Portfolio", "Services", "Contact", "Gallery", "Blank page"].map((x) => `<button class="chip" data-newpage="${x}">+ ${x}</button>`).join("")}</div></div>
       ${pages.length ? `<label class="field" style="margin-top:14px"><span>Menu name for your home page</span><input class="input" id="homeLabel" value="${esc(S.site.data.homeLabel || "")}" placeholder="Home"></label>` : ""}`;
@@ -757,24 +755,119 @@
     <button type="button" data-md="a">🔗 Link</button><button type="button" data-md="img">🖼 Photo</button><button type="button" data-md="hr">― Line</button></div>`;
   const mdHelp = () => `<div class="md-help">Tips: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>- list item</code> · <code>&gt; quote</code> · <code>[text](https://link)</code></div>`;
 
-  /* Buttons */
+  /* Buttons: a little studio. Where they go (drag onto the map), how they look, and each button's icon and target. */
   function buttonsPanel() {
-    const d = S.site.data, btns = d.buttons || [], pages = d.pages || [];
-    const targets = [["home", "Home page"], ...pages.map((p) => ["page:" + p.slug, "Page: " + (p.title || p.slug)])];
-    return `${btns.map((b, i) => {
-      const to = b.to || "", isPage = to === "home" || to.startsWith("page:");
-      return `<div class="repeat"><div class="repeat-head"><b>${esc(b.label || "New button")}</b><div class="tools">
-          <button class="icon-btn" data-bmove="${i}:-1" ${i === 0 ? "disabled" : ""}>↑</button><button class="icon-btn" data-bmove="${i}:1" ${i === btns.length - 1 ? "disabled" : ""}>↓</button>
-          <button class="icon-btn" data-bdel="${i}">✕</button></div></div>
-        <label class="field"><span>Button text</span><input class="input" data-b="${i}:label" value="${esc(b.label)}" placeholder="Hire me" maxlength="40"></label>
-        <label class="field"><span>Goes to</span><select class="input" data-bto="${i}">${targets.map(([v, l]) => `<option value="${esc(v)}" ${to === v ? "selected" : ""}>${esc(l)}</option>`).join("")}
-          <option value="__url" ${!isPage ? "selected" : ""}>A web address or email…</option></select></label>
-        ${!isPage ? `<label class="field"><input class="input" data-b="${i}:to" value="${esc(to)}" placeholder="https://… or you@email.com"></label>` : ""}
-        <label class="switch" style="font-weight:500;margin-bottom:10px"><input type="checkbox" data-bout="${i}" ${b.outline ? "checked" : ""}> Outline style</label></div>`;
-    }).join("")}
-      ${btns.length ? "" : `<p class="muted">No buttons yet. Try "Download my CV", "Hire me" or "Read my blog".</p>`}
-      <div class="add-sec"><b>Quick add</b><div class="chips-row">${[["Hire me", "mailto"], ["See my work", "page"], ["Contact me", "mailto"], ["LinkedIn", "https://linkedin.com/in/"], ["Custom", ""]].map(([l, to]) => `<button class="chip" data-newbtn="${esc(l)}" data-to="${esc(to)}">+ ${esc(l)}</button>`).join("")}</div></div>
-      <p class="muted" style="font-size:12.5px">Button shape is in Design.</p>`;
+    const d = S.site.data, btns = d.buttons || [], pages = d.pages || [], st = d.style || {}, lay = d.btnLayout || {};
+    const targets = [["home", "🏠 Home page"], ["next", "➡ Next page"], ["prev", "⬅ Previous page"], ["top", "⬆ Back to top"],
+      ...(S.site.kind === "blog" ? [["about", "👤 Blogger's profile"]] : []),
+      ...(S.site.kind === "resume" && d.blogLink && d.blogLink.id && d.blogLink.menu ? [["blog", "📝 My blog"]] : []),
+      ...pages.map((p) => ["page:" + p.slug, "📄 " + (p.title || p.slug)])];
+    const opt = (list, key, cls) => `<div class="opt-grid ${cls || ""}">${list.map((x) => `<button data-st="${key}" data-v="${x.id}" class="${(st[key] || "") === x.id ? "on" : ""}">${esc(x.name)}</button>`).join("")}</div>`;
+    const zone = (id, label) => `<div class="bz bz-${id || "header"}${(lay.place || "") === id ? " on" : ""}" data-zone="${id}" title="${esc(label)}">${(lay.place || "") === id ? `<span class="bz-token" draggable="true">▤ Buttons</span>` : `<span class="bz-l">${esc(label)}</span>`}</div>`;
+    const iconGrid = (b, i) => `<div class="ico-grid"><button data-bico="${i}:" class="${!b.icon && !b.emoji ? "on" : ""}" title="No icon">∅</button>${Object.keys(R.ICONS).map((k) => `<button data-bico="${i}:${k}" class="${b.icon === k ? "on" : ""}" title="${k}">${R.iconSvg(k)}</button>`).join("")}</div>`;
+    return `<details class="sec" open><summary>Where they go</summary><div class="sec-body">
+        <p class="muted" style="margin:0 0 8px;font-size:13px">Drag the <b>Buttons</b> block to a spot, or just tap one.</p>
+        <div class="bz-map">${zone("top", "Top")}${zone("left", "Left side")}<div class="bz-mid">${zone("", "Under my name")}<div class="bz-page"></div>${zone("bottom", "Bottom")}</div>${zone("right", "Right side")}${zone("corner", "Floating")}</div>
+        <div class="flabel" style="margin-top:12px">Arrangement</div>
+        <div class="opt-grid three">${R.BTN_GROUPS.map((x) => `<button data-lay="group" data-v="${x.id}" class="${(lay.group || "") === x.id ? "on" : ""}"><i class="grp-ico grp-${x.id || "sep"}"><b></b><b></b><b></b></i>${esc(x.name)}</button>`).join("")}</div>
+      </div></details>
+      <details class="sec" open><summary>Look</summary><div class="sec-body">
+        <div class="flabel">Style</div>${opt(R.BTN_STYLES, "btnStyle")}
+        <div class="flabel" style="margin-top:10px">Shape</div>${opt(R.BTN_SHAPES, "btnShape", "five")}
+        <div class="flabel" style="margin-top:10px">Size</div>${opt([{ id: "s", name: "Small" }, { id: "", name: "Medium" }, { id: "l", name: "Large" }], "btnSize", "three")}
+      </div></details>
+      <div class="list-head"><b>Your buttons</b><span class="muted">Drag ⠿ to reorder</span></div>
+      <div id="btnList">${btns.map((b, i) => {
+        const to = b.to || "", known = targets.some(([v]) => v === to);
+        return `<div class="repeat" data-sort="${i}"><div class="repeat-head"><span class="grip" title="Drag to reorder">⠿</span><b>${esc(b.label || "New button")}</b><div class="tools">
+            <button class="icon-btn" data-bdel="${i}" title="Delete">✕</button></div></div>
+          <label class="field"><span>Text</span><input class="input" data-b="${i}:label" value="${esc(b.label)}" placeholder="Hire me" maxlength="40"></label>
+          <label class="field"><span>Goes to</span><select class="input" data-bto="${i}">${targets.map(([v, l]) => `<option value="${esc(v)}" ${to === v ? "selected" : ""}>${esc(l)}</option>`).join("")}
+            <option value="__url" ${!known ? "selected" : ""}>🔗 A web address or email…</option></select></label>
+          ${!known ? `<label class="field"><input class="input" data-b="${i}:to" value="${esc(to)}" placeholder="https://… or you@email.com"></label>` : ""}
+          <details class="ico-maker"${b.icon || b.emoji ? " open" : ""}><summary>✨ Icon maker</summary>
+            ${iconGrid(b, i)}
+            <div class="row"><label class="field"><span>…or any emoji</span><input class="input" data-b="${i}:emoji" value="${esc(b.emoji || "")}" maxlength="4" placeholder="🚀"></label>
+              <label class="field"><span>Icon color</span><div style="display:flex;gap:6px"><input type="color" data-bcol="${i}" value="${/^#[0-9a-f]{6}$/i.test(b.iconColor || "") ? b.iconColor : "#ffffff"}"><button class="btn sm ghost" data-bcol-reset="${i}">Auto</button></div></label></div>
+            <div class="flabel">Icon position</div><div class="opt-grid three">${[["left", "Left"], ["right", "Right"], ["only", "Icon only"]].map(([v, l]) => `<button data-bf="${i}:iconPos:${v}" class="${(b.iconPos || "left") === v ? "on" : ""}">${l}</button>`).join("")}</div>
+            <div class="flabel" style="margin-top:8px">Icon background</div><div class="opt-grid three">${[["none", "None"], ["circle", "Circle"], ["square", "Square"]].map(([v, l]) => `<button data-bf="${i}:iconBg:${v}" class="${(b.iconBg || "none") === v ? "on" : ""}">${l}</button>`).join("")}</div>
+          </details>
+          <label class="switch" style="font-weight:500;margin:10px 0"><input type="checkbox" data-bout="${i}" ${b.outline ? "checked" : ""}> Use the alternate look</label></div>`;
+      }).join("")}</div>
+      ${btns.length ? "" : `<p class="muted">No buttons yet. Try "Next page", "Hire me" or "Read my blog".</p>`}
+      <div class="add-sec"><b>Quick add</b><div class="chips-row">${[["Hire me", "mailto", "mail"], ["Next page", "next", "arrow"], ["See my work", "page", "briefcase"], ["Download CV", "", "download"], ...(S.site.kind === "blog" ? [["About me", "about", "user"]] : []), ["Back to top", "top", ""], ["Custom", "", ""]].map(([l, to, ic]) => `<button class="chip" data-newbtn="${esc(l)}" data-to="${esc(to)}" data-ic="${ic}">+ ${esc(l)}</button>`).join("")}</div></div>`;
+  }
+
+  /** Drag-and-drop reordering for a list (mouse and touch, via pointer events). onMove(from, to) changes the data. */
+  function makeSortable(container, onMove) {
+    if (!container) return;
+    let drag = null;
+    container.addEventListener("pointerdown", (e) => {
+      const grip = e.target.closest(".grip"); if (!grip) return;
+      const item = grip.closest("[data-sort]"); if (!item) return;
+      e.preventDefault(); drag = { item, from: +item.dataset.sort };
+      item.classList.add("dragging");
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!drag || !container.isConnected) return;
+      const items = $$("[data-sort]", container).filter((x) => x !== drag.item);
+      const after = items.find((x) => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+      if (after) container.insertBefore(drag.item, after); else container.appendChild(drag.item);
+    });
+    const end = () => {
+      if (!drag) return;
+      const to = $$("[data-sort]", container).indexOf(drag.item);
+      drag.item.classList.remove("dragging");
+      const from = drag.from; drag = null;
+      if (to !== from) onMove(from, to); else drawPanel();
+    };
+    window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
+  }
+  const moveTo = (arr, from, to) => { const [x] = arr.splice(from, 1); arr.splice(to, 0, x); };
+
+  function wireButtons(body) {
+    const d = S.site.data, on = (sel, ev, fn) => $$(sel, body).forEach((el) => el.addEventListener(ev, (e) => fn(el, e)));
+    const lay = () => (d.btnLayout = d.btnLayout || {});
+    const place = (z) => { lay().place = z; siteChanged(); drawPanel(); toast(z ? "Buttons moved." : "Buttons are back under your name."); };
+    // drag the token onto a zone (pointer events work for mouse and touch), or tap a zone
+    on("[data-zone]", "click", (el) => place(el.dataset.zone));
+    const token = $(".bz-token", body);
+    if (token) {
+      token.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); e.stopPropagation(); token.classList.add("dragging");
+        const ghost = token.cloneNode(true); ghost.className = "bz-token bz-ghost"; document.body.appendChild(ghost);
+        const at = (ev) => { ghost.style.left = ev.clientX + "px"; ghost.style.top = ev.clientY + "px";
+          $$("[data-zone]", body).forEach((z) => { const r = z.getBoundingClientRect(); z.classList.toggle("hover", ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom); }); };
+        at(e);
+        const move = (ev) => at(ev);
+        const up = (ev) => {
+          window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); ghost.remove();
+          const hit = $$("[data-zone]", body).find((z) => z.classList.contains("hover"));
+          if (hit) place(hit.dataset.zone); else drawPanel();
+        };
+        window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+      });
+    }
+    on("[data-lay]", "click", (el) => { lay()[el.dataset.lay] = el.dataset.v; siteChanged(); $$(`[data-lay="${el.dataset.lay}"]`, body).forEach((x) => x.classList.toggle("on", x === el)); });
+    makeSortable($("#btnList", body), (from, to) => { moveTo(d.buttons, from, to); siteChanged(); drawPanel(); });
+    on("[data-newbtn]", "click", (el) => {
+      d.buttons = d.buttons || [];
+      let to = el.dataset.to;
+      if (to === "mailto") to = d.email || "";
+      else if (to === "page") to = (d.pages && d.pages[0]) ? "page:" + d.pages[0].slug : "";
+      d.buttons.push({ label: el.dataset.newbtn === "Custom" ? "My button" : el.dataset.newbtn, to, icon: el.dataset.ic || "", iconPos: el.dataset.newbtn === "Next page" ? "right" : "left", outline: d.buttons.length > 0 });
+      siteChanged(); drawPanel();
+    });
+    on("[data-b]", "input", (el) => { const [i, f] = el.dataset.b.split(":"); const b = d.buttons[+i]; b[f] = el.value; if (f === "emoji" && el.value) b.icon = "";
+      if (f === "label") $(".repeat-head b", el.closest(".repeat")).textContent = el.value || "New button"; siteChanged("type"); });
+    on("[data-bto]", "change", (el) => { const b = d.buttons[+el.dataset.bto]; b.to = el.value === "__url" ? "" : el.value; siteChanged(); drawPanel(); });
+    on("[data-bout]", "change", (el) => { d.buttons[+el.dataset.bout].outline = el.checked; siteChanged(); });
+    on("[data-bdel]", "click", (el) => { d.buttons.splice(+el.dataset.bdel, 1); siteChanged(); drawPanel(); });
+    on("[data-bico]", "click", (el) => { const [i, k] = el.dataset.bico.split(":"); const b = d.buttons[+i]; b.icon = k; if (k) b.emoji = ""; else { b.emoji = ""; }
+      siteChanged(); $$(`[data-bico^="${i}:"]`, body).forEach((x) => x.classList.toggle("on", x === el)); const em = $(`[data-b="${i}:emoji"]`, body); if (em) em.value = b.emoji; });
+    on("[data-bf]", "click", (el) => { const [i, f, v] = el.dataset.bf.split(":"); d.buttons[+i][f] = v; siteChanged(); $$(`[data-bf^="${i}:${f}:"]`, body).forEach((x) => x.classList.toggle("on", x === el)); });
+    on("[data-bcol]", "input", (el) => { d.buttons[+el.dataset.bcol].iconColor = el.value; siteChanged("type"); });
+    on("[data-bcol-reset]", "click", (el) => { d.buttons[+el.dataset.bcolReset].iconColor = ""; siteChanged(); });
   }
 
   function publishPanel() {
@@ -899,6 +992,8 @@
       d.custom = d.custom || []; d.custom.push({ id, title: t === "Custom" ? "" : t, body: starter });
       siteChanged(); redrawKeepOpen(); const ta = $(`[data-cs="${id}:${t === "Custom" ? "title" : "body"}"]`, body); ta && ta.focus();
     });
+    makeSortable($("#secList", body), (from, to) => { const o = R.resumeOrder(d); moveTo(o, from, to); d.order = o; siteChanged(); redrawKeepOpen(); });
+    makeSortable($("#pageList", body), (from, to) => { moveTo(d.pages, from, to); siteChanged(); drawPanel(); });
     const hc = $("#hideContact", body); if (hc) hc.onchange = () => { const h = new Set(d.hidden || []); hc.checked ? h.delete("contact") : h.add("contact"); d.hidden = [...h]; siteChanged(); };
     // pages
     on("[data-newpage]", "click", (el) => {
@@ -907,24 +1002,12 @@
       pages.push({ title, slug: uniqueSlug(title, pages.map((p) => p.slug)), body: PAGE_STARTERS[t] || "" });
       S.pageIdx = pages.length - 1; S.previewView = "page:" + pages[S.pageIdx].slug; siteChanged(); drawPanel();
     });
-    on("[data-page]", "click", (el, e) => { if (e.target.closest(".tools")) return; S.pageIdx = +el.dataset.page; S.previewView = "page:" + d.pages[S.pageIdx].slug; drawPanel(); refreshPreview(); });
+    on("[data-page]", "click", (el, e) => { if (e.target.closest(".tools,.grip")) return; S.pageIdx = +el.dataset.page; S.previewView = "page:" + d.pages[S.pageIdx].slug; drawPanel(); refreshPreview(); });
     on("[data-pmove]", "click", (el) => { const [i, dd] = el.dataset.pmove.split(":").map(Number); if (move(d.pages, i, dd)) { siteChanged(); drawPanel(); } });
     const hl = $("#homeLabel", body); if (hl) hl.oninput = () => { d.homeLabel = hl.value; siteChanged("type"); };
     if (S.tab === "pages" && S.pageIdx != null) wirePage(body);
     // buttons
-    on("[data-newbtn]", "click", (el) => {
-      d.buttons = d.buttons || [];
-      let to = el.dataset.to;
-      if (to === "mailto") to = d.email || "";
-      else if (to === "page") to = (d.pages && d.pages[0]) ? "page:" + d.pages[0].slug : "";
-      d.buttons.push({ label: el.dataset.newbtn === "Custom" ? "My button" : el.dataset.newbtn, to, outline: d.buttons.length > 0 });
-      siteChanged(); drawPanel();
-    });
-    on("[data-b]", "input", (el) => { const [i, f] = el.dataset.b.split(":"); d.buttons[+i][f] = el.value; if (f === "label") $(".repeat-head b", el.closest(".repeat")).textContent = el.value || "New button"; siteChanged("type"); });
-    on("[data-bto]", "change", (el) => { const b = d.buttons[+el.dataset.bto]; b.to = el.value === "__url" ? "" : el.value; siteChanged(); drawPanel(); });
-    on("[data-bout]", "change", (el) => { d.buttons[+el.dataset.bout].outline = el.checked; siteChanged(); });
-    on("[data-bdel]", "click", (el) => { d.buttons.splice(+el.dataset.bdel, 1); siteChanged(); drawPanel(); });
-    on("[data-bmove]", "click", (el) => { const [i, dd] = el.dataset.bmove.split(":").map(Number); if (move(d.buttons, i, dd)) { siteChanged(); drawPanel(); } });
+    if (S.tab === "buttons") wireButtons(body);
     // publish
     const pt = $("#pubToggle", body);
     if (pt) pt.onchange = async () => {
