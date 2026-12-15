@@ -1068,7 +1068,7 @@
   /* Pages */
   function pagesPanel() {
     const pages = S.site.data.pages || [];
-    return `${S.site.kind === "resume" ? portfolioCard() : ""}<div id="pageList">${pages.map((p, i) => `<div class="post-row" data-page="${i}" data-sort="${i}" tabindex="0" role="button"><span class="grip" title="Drag to reorder">⠿</span><div class="t"><b>${esc(p.title || "Untitled page")}</b><span>…&amp;pg=${esc(p.slug)}</span></div>
+    return `<button class="btn sm lk-open" id="linkMapBtn">${ic("link")} Link map <small>see what leads where</small></button>${S.site.kind === "resume" ? portfolioCard() : ""}<div id="pageList">${pages.map((p, i) => `<div class="post-row" data-page="${i}" data-sort="${i}" tabindex="0" role="button"><span class="grip" title="Drag to reorder">⠿</span><div class="t"><b>${esc(p.title || "Untitled page")}</b><span>…&amp;pg=${esc(p.slug)}</span></div>
         <div class="tools"><button class="icon-btn" data-pmove="${i}:-1" ${i === 0 ? "disabled" : ""}>↑</button><button class="icon-btn" data-pmove="${i}:1" ${i === pages.length - 1 ? "disabled" : ""}>↓</button></div></div>`).join("")}</div>
       ${pages.length ? "" : `<p class="muted">No extra pages yet. Your site has just its home page.</p>`}
       <div class="add-sec"><b>Add a page</b><div class="chips-row">${["About me", "Portfolio", "Services", "Contact", "Gallery", "Blank page"].map((x) => `<button class="chip" data-newpage="${x}">+ ${x}</button>`).join("")}</div></div>
@@ -1199,13 +1199,105 @@
     $$("[data-an]", body).forEach((b) => b.onclick = () => { an()[b.dataset.an] = b.dataset.v; siteChanged(); drawPanel(); replay(); });
   }
 
+  /* ---------- links: anything can lead anywhere ---------- */
+  /** Every place inside the site a link can go. [value, label, group] */
+  function linkTargets() {
+    const d = S.site.data, out = [["home", "Home page", "Pages"]];
+    if (S.site.kind === "blog") out.push(["about", "About the blogger", "Pages"]);
+    if (S.site.kind === "resume" && d.blogLink && d.blogLink.id) out.push(["blog", "My blog", "Pages"]);
+    (d.pages || []).forEach((p) => { if (p.slug) out.push(["page:" + p.slug, p.title || p.slug, "Pages"]); });
+    (S.posts || []).forEach((p) => { if (p.slug) out.push(["post:" + p.slug, (p.title || "Untitled post") + (p.published ? "" : " (draft)"), "Posts"]); });
+    out.push(["top", "Back to top", "On this page"], ["next", "Next page", "On this page"], ["prev", "Previous page", "On this page"]);
+    return out;
+  }
+  function linkName(to) {
+    if (!to) return "Nowhere yet";
+    const t = linkTargets().find(([v]) => v === to);
+    return t ? t[1] : R.innerTarget(to) ? "A missing page" : String(to).replace(/^mailto:/, "").replace(/^https?:\/\//, "");
+  }
+  /** Asks where a link should go. Resolves to "page:x", "post:x", "home", a web address, or null. */
+  function pickLink(current, title) {
+    return new Promise((res) => {
+      let done = false;
+      const t = linkTargets(), groups = [...new Set(t.map((x) => x[2]))];
+      const ext = current && !R.innerTarget(current) ? current : "";
+      const m = modal(`<h2>${esc(title || "Where should it go?")}</h2><p class="sub">Pick a page or post on your site, or paste any web address.</p>
+        ${groups.map((g) => `<div class="flabel">${esc(g)}</div><div class="lk-grid">${t.filter((x) => x[2] === g).map(([v, l]) => `<button class="lk-opt${v === current ? " on" : ""}" data-lk="${esc(v)}">${ic(g === "Posts" ? "pen" : g === "Pages" ? "doc" : "arrowr")}<span>${esc(l)}</span></button>`).join("")}</div>`).join("")}
+        <div class="flabel">Somewhere else</div><div class="pick-row"><input class="input" id="lkUrl" value="${esc(ext)}" placeholder="https://… or you@email.com"><button class="btn" id="lkUse">Use</button></div>
+        <div class="foot">${current ? `<button class="btn ghost" id="lkNone">Remove link</button>` : ""}<button class="btn" data-close>Cancel</button></div>`, { onClose: () => { if (!done) res(null); } });
+      const finish = (v) => { done = true; m.close(); res(v); };
+      $$("[data-lk]", m.el).forEach((b) => b.onclick = () => finish(b.dataset.lk));
+      const use = () => { const v = $("#lkUrl", m.el).value.trim(); const mail = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v) ? "mailto:" + v : v; if (!R.safeUrl(mail, { allowMail: true })) return toast("That doesn't look like a web address."); finish(mail); };
+      $("#lkUse", m.el).onclick = use; $("#lkUrl", m.el).onkeydown = (e) => { if (e.key === "Enter") use(); };
+      const no = $("#lkNone", m.el); if (no) no.onclick = () => finish("");
+    });
+  }
+  /** The link map: every page as a card, every link as a chip. Drag a chip (or tap it, then tap a card) to send it somewhere else. */
+  function linkMap() {
+    const d = S.site.data;
+    let armed = null, m;
+    const graph = () => R.linkGraph(d, S.posts || [], S.site.kind);
+    const retarget = (l, to) => {
+      if (l.src === "button") d.buttons[l.i].to = to;
+      else if (l.src === "sticker") d.stickers[l.i].to = to;
+      else if (l.src.startsWith("post:")) { const p = (S.posts || []).find((x) => "post:" + x.id === l.src); if (p) { p.body = R.setMdLink(p.body, l.i, to); postChanged(p); } }
+      else {
+        const [k, n] = l.src.split(":");
+        if (k === "page") d.pages[+n].body = R.setMdLink(d.pages[+n].body, l.i, to);
+        else if (k === "custom") d.custom[+n].body = R.setMdLink(d.custom[+n].body, l.i, to);
+        else d[k] = R.setMdLink(d[k], l.i, to);
+      }
+      if (!l.src.startsWith("post:")) siteChanged();
+      toast(`"${l.label}" now goes to ${linkName(to)}.`); draw();
+    };
+    const chip = (l, n) => `<div role="button" tabindex="0" class="lk-chip${l.broken ? " bad" : l.draft ? " warn" : ""}${l.ext ? " ext" : ""}" draggable="true" data-lkc="${n}" title="Drag onto a page, or tap then tap a page">
+        <span class="lk-k">${esc(l.kind)}</span><b>${esc(l.label)}</b><span class="lk-to">${ic(l.ext ? "globe" : "arrowr")} ${esc(l.broken ? "Broken: " + (l.to || "nowhere") : linkName(l.to))}</span></div>`;
+    const draw = () => {
+      const g = graph(), L = g.links;
+      const into = (k) => L.filter((l) => l.to === k).length;
+      const bad = L.filter((l) => l.broken).length, drafts = L.filter((l) => l.draft).length;
+      const unreachable = g.nodes.filter((n) => n.hidden && !into(n.key));
+      const all = L.map((l, n) => [l, n]).filter(([l]) => l.from === "all");
+      const html = `<h2>${ic("link")} Link map</h2><p class="sub">Every page, and everything that leads somewhere. <b>Drag a link onto a page</b> to send it there, or tap a link, then tap a page.</p>
+        <div class="lk-sum">${bad ? `<span class="lk-pill bad">${bad} broken</span>` : `<span class="lk-pill ok">${ic("check")} No broken links</span>`}${drafts ? `<span class="lk-pill warn">${drafts} to drafts</span>` : ""}${unreachable.length ? `<span class="lk-pill warn">${unreachable.length} page${unreachable.length > 1 ? "s" : ""} nobody can reach</span>` : ""}</div>
+        ${armed != null ? `<div class="lk-armed">Now tap the page "${esc(L[armed] ? L[armed].label : "")}" should go to. <button class="btn sm ghost" id="lkDisarm">Cancel</button></div>` : ""}
+        ${all.length ? `<div class="lk-every"><div class="flabel">On every page</div><div class="lk-chips">${all.map(([l, n]) => chip(l, n)).join("")}</div></div>` : ""}
+        <div class="lk-map">${g.nodes.map((nd) => {
+          const out = L.map((l, n) => [l, n]).filter(([l]) => l.from === nd.key), inn = into(nd.key);
+          return `<div class="lk-card${nd.draft ? " draft" : ""}${armed != null ? " target" : ""}" data-lkn="${esc(nd.key)}">
+            <div class="lk-head">${ic(nd.kind === "post" ? "pen" : nd.kind === "home" ? "home" : "doc")}<b>${esc(nd.title)}</b>${nd.draft ? `<span class="lk-tag">draft</span>` : ""}</div>
+            <div class="lk-in">${inn ? `${inn} link${inn > 1 ? "s" : ""} lead here` : nd.kind === "page" && !nd.hidden ? "In the menu" : nd.kind === "home" ? "Your front door" : nd.kind === "post" ? "In the post list" : "Nothing leads here yet"}</div>
+            <div class="lk-chips">${out.length ? out.map(([l, n]) => chip(l, n)).join("") : `<span class="muted lk-none">No links on this one</span>`}</div></div>`;
+        }).join("")}</div>
+        <p class="muted" style="font-size:12.5px;margin-top:10px">Tip: to add a link inside your writing, select words and press ${ic("link")} Link. Stickers and pictures can link too.</p>
+        <div class="foot"><button class="btn primary" data-close>Done</button></div>`;
+      if (!m) m = modal(html, { wide: true }); else { m.el.innerHTML = html; $$("[data-close]", m.el).forEach((b) => b.onclick = () => m.close()); }
+      $$("[data-lkc]", m.el).forEach((c) => {
+        c.onclick = () => { armed = armed === +c.dataset.lkc ? null : +c.dataset.lkc; draw(); };
+        c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); c.click(); } };
+        c.ondragstart = (e) => { e.dataTransfer.setData("text/plain", c.dataset.lkc); e.dataTransfer.effectAllowed = "move"; c.classList.add("drag"); };
+        c.ondragend = () => c.classList.remove("drag");
+      });
+      $$("[data-lkn]", m.el).forEach((card) => {
+        card.ondragover = (e) => { e.preventDefault(); card.classList.add("over"); };
+        card.ondragleave = () => card.classList.remove("over");
+        card.ondrop = (e) => { e.preventDefault(); const n = +e.dataTransfer.getData("text/plain"); const l = graph().links[n]; if (l) retarget(l, card.dataset.lkn); };
+        card.onclick = (e) => { if (armed == null || e.target.closest("[data-lkc]")) return; const l = graph().links[armed]; armed = null; if (l) retarget(l, card.dataset.lkn); else draw(); };
+      });
+      const dis = $("#lkDisarm", m.el); if (dis) dis.onclick = () => { armed = null; draw(); };
+      if (armed != null) { const c = $(`[data-lkc="${armed}"]`, m.el); c && c.classList.add("armed"); }
+    };
+    draw();
+  }
+
   /* Buttons: a little studio. Where they go (drag onto the map), how they look, and each button's icon and target. */
   function buttonsPanel() {
     const d = S.site.data, btns = d.buttons || [], pages = d.pages || [], st = d.style || {}, lay = d.btnLayout || {};
     const targets = [["home", "Home page"], ["next", "Next page"], ["prev", "Previous page"], ["top", "Back to top"],
       ...(S.site.kind === "blog" ? [["about", "Blogger's profile"]] : []),
       ...(S.site.kind === "resume" && d.blogLink && d.blogLink.id && d.blogLink.menu ? [["blog", "My blog"]] : []),
-      ...pages.map((p) => ["page:" + p.slug, "" + (p.title || p.slug)])];
+      ...pages.map((p) => ["page:" + p.slug, "" + (p.title || p.slug)]),
+      ...(S.posts || []).filter((p) => p.slug).map((p) => ["post:" + p.slug, "Post: " + (p.title || "Untitled") + (p.published ? "" : " (draft)")])];
     const opt = (list, key, cls) => `<div class="opt-grid ${cls || ""}">${list.map((x) => `<button data-st="${key}" data-v="${x.id}" class="${(st[key] || "") === x.id ? "on" : ""}">${esc(x.name)}</button>`).join("")}</div>`;
     const zone = (id, label) => `<div class="bz bz-${id || "header"}${(lay.place || "") === id ? " on" : ""}" data-zone="${id}" title="${esc(label)}">${(lay.place || "") === id ? `<span class="bz-token" draggable="true">▤ Buttons</span>` : `<span class="bz-l">${esc(label)}</span>`}</div>`;
     const iconGrid = (b, i) => {
@@ -1750,6 +1842,8 @@
           ${sel.img ? "" : `<div class="flabel">Color</div><div class="sw-row">${R.STICKER_COLORS.map((c) => `<button data-stkc="${c}" class="sw${(sel.color || "") === c ? " on" : ""}" style="background:${c || a}" title="${c ? c : "Main color"}">${c ? "" : "★"}</button>`).join("")}</div>`}
           <div class="flabel">Nudge <small class="muted">(or use the arrow keys, Shift for bigger steps)</small></div>
           <div class="nudge">${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]].map(([d, l]) => `<button class="icon-btn" data-nudge="${d}" title="Move ${d}">${l}</button>`).join("")}</div>
+          <div class="flabel">When tapped, go to</div><div class="stk-link"><button class="btn sm" id="stkLink">${ic("link")} ${esc(sel.to ? linkName(sel.to) : "Add a link")}</button>${sel.to ? `<button class="btn sm ghost" id="stkUnlink">Remove</button>` : ""}</div>
+          <label class="field"><span>Describe it (for screen readers)</span><input class="input" id="stkAlt" value="${esc(sel.alt || "")}" placeholder="My portfolio" maxlength="60"></label>
           <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">${ic("front")} To front</button><button class="btn sm ghost" id="stkDel">${ic("trash")} Remove</button></div></div>` : ""}
       </div></details>
       <details class="sec" open><summary>My pictures</summary><div class="sec-body">
@@ -1775,6 +1869,9 @@
     $$("[data-stkv]", body).forEach((r) => r.oninput = () => { const k = sel(); if (!k) return; k[r.dataset.stkv] = +r.value; siteChanged("type"); });
     $$("[data-stkc]", body).forEach((b) => b.onclick = () => { const k = sel(); if (!k) return; if (b.dataset.stkc) k.color = b.dataset.stkc; else delete k.color; redraw(); });
     $$("[data-nudge]", body).forEach((b) => b.onclick = (e) => { const k = sel(); if (k) nudgeSticker(k, b.dataset.nudge, e.shiftKey ? 10 : 1); });
+    const sl = $("#stkLink", body); if (sl) sl.onclick = async () => { const k = sel(); const v = await pickLink(k.to, "Where should this sticker go?"); if (v == null) return; if (v) k.to = v; else delete k.to; redraw(); };
+    const su = $("#stkUnlink", body); if (su) su.onclick = () => { delete sel().to; redraw(); };
+    const sa = $("#stkAlt", body); if (sa) sa.oninput = () => { sel().alt = sa.value; siteChanged("type"); };
     const dup = $("#stkDup", body); if (dup) dup.onclick = () => { const k = clone(sel()); k.x = Math.min(100, (+k.x || 0) + 6); k.y = (+k.y || 0) + 24; stk().push(k); S.stkSel = stk().length - 1; redraw(); };
     const fr = $("#stkFront", body); if (fr) fr.onclick = () => { const k = stk().splice(S.stkSel, 1)[0]; stk().push(k); S.stkSel = stk().length - 1; redraw(); };
     const del = $("#stkDel", body); if (del) del.onclick = () => { stk().splice(S.stkSel, 1); S.stkSel = null; redraw(); };
@@ -2243,6 +2340,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
   }
 
   function checkGo(go) {
+    if (go.linkmap) { S.tab = "pages"; S.panelOpen = true; S.pageIdx = null; drawEditor(); return linkMap(); }
     if (go.post) { S.tab = "posts"; location.hash = `#/edit/${S.site.id}/post/${go.post}`; return; }
     S.tab = go.tab; S.panelOpen = true; S.pageIdx = go.page != null ? go.page : null;
     if (go.page != null && S.site.data.pages[go.page]) S.previewView = "page:" + S.site.data.pages[go.page].slug;
@@ -2447,6 +2545,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     });
     on("[data-page]", "click", (el, e) => { if (e.target.closest(".tools,.grip")) return; S.pageIdx = +el.dataset.page; S.previewView = "page:" + d.pages[S.pageIdx].slug; drawPanel(); refreshPreview(); });
     on("[data-pmove]", "click", (el) => { const [i, dd] = el.dataset.pmove.split(":").map(Number); if (move(d.pages, i, dd)) { siteChanged(); drawPanel(); } });
+    const lmb = $("#linkMapBtn", body); if (lmb) lmb.onclick = linkMap;
     const hl = $("#homeLabel", body); if (hl) hl.oninput = () => { d.homeLabel = hl.value; siteChanged("type"); };
     if (S.tab === "pages" && S.pageIdx != null) wirePage(body);
     if (S.site.kind === "resume") wirePortfolio(body);
@@ -2538,7 +2637,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     };
     const ta = $("#pgBody", body);
     ta.oninput = () => { p.body = ta.value; siteChanged("type"); };
-    $$("[data-md]", body).forEach((b) => b.onclick = async () => { if (b.dataset.md === "img") { const u = await pickPicture(); if (!u) return; mdImage(ta, u); } else mdInsert(ta, b.dataset.md); p.body = ta.value; siteChanged(); });
+    $$("[data-md]", body).forEach((b) => b.onclick = async () => { if (b.dataset.md === "img") { const u = await pickPicture(); if (!u) return; mdImage(ta, u); } else if (b.dataset.md === "a") { const sel = [ta.selectionStart, ta.selectionEnd]; const u = await pickLink(null, "Link these words to…"); if (!u) return; ta.focus(); ta.setSelectionRange(sel[0], sel[1]); mdLink(ta, u); } else mdInsert(ta, b.dataset.md); p.body = ta.value; siteChanged(); });
     $("#delPage", body).onclick = async () => {
       if (!(await confirmBox("Delete this page?", `"${p.title || "Untitled"}" will be removed. You can undo it.`))) return;
       fixButtons(p.slug, null); d.pages.splice(S.pageIdx, 1); S.pageIdx = null; S.previewView = "home"; siteChanged(); drawPanel();
@@ -2569,7 +2668,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     const ta = $("#pBody", body);
     ta.oninput = () => { p.body = ta.value; postChanged(p); writeStats(ta); };
     wireWriting(ta, p);
-    $$("[data-md]", body).forEach((b) => b.onclick = async () => { if (b.dataset.md === "img") { const u = await pickPicture(); if (!u) return; mdImage(ta, u); } else mdInsert(ta, b.dataset.md); p.body = ta.value; postChanged(p); });
+    $$("[data-md]", body).forEach((b) => b.onclick = async () => { if (b.dataset.md === "img") { const u = await pickPicture(); if (!u) return; mdImage(ta, u); } else if (b.dataset.md === "a") { const sel = [ta.selectionStart, ta.selectionEnd]; const u = await pickLink(null, "Link these words to…"); if (!u) return; ta.focus(); ta.setSelectionRange(sel[0], sel[1]); mdLink(ta, u); } else mdInsert(ta, b.dataset.md); p.body = ta.value; postChanged(p); });
     $("#postPin", body).onchange = (e) => {
       const d = S.site.data; let pins = (d.startHere || []).filter((id) => S.posts.some((x) => x.id === id) && id !== p.id);
       if (e.target.checked) { if (pins.length >= 3) pins = pins.slice(1); pins.push(p.id); }
@@ -2594,6 +2693,11 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     ta.value = ta.value.slice(0, a) + ins + ta.value.slice(b); ta.focus();
     const st = a + lead.length + 2; ta.setSelectionRange(st, st + ph.length);
     toast("Now type what the picture shows. It helps blind readers and search engines.");
+  }
+  function mdLink(ta, to) {
+    const a = ta.selectionStart, b = ta.selectionEnd, words = ta.value.slice(a, b) || "link text", ins = `[${words}](${to})`;
+    ta.value = ta.value.slice(0, a) + ins + ta.value.slice(b);
+    ta.setSelectionRange(a + 1, a + 1 + words.length);
   }
   function mdInsert(ta, kind) {
     const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b);

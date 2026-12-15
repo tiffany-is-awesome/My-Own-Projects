@@ -125,11 +125,24 @@ function filt(rows, url) {
   // pages + buttons
   await p.click('[data-tab=pages]'); await p.click('[data-newpage=Portfolio]'); await p.fill('#pgTitle', 'My Work'); await p.waitForTimeout(300);
   console.log('page preview title:', await pv().locator('h1.g-title').textContent());
+  await p.evaluate(() => { const t = document.querySelector('#pgBody'); t.focus(); const i = t.value.indexOf('Project one'); t.setSelectionRange(i, i + 11); });
+  await p.click('[data-md=a]'); await p.waitForSelector('[data-lk=home]'); await p.click('[data-lk=home]'); await p.waitForTimeout(900);
+  console.log('text link inside site:', /\[Project one\]\(home\)/.test(site().data.pages[0].body), '| preview link:', await pv().locator('a', { hasText: 'Project one' }).getAttribute('href'));
   await p.click('#backPages');
   await p.click('[data-tab=buttons]'); await p.click('[data-newbtn="See my work"]'); await p.click('[data-newbtn="Hire me"]'); await p.waitForTimeout(900);
   console.log('buttons:', JSON.stringify(site().data.buttons));
   await pv().locator('.g-btn', { hasText: 'See my work' }).click(); await p.waitForTimeout(400);
   console.log('button opens page in preview:', await pv().locator('h1.g-title').textContent());
+  await p.click('[data-tab=pages]'); await p.click('#linkMapBtn'); await p.waitForSelector('.lk-map');
+  console.log('link map cards:', await p.locator('.lk-card').count(), '| chips:', await p.locator('.lk-chip').count(), '| summary:', (await p.locator('.lk-sum').textContent()).trim());
+  await p.locator('.lk-every .lk-chip', { hasText: 'See my work' }).click(); await p.waitForSelector('.lk-armed');
+  await p.locator('.lk-card[data-lkn=home]').click(); await p.waitForTimeout(700);
+  console.log('tap-to-connect button ->', site().data.buttons.find(b => b.label === 'See my work').to);
+  await p.locator('.lk-card[data-lkn^="page:"] .lk-chip').first().dragTo(p.locator('.lk-card[data-lkn=home] .lk-head')); await p.waitForTimeout(700);
+  await p.locator('.lk-every .lk-chip', { hasText: 'See my work' }).dragTo(p.locator('.lk-card[data-lkn^="page:"] .lk-head')); await p.waitForTimeout(700);
+  console.log('drag-to-connect button ->', site().data.buttons.find(b => b.label === 'See my work').to, '| text link:', (site().data.pages[0].body.match(/\[Project one\]\(([^)]*)\)/) || [])[1]);
+  await p.screenshot({ path: '/tmp/genius-linkmap.png' });
+  await p.click('.modal [data-close]'); await p.waitForTimeout(300); await p.click('[data-tab=buttons]');
   // ---- wave 2: button studio ---- (the Buttons panel is already open)
   await p.click('[data-newbtn="Next page"]'); await p.click('[data-newbtn="Hire me"]'); await p.click('[data-newbtn="Back to top"]');
   // icon maker on "Hire me": pick an icon, put it on the right with a circle
@@ -215,6 +228,9 @@ function filt(rows, url) {
   await p.click('[data-selstk="0"]'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('ArrowDown'); await p.click('[data-nudge=down]'); await p.waitForTimeout(1000);
   console.log('nudge:', x0, y0, '->', site().data.stickers[0].x, site().data.stickers[0].y);
   await p.locator('[data-stkv=size]').fill('140'); await p.click('[data-stkc="#ef4444"]'); await p.waitForTimeout(1000); console.log('sticker edit:', site().data.stickers[0].size, site().data.stickers[0].color);
+  await p.click('#stkLink'); await p.waitForSelector('[data-lk^="page:"]'); await p.click('[data-lk^="page:"]'); await p.waitForTimeout(900);
+  { const Rn = require('../render.js'); const h = Rn.renderResume(site().data, site().template, { view: 'home', link: (t) => '#' + (t || '') }).html;
+    console.log('sticker link:', site().data.stickers[0].to, '| live sticker is a link:', /<a class="g-stk g-stk-a" href="#page:/.test(h)); }
   await p.setInputFiles('#picFile', '/tmp/genius-1-landing.png'); await p.waitForSelector('.pics .pic'); await p.waitForTimeout(300);
   console.log('upload: stored', store.length, store[0] && store[0].path.split('.').pop(), '| bytes', store[0] && store[0].size, 'vs original', fs.statSync('/tmp/genius-1-landing.png').size, '| toast:', await p.locator('.toast').last().textContent());
   await p.locator('.pic').first().hover(); await p.click('[data-pbg="0"]'); await p.waitForTimeout(1000);

@@ -48,7 +48,7 @@
       return "";
     }).replace(/\[([^\]]*)\]\(([^)\s]*)[^)]*\)/g, (_, txt, url) => {
       if (!has(url)) out.emptyLinks++;
-      else if (!/^#/.test(url) && !R.safeUrl(url, { allowMail: true })) out.badLinks++;
+      else if (!/^#/.test(url) && !R.innerTarget(url) && !R.safeUrl(url, { allowMail: true })) out.badLinks++;
       return "";
     });
     return out;
@@ -207,6 +207,13 @@
         return F(`The "${name}" button has a link that doesn't work.`, "Use a full address like https://example.com or an email.", go);
       if (/example\.com/.test(to)) return F(`The "${name}" button still points to an example address.`, "", go);
       btnOk++;
+    });
+    // links between pages (text, pictures and stickers): point at pages and posts that exist, and are live
+    const G2 = R.linkGraph(d, posts, kind);
+    G2.links.filter((l) => l.src !== "button").forEach((l) => {
+      const at = (G2.nodes.find((n) => n.key === l.from) || {}).title || "every page", go = { tab: "pages", linkmap: true };
+      if (l.broken && !l.ext) F(`"${l.label}" on ${l.from === "all" ? "every page" : "\u201c" + at + "\u201d"} points to a page or post that's gone.`, "Open the link map to point it somewhere else.", go);
+      else if (l.draft) T(`"${l.label}" points to a post that isn't published yet.`, "Visitors will land on an empty page until you publish it.", go);
     });
     if (btnOk && btnOk === list(d.buttons).length) G(`All ${btnOk} button${btnOk > 1 ? "s" : ""} lead somewhere real.`);
 
