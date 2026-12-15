@@ -274,12 +274,87 @@ ${buttonCss(st, a)}
     heart: '<path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
     sparkle: '<path d="M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
     cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l3 12h11l2-8H6"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 10"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
+    send: '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/>',
+    quote: '<path d="M10 7H6.5A1.5 1.5 0 0 0 5 8.5V12h4v5H5M19 7h-3.5A1.5 1.5 0 0 0 14 8.5V12h4v5h-4"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    cap: '<path d="M2 9.5 12 5l10 4.5L12 14z"/><path d="M6 11.5v4c1.6 1.5 3.7 2 6 2s4.4-.5 6-2v-4M22 9.5v5"/>',
+    laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2 19h20l-2-4H4z"/>',
+    award: '<circle cx="12" cy="9" r="5.5"/><path d="m8.5 13.5-1.5 7.5 5-2.5 5 2.5-1.5-7.5"/>',
+    coffee: '<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5V6M12 3.5V6"/>',
+    plane: '<path d="M3 13.5 21 6l-4.5 14-4-5.5z"/><path d="m12.5 14.5 8.5-8.5"/>',
+    leaf: '<path d="M5 19c0-8.5 5-14 15-14 0 10-5.5 15-14 15"/><path d="m5 19 7-7"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    bolt: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    chart: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>',
+    users: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.8c1.8.7 3 2.5 3.5 5.2"/>',
+    building: '<path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3"/>',
+    tool: '<path d="M14.5 4a4.5 4.5 0 0 0 5.5 5.5L10 19.5a2.1 2.1 0 0 1-3-3L17 6.5"/>',
+    palette: '<path d="M12 3a9 9 0 0 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.8 0-1 .8-1.6 1.8-1.6h2.1A4.3 4.3 0 0 0 21 10.6C21 6.4 17 3 12 3z"/><circle cx="7.8" cy="11" r="1"/><circle cx="10.5" cy="7.3" r="1"/><circle cx="15" cy="7.8" r="1"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.4.3.5.8.5 1.3V17h6v-1.8c0-.5.2-1 .5-1.3A6 6 0 0 0 12 3z"/>',
+    map: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+    tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>',
+    smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2M9 9.5h.01M15 9.5h.01"/>',
+    thumb: '<path d="M7 11v9H4v-9zM7 11l4-8c1.5 0 2.5 1 2.5 2.5V9h5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.3 20H7"/>',
+    up: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
+    back: '<path d="M19 12H5m6-6-6 6 6 6"/>',
+    down: '<path d="M12 5v14m-6-6 6 6 6-6"/>',
+    external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    rocket: '<path d="M12 15c-1.5-1.5-3-1.8-3-1.8S9.5 8 15.5 4.5C18 3 21 3 21 3s0 3-1.5 5.5C16 14.5 10.8 15 10.8 15"/><path d="M9 13.2 5 12l3-3.5h4M10.8 15 12 19l3.5-3v-4M5 19c0-1.5 1-3 2.5-3"/>',
+    paw: '<circle cx="7" cy="9" r="1.8"/><circle cx="11" cy="6" r="1.8"/><circle cx="15.5" cy="7.5" r="1.8"/><circle cx="18" cy="11.5" r="1.8"/><path d="M8 17.5c0-3 2.2-5.5 4.5-5.5s4 2 4 4.5c0 2-1.5 3-3.5 3s-2-1-3.5-1-1.5 1-2.5 1"/>',
     gift: '<rect x="3" y="8" width="18" height="5"/><path d="M5 13v8h14v-8M12 8v13M12 8S10 3 7.5 4.5 9 8 12 8zm0 0s2-5 4.5-3.5S15 8 12 8z"/>',
   };
   const iconSvg = (id) => ICONS[id] ? `<svg viewBox="0 0 24 24" width="1.15em" height="1.15em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[id]}</svg>` : "";
-  /** A button's icon: one of ours, or any emoji/short text the person typed. */
+  /** Library groups for the icon picker. */
+  const ICON_GROUPS = [
+    ["Contact", ["mail", "phone", "chat", "send", "user", "users", "pin", "globe", "link", "external", "calendar"]],
+    ["Arrows", ["arrow", "back", "up", "down", "download", "plus", "check", "home"]],
+    ["Work", ["briefcase", "file", "building", "laptop", "code", "chart", "target", "award", "cap", "tool", "clock", "search", "lock", "bookmark", "tag", "flag"]],
+    ["Creative", ["pen", "palette", "camera", "image", "music", "mic", "play", "quote", "bulb", "book", "sparkle", "star"]],
+    ["Life", ["heart", "smile", "thumb", "coffee", "plane", "map", "compass", "leaf", "sun", "moon", "bolt", "rocket", "paw", "gift", "cart"]],
+  ];
+  /* ---------- your own icons: simple shapes on a 24-point grid. Stored as a recipe, drawn here, so nothing unsafe gets in. ---------- */
+  const SHAPES = {
+    circle: '<circle cx="0" cy="0" r="8"/>', square: '<rect x="-8" y="-8" width="16" height="16"/>', rounded: '<rect x="-8" y="-8" width="16" height="16" rx="4"/>',
+    triangle: '<path d="M0-8 8 7H-8z"/>', diamond: '<path d="M0-9 9 0 0 9-9 0z"/>', star: '<path d="m0-8.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L0 4.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>',
+    heart: '<path d="M0 7S-8 2-8-3a4 4 0 0 1 8-1.5A4 4 0 0 1 8-3C8 2 0 7 0 7z"/>', plus: '<path d="M0-8V8M-8 0H8"/>', cross: '<path d="m-6-6 12 12M6-6-6 6"/>',
+    check: '<path d="m-7 0 4.5 4.5L7-5"/>', arrow: '<path d="M-8 0H8M2-6l6 6-6 6"/>', line: '<path d="M-8 0H8"/>', vline: '<path d="M0-8V8"/>', slash: '<path d="M-7 7 7-7"/>',
+    wave: '<path d="M-9 0c3-4 6-4 9 0s6 4 9 0"/>', dot: '<circle cx="0" cy="0" r="2.2" fill="currentColor"/>', ring: '<circle cx="0" cy="0" r="8"/><circle cx="0" cy="0" r="3.5"/>',
+    arc: '<path d="M-8 4a8 8 0 0 1 16 0"/>', bars: '<path d="M-6 7V1M0 7V-7M6 7V-3"/>', drop: '<path d="M0-8C4-3 6 0 6 3a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',
+  };
+  const SHAPE_NAMES = { circle: "Circle", square: "Square", rounded: "Rounded square", triangle: "Triangle", diamond: "Diamond", star: "Star", heart: "Heart", plus: "Plus", cross: "Cross",
+    check: "Tick", arrow: "Arrow", line: "Line", vline: "Upright line", slash: "Slash", wave: "Wave", dot: "Dot", ring: "Ring", arc: "Arc", bars: "Bars", drop: "Drop" };
+  const SIZES = { s: 0.45, m: 0.7, l: 1 };
+  const SPOTS = { c: [12, 12], t: [12, 6.5], b: [12, 17.5], l: [6.5, 12], r: [17.5, 12], tl: [7, 7], tr: [17, 7], bl: [7, 17], br: [17, 17] };
+  function customInner(spec) {
+    const layers = Array.isArray(spec && spec.layers) ? spec.layers.slice(0, 4) : [];
+    return layers.map((L) => {
+      const sh = SHAPES[L && L.shape]; if (!sh) return "";
+      const k = SIZES[L.size] || SIZES.m, [x, y] = SPOTS[L.pos] || SPOTS.c, rot = [0, 45, 90, 135, 180, 225, 270, 315].includes(+L.rot) ? +L.rot : 0;
+      return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${k})">${sh.replace(/\/>/g, ' vector-effect="non-scaling-stroke"/>')}</g>`;
+    }).join("");
+  }
+  /** The svg for a button's icon: library id, or "my" with a recipe. Stroke weight and corners are the person's choice. */
+  function iconSvgFor(b) {
+    const inner = b.icon === "my" ? customInner(b.iconMy) : ICONS[b.icon];
+    if (!inner) return "";
+    const w = { thin: 1.3, bold: 2.6 }[b.iconStroke] || 2, sharp = b.iconCorners === "sharp";
+    const fill = b.iconFill ? "currentColor" : "none";
+    return `<svg viewBox="0 0 24 24" width="1.15em" height="1.15em" fill="${fill}" fill-opacity="${b.iconFill ? ".9" : "1"}" stroke="currentColor" stroke-width="${w}" stroke-linecap="${sharp ? "square" : "round"}" stroke-linejoin="${sharp ? "miter" : "round"}" aria-hidden="true">${inner}</svg>`;
+  }
+  /** A button's icon: one of ours or one the person made. (Old emoji icons still show, but aren't offered anymore.) */
   function iconHtml(b) {
-    let inner = iconSvg(b.icon);
+    let inner = iconSvgFor(b);
     if (!inner && b.emoji) inner = `<span class="g-emo">${esc(String(b.emoji).slice(0, 4))}</span>`;
     if (!inner) return "";
     const col = /^#[0-9a-f]{6}$/i.test(b.iconColor || "") ? ` style="color:${b.iconColor}${b.iconBg && b.iconBg !== "none" ? "" : ""}"` : "";
@@ -1113,7 +1188,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
+  const api = { ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

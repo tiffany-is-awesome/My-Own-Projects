@@ -1206,7 +1206,29 @@
       ...pages.map((p) => ["page:" + p.slug, "" + (p.title || p.slug)])];
     const opt = (list, key, cls) => `<div class="opt-grid ${cls || ""}">${list.map((x) => `<button data-st="${key}" data-v="${x.id}" class="${(st[key] || "") === x.id ? "on" : ""}">${esc(x.name)}</button>`).join("")}</div>`;
     const zone = (id, label) => `<div class="bz bz-${id || "header"}${(lay.place || "") === id ? " on" : ""}" data-zone="${id}" title="${esc(label)}">${(lay.place || "") === id ? `<span class="bz-token" draggable="true">▤ Buttons</span>` : `<span class="bz-l">${esc(label)}</span>`}</div>`;
-    const iconGrid = (b, i) => `<div class="ico-grid"><button data-bico="${i}:" class="${!b.icon && !b.emoji ? "on" : ""}" title="No icon">∅</button>${Object.keys(R.ICONS).map((k) => `<button data-bico="${i}:${k}" class="${b.icon === k ? "on" : ""}" title="${k}">${R.iconSvg(k)}</button>`).join("")}</div>`;
+    const iconGrid = (b, i) => {
+      const q = String(S.icoQ || "").toLowerCase().trim(), mk = maker(), mine = myIcons();
+      const pick = (k, on) => `<button data-bico="${i}:${k}" class="${on ? "on" : ""}" title="${esc(k)}" aria-label="${esc(k)}">${R.iconSvgFor({ icon: k })}</button>`;
+      const lib = R.ICON_GROUPS.map(([g, ids]) => { const f = ids.filter((k) => !q || k.includes(q) || g.toLowerCase().includes(q)); return f.length ? `<div class="ico-g"><span>${g}</span><div class="ico-grid">${f.map((k) => pick(k, b.icon === k)).join("")}</div></div>` : ""; }).join("") || `<p class="muted">No icon called "${esc(q)}". Make your own below.</p>`;
+      const opt = (k, opts) => `<div class="seg sm ico-opt">${opts.map(([v, l]) => `<button data-bf="${i}:${k}:${v}" class="${(b[k] || "") === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
+      const sel = (n, k, list, v) => `<select class="input sm" data-mk="${n}:${k}" aria-label="${k}">${list.map(([x, l]) => `<option value="${x}" ${x === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+      return `<div class="ico-lib"><div class="ico-top"><input class="input sm" id="icoQ" placeholder="Find an icon: mail, star, code…" value="${esc(S.icoQ || "")}">
+          <button data-bico="${i}:" class="btn sm ghost ${!b.icon && !b.emoji ? "on" : ""}">No icon</button></div>${lib}
+        ${mine.length ? `<div class="ico-g"><span>My icons</span><div class="ico-grid">${mine.map((m, n) => `<button data-bmy="${i}:${n}" class="${b.icon === "my" && JSON.stringify(b.iconMy) === JSON.stringify(m) ? "on" : ""}" title="My icon">${R.iconSvgFor({ icon: "my", iconMy: m })}</button>`).join("")}</div></div>` : ""}</div>
+        <div class="flabel">Line</div>${opt("iconStroke", [["thin", "Thin"], ["", "Regular"], ["bold", "Bold"]])}
+        <div class="flabel">Corners</div>${opt("iconCorners", [["", "Round"], ["sharp", "Sharp"]])}
+        <div class="flabel">Fill</div>${opt("iconFill", [["", "Outline"], ["1", "Filled"]])}
+        <details class="ico-make"${S.makerOpen ? " open" : ""}><summary>Make your own icon</summary>
+          <div class="mk-wrap"><div class="mk-prev">${R.iconSvgFor({ icon: "my", iconMy: mk, iconStroke: b.iconStroke, iconCorners: b.iconCorners, iconFill: b.iconFill })}</div>
+          <div class="mk-layers">${mk.layers.map((L, n) => `<div class="mk-row">${sel(n, "shape", Object.keys(R.SHAPES).map((x) => [x, R.SHAPE_NAMES[x]]), L.shape)}
+            ${sel(n, "size", [["s", "Small"], ["m", "Medium"], ["l", "Large"]], L.size)}
+            ${sel(n, "pos", [["c", "Middle"], ["t", "Top"], ["b", "Bottom"], ["l", "Left"], ["r", "Right"], ["tl", "Top left"], ["tr", "Top right"], ["bl", "Bottom left"], ["br", "Bottom right"]], L.pos)}
+            ${sel(n, "rot", [0, 45, 90, 135, 180, 270].map((x) => [String(x), x ? "Turn " + x + "°" : "Upright"]), String(L.rot || 0))}
+            <button class="icon-btn" data-mkdel="${n}" title="Remove this shape" ${mk.layers.length < 2 ? "disabled" : ""}>${ic("trash")}</button></div>`).join("")}
+          ${mk.layers.length < 4 ? `<button class="btn sm ghost" data-mkadd>${ic("plus")} Add a shape</button>` : ""}</div></div>
+          <div class="mk-go"><button class="btn sm primary" data-mkuse="${i}">Use on this button</button><button class="btn sm" data-mksave="${i}">Save to My icons</button></div>
+        </details>`;
+    };
     return `<details class="sec" open><summary>Where they go</summary><div class="sec-body">
         <p class="muted" style="margin:0 0 8px;font-size:13px">Drag the <b>Buttons</b> block to a spot, or just tap one.</p>
         <div class="bz-map">${zone("top", "Top")}${zone("left", "Left side")}<div class="bz-mid">${zone("", "Under my name")}<div class="bz-page"></div>${zone("bottom", "Bottom")}</div>${zone("right", "Right side")}${zone("corner", "Floating")}</div>
@@ -1227,10 +1249,9 @@
           <label class="field"><span>Goes to</span><select class="input" data-bto="${i}">${targets.map(([v, l]) => `<option value="${esc(v)}" ${to === v ? "selected" : ""}>${esc(l)}</option>`).join("")}
             <option value="__url" ${!known ? "selected" : ""}>A web address or email…</option></select></label>
           ${!known ? `<label class="field"><input class="input" data-b="${i}:to" value="${esc(to)}" placeholder="https://… or you@email.com"></label>` : ""}
-          <details class="ico-maker"${b.icon || b.emoji ? " open" : ""}><summary>${ic("sparkle")} Icon maker</summary>
+          <details class="ico-maker"${b.icon || b.emoji ? " open" : ""}><summary>${ic("sparkle")} Icon</summary>
             ${iconGrid(b, i)}
-            <div class="row"><label class="field"><span>…or any emoji</span><input class="input" data-b="${i}:emoji" value="${esc(b.emoji || "")}" maxlength="4" placeholder="★"></label>
-              <label class="field"><span>Icon color</span><div style="display:flex;gap:6px"><input type="color" data-bcol="${i}" value="${/^#[0-9a-f]{6}$/i.test(b.iconColor || "") ? b.iconColor : "#ffffff"}"><button class="btn sm ghost" data-bcol-reset="${i}">Auto</button></div></label></div>
+            <div class="row"><label class="field"><span>Icon color</span><div style="display:flex;gap:6px"><input type="color" data-bcol="${i}" value="${/^#[0-9a-f]{6}$/i.test(b.iconColor || "") ? b.iconColor : "#ffffff"}"><button class="btn sm ghost" data-bcol-reset="${i}">Auto</button></div></label></div>
             <div class="flabel">Icon position</div><div class="opt-grid three">${[["left", "Left"], ["right", "Right"], ["only", "Icon only"]].map(([v, l]) => `<button data-bf="${i}:iconPos:${v}" class="${(b.iconPos || "left") === v ? "on" : ""}">${l}</button>`).join("")}</div>
             <div class="flabel" style="margin-top:8px">Icon background</div><div class="opt-grid three">${[["none", "None"], ["circle", "Circle"], ["square", "Square"]].map(([v, l]) => `<button data-bf="${i}:iconBg:${v}" class="${(b.iconBg || "none") === v ? "on" : ""}">${l}</button>`).join("")}</div>
           </details>
@@ -1240,6 +1261,14 @@
       <div class="add-sec"><b>Quick add</b><div class="chips-row">${[["Hire me", "mailto", "mail"], ["Next page", "next", "arrow"], ["See my work", "page", "briefcase"], ["Download CV", "", "download"], ...(S.site.kind === "blog" ? [["About me", "about", "user"]] : []), ["Back to top", "top", ""], ["Custom", "", ""]].map(([l, to, ic]) => `<button class="chip" data-newbtn="${esc(l)}" data-to="${esc(to)}" data-ic="${ic}">+ ${esc(l)}</button>`).join("")}</div></div>`;
   }
 
+  /** The icon being made in the icon maker (kept while the editor is open). */
+  function maker() { if (!S.maker) S.maker = { layers: [{ shape: "circle", size: "l", pos: "c", rot: 0 }, { shape: "star", size: "s", pos: "c", rot: 0 }] }; return S.maker; }
+  /** My icons: saved in this project and on this device, so they can be reused everywhere. */
+  function myIcons() {
+    let dev = []; try { dev = JSON.parse(localStorage.getItem("genius.myIcons") || "[]"); } catch (e) {}
+    const all = [...((S.site && S.site.data.myIcons) || []), ...(Array.isArray(dev) ? dev : [])], seen = new Set();
+    return all.filter((x) => x && Array.isArray(x.layers) && !seen.has(JSON.stringify(x)) && seen.add(JSON.stringify(x))).slice(0, 24);
+  }
   /** Drag-and-drop reordering for a list (mouse and touch, via pointer events). onMove(from, to) changes the data. */
   function makeSortable(container, onMove) {
     if (!container) return;
@@ -1307,9 +1336,21 @@
     on("[data-bdel]", "click", (el) => { d.buttons.splice(+el.dataset.bdel, 1); siteChanged(); drawPanel(); });
     on("[data-bico]", "click", (el) => { const [i, k] = el.dataset.bico.split(":"); const b = d.buttons[+i]; b.icon = k; if (k) b.emoji = ""; else { b.emoji = ""; }
       siteChanged(); $$(`[data-bico^="${i}:"]`, body).forEach((x) => x.classList.toggle("on", x === el)); const em = $(`[data-b="${i}:emoji"]`, body); if (em) em.value = b.emoji; });
-    on("[data-bf]", "click", (el) => { const [i, f, v] = el.dataset.bf.split(":"); d.buttons[+i][f] = v; siteChanged(); $$(`[data-bf^="${i}:${f}:"]`, body).forEach((x) => x.classList.toggle("on", x === el)); });
+    on("[data-bf]", "click", (el) => { const [i, f, v] = el.dataset.bf.split(":"); d.buttons[+i][f] = v; siteChanged(); $$(`[data-bf^="${i}:${f}:"]`, body).forEach((x) => x.classList.toggle("on", x === el)); if (/^icon(Stroke|Corners|Fill)$/.test(f)) redrawKeepOpen(); });
     on("[data-bcol]", "input", (el) => { d.buttons[+el.dataset.bcol].iconColor = el.value; siteChanged("type"); });
     on("[data-bcol-reset]", "click", (el) => { d.buttons[+el.dataset.bcolReset].iconColor = ""; siteChanged(); });
+    // icon library search and the icon maker
+    const q = $("#icoQ", body); if (q) q.oninput = debounce(() => { S.icoQ = q.value; const pos = q.selectionStart; redrawKeepOpen(); const nq = $("#icoQ"); if (nq) { nq.focus(); nq.setSelectionRange(pos, pos); } }, 200);
+    on("[data-bmy]", "click", (el) => { const [i, n] = el.dataset.bmy.split(":"); const b = d.buttons[+i]; b.icon = "my"; b.iconMy = clone(myIcons()[+n]); b.emoji = ""; siteChanged(); redrawKeepOpen(); });
+    on("[data-mk]", "change", (el) => { const [n, k] = el.dataset.mk.split(":"); const mk = maker(); mk.layers[+n][k] = k === "rot" ? +el.value : el.value; S.makerOpen = true; redrawKeepOpen(); });
+    on("[data-mkadd]", "click", () => { maker().layers.push({ shape: "dot", size: "m", pos: "c", rot: 0 }); S.makerOpen = true; redrawKeepOpen(); });
+    on("[data-mkdel]", "click", (el) => { maker().layers.splice(+el.dataset.mkdel, 1); S.makerOpen = true; redrawKeepOpen(); });
+    on("[data-mkuse]", "click", (el) => { const b = d.buttons[+el.dataset.mkuse]; b.icon = "my"; b.iconMy = clone(maker()); b.emoji = ""; siteChanged(); redrawKeepOpen(); toast("Your icon is on the button."); });
+    on("[data-mksave]", "click", (el) => {
+      const mk = clone(maker()), all = myIcons(); if (!all.some((x) => JSON.stringify(x) === JSON.stringify(mk))) all.unshift(mk);
+      d.myIcons = all.slice(0, 24); try { localStorage.setItem("genius.myIcons", JSON.stringify(d.myIcons)); } catch (e) {}
+      const b = d.buttons[+el.dataset.mksave]; b.icon = "my"; b.iconMy = mk; b.emoji = ""; siteChanged(); redrawKeepOpen(); toast("Saved to My icons. It's there in all your projects on this device.");
+    });
   }
 
   /* ---------- QR codes for the live link ---------- */

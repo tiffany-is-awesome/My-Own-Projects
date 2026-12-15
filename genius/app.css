@@ -663,3 +663,23 @@ details.sec>summary{font-weight:650}
 .muse-t::before{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 .hero-note{margin:16px 0 0 6px;font-size:23px;transform:rotate(-1.5deg);max-width:none}
+
+/* Icon library + icon maker */
+.ico-lib{border:1.5px solid rgba(20,20,19,.12);border-radius:10px;padding:10px;background:#fffdf8;max-height:300px;overflow:auto;margin-bottom:10px}
+.ico-top{display:flex;gap:6px;margin-bottom:6px;position:sticky;top:-10px;background:#fffdf8;padding:4px 0}.ico-top .input{flex:1}
+.ico-g>span{display:block;font:600 11px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 6px}
+.ico-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:4px}
+.ico-grid button{aspect-ratio:1;display:grid;place-items:center;border:1.5px solid transparent;border-radius:8px;background:transparent;cursor:pointer;color:var(--ink);font-size:18px;transition:background-color .12s,border-color .12s,transform .12s}
+.ico-grid button:hover{background:var(--soft);transform:translateY(-1px)}.ico-grid button.on{border-color:var(--ink);background:#fff;box-shadow:0 2px 0 var(--accent)}
+.ico-opt{margin-bottom:8px}
+.ico-make{border:1.5px dashed rgba(20,20,19,.2);border-radius:10px;padding:8px 10px;margin:10px 0}.ico-make summary{cursor:pointer;font-weight:600}
+.mk-wrap{display:flex;gap:12px;margin-top:10px;align-items:flex-start}
+.mk-prev{flex:none;width:84px;height:84px;display:grid;place-items:center;border-radius:12px;background:#fff;border:1.5px solid rgba(20,20,19,.12);font-size:56px;color:var(--ink)}
+.mk-layers{flex:1;display:flex;flex-direction:column;gap:6px}
+.mk-row{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr auto;gap:4px}.mk-row select{padding:5px 4px;font-size:12.5px}
+.mk-go{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.mk-wrap{flex-direction:column}.mk-prev{align-self:center}
+.mk-layers{width:100%}
+.mk-row{grid-template-columns:1fr 1fr;padding:6px;border:1px solid rgba(20,20,19,.1);border-radius:8px;background:#fffdf8}
+.mk-row select{font-size:13px;padding:6px}
+.mk-row .icon-btn{grid-column:1/-1;justify-self:end;display:flex;align-items:center;gap:4px}
