@@ -15,7 +15,7 @@
 <script src="checker.js"></script>
 <script src="sound.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="vendor/supabase.js"></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -26,6 +26,17 @@
 <main id="app" aria-live="polite"><div class="loading">Warming up the genius…</div></main>
 <div id="modalRoot"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<noscript><p style="padding:20px">This site needs JavaScript switched on.</p></noscript>
+<noscript><style>#app .loading{display:none}</style>
+<div class="nojs"><h1>Genius builds your resume and blog right in your browser.</h1>
+<p>To do that it needs JavaScript, and it's switched off here. If you're looking at this inside a preview window or an app, open the link in your normal browser (Chrome, Safari, Firefox or Edge) instead.</p>
+<p><a href="https://tiffany-is-awesome.github.io/My-Own-Projects/genius/">tiffany-is-awesome.github.io/My-Own-Projects/genius</a></p></div></noscript>
+<script>
+/* If something stops the app from starting (a blocked file, a very old browser), say so instead of "warming up" forever. */
+setTimeout(function () {
+  var l = document.querySelector("#app .loading"); if (!l || window.__geniusStarted) return;
+  l.innerHTML = '<b>Genius is taking too long to start.</b><br>Check your connection and <a href="" onclick="location.reload();return false">try again</a>. If you opened this inside another app, try your normal browser.';
+  l.className = "loading slow";
+}, 8000);
+</script>
 </body>
 </html>

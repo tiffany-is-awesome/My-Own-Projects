@@ -420,7 +420,13 @@
         const make = async () => {
           const btn = $("#wzMake", m.el);
           if (!W.name.trim()) { const e = $("#wzErr", m.el); e.textContent = W.kind === "blog" ? "Give your blog a name first." : "Type your name first."; e.hidden = false; nm.focus(); return; }
-          if (!S.user) { m.close(); return authModal("signup", async () => { try { const id = await createGuided(W); toast("🎉 Here it is! Click anything on the left to change it."); go("#/edit/" + id); } catch (ex) { toast(why(ex)); } }, true); }
+          if (!S.user) { m.close(); return authModal("signup", async () => {
+            // a brand-new session can take a moment to settle, so try twice before giving up
+            for (let i = 0; i < 3; i++) {
+              try { const id = await createGuided(W); toast("🎉 Here it is! Click anything on the left to change it."); return go("#/edit/" + id); }
+              catch (ex) { console.warn("create after sign-up", ex); if (i === 2) return toast(why(ex) + " Please try once more."); await new Promise((r) => setTimeout(r, 700)); }
+            }
+          }, true); }
           btn.disabled = true; btn.textContent = "Making your site…";
           try { const id = await createGuided(W); m.close(); toast("🎉 Here it is! Click anything on the left to change it."); go("#/edit/" + id); }
           catch (ex) { const e = $("#wzErr", m.el); e.textContent = why(ex); e.hidden = false; btn.disabled = false; btn.textContent = "✨ Make it!"; }
@@ -2142,8 +2148,11 @@
       if (event === "PASSWORD_RECOVERY") newPasswordModal();
       if (event === "SIGNED_OUT" || (was && !S.user)) { S.site = null; S.sites = null; renderNav(); if (/^#\/(sites|edit)/.test(location.hash)) go("#/"); }
     });
-    const { data } = await sb.auth.getSession();
-    S.user = data.session ? data.session.user : null;
+    window.__geniusStarted = true;
+    // A slow network shouldn't keep the home page hidden: give the sign-in check a few seconds, then carry on.
+    const ses = await Promise.race([sb.auth.getSession().then((r) => r.data.session).catch(() => null), new Promise((r) => setTimeout(() => r(undefined), 5000))]);
+    S.user = ses ? ses.user : null;
+    if (ses === undefined) sb.auth.getSession().then((r) => { const u = r.data.session && r.data.session.user; if (u && !S.user) { S.user = u; route(); } }).catch(() => {});
     window.addEventListener("hashchange", route);
     // Undo / redo in the editor (text boxes keep their own undo).
     // Arrow keys nudge the selected sticker (Shift = bigger steps).
