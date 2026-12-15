@@ -786,6 +786,11 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
      RESUMES
      ================================================================ */
   const RESUME_TEMPLATES = [
+    { id: "rail", layout: "rail", name: "Right Rail", blurb: "Story on the left, skills and contact in a slim right column", accent: "#2563eb", occasion: "Job hunting" },
+    { id: "split", layout: "split", name: "Split Hero", blurb: "Half color block, half details, then two columns", accent: "#be123c", occasion: "Creative jobs" },
+    { id: "timeline", layout: "timeline", name: "Timeline", blurb: "Your jobs and schools on a vertical timeline", accent: "#0f766e", occasion: "Senior & corporate" },
+    { id: "cards", layout: "cards", name: "Card Grid", blurb: "Each section in its own card, tiled", accent: "#7c3aed", occasion: "Freelance & gigs" },
+    { id: "columns", layout: "columns", name: "Newspaper", blurb: "Huge name, text flows in two columns", accent: "#111827", occasion: "Creative jobs" },
     { id: "classic", layout: "classic", name: "Classic", blurb: "Timeless, centered, recruiter-friendly", accent: "#1f3a5f", occasion: "Job hunting" },
     { id: "modern", layout: "modern", name: "Modern", blurb: "Colored sidebar with contact and skills", accent: "#0f766e", occasion: "Job hunting" },
     { id: "minimal", layout: "minimal", name: "Minimal", blurb: "Lots of white space, quietly confident", accent: "#111827", occasion: "Job hunting" },
@@ -919,6 +924,63 @@ a{color:inherit}h1,h2,h3{margin:0}
 @media print{body{background:#fff}.page{margin:0;box-shadow:none;max-width:none}.no-print{display:none!important}a{text-decoration:none}h2,h3,.item-head{break-after:avoid;page-break-after:avoid}.item,li,.chips{break-inside:avoid;page-break-inside:avoid}}`;
 
   const RESUME_CSS = {
+    rail: (a) => `
+.r-rail .cols{display:grid;grid-template-columns:1fr 250px}
+.r-rail main{padding:52px 44px 52px 56px}.r-rail aside{background:${a}0f;border-left:3px solid ${a};padding:52px 26px}
+.r-rail header{display:flex;gap:18px;align-items:center;margin-bottom:28px}.r-rail .photo{width:84px;height:84px;border-radius:50%;object-fit:cover}
+.r-rail h1{font-size:36px;letter-spacing:-.02em}.r-rail .headline{color:${a};font-weight:600;margin-top:4px}
+.r-rail h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:${a};margin:0 0 12px}
+.r-rail main section{margin-bottom:26px}.r-rail aside section{margin-bottom:24px}
+.r-rail .contact>a,.r-rail .contact>span{display:block;text-decoration:none;margin:5px 0;font-size:13.5px;word-break:break-word}.r-rail .ico{display:none}
+.r-rail .chips{display:flex;flex-wrap:wrap;gap:6px}.r-rail .chips span,.r-rail .chips a{font-size:13px;padding:3px 9px;border-radius:6px;background:#fff;border:1px solid ${a}33;text-decoration:none}
+@media (max-width:700px){.r-rail .cols{grid-template-columns:1fr}.r-rail main{padding:32px 24px}.r-rail aside{border-left:0;border-top:3px solid ${a}}}`,
+    split: (a) => `
+.r-split header{display:grid;grid-template-columns:1.1fr 1fr;min-height:220px}
+.r-split .hero{background:${a};color:#fff;padding:48px 44px;display:flex;flex-direction:column;justify-content:flex-end}
+.r-split .hero h1{font-size:42px;line-height:1.02;letter-spacing:-.03em}.r-split .hero .headline{opacity:.9;margin-top:8px;font-weight:500}
+.r-split .photo{width:76px;height:76px;border-radius:12px;object-fit:cover;margin-bottom:18px;border:3px solid #fff}
+.r-split .det{padding:48px 40px;display:flex;flex-direction:column;justify-content:flex-end;gap:12px}
+.r-split .contact>a,.r-split .contact>span{display:block;text-decoration:none;margin:3px 0;font-size:14px}.r-split .ico{color:${a};margin-right:6px}
+.r-split .cols{display:grid;grid-template-columns:1fr 240px;gap:40px;padding:40px 44px 52px}
+.r-split h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 12px;padding-bottom:6px;border-bottom:2px solid ${a}}
+.r-split section{margin-bottom:26px}
+.r-split .chips{display:flex;flex-wrap:wrap;gap:6px}.r-split .chips span,.r-split .chips a{font-size:13px;padding:3px 9px;border-radius:99px;background:${a}14;text-decoration:none}
+@media (max-width:700px){.r-split header,.r-split .cols{grid-template-columns:1fr}.r-split .cols{padding:28px 24px}}`,
+    timeline: (a) => `
+.r-timeline{padding:52px 60px}
+.r-timeline header{display:flex;gap:22px;align-items:center;margin-bottom:34px}.r-timeline .photo{width:92px;height:92px;border-radius:50%;object-fit:cover;border:3px solid ${a}}
+.r-timeline h1{font-size:38px;letter-spacing:-.02em}.r-timeline .headline{color:${a};font-weight:600;margin:4px 0 8px}
+.r-timeline .contact{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px}.r-timeline .contact a{text-decoration:none}.r-timeline .ico{color:${a}}
+.r-timeline section{margin-bottom:28px}.r-timeline h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:${a};margin:0 0 16px}
+.r-timeline [data-gsec=experience] .item,.r-timeline [data-gsec=education] .item,.r-timeline section:has(.item) .item{position:relative;padding:0 0 4px 26px;border-left:2px solid ${a}40;margin:0;padding-bottom:18px}
+.r-timeline section .item:before{content:"";position:absolute;left:-7px;top:5px;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid ${a}}
+.r-timeline .when{display:inline-block;font-size:12.5px;font-weight:600;color:${a}}
+.r-timeline .chips{display:flex;flex-wrap:wrap;gap:6px}.r-timeline .chips span,.r-timeline .chips a{font-size:13px;padding:3px 10px;border:1px solid ${a}55;border-radius:99px;text-decoration:none}
+@media (max-width:640px){.r-timeline{padding:32px 22px}}`,
+    cards: (a) => `
+.page.r-cards{background:transparent;box-shadow:none;max-width:900px}
+.r-cards header{display:flex;gap:20px;align-items:center;background:${a};color:#fff;padding:34px 36px;border-radius:16px;margin-bottom:16px}
+.r-cards .photo{width:88px;height:88px;border-radius:16px;object-fit:cover}.r-cards h1{font-size:36px;letter-spacing:-.02em}.r-cards .headline{opacity:.9;margin:2px 0 8px}
+.r-cards .contact{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px}.r-cards .contact a{text-decoration:none}
+.r-cards .body{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.r-cards .body>section,.r-cards .body>.summary,.r-cards .body>.g-hl{background:#fff;border-radius:14px;padding:22px 24px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin:0;border:1px solid rgba(0,0,0,.05)}
+.r-cards .body>.summary,.r-cards .body>.g-hl,.r-cards .body>[data-gsec=experience]{grid-column:1/-1}
+.r-cards h2{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:${a};margin:0 0 12px}
+.r-cards .chips{display:flex;flex-wrap:wrap;gap:6px}.r-cards .chips span,.r-cards .chips a{font-size:13px;padding:3px 10px;border-radius:8px;background:${a}12;text-decoration:none}
+@media (max-width:700px){.r-cards .body{grid-template-columns:1fr}}@media print{.r-cards .body>section{box-shadow:none}}`,
+    columns: (a) => `
+.r-columns{padding:48px 56px}
+.r-columns header{display:grid;grid-template-columns:1fr auto auto;gap:24px;align-items:end;border-bottom:6px solid #111;padding-bottom:18px;margin-bottom:24px}
+.r-columns h1{font:800 64px/.9 Georgia,'Times New Roman',serif;letter-spacing:-.04em}
+.r-columns .hside{font-size:13px;text-align:right}.r-columns .headline{font-weight:700;color:${a};text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.r-columns .contact>a,.r-columns .contact>span{display:block;text-decoration:none}.r-columns .ico{display:none}
+.r-columns .photo{width:86px;height:86px;object-fit:cover;filter:grayscale(1)}
+.r-columns .body{column-count:2;column-gap:40px;column-rule:1px solid #ddd}
+.r-columns section,.r-columns .item,.r-columns .g-hl{break-inside:avoid}.r-columns section{margin-bottom:22px}
+.r-columns h2{font:700 13px Georgia,serif;text-transform:uppercase;letter-spacing:.16em;border-top:2px solid #111;padding-top:6px;margin:0 0 10px}
+.r-columns .summary{font:italic 17px/1.5 Georgia,serif}
+.r-columns .chips span,.r-columns .chips a{display:inline-block;margin:0 10px 4px 0;font-size:13.5px;text-decoration:none}
+@media (max-width:700px){.r-columns{padding:30px 22px}.r-columns .body{column-count:1}.r-columns header{grid-template-columns:1fr}.r-columns .hside{text-align:left}.r-columns h1{font-size:44px}}`,
     classic: (a) => `
 .r-classic{padding:56px 64px}
 .r-classic header{text-align:center;border-bottom:2px solid ${a};padding-bottom:20px;margin-bottom:24px}
@@ -1016,7 +1078,7 @@ a{color:inherit}h1,h2,h3{margin:0}
       return u ? `<a class="proof" href="${esc(u)}" target="_blank" rel="noopener" title="Read the proof on my blog">${esc(x)} ✓</a>` : `<span>${esc(x)}</span>`; }).join("")}</div>`.replace('<div class="chips">', `<div class="chips"${g("skills")}>`) : "";
 
     // Sections in the order the person chose; skills/languages live in the sidebar for sidebar layouts.
-    const sidebar = L === "modern";
+    const sidebar = L === "modern" || L === "rail" || L === "split";
     const blocks = {
       summary: () => hidden.has("summary") ? "" : (L === "minimal" ? (p.summary ? `<section${ed ? ' data-gsec="summary"' : ""}><h2>About</h2><div>${p.summary.replace(' data-gsec="summary"', "")}</div></section>` : "") : p.summary),
       experience: () => p.section(ttl("experience", "Experience"), p.experience, "experience"),
@@ -1036,7 +1098,21 @@ a{color:inherit}h1,h2,h3{margin:0}
     const contact = hidden.has("contact") ? "" : p.contactHtml();
 
     let html;
-    if (L === "modern") {
+    const side = (withContact) => `${withContact && p.contact.length && contact ? `<section><h2>Contact</h2><div class="contact">${contact}</div></section>` : ""}
+        ${p.skills.length && !hidden.has("skills") ? `<section><h2>${ttl("skills", "Skills")}</h2>${skillChips(p.skills)}</section>` : ""}
+        ${p.languages.length && !hidden.has("languages") ? `<section><h2>${ttl("languages", "Languages")}</h2>${p.chips(p.languages, "languages")}</section>` : ""}`;
+    if (L === "rail") {
+      html = `<div class="page r-rail t-${t.id}"><div class="cols"><main><header>${p.photoHtml}<div><h1>${name}</h1>${headline}${btns}</div></header>${body}</main>
+        <aside>${side(true)}</aside></div></div>`;
+    } else if (L === "split") {
+      html = `<div class="page r-split t-${t.id}"><header><div class="hero">${p.photoHtml}<h1>${name}</h1>${headline}</div>
+        <div class="det"><div class="contact">${contact}</div>${btns}</div></header><div class="cols"><main>${body}</main><aside>${side(false)}</aside></div></div>`;
+    } else if (L === "timeline" || L === "cards" || L === "columns") {
+      const hdr = L === "columns"
+        ? `<header><h1>${name}</h1><div class="hside">${headline}<div class="contact">${contact}</div>${btns}</div>${p.photoHtml}</header>`
+        : `<header>${p.photoHtml}<div><h1>${name}</h1>${headline}<div class="contact">${contact}</div>${btns}</div></header>`;
+      html = `<div class="page r-${L} t-${t.id}">${hdr}<div class="body">${body}</div></div>`;
+    } else if (L === "modern") {
       html = `<div class="page r-modern t-${t.id}"><aside>${p.photoHtml}<h1>${name}</h1>${headline}${btns}
         ${p.contact.length && contact ? `<h2>Contact</h2><div class="contact">${contact}</div>` : ""}
         ${p.skills.length && !hidden.has("skills") ? `<h2>${ttl("skills", "Skills")}</h2>${skillChips(p.skills)}` : ""}
