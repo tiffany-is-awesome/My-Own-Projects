@@ -117,6 +117,11 @@ function filt(rows, url) {
   await p.click('#jmLog'); await p.waitForTimeout(1500);
   console.log('applied log private:', JSON.stringify((db.genius_private.find(x => x.site_id === site().id) || {}).data?.applications?.[0]), '| in public data?', 'applications' in site().data, '| hasApps', site().data.hasApps);
   await p.click('[data-tab=content]'); await p.waitForTimeout(300);
+  { await p.waitForSelector('#gdOpen', { state: 'attached' }); const txt = await p.locator('.gd-card .gd-top span').textContent().catch(() => 'done');
+    await p.click('#gdOpen'); await p.waitForSelector('.gd-steps'); const open = await p.locator('.gd-steps li.open .gd-h').textContent();
+    await p.click('[data-gt="1"]'); const qs = await p.locator('.gd-think li').count();
+    await p.click('[data-gt="0"]'); await p.click('.gd-steps li.open [data-gg]'); await p.waitForTimeout(400);
+    console.log('guide:', txt, '| open step:', open.trim(), '| think questions:', qs, '| took me to tab:', await p.locator('.st-rail [data-tab].on').getAttribute('data-tab')); }
   await p.click('#hlSuggest'); await p.waitForTimeout(1200);
   console.log('highlights suggested:', JSON.stringify(site().data.highlights), '| at a glance in preview:', await pv().locator('.g-hl li').count());
   await p.screenshot({ path: '/tmp/genius-16-highlights.png' });

@@ -13,7 +13,7 @@ Waves still to come, in order:
 4. **Applications**: job matcher and private application tracker shipped in PR 143. Still to do: job matcher (paste a job ad: keywords, what they really want, what to trim), application kit checklist (cover letter, portfolio, file names), resume versions with "sent to" notes
 5. **Maintenance**: site checkup (stale posts, review dates, broken links, expired certifications), reminders, "last updated" dates on posts
 6. **Blog writing extras**: shipped in PR 145 ([toc], footnotes, %% notes to self %%, related posts, heading and placeholder checks, code keeps indentation). Was: table of contents, heading checks, footnotes, code blocks that keep indentation, notes to self that never publish, related posts at the end
-7. **Guides and inspiration**: step-by-step beginner guides for a resume and a blog, deeper thinking questions
+7. **Guides and inspiration**: shipped in PR 146 (10-step resume and blog guides with progress, examples, think questions, take-me-there buttons; Help me think question bank). Was: step-by-step beginner guides for a resume and a blog, deeper thinking questions
 8. **Original music** in familiar styles (never copies)
 9. **Team editing** (invite a helper, roles, change log)
 

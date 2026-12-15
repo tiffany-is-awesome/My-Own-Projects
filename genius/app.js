@@ -933,7 +933,7 @@
     else if (T === "check") html = head("Check", "A friendly second pair of eyes. It looks for mistakes and tells you what already works.") + checkPanel();
     else if (T === "publish") html = head(s.published ? "You're live" : "Go live", "Your site gets its own link that anyone can open.") + publishPanel();
     else if (T === "posts") html = S.postId ? postPanel() : head("Posts", "Write, edit and publish your blog posts.") + postsPanel();
-    else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type here, or tap any words on the preview to edit them right there. Drag the dots beside a section to move it.") + syncBox() + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data) + (s.kind === "resume" ? proofHtml() : "");
+    else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type here, or tap any words on the preview to edit them right there. Drag the dots beside a section to move it.") + guideCard() + syncBox() + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data) + (s.kind === "resume" ? proofHtml() : "");
     body.innerHTML = html;
     wirePanel();
   }
@@ -1028,6 +1028,40 @@
       if (touched) { const r = await sb.from("genius_sites").update({ data: od }).eq("id", o.id); if (!r.error) n++; }
     }
     if (n) toast(`Also updated in ${n} other project${n > 1 ? "s" : ""}.`);
+  }
+  /* ---------- step-by-step guides for first-timers ---------- */
+  function guideProgress() { const G = window.GeniusGuides; return G ? G.progress(S.site.kind, S.site.data, S.posts || [], S.site) : null; }
+  function guideCard() {
+    const g = guideProgress(); if (!g) return "";
+    if (g.count === g.total && !S.site.data.guideOpen) return `<button class="linkish gd-mini" id="gdOpen">${ic("book")} Guide and thinking questions</button>`;
+    const nx = g.guide.steps[g.next];
+    return `<div class="gd-card"><div class="gd-top"><b>${ic("book")} ${esc(g.guide.title)}</b><span>${g.count} of ${g.total}</span></div>
+      <div class="gd-bar"><i style="width:${Math.round((g.count / g.total) * 100)}%"></i></div>
+      ${nx ? `<p>Next: <b>${esc(nx.title)}</b></p>` : ""}<div class="gd-btns"><button class="btn sm primary" id="gdOpen">${g.count ? "Continue" : "Start the guide"}</button><button class="btn sm ghost" id="gdThink">Help me think</button></div></div>`;
+  }
+  function guideModal(startThink) {
+    const G = window.GeniusGuides; if (!G) return;
+    let think = !!startThink, open = null;
+    const m = modal("", { wide: true });
+    const draw = () => {
+      const g = guideProgress(), T = G.THINK[S.site.kind] || [];
+      if (open == null) open = g.next >= 0 ? g.next : 0;
+      m.el.innerHTML = `<div class="seg gd-seg"><button data-gt="0" class="${think ? "" : "on"}">Step by step</button><button data-gt="1" class="${think ? "on" : ""}">Help me think</button></div>
+        ${think ? `<h2>Questions that dig up your own material</h2><p class="sub">Not topics to copy. Pick one, answer it out loud or on paper, and you'll find something only you can write.</p>
+          <div class="gd-think">${T.map(([k, qs]) => `<div><b>${esc(k)}</b><ul>${qs.map((q) => `<li>${esc(q)}</li>`).join("")}</ul></div>`).join("")}</div>`
+        : `<h2>${esc(g.guide.title)}</h2><p class="sub">${esc(g.guide.intro)}</p>
+          <ol class="gd-steps">${g.guide.steps.map((st, i) => `<li class="${g.done[i] ? "done" : ""}${open === i ? " open" : ""}"><button class="gd-h" data-gs="${i}"><span class="gd-dot">${g.done[i] ? ic("check") : i + 1}</span>${esc(st.title)}</button>
+            ${open === i ? `<div class="gd-b">${String(st.body || "").split("\n\n").map((x) => `<p>${esc(x)}</p>`).join("")}
+              ${st.example ? `<div class="gd-ex"><small>Example</small>${esc(st.example)}</div>` : ""}
+              ${st.think && st.think.length ? `<div class="gd-q"><small>Think about it</small><ul>${st.think.map((q) => `<li>${esc(q)}</li>`).join("")}</ul></div>` : ""}
+              ${st.go ? `<button class="btn sm primary" data-gg="${i}">Take me there</button>` : ""}</div>` : ""}</li>`).join("")}</ol>`}
+        <div class="foot"><button class="btn" data-close>Close</button></div>`;
+      $$("[data-close]", m.el).forEach((b) => b.onclick = () => m.close());
+      $$("[data-gt]", m.el).forEach((b) => b.onclick = () => { think = b.dataset.gt === "1"; draw(); });
+      $$("[data-gs]", m.el).forEach((b) => b.onclick = () => { open = open === +b.dataset.gs ? -1 : +b.dataset.gs; draw(); });
+      $$("[data-gg]", m.el).forEach((b) => b.onclick = () => { const st = guideProgress().guide.steps[+b.dataset.gg]; m.close(); checkGo(st.go); });
+    };
+    draw();
   }
   function syncBox() {
     const d = S.site.data;
@@ -2736,6 +2770,8 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       siteChanged(); redrawKeepOpen(); toast(set.has(k) ? `${PRIV_NAMES[k]} is private now. Only your PDF shows it.` : `${PRIV_NAMES[k]} shows on your website again.`);
     });
     const syp = $("#syncPick", body); if (syp) syp.onclick = syncPicker;
+    const gdo = $("#gdOpen", body); if (gdo) gdo.onclick = () => guideModal(false);
+    const gdt = $("#gdThink", body); if (gdt) gdt.onclick = () => guideModal(true);
     on("[data-photo-clear]", "click", (el) => { setPath(d, el.dataset.photoClear, ""); siteChanged(); redrawKeepOpen(); });
     on("[data-add]", "click", (el) => { const k = el.dataset.add; if (!Array.isArray(d[k])) d[k] = []; d[k].push({}); siteChanged(); redrawKeepOpen(); });
     on("[data-dupe]", "click", (el) => { const [k, n] = el.dataset.dupe.split(":"); d[k].splice(+n + 1, 0, JSON.parse(JSON.stringify(d[k][+n] || {}))); siteChanged(); redrawKeepOpen(); toast("Copied. Edit the new one below."); });
