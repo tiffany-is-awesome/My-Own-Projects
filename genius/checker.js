@@ -236,5 +236,46 @@
     return { score, label, fix, tips, good };
   }
 
-  window.GeniusCheck = { check, contrast, dateKind };
+  /* ---------- proofreading: simple, honest checks that need no server ---------- */
+  const FILLERS = ["very", "really", "just", "actually", "basically", "literally", "totally", "quite", "somewhat", "kind of", "sort of", "a lot"];
+  function sentencesOf(text) {
+    const plain = String(text || "").replace(/```[\s\S]*?```/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/^\s*(#+|>|[-*+]|\d+[.)])\s*/gm, "").replace(/[*_`]/g, "");
+    return { plain, list: (plain.match(/[^.!?\n]+[.!?]*/g) || []).map((x) => x.trim()).filter((x) => x.length > 1) };
+  }
+  function syllables(w) { w = w.toLowerCase().replace(/[^a-z]/g, ""); if (w.length <= 3) return 1; return Math.max(1, (w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").replace(/^y/, "").match(/[aeiouy]{1,2}/g) || []).length); }
+  /** proof(markdown) → { stats: { words, sentences, minutes, ease, level }, issues: [{ kind, msg, find }] } */
+  function proof(text) {
+    const src = String(text || ""), { plain, list: sents } = sentencesOf(src), issues = [];
+    const wordsArr = plain.match(/[\p{L}\p{N}'’-]+/gu) || [];
+    const add = (kind, msg, find) => { if (issues.length < 60) issues.push({ kind, msg, find }); };
+    let m; const rep = /\b([\p{L}']+)\s+\1\b/giu;
+    while ((m = rep.exec(plain))) if (!/^(that|had|is)$/i.test(m[1])) add("fix", `Repeated word: “${m[0]}”`, m[0]);
+    sents.forEach((x) => {
+      const n = (x.match(/[\p{L}\p{N}'’-]+/gu) || []).length;
+      if (n > 35) add("tip", `Long sentence (${n} words). Try splitting it.`, x.slice(0, 40));
+      if (/^[a-z]/.test(x) && !/^(i\.e|e\.g|etc)/i.test(x)) add("fix", `Sentence starts with a small letter: “${x.slice(0, 30)}…”`, x.slice(0, 30));
+    });
+    if (/ {2,}\S/.test(src.replace(/ {2}\n/g, "\n"))) add("tip", "Double spaces between words.", "  ");
+    if (/\bi\b/.test(plain)) add("fix", "“i” should be a capital “I”.", " i ");
+    if (/\s[,.!?;:]/.test(plain)) add("tip", "A space before punctuation (like “word ,”).", (plain.match(/\s[,.!?;:]/) || [""])[0]);
+    if (/[!?]{3,}/.test(plain)) add("tip", "Lots of !!! or ???. One is usually enough.", (plain.match(/[!?]{3,}/) || [""])[0]);
+    const lower = " " + plain.toLowerCase() + " ";
+    const fill = FILLERS.map((f) => [f, (lower.match(new RegExp("[^a-z]" + f.replace(" ", "\\s+") + "[^a-z]", "g")) || []).length]).filter(([, c]) => c >= 2);
+    if (fill.length) add("tip", "Filler words you could cut: " + fill.map(([f, c]) => `“${f}” ×${c}`).join(", "), fill[0][0]);
+    const paras = src.split(/\n\s*\n/).filter((x) => (x.match(/\S+/g) || []).length > 150);
+    if (paras.length) add("tip", `${paras.length} very long paragraph${paras.length > 1 ? "s" : ""}. Short paragraphs are easier to read on phones.`, paras[0].slice(0, 30));
+    if (/[​-‍﻿]|�/.test(src)) add("fix", "Invisible or broken characters from copy and paste.", "");
+    const words = wordsArr.length, sc = Math.max(1, sents.length), syl = wordsArr.reduce((n, w) => n + syllables(w), 0);
+    const ease = words ? Math.round(206.835 - 1.015 * (words / sc) - 84.6 * (syl / words)) : 0;
+    const level = !words ? "" : ease >= 80 ? "Very easy to read" : ease >= 65 ? "Easy to read" : ease >= 50 ? "A bit dense" : "Hard to read";
+    return { stats: { words, sentences: sents.length, minutes: Math.max(1, Math.round(words / 220)), ease, level }, issues };
+  }
+  /** Tidies text pasted from Word, PDFs or other apps. */
+  function cleanPaste(t) {
+    return String(t || "").replace(/\r\n?/g, "\n").replace(/[​-‍⁠﻿]/g, "").replace(/ /g, " ")
+      .replace(/^[ \t]*[•●▪◦‣➢·][ \t]*/gm, "- ").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n");
+  }
+
+  window.GeniusCheck = { check, contrast, dateKind, proof, cleanPaste };
 })();
