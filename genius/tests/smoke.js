@@ -245,6 +245,13 @@ function filt(rows, url) {
   console.log('focus count:', await p.locator('#fmCount').textContent()); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   console.log('focus saved to body:', (await p.inputValue('#pBody')).includes('Focus words here.'), '| overlay gone:', await p.locator('.focus-mode').count() === 0);
   await p.screenshot({ path: '/tmp/genius-14-writing.png' });
+  await p.click('[data-wm=ideas]'); await p.fill('#idIn', 'went to the night market\ntried 6 kinds of street food\nim going back next week'); await p.click('[data-tone=excited]');
+  console.log('ideas paragraph:', await p.locator('#idOut').textContent());
+  await p.evaluate(() => { window.puter = { auth: { isSignedIn: async () => true, signIn: async () => {} }, ai: { chat: async (q, o) => ({ message: { content: 'AI wrote this (' + o.model + ').' } }) } }; });
+  await p.click('#idAi'); await p.waitForFunction(() => document.querySelector('#idOut').textContent.startsWith('AI wrote'));
+  console.log('puter paragraph:', await p.locator('#idOut').textContent());
+  await p.screenshot({ path: '/tmp/genius-15-ideas.png' });
+  await p.click('#idAdd'); await p.waitForTimeout(200); console.log('ideas added to post:', (await p.inputValue('#pBody')).includes('AI wrote this'));
   // sound
   await p.click('[data-tab=sound]'); await p.click('[data-fx=pop]'); await p.click('[data-music=calm]'); await p.click('[data-mplay=calm]'); await p.waitForTimeout(600);
   console.log('sound: playing in editor', await p.evaluate(() => GeniusSound.playing()), '| saved after wait');
