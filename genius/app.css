@@ -783,3 +783,13 @@ details.sec>summary{font-weight:650}
 .sync-box{margin:0 0 14px;padding:11px 12px;border:1px dashed var(--line);border-radius:10px}
 .sync-box .flabel{display:flex;align-items:center;gap:6px}.sync-box p{font-size:12.5px;margin:4px 0 8px}
 label.xf-site{grid-template-columns:auto 1fr;grid-template-rows:auto}label.xf-site input{margin:0}
+
+/* ---------- job matcher + applications ---------- */
+.jm-res{margin-top:12px}.jm-score{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}.jm-score b{font:700 30px Fraunces,Georgia,serif}.jm-score span{font-size:13px;color:var(--muted)}
+.jm-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.jm-chips span,.jm-chips button{font:inherit;font-size:12.5px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);background:#fff}
+.jm-chips.ok span{border-color:#bcd7c0;color:#2f6b3a}.jm-chips.miss button{cursor:pointer;border-style:dashed}.jm-chips.miss button:hover{border-color:var(--ink)}
+.jm-asks{margin:0 0 6px;padding-left:18px;font-size:13px}.jm-asks li{margin:3px 0}
+.app-row{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.app-row small{display:block;color:var(--muted);font-size:12px}.app-row select{width:auto}
+.app-add{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:10px}

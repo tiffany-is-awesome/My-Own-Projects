@@ -108,6 +108,15 @@ function filt(rows, url) {
     await p.click('[data-gocontact]'); await p.waitForTimeout(400);
     await p.evaluate(()=>document.querySelector('[data-priv=phone]').click()); await p.waitForTimeout(1200);
     console.log('phone public again:', site().data.phone === phone0, '| private table now:', JSON.stringify(db.genius_private.map(x => x.data))); }
+  await p.click('[data-tab=check]'); await p.waitForSelector('#jmAd', { state: 'attached' });
+  await p.evaluate(() => { const d = document.querySelector('.jm'); d.open = true; });
+  await p.fill('#jmAd', 'Senior Product Designer\nJoin Acme Labs, we are hiring. You will own design systems and user research. Must know Figma, prototyping and accessibility. Accessibility audits required. Figma daily. Design systems leadership. Kotlin nice to have, Kotlin apps.');
+  await p.click('#jmGo'); await p.waitForSelector('.jm-score');
+  console.log('job match:', (await p.locator('.jm-score').textContent()).trim(), '| have:', await p.locator('.jm-chips.ok span').count(), '| missing:', await p.locator('.jm-chips.miss button').allTextContents());
+  await p.locator('.jm-chips.miss button').first().click(); await p.waitForTimeout(500);
+  await p.click('#jmLog'); await p.waitForTimeout(1500);
+  console.log('applied log private:', JSON.stringify((db.genius_private.find(x => x.site_id === site().id) || {}).data?.applications?.[0]), '| in public data?', 'applications' in site().data, '| hasApps', site().data.hasApps);
+  await p.click('[data-tab=content]'); await p.waitForTimeout(300);
   await p.click('#hlSuggest'); await p.waitForTimeout(1200);
   console.log('highlights suggested:', JSON.stringify(site().data.highlights), '| at a glance in preview:', await pv().locator('.g-hl li').count());
   await p.screenshot({ path: '/tmp/genius-16-highlights.png' });
