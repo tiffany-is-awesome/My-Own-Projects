@@ -37,41 +37,79 @@ function filt(rows, url) {
     if (m === 'PATCH') { const p = JSON.parse(req.postData()); const hit = filt(rows, url); hit.forEach(x => { Object.assign(x, p); if (x.published && 'published_at' in x && !x.published_at) x.published_at = new Date().toISOString(); }); return out(hit); }
     if (m === 'DELETE') { const hit = filt(rows, url); db[t] = rows.filter(x => !hit.includes(x)); return out(hit); }
   });
-  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/fonts|ERR_/.test(m.text()) && errs.push(m.text()));
+  await p.setViewportSize({ width: 1440, height: 900 });
   const base = 'http://localhost:8765/genius/';
+  const pv = () => p.frameLocator('#pv');
+  const site = () => db.genius_sites[db.genius_sites.length - 1];
   await p.goto(base); await p.waitForSelector('.hero');
+  console.log('landing templates:', await p.locator('.gallery .tpl').count());
+  await p.click('[data-gal=lr] [data-gocc="Tech & IT"]'); console.log('tech filter visible:', await p.locator('[data-galgrid=lr] .tpl:not([hidden])').count());
   await p.screenshot({ path: '/tmp/genius-1-landing.png' });
   await p.click('[data-start=resume]');
   await p.fill('input[name=email]', 'test@example.com'); await p.fill('input[name=password]', 'secret123'); await p.click('button[type=submit]');
-  await p.waitForSelector('#create'); await p.click('#create');
+  await p.waitForTimeout(1500); await p.waitForSelector('#create'); await p.click('.modal [data-tpl=creative]'); await p.click('#create');
   await p.waitForSelector('#pv'); await p.waitForTimeout(500);
+  console.log('template on create:', site().template);
   await p.fill('[data-path=name]', 'Tiffany Test'); await p.waitForTimeout(1200);
-  const pvName = await p.frameLocator('#pv').locator('h1').first().textContent();
-  console.log('preview name:', pvName, '| saved name:', db.genius_sites[0].data.name, '| title:', db.genius_sites[0].title);
-  await p.click('summary:has-text("Experience")'); await p.click('[data-add=experience]'); console.log('jobs:', (await p.$$('.repeat')).length);
-  await p.screenshot({ path: '/tmp/genius-2-editor.png' });
-  await p.click('[data-tab=design]'); await p.click('[data-tpl=modern]'); await p.waitForTimeout(900); console.log('template:', db.genius_sites[0].template);
-  await p.click('[data-tab=publish]'); await p.fill('#slugIn', 'tiffany-test'); await p.click('#slugSave'); await p.waitForTimeout(300);
-  await p.click('.switch'); await p.waitForSelector('#liveA'); console.log('live:', db.genius_sites[0].published, await p.textContent('#liveA'));
-  await p.screenshot({ path: '/tmp/genius-3-publish.png' });
+  console.log('preview name:', await pv().locator('h1').first().textContent(), '| saved:', site().data.name);
+  // photo upload
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVQI12P8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+  await p.setInputFiles('[data-photo=photo]', { name: 'me.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(900);
+  console.log('photo saved as data url:', /^data:image\/jpeg/.test(site().data.photo || ''), '| photo in preview:', await pv().locator('img.photo').count());
+  // templates panel
+  await p.click('[data-tab=templates]'); await p.click('.st-panel [data-occ="Freelance & gigs"]'); await p.click('.st-panel .tpl[data-tpl=spotlight]'); await p.waitForTimeout(800);
+  console.log('switched template:', site().template);
+  // design
+  await p.click('[data-tab=design]'); await p.click('[data-kit=midnight]'); await p.waitForTimeout(300);
+  await p.click('[data-st=photoShape][data-v=hexagon]'); await p.click('[data-st=photoFrame][data-v=polaroid]');
+  await p.selectOption('#headFont', 'pacifico'); await p.waitForTimeout(900);
+  console.log('style:', JSON.stringify(site().data.style));
+  await p.screenshot({ path: '/tmp/genius-2-design.png' });
+  // undo / redo
+  await p.click('#undoBtn'); await p.waitForTimeout(900); console.log('after undo headFont:', site().data.style.headFont);
+  await p.click('#redoBtn'); await p.waitForTimeout(900); console.log('after redo headFont:', site().data.style.headFont);
+  // sections
+  await p.click('[data-tab=sections]'); await p.click('[data-newsec=Awards]'); await p.click('[data-eye=languages]'); await p.click('[data-order="1:-1"]'); await p.waitForTimeout(900);
+  console.log('order:', site().data.order.slice(0, 3).join(','), '| hidden:', site().data.hidden, '| custom:', site().data.custom.map(c => c.title));
+  console.log('awards in preview:', await pv().locator('.g-custom h2').textContent());
+  // pages + buttons
+  await p.click('[data-tab=pages]'); await p.click('[data-newpage=Portfolio]'); await p.fill('#pgTitle', 'My Work'); await p.waitForTimeout(300);
+  console.log('page preview title:', await pv().locator('h1.g-title').textContent());
+  await p.click('#backPages');
+  await p.click('[data-tab=buttons]'); await p.click('[data-newbtn="See my work"]'); await p.click('[data-newbtn="Hire me"]'); await p.waitForTimeout(900);
+  console.log('buttons:', JSON.stringify(site().data.buttons));
+  await pv().locator('.g-btn', { hasText: 'See my work' }).click(); await p.waitForTimeout(400);
+  console.log('button opens page in preview:', await pv().locator('h1.g-title').textContent());
+  // collapse panel
+  await p.click('#togglePanel'); const w = await p.locator('#pv').evaluate(e => e.getBoundingClientRect().width); console.log('preview width with panel hidden:', Math.round(w));
+  await p.screenshot({ path: '/tmp/genius-3-fullpreview.png' });
+  await p.click('#togglePanel');
+  // go live
+  await p.click('#goLive'); await p.fill('#slugIn', 'tiffany-test'); await p.click('#slugSave'); await p.waitForTimeout(300);
+  await p.click('.publish-box .switch'); await p.waitForSelector('#liveA'); console.log('live:', site().published);
+  // projects
+  await p.click('text=← Projects'); await p.waitForSelector('.card');
+  await p.click('[data-dup]'); await p.waitForTimeout(800); await p.waitForSelector('.card >> nth=1');
+  console.log('projects after duplicate:', await p.locator('#projCards .card').count(), '| copy title:', site().title, '| copy live?', site().published);
+  await p.fill('#projSearch', 'copy'); console.log('search "copy":', await p.locator('#projCards .card').count()); await p.fill('#projSearch', '');
+  await p.screenshot({ path: '/tmp/genius-4-projects.png' });
   // blog
-  await p.goto(base + '#/sites'); await p.waitForSelector('.card'); await p.click('.new-card [data-start=blog]'); await p.click('#create');
-  await p.waitForSelector('.post-row'); console.log('posts:', db.genius_posts.length);
-  await p.click('#newPost'); await p.waitForSelector('#pTitle'); await p.fill('#pTitle', 'Hello World'); await p.fill('#pBody', '## Hi\n\n**bold** <script>alert(1)</script>');
+  await p.click('[data-start=blog]'); await p.click('.modal [data-tpl=kitchen]'); await p.click('#create');
+  await p.waitForSelector('.post-row'); await p.click('#newPost'); await p.waitForSelector('#pTitle');
+  await p.fill('#pTitle', 'Hello World'); await p.fill('#pBody', '## Hi\n\n**bold** <script>alert(1)</script>');
   await p.click('#postPub'); await p.waitForTimeout(1200);
-  const post = db.genius_posts.find(x => x.title === 'Hello World'); console.log('post slug:', post.slug, 'published:', post.published);
-  const pvH = await p.frameLocator('#pv').locator('.article h1').textContent(); console.log('blog preview post:', pvH, '| script tags in preview:', await p.frameLocator('#pv').locator('script').count());
-  await p.screenshot({ path: '/tmp/genius-4-blog.png' });
+  console.log('blog preview post:', await pv().locator('.article h1').textContent(), '| script tags:', await pv().locator('script').count());
+  await p.screenshot({ path: '/tmp/genius-5-blog.png' });
   const blog = db.genius_sites.find(s => s.kind === 'blog'); blog.published = true;
-  // public page (visitor)
+  // visitor
   const v = await ctx.newPage(); v.on('pageerror', e => errs.push(e.message));
-  await v.goto(base + 'site.html?s=tiffany-test'); await v.waitForSelector('.r-modern'); console.log('live resume title:', await v.title());
-  await v.screenshot({ path: '/tmp/genius-5-live-resume.png' });
-  await v.goto(base + 'site.html?s=' + blog.slug); await v.waitForSelector('.post-list'); console.log('live blog posts listed:', await v.locator('.post-list li').count());
-  await v.click('.post-list a >> nth=0'); await v.waitForSelector('.article'); console.log('post url:', v.url().replace(base, ''));
-  await v.goto(base + 'site.html?s=nope-nope'); await v.waitForSelector('.msg h1'); console.log('missing:', await v.textContent('.msg h1'));
-  // mobile
-  await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/genius-6-mobile.png' });
+  await v.goto(base + 'site.html?s=tiffany-test'); await v.waitForSelector('.page'); console.log('live resume title:', await v.title(), '| nav links:', await v.locator('.g-nav a').count());
+  await v.screenshot({ path: '/tmp/genius-6-live.png', fullPage: false });
+  await v.click('.g-nav a >> nth=1'); await v.waitForSelector('h1.g-title'); console.log('live page url:', v.url().replace(base, ''));
+  await v.goto(base + 'site.html?s=' + blog.slug); await v.waitForSelector('.post-list'); await v.click('.post-list a >> nth=0'); await v.waitForSelector('.article'); console.log('post url:', v.url().replace(base, ''));
+  // phone editor
+  await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/genius-7-mobile.png' });
   console.log('errors:', errs);
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });

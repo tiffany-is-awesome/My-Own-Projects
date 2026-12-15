@@ -82,9 +82,8 @@
 
   /* ---------- rendering a site into a full HTML document ---------- */
   function siteDoc(site, posts, view) {
-    const r = site.kind === "resume"
-      ? R.renderResume(site.data, site.template)
-      : R.renderBlog(site.data, site.template, posts, { view: view || "home", link: (s) => (s ? "#" + s : "#") });
+    const o = { view: view || "home", link: (t) => (t ? "#" + t : "#") };   // preview links: #post:slug, #page:slug
+    const r = site.kind === "resume" ? R.renderResume(site.data, site.template, o) : R.renderBlog(site.data, site.template, posts, o);
     return R.toDocument(r);
   }
   /** Posts a visitor would see, newest first. In the editor, drafts show too (marked by the badge in the list). */
@@ -117,7 +116,7 @@
     const nav = $("#topnav");
     if (S.user) {
       nav.innerHTML = `<span class="who" title="${esc(S.user.email)}">${esc(S.user.email)}</span>
-        <a class="btn sm" href="#/sites">My sites</a><button class="btn sm ghost" id="signOut">Sign out</button>`;
+        <a class="btn sm" href="#/sites">My projects</a><button class="btn sm ghost" id="signOut">Sign out</button>`;
       $("#signOut").onclick = async () => { await flushSaves(); await sb.auth.signOut(); toast("Signed out. See you soon!"); go("#/"); };
     } else {
       nav.innerHTML = `<button class="btn sm ghost" id="navIn">Sign in</button><button class="btn sm primary" id="navUp">Get started</button>`;
@@ -131,39 +130,52 @@
      ================================================================ */
   function viewLanding() {
     leaveEditor();
-    const resumeT = R.RESUME_TEMPLATES.map((t) => tplCard("resume", t)).join("");
-    const blogT = R.BLOG_TEMPLATES.map((t) => tplCard("blog", t)).join("");
     $("#app").innerHTML = `
       <section class="hero">
-        <h1>Your resume and blog,<br><em>live in minutes.</em></h1>
-        <p>Pick a template, fill in a simple form, watch it come to life as you type, then share one link. No coding, no design degree, no fuss.</p>
+        <h1>Design your resume and blog<br><em>as a real website.</em></h1>
+        <p>Pick a template for the occasion, make it yours with fonts, colors, photo frames, pages and buttons, then share one live link. PDF too, if you need it.</p>
         <div class="cta">
-          <button class="btn primary lg" data-start="resume">📄 Make my resume</button>
+          <button class="btn primary lg" data-start="resume">📄 Make my resume site</button>
           <button class="btn lg" data-start="blog">✍️ Start my blog</button>
         </div>
       </section>
       <div class="steps">
-        <div class="step"><b>1 · Pick</b><span>Choose from ${R.RESUME_TEMPLATES.length} resume and ${R.BLOG_TEMPLATES.length} blog designs.</span></div>
-        <div class="step"><b>2 · Fill in</b><span>Type into friendly boxes. We handle the layout.</span></div>
-        <div class="step"><b>3 · Preview</b><span>See every change instantly, on a laptop or a phone.</span></div>
-        <div class="step"><b>4 · Go live</b><span>Flip one switch and get a link to share anywhere.</span></div>
+        <div class="step"><b>1 · Pick</b><span>${R.RESUME_TEMPLATES.length + R.BLOG_TEMPLATES.length} templates for job hunting, school, travel, food, weddings and more.</span></div>
+        <div class="step"><b>2 · Design</b><span>${R.FONT_CHOICES.length} fonts, style kits, colors, photo frames, buttons and extra pages.</span></div>
+        <div class="step"><b>3 · Preview</b><span>A big live preview on desktop, tablet or phone. Undo anything.</span></div>
+        <div class="step"><b>4 · Go live</b><span>One switch gives you a website link. Come back and edit any day.</span></div>
       </div>
       <div class="gallery-wrap">
-        <h2>Resume templates</h2><p>Clean, readable and ready to print as a PDF.</p>
-        <div class="gallery">${resumeT}</div>
+        <h2>Resume templates</h2><p>Websites that also print beautifully as a PDF.</p>
+        ${galleryHtml("resume", "lr")}
         <h2 style="margin-top:46px">Blog templates</h2><p>Write in plain words. Add headings, lists, links and photos with one click.</p>
-        <div class="gallery">${blogT}</div>
+        ${galleryHtml("blog", "lb")}
       </div>
       <div class="footer">${esc(CFG.APP_NAME)} · Made with care (and a little genius)</div>`;
     $$("[data-start]").forEach((b) => b.onclick = () => startNew(b.dataset.start));
-    $$(".gallery .tpl").forEach((b) => b.onclick = () => startNew(b.dataset.kind, b.dataset.tpl));
+    wireGallery($("#app"), (kind, tpl) => startNew(kind, tpl));
+  }
+  /** A template gallery with occasion filters. */
+  function galleryHtml(kind, key, selected) {
+    const tpls = kind === "resume" ? R.RESUME_TEMPLATES : R.BLOG_TEMPLATES;
+    const occ = ["All", ...new Set(tpls.map((t) => t.occasion))];
+    return `<div class="chips-row center" data-gal="${key}">${occ.map((o, i) => `<button class="chip${i === 0 ? " on" : ""}" data-gocc="${esc(o)}">${esc(o)}</button>`).join("")}</div>
+      <div class="gallery" data-galgrid="${key}">${tpls.map((t) => tplCard(kind, t, t.id === selected)).join("")}</div>`;
+  }
+  function wireGallery(root, pick) {
+    $$("[data-gocc]", root).forEach((b) => b.onclick = () => {
+      const row = b.closest("[data-gal]"), grid = $(`[data-galgrid="${row.dataset.gal}"]`, root);
+      $$(".chip", row).forEach((x) => x.classList.toggle("on", x === b));
+      $$(".tpl", grid).forEach((t) => { t.hidden = b.dataset.gocc !== "All" && t.dataset.occ !== b.dataset.gocc; });
+    });
+    $$(".gallery .tpl", root).forEach((b) => b.onclick = () => pick(b.dataset.kind, b.dataset.tpl, b));
   }
   function tplCard(kind, t, on) {
     const doc = kind === "resume"
       ? R.toDocument(R.renderResume(R.RESUME_SAMPLE, t.id))
       : R.toDocument(R.renderBlog(R.BLOG_SAMPLE, t.id, R.BLOG_SAMPLE_POSTS));
-    return `<button class="tpl${on ? " on" : ""}" data-kind="${kind}" data-tpl="${esc(t.id)}" type="button">${thumb(doc)}
-      <div class="cap"><b>${esc(t.name)}</b><span>${esc(t.blurb)}</span></div></button>`;
+    return `<button class="tpl${on ? " on" : ""}" data-kind="${kind}" data-tpl="${esc(t.id)}" data-occ="${esc(t.occasion)}" type="button">${thumb(doc)}
+      <div class="cap"><b>${esc(t.name)}</b><span class="occ">${esc(t.occasion)}</span><span>${esc(t.blurb)}</span></div></button>`;
   }
   function startNew(kind, tpl) {
     if (!S.user) return authModal("signup", () => newSiteModal(kind, tpl));
@@ -233,46 +245,95 @@
      ================================================================ */
   async function viewSites() {
     leaveEditor();
-    $("#app").innerHTML = `<div class="loading">Fetching your sites…</div>`;
+    $("#app").innerHTML = `<div class="loading">Fetching your projects…</div>`;
     const { data, error } = await sb.from("genius_sites").select(SITE_COLS).eq("user_id", S.user.id).order("updated_at", { ascending: false });
     if (error) { $("#app").innerHTML = `<div class="page"><p class="err">${esc(why(error))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`; return; }
     S.sites = data;
     const blogs = data.filter((s) => s.kind === "blog").map((s) => s.id);
-    let posts = [];
+    S.sitePosts = [];
     if (blogs.length) {
       const r = await sb.from("genius_posts").select("id,site_id,title,slug,excerpt,body,cover_url,published,published_at,created_at").in("site_id", blogs);
-      posts = r.data || [];
+      S.sitePosts = r.data || [];
     }
-    const card = (s) => {
-      const doc = siteDoc(s, sortPosts(posts.filter((p) => p.site_id === s.id)));
-      const url = liveUrl(s.slug);
-      return `<div class="card">${thumb(doc)}<div class="body">
-        <div style="display:flex;gap:6px;align-items:center"><span class="badge kind">${s.kind === "resume" ? "Resume" : "Blog"}</span>
-          <span class="badge ${s.published ? "live" : "draft"}">${s.published ? "Live" : "Draft"}</span></div>
-        <h3>${esc(s.title || (s.kind === "resume" ? "Untitled resume" : "Untitled blog"))}</h3>
-        <div class="link">${s.published ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ""))}</a>` : "Not live yet"}</div>
-        <div class="actions"><a class="btn sm primary" href="#/edit/${s.id}">Edit</a>
-          ${s.published ? `<button class="btn sm" data-copy="${esc(url)}">Copy link</button>` : ""}
-          <button class="btn sm danger" data-del="${s.id}">Delete</button></div></div></div>`;
-    };
-    const newCard = `<div class="new-card"><b style="color:var(--ink);font-size:17px">Make something new</b>
-      <button class="btn primary" data-start="resume">📄 New resume</button><button class="btn" data-start="blog">✍️ New blog</button></div>`;
+    S.projFilter = S.projFilter || "all"; S.projSort = S.projSort || "edited"; S.projQuery = S.projQuery || "";
     $("#app").innerHTML = `<div class="page">
-      <div class="page-head"><div><h1>My sites</h1><p>Everything you've made. Live ones have a link anyone can open.</p></div></div>
-      ${data.length ? `<div class="cards">${data.map(card).join("")}${newCard}</div>` : `
+      <div class="page-head"><div><h1>My projects</h1><p>All your resumes and blogs, saved. Come back and edit them any day.</p></div>
+        <div style="display:flex;gap:8px"><button class="btn primary" data-start="resume">📄 New resume</button><button class="btn" data-start="blog">✍️ New blog</button></div></div>
+      ${data.length ? `<div class="proj-bar">
+        <input class="input" id="projSearch" placeholder="🔍 Search projects" value="${esc(S.projQuery)}">
+        <div class="chips-row">${[["all", "All"], ["resume", "Resumes"], ["blog", "Blogs"], ["live", "Live"], ["draft", "Drafts"]].map(([id, l]) => `<button class="chip${S.projFilter === id ? " on" : ""}" data-pf="${id}">${l}</button>`).join("")}</div>
+        <select class="input" id="projSort" style="width:auto"><option value="edited">Last edited</option><option value="name" ${S.projSort === "name" ? "selected" : ""}>Name</option><option value="created" ${S.projSort === "created" ? "selected" : ""}>Newest</option></select>
+      </div><div class="cards" id="projCards"></div>` : `
       <div class="empty-state"><div class="big">🪄</div><h2>A blank canvas. How poetic.</h2>
-        <p class="muted">Start with a resume, a blog, or both. Each one takes a few minutes.</p>
+        <p class="muted">Start with a resume, a blog, or both. Each one takes a few minutes, and it stays here for you.</p>
         <div class="cta"><button class="btn primary lg" data-start="resume">📄 Make my resume</button><button class="btn lg" data-start="blog">✍️ Start my blog</button></div></div>`}
     </div>`;
     $$("[data-start]").forEach((b) => b.onclick = () => newSiteModal(b.dataset.start));
-    $$("[data-copy]").forEach((b) => b.onclick = () => copy(b.dataset.copy));
-    $$("[data-del]").forEach((b) => b.onclick = async () => {
-      const s = data.find((x) => x.id === b.dataset.del);
+    if (!data.length) return;
+    $("#projSearch").oninput = (e) => { S.projQuery = e.target.value; drawProjects(); };
+    $("#projSort").onchange = (e) => { S.projSort = e.target.value; drawProjects(); };
+    $$("[data-pf]").forEach((b) => b.onclick = () => { S.projFilter = b.dataset.pf; $$("[data-pf]").forEach((x) => x.classList.toggle("on", x === b)); drawProjects(); });
+    drawProjects();
+  }
+  function ago(iso) {
+    const s = (Date.now() - new Date(iso)) / 1000;
+    if (s < 60) return "just now";
+    const steps = [[60, "minute"], [3600, "hour"], [86400, "day"], [604800, "week"], [2592000, "month"], [31536000, "year"]];
+    let i = 0; while (i < steps.length - 1 && s >= steps[i + 1][0]) i++;
+    const n = Math.floor(s / steps[i][0]); return `${n} ${steps[i][1]}${n === 1 ? "" : "s"} ago`;
+  }
+  function drawProjects() {
+    const q = S.projQuery.trim().toLowerCase(), f = S.projFilter;
+    let list = S.sites.filter((s) => (f === "all" || s.kind === f || (f === "live" && s.published) || (f === "draft" && !s.published))
+      && (!q || (s.title || "").toLowerCase().includes(q) || s.slug.includes(q)));
+    list = list.sort(S.projSort === "name" ? (a, b) => (a.title || "").localeCompare(b.title || "")
+      : S.projSort === "created" ? (a, b) => new Date(b.created_at) - new Date(a.created_at) : (a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+    const card = (s) => {
+      const doc = siteDoc(s, sortPosts(S.sitePosts.filter((p) => p.site_id === s.id)));
+      const url = liveUrl(s.slug), posts = S.sitePosts.filter((p) => p.site_id === s.id).length;
+      return `<div class="card"><a href="#/edit/${s.id}" class="card-thumb" aria-label="Edit">${thumb(doc)}</a><div class="body">
+        <div style="display:flex;gap:6px;align-items:center"><span class="badge kind">${s.kind === "resume" ? "Resume" : "Blog"}</span>
+          <span class="badge ${s.published ? "live" : "draft"}">${s.published ? "Live" : "Draft"}</span></div>
+        <h3>${esc(s.title || (s.kind === "resume" ? "Untitled resume" : "Untitled blog"))}</h3>
+        <div class="link">Edited ${esc(ago(s.updated_at))}${s.kind === "blog" ? ` · ${posts} post${posts === 1 ? "" : "s"}` : ""}</div>
+        <div class="link">${s.published ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ""))}</a>` : "Not live yet"}</div>
+        <div class="actions"><a class="btn sm primary" href="#/edit/${s.id}">Edit</a>
+          ${s.published ? `<button class="btn sm" data-copy="${esc(url)}">Copy link</button>` : ""}
+          <button class="btn sm" data-dup="${s.id}">Duplicate</button>
+          <button class="btn sm danger" data-del="${s.id}">Delete</button></div></div></div>`;
+    };
+    const el = $("#projCards");
+    el.innerHTML = list.length ? list.map(card).join("") : `<p class="muted">Nothing matches. Try another search or filter.</p>`;
+    $$("[data-copy]", el).forEach((b) => b.onclick = () => copy(b.dataset.copy));
+    $$("[data-dup]", el).forEach((b) => b.onclick = async () => {
+      b.disabled = true; b.textContent = "Copying…";
+      try { await duplicateSite(S.sites.find((x) => x.id === b.dataset.dup)); toast("Duplicated! The copy is a private draft."); viewSites(); }
+      catch (e) { toast(why(e)); b.disabled = false; b.textContent = "Duplicate"; }
+    });
+    $$("[data-del]", el).forEach((b) => b.onclick = async () => {
+      const s = S.sites.find((x) => x.id === b.dataset.del);
       if (!(await confirmBox("Delete this " + s.kind + "?", `"${s.title || "Untitled"}" and its live link will be gone for good${s.kind === "blog" ? ", along with all its posts" : ""}.`))) return;
       const { error } = await sb.from("genius_sites").delete().eq("id", s.id);
       if (error) return toast(why(error));
       toast("Deleted."); viewSites();
     });
+  }
+  async function duplicateSite(src) {
+    const data = clone(src.data || {});
+    let row, error;
+    for (let i = 0; i < 4; i++) {
+      ({ data: row, error } = await sb.from("genius_sites").insert({ kind: src.kind, template: src.template, data, title: ((src.title || "Untitled") + " (copy)").slice(0, 120), slug: randomSlug(src.slug.replace(/-[a-z0-9]{4}$/, "")) }).select("id").single());
+      if (!error || error.code !== "23505") break;
+    }
+    if (error) throw error;
+    if (src.kind === "blog") {
+      const { data: posts } = await sb.from("genius_posts").select("title,slug,excerpt,body,cover_url").eq("site_id", src.id);
+      if (posts && posts.length) {
+        const r = await sb.from("genius_posts").insert(posts.map((p) => Object.assign({}, p, { site_id: row.id, published: false })));
+        if (r.error) console.warn("Couldn't copy posts", r.error);
+      }
+    }
+    return row.id;
   }
 
   /* ---------- creating a site ---------- */
@@ -282,12 +343,12 @@
     const draw = () => {
       const tpls = k === "resume" ? R.RESUME_TEMPLATES : R.BLOG_TEMPLATES;
       if (!tpls.some((x) => x.id === t)) t = tpls[0].id;
-      return `<h2>What are we making?</h2><p class="sub">You can change the template any time.</p>
+      return `<h2>What are we making?</h2><p class="sub">Pick a template for the occasion. You can switch any time.</p>
         <div class="kind-pick">
-          <button type="button" data-k="resume" class="${k === "resume" ? "on" : ""}"><div class="e">📄</div><b>Resume</b><span>A one-page summary of you, ready to share or print.</span></button>
+          <button type="button" data-k="resume" class="${k === "resume" ? "on" : ""}"><div class="e">📄</div><b>Resume website</b><span>Your story on one page, plus extra pages if you like. Prints as a PDF too.</span></button>
           <button type="button" data-k="blog" class="${k === "blog" ? "on" : ""}"><div class="e">✍️</div><b>Blog</b><span>A home for your posts, with a page for each one.</span></button>
         </div>
-        <div class="gallery">${tpls.map((x) => tplCard(k, x, x.id === t)).join("")}</div>
+        ${galleryHtml(k, "nm", t)}
         <label class="switch" style="font-weight:500"><input type="checkbox" id="useSample" checked> Start with example text I can replace</label>
         <p class="err" id="newErr" hidden></p>
         <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="create">Create ${k}</button></div>`;
@@ -295,7 +356,7 @@
     const m = modal(draw(), { wide: true });
     const wire = () => {
       $$("[data-k]", m.el).forEach((b) => b.onclick = () => { k = b.dataset.k; m.el.innerHTML = draw(); wire(); });
-      $$(".tpl", m.el).forEach((b) => b.onclick = () => { t = b.dataset.tpl; $$(".tpl", m.el).forEach((x) => x.classList.toggle("on", x === b)); });
+      wireGallery(m.el, (kk, tt, b) => { t = tt; $$(".tpl", m.el).forEach((x) => x.classList.toggle("on", x === b)); });
       $$("[data-close]", m.el).forEach((b) => b.onclick = m.close);
       $("#create", m.el).onclick = async (e) => {
         e.target.disabled = true; e.target.textContent = "Creating…";
@@ -331,13 +392,13 @@
   }
 
   /* ================================================================
-     EDITOR
+     EDITOR  (full screen: tool rail · collapsible panel · big live preview)
      ================================================================ */
   const RESUME_FIELDS = [
     { sec: "About you", open: true, fields: [
       ["name", "Full name", "text", "Juan dela Cruz"], ["headline", "Job title or headline", "text", "Product Designer"],
       ["summary", "Short summary", "textarea", "Two or three sentences about what you do and what you're great at."],
-      ["photo", "Photo address (optional)", "url", "https://…/me.jpg", "Paste a link to a photo that's already online."]] },
+      ["photo", "Photo", "photo"]] },
     { sec: "Contact", fields: [
       ["email", "Email", "email", "you@example.com"], ["phone", "Phone", "tel", "+63 917 555 0123"],
       ["location", "City / Country", "text", "Makati, Philippines"], ["website", "Website or LinkedIn", "url", "linkedin.com/in/you"]] },
@@ -357,29 +418,37 @@
   const BLOG_FIELDS = [
     { sec: "Blog details", open: true, fields: [
       ["blogName", "Blog name", "text", "Kape & Code"], ["tagline", "Tagline", "text", "What your blog is about, in one line"],
-      ["author", "Your name", "text", "Maria Santos"], ["about", "About you (shown under posts)", "textarea", "A few friendly lines about who's writing."]] },
+      ["author", "Your name", "text", "Maria Santos"], ["about", "About you (shown under posts)", "textarea", "A few friendly lines about who's writing."],
+      ["photo", "Your photo (shown in the About box)", "photo"]] },
   ];
-  const ACCENTS = ["#1f3a5f", "#0f766e", "#6d28d9", "#be123c", "#c2410c", "#2563eb", "#111827", "#9a3412"];
+  const ACCENTS = ["#1f3a5f", "#0f766e", "#6d28d9", "#be123c", "#c2410c", "#2563eb", "#111827", "#9a3412", "#db2777", "#0891b2", "#ca8a04", "#16a34a"];
+  const BGS = ["#ffffff", "#fafaf9", "#fff8f0", "#fdf2f8", "#f0fdfa", "#eff6ff", "#f5f3ff", "#fefce8", "#111827", "#0b1020"];
+  const TEXTS = ["#111827", "#1f2937", "#3b2414", "#0b2a33", "#ffffff", "#e5e7eb"];
+  const RAIL = {
+    resume: [["templates", "🎨", "Templates"], ["content", "✏️", "Content"], ["sections", "🧩", "Sections"], ["design", "🖌️", "Design"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["publish", "🚀", "Go live"]],
+    blog: [["templates", "🎨", "Templates"], ["posts", "📝", "Posts"], ["content", "✏️", "Blog info"], ["design", "🖌️", "Design"], ["pages", "📑", "Pages"], ["buttons", "🔘", "Buttons"], ["publish", "🚀", "Go live"]],
+  };
 
   const saveSite = debounce(() => doSaveSite(), 700);
   const savePost = debounce(() => doSavePost(), 700);
   const refreshPreview = debounce(() => drawPreview(), 120);
+  const commitHistory = debounce(() => histCommit(), 450);
   let pendingPostIds = new Set();
+  const H = { past: [], future: [] };   // undo / redo for the site's design and content
 
-  function leaveEditor() { if (S.site) { flushSaves(); } S.site = null; S.postId = null; document.body.classList.remove("editing"); }
-  async function flushSaves() { saveSite.flush && S.site && S._dirtySite && await doSaveSite(); if (pendingPostIds.size) await doSavePost(); }
+  function leaveEditor() { if (S.site) { flushSaves(); } S.site = null; S.postId = null; S.pageIdx = null; document.body.classList.remove("editing"); }
+  async function flushSaves() { if (S.site && S._dirtySite) await doSaveSite(); if (pendingPostIds.size) await doSavePost(); }
 
   function setSave(state) {
     S.save = state;
     const el = $("#saveState"); if (!el) return;
     el.className = "save-state" + (state.startsWith("error") ? " bad" : "");
-    el.textContent = state === "saving" ? "Saving…" : state === "saved" ? "All changes saved ✓" : state.startsWith("error") ? "⚠ Not saved: " + state.slice(7) : "";
+    el.textContent = state === "saving" ? "Saving…" : state === "saved" ? "Saved ✓" : state.startsWith("error") ? "⚠ Not saved: " + state.slice(7) : "";
   }
   async function doSaveSite() {
     if (!S.site || !S._dirtySite) return;
     const s = S.site; S._dirtySite = false; setSave("saving");
-    const title = (s.kind === "resume" ? s.data.name : s.data.blogName) || "";
-    s.title = title.slice(0, 120);
+    s.title = ((s.kind === "resume" ? s.data.name : s.data.blogName) || "").slice(0, 120);
     const { error } = await sb.from("genius_sites").update({ data: s.data, template: s.template, title: s.title }).eq("id", s.id);
     if (error) { S._dirtySite = true; setSave("error: " + why(error)); setTimeout(() => saveSite(), 5000); return; }
     setSave("saved");
@@ -402,69 +471,91 @@
     setSave("saved");
   }
   function markSlugErr(on) { const e = $("#postSlugErr"); if (e) e.hidden = !on; }
-  function siteChanged() { S._dirtySite = true; setSave("saving"); saveSite(); refreshPreview(); }
+  function siteChanged(opts) {
+    S._dirtySite = true; setSave("saving"); saveSite(); refreshPreview();
+    if (opts && opts.fromHistory) return;
+    if (opts === "type") commitHistory();          // typing: one undo step per pause
+    else commitHistory.flush();                    // clicks: one undo step each
+  }
   function postChanged(p) { pendingPostIds.add(p.id); setSave("saving"); savePost(); refreshPreview(); }
+
+  /* ---------- undo / redo ---------- */
+  const snap = () => JSON.stringify({ t: S.site.template, d: S.site.data });
+  function histReset() { H.past = [snap()]; H.future = []; histButtons(); }
+  function histCommit() {
+    if (!S.site) return;
+    const s = snap(); if (s === H.past[H.past.length - 1]) return;
+    H.past.push(s); if (H.past.length > 80) H.past.shift(); H.future = []; histButtons();
+  }
+  function histApply(s) {
+    const o = JSON.parse(s); S.site.template = o.t; S.site.data = o.d;
+    siteChanged({ fromHistory: true }); drawPanel(); histButtons();
+  }
+  function undo() { commitHistory.flush(); if (H.past.length < 2) return toast("Nothing to undo."); H.future.push(H.past.pop()); histApply(H.past[H.past.length - 1]); }
+  function redo() { if (!H.future.length) return toast("Nothing to redo."); const s = H.future.pop(); H.past.push(s); histApply(s); }
+  function histButtons() { const u = $("#undoBtn"), r = $("#redoBtn"); if (u) u.disabled = H.past.length < 2; if (r) r.disabled = !H.future.length; }
 
   async function viewEditor(siteId, postId) {
     if (!S.site || S.site.id !== siteId) {
       await flushSaves();
       $("#app").innerHTML = `<div class="loading">Opening your workspace…</div>`;
       const { data, error } = await sb.from("genius_sites").select(SITE_COLS).eq("id", siteId).maybeSingle();
-      if (error || !data) { $("#app").innerHTML = `<div class="page"><div class="empty-state"><div class="big">🔍</div><h2>We couldn't find that one</h2><p class="muted">${esc(error ? why(error) : "It may have been deleted.")}</p><div class="cta"><a class="btn primary" href="#/sites">Back to my sites</a></div></div></div>`; return; }
-      S.site = data; S.site.data = S.site.data || {}; S._dirtySite = false; S.posts = [];
+      if (error || !data) { $("#app").innerHTML = `<div class="page"><div class="empty-state"><div class="big">🔍</div><h2>We couldn't find that one</h2><p class="muted">${esc(error ? why(error) : "It may have been deleted.")}</p><div class="cta"><a class="btn primary" href="#/sites">Back to my projects</a></div></div></div>`; return; }
+      S.site = data; S.site.data = S.site.data || {}; S._dirtySite = false; S.posts = []; S.pageIdx = null;
       if (data.kind === "blog") {
         const r = await sb.from("genius_posts").select(POST_COLS).eq("site_id", siteId);
         S.posts = r.data || [];
       }
-      S.tab = data.kind === "blog" ? "posts" : "content"; S.previewView = "home";
+      S.tab = data.kind === "blog" ? "posts" : "content"; S.previewView = "home"; S.panelOpen = true;
+      histReset();
     }
     S.postId = postId && S.posts.some((p) => p.id === postId) ? postId : null;
-    if (S.postId) { S.tab = "posts"; S.previewView = S.posts.find((p) => p.id === S.postId).slug; }
+    if (S.postId) { S.tab = "posts"; S.previewView = "post:" + S.posts.find((p) => p.id === S.postId).slug; }
     else if (S.site.kind === "blog" && S.tab === "posts") S.previewView = "home";
     document.body.classList.add("editing");
     drawEditor();
   }
 
   function drawEditor() {
-    const s = S.site;
-    const tabs = s.kind === "resume"
-      ? [["content", "Content"], ["design", "Design"], ["publish", "Go live"]]
-      : [["posts", "Posts"], ["content", "Blog info"], ["design", "Design"], ["publish", "Go live"]];
-    $("#app").innerHTML = `<div class="editor" id="editor">
-      <div class="panel">
-        <div class="panel-head">
-          <div class="top"><a class="btn sm ghost" href="#/sites" title="Back to my sites">←</a>
-            <h1 style="flex:1">${esc(s.title || (s.kind === "resume" ? "Untitled resume" : "Untitled blog"))}</h1>
-            <span class="badge ${s.published ? "live" : "draft"}" id="liveBadge">${s.published ? "Live" : "Draft"}</span></div>
-          <div class="top" style="margin-top:6px"><span class="save-state" id="saveState"></span></div>
-          <div class="tabs" role="tablist">${tabs.map(([id, label]) => `<button role="tab" data-tab="${id}" class="${S.tab === id ? "on" : ""}">${label}</button>`).join("")}</div>
+    const s = S.site, rail = RAIL[s.kind];
+    $("#app").innerHTML = `<div class="studio${S.panelOpen ? "" : " closed"}" id="editor">
+      <div class="st-top">
+        <a class="btn sm ghost" href="#/sites" title="Back to my projects">← Projects</a>
+        <div class="st-title"><b id="stTitle">${esc(s.title || (s.kind === "resume" ? "Untitled resume" : "Untitled blog"))}</b>
+          <span class="badge ${s.published ? "live" : "draft"}" id="liveBadge">${s.published ? "Live" : "Draft"}</span>
+          <span class="save-state" id="saveState"></span></div>
+        <div class="st-tools">
+          <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">↶</button><button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">↷</button>
+          <div class="seg device">${[["desktop", "🖥", "Desktop"], ["tablet", "▭", "Tablet"], ["phone", "📱", "Phone"]].map(([id, i, l]) => `<button data-dev="${id}" class="${S.device === id ? "on" : ""}" title="${l}">${i}<span> ${l}</span></button>`).join("")}</div>
+          ${s.kind === "resume" ? `<button class="btn sm" id="printBtn" title="Save as PDF from the print window">🖨 PDF</button>` : ""}
+          <button class="btn sm" id="dlBtn" title="Download this page as an HTML file">⬇ HTML</button>
+          ${s.published ? `<a class="btn sm" href="${esc(liveUrl(s.slug))}" target="_blank" rel="noopener" title="Open your live site">↗ View live</a>` : ""}
+          <button class="btn sm primary" id="goLive">🚀 ${s.published ? "Share" : "Go live"}</button>
         </div>
-        <div class="panel-body" id="panelBody"></div>
       </div>
-      <div class="preview">
-        <div class="preview-bar">
-          <div class="seg device"><button data-dev="desktop" class="${S.device === "desktop" ? "on" : ""}">🖥 Desktop</button><button data-dev="phone" class="${S.device === "phone" ? "on" : ""}">📱 Phone</button></div>
-          <div style="display:flex;gap:6px">
-            ${s.kind === "resume" ? `<button class="btn sm" id="printBtn" title="Save as PDF from the print window">🖨 Print / PDF</button>` : ""}
-            <button class="btn sm" id="dlBtn" title="Download this page as an HTML file">⬇ HTML</button>
-            <button class="btn sm mobile-only" id="closePrev" style="display:none">✕ Back to editing</button>
-          </div>
-        </div>
-        <div class="preview-stage ${S.device}" id="stage"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div>
+      <div class="st-body">
+        <nav class="st-rail" aria-label="Tools">${rail.map(([id, ico, label]) => `<button data-tab="${id}" class="${S.tab === id && S.panelOpen ? "on" : ""}"><span class="ri">${ico}</span><span class="rl">${label}</span></button>`).join("")}
+          <button id="togglePanel" class="rail-toggle" title="${S.panelOpen ? "Hide panel for a bigger preview" : "Show panel"}"><span class="ri">${S.panelOpen ? "⟨" : "⟩"}</span><span class="rl">${S.panelOpen ? "Hide" : "Show"}</span></button></nav>
+        <div class="st-panel"><div class="panel-body" id="panelBody"></div></div>
+        <div class="st-stage ${S.device}" id="stage"><div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
       </div>
       <div class="mobile-switch"><button class="btn primary" id="showPrev">👀 Preview</button></div>
     </div>`;
-    setSave(S.save === "saving" ? "saving" : S.save);
+    setSave(S.save === "saving" ? "saving" : S.save); histButtons();
     $$("[data-tab]").forEach((b) => b.onclick = () => {
-      S.tab = b.dataset.tab;
+      if (S.tab === b.dataset.tab && S.panelOpen && !S.postId && S.pageIdx == null) { S.panelOpen = false; return drawEditor(); }
+      S.tab = b.dataset.tab; S.panelOpen = true; S.pageIdx = null;
       if (S.postId && S.tab !== "posts") { S.postId = null; history.replaceState(null, "", "#/edit/" + s.id); }
-      if (S.tab !== "posts" || !S.postId) S.previewView = "home";
+      if (S.tab !== "posts" && S.tab !== "pages") S.previewView = "home";
+      if (S.tab === "posts" && !S.postId) S.previewView = "home";
       drawEditor();
     });
-    $$("[data-dev]").forEach((b) => b.onclick = () => { S.device = b.dataset.dev; $("#stage").className = "preview-stage " + S.device; $$("[data-dev]").forEach((x) => x.classList.toggle("on", x === b)); });
+    $("#togglePanel").onclick = () => { S.panelOpen = !S.panelOpen; drawEditor(); };
+    $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
+    $("#goLive").onclick = () => { S.tab = "publish"; S.panelOpen = true; S.postId = null; S.pageIdx = null; drawEditor(); };
+    $$("[data-dev]").forEach((b) => b.onclick = () => { S.device = b.dataset.dev; $("#stage").className = "st-stage " + S.device; $$("[data-dev]").forEach((x) => x.classList.toggle("on", x === b)); });
     const ed = $("#editor");
-    $("#showPrev").onclick = () => { ed.classList.add("show-preview"); $("#closePrev").style.display = ""; };
-    $("#closePrev").onclick = () => { ed.classList.remove("show-preview"); $("#closePrev").style.display = "none"; };
+    $("#showPrev").onclick = () => { const on = ed.classList.toggle("show-preview"); $("#showPrev").textContent = on ? "✏️ Back to editing" : "👀 Preview"; };
     $("#dlBtn").onclick = () => {
       const blob = new Blob([siteDoc(s, sortPosts(S.posts), S.previewView)], { type: "text/html" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -482,7 +573,7 @@
     f.onload = () => {
       try {
         f.contentWindow.scrollTo(0, y);
-        // Blog links inside the preview switch the preview's page instead of navigating away.
+        // Links inside the preview switch the preview's page instead of navigating away.
         f.contentDocument.addEventListener("click", (e) => {
           const a = e.target.closest("a"); if (!a) return;
           const href = a.getAttribute("href") || "";
@@ -494,19 +585,36 @@
     f.srcdoc = siteDoc(S.site, sortPosts(S.posts), S.previewView);
   }
 
-  /* ---------- the form panel ---------- */
+  /* ---------- the panel ---------- */
   function drawPanel() {
-    const body = $("#panelBody"), s = S.site;
-    if (S.tab === "design") body.innerHTML = designPanel();
-    else if (S.tab === "publish") body.innerHTML = publishPanel();
-    else if (S.tab === "posts") body.innerHTML = S.postId ? postPanel() : postsPanel();
-    else body.innerHTML = formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data);
+    const body = $("#panelBody"); if (!body) return;
+    const s = S.site, T = S.tab;
+    const head = (title, sub) => `<div class="pn-head"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>`;
+    let html;
+    if (T === "templates") html = head("Templates", "Pick a look for the occasion. Your words stay the same.") + templatesPanel();
+    else if (T === "design") html = head("Design", "Fonts, colors, photo frames and buttons.") + designPanel();
+    else if (T === "sections") html = head("Sections", "Drag order with the arrows, hide what you don't need, add your own.") + sectionsPanel();
+    else if (T === "pages") html = S.pageIdx != null ? pagePanel() : head("Pages", "Add more pages to your site, like a portfolio or an About me. They appear in a menu.") + pagesPanel();
+    else if (T === "buttons") html = head("Buttons", "Big clickable buttons near your name, leading to your pages or anywhere on the web.") + buttonsPanel();
+    else if (T === "publish") html = head(s.published ? "You're live 🎉" : "Go live", "Your site gets its own link that anyone can open.") + publishPanel();
+    else if (T === "posts") html = S.postId ? postPanel() : head("Posts", "Write, edit and publish your blog posts.") + postsPanel();
+    else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type and watch the preview update.") + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data);
+    body.innerHTML = html;
     wirePanel();
   }
 
   function fieldHtml(path, [key, label, type, ph, help], value) {
     const id = "f_" + path.replace(/\W/g, "_");
     const v = esc(value == null ? "" : value);
+    if (type === "photo") {
+      const img = R.safeImg(value);
+      return `<div class="field"><span class="flabel">${esc(label)}</span><div class="photo-field">
+        <div class="ph-prev">${img ? `<img src="${esc(img)}" alt="">` : "🙂"}</div>
+        <div class="ph-act"><label class="btn sm">⬆ Upload photo<input type="file" accept="image/*" data-photo="${esc(path)}" hidden></label>
+          ${img ? `<button class="btn sm ghost" data-photo-clear="${esc(path)}">Remove</button>` : ""}
+          <input class="input sm" data-path="${esc(path)}" placeholder="…or paste a photo link" value="${/^data:/.test(String(value || "")) ? "" : v}"></div></div>
+        <small class="muted">Shape and frame are in Design.</small></div>`;
+    }
     const input = type === "textarea"
       ? `<textarea class="input" id="${id}" data-path="${esc(path)}" placeholder="${esc(ph || "")}" rows="3">${v}</textarea>`
       : `<input class="input" id="${id}" data-path="${esc(path)}" type="${type === "url" ? "text" : type}" ${type === "url" ? 'inputmode="url"' : ""} placeholder="${esc(ph || "")}" value="${v}">`;
@@ -545,38 +653,144 @@
     }
     o[keys[keys.length - 1]] = value;
   }
+  const style = () => (S.site.data.style = S.site.data.style || {});
 
-  function designPanel() {
+  /* Templates */
+  function templatesPanel() {
     const s = S.site, tpls = s.kind === "resume" ? R.RESUME_TEMPLATES : R.BLOG_TEMPLATES;
+    const occ = ["All", ...new Set(tpls.map((t) => t.occasion))];
+    const f = S.tplFilter && occ.includes(S.tplFilter) ? S.tplFilter : "All";
+    return `<div class="chips-row">${occ.map((o) => `<button class="chip${o === f ? " on" : ""}" data-occ="${esc(o)}">${esc(o)}</button>`).join("")}</div>
+      <div class="tpl-grid">${tpls.filter((t) => f === "All" || t.occasion === f).map((t) => {
+        const doc = siteDoc(Object.assign({}, s, { template: t.id }), sortPosts(S.posts));
+        return `<button class="tpl${t.id === s.template ? " on" : ""}" data-tpl="${esc(t.id)}" type="button">${thumb(doc)}<div class="cap"><b>${esc(t.name)}</b><span>${esc(t.occasion)}</span></div></button>`;
+      }).join("")}</div>`;
+  }
+
+  /* Design */
+  function swatches(attr, list, cur, deflt) {
+    return `<div class="colors"><button ${attr}="" title="Template default" class="def${!cur ? " on" : ""}" style="background:${deflt || "#fff"}">↺</button>
+      ${list.map((c) => `<button ${attr}="${c}" class="${cur === c ? "on" : ""}" style="background:${c}" title="${c}"></button>`).join("")}
+      <input type="color" ${attr}-pick value="${/^#[0-9a-f]{6}$/i.test(cur || "") ? cur : (deflt || "#ffffff")}" title="Pick any color"></div>`;
+  }
+  function fontSelect(id, cur) {
+    const groups = {};
+    R.FONT_CHOICES.forEach((f) => (groups[f.kind] = groups[f.kind] || []).push(f));
+    return `<select class="input font-sel" id="${id}"><option value="">Template default</option>${Object.entries(groups).map(([g, fs]) =>
+      `<optgroup label="${esc(g)}">${fs.map((f) => `<option value="${f.id}" ${cur === f.id ? "selected" : ""} style="font-family:'${esc(f.name)}'">${esc(f.name)}</option>`).join("")}</optgroup>`).join("")}</select>`;
+  }
+  function designPanel() {
+    const s = S.site, st = s.data.style || {}, tpls = s.kind === "resume" ? R.RESUME_TEMPLATES : R.BLOG_TEMPLATES;
     const cur = tpls.find((t) => t.id === s.template) || tpls[0];
-    const accent = s.data.accent || "";
-    return `<details class="sec" open><summary>Template</summary><div class="sec-body"><div class="tpl-pick">
-        ${tpls.map((t) => `<button data-tpl="${t.id}" class="${t.id === cur.id ? "on" : ""}"><b>${esc(t.name)}</b><span>${esc(t.blurb)}</span></button>`).join("")}
-      </div></div></details>
-      <details class="sec" open><summary>Accent color</summary><div class="sec-body"><div class="colors">
-        <button data-color="" title="Template default" class="${!accent ? "on" : ""}" style="background:${cur.accent}"></button>
-        ${ACCENTS.filter((c) => c !== cur.accent).map((c) => `<button data-color="${c}" class="${accent === c ? "on" : ""}" style="background:${c}" title="${c}"></button>`).join("")}
-        <input type="color" id="customColor" value="${/^#[0-9a-f]{6}$/i.test(accent) ? accent : cur.accent}" title="Pick any color">
-      </div><small class="muted" style="display:block;margin-top:8px">Used for headings, links and highlights.</small></div></details>`;
+    const opt = (list, key, cls) => `<div class="opt-grid ${cls || ""}">${list.map((x) => `<button data-st="${key}" data-v="${x.id}" class="${(st[key] || "") === x.id ? "on" : ""}">${x.id && key === "photoShape" ? `<i class="shape-ico sh-${x.id}"></i>` : ""}${esc(x.name)}</button>`).join("")}</div>`;
+    return `<details class="sec" open><summary>Style kits</summary><div class="sec-body"><div class="kits">
+        ${R.STYLE_KITS.map((k) => `<button data-kit="${k.id}" style="background:${k.bg};color:${k.text}"><b style="font-family:'${esc((R.FONT_CHOICES.find((f) => f.id === k.headFont) || {}).name || "")}'">${esc(k.name)}</b><i style="background:${k.accent}"></i></button>`).join("")}
+        <button data-kit="" class="kit-reset">↺ Reset to template</button></div></div></details>
+      <details class="sec" open><summary>Colors</summary><div class="sec-body">
+        <div class="flabel">Accent (headings, links, buttons)</div>${swatches("data-accent", ACCENTS.filter((c) => c !== cur.accent), s.data.accent || "", cur.accent)}
+        <div class="flabel" style="margin-top:12px">${s.kind === "resume" ? "Page" : "Background"}</div>${swatches("data-bg", BGS, st.bg || "", "#ffffff")}
+        <div class="flabel" style="margin-top:12px">Text</div>${swatches("data-text", TEXTS, st.text || "", "#111827")}
+      </div></details>
+      <details class="sec" open><summary>Fonts</summary><div class="sec-body">
+        <label class="field"><span>Headings</span>${fontSelect("headFont", st.headFont)}</label>
+        <label class="field"><span>Body text</span>${fontSelect("bodyFont", st.bodyFont)}</label></div></details>
+      <details class="sec" open><summary>Photo frame</summary><div class="sec-body">
+        ${R.safeImg(s.data.photo) ? "" : `<p class="muted" style="margin:0 0 10px;font-size:13px">Add a photo in ${s.kind === "resume" ? "Content" : "Blog info"} to see these.</p>`}
+        <div class="flabel">Shape</div>${opt(R.PHOTO_SHAPES, "photoShape")}
+        <div class="flabel" style="margin-top:10px">Frame</div>${opt(R.PHOTO_FRAMES, "photoFrame")}
+        <div class="flabel" style="margin-top:10px">Size</div>${opt([{ id: "", name: "Auto" }, { id: "s", name: "S" }, { id: "m", name: "M" }, { id: "l", name: "L" }, { id: "xl", name: "XL" }], "photoSize", "five")}
+      </div></details>
+      <details class="sec" open><summary>Button style</summary><div class="sec-body">
+        ${opt([{ id: "", name: "Pill" }, { id: "rounded", name: "Rounded" }, { id: "square", name: "Square" }], "btnShape", "three")}</div></details>`;
+  }
+
+  /* Sections (resumes) */
+  function sectionsPanel() {
+    const d = S.site.data, order = R.resumeOrder(d), hidden = new Set(d.hidden || []);
+    const names = Object.fromEntries(R.RESUME_SECTIONS);
+    const titles = d.titles || {};
+    const rows = order.map((k, i) => {
+      const custom = k.startsWith("c:") && (d.custom || []).find((c) => "c:" + c.id === k);
+      const label = custom ? (custom.title || "Untitled section") : (titles[k] || names[k]);
+      return `<div class="sec-row${hidden.has(k) ? " off" : ""}">
+        <div class="sec-row-head"><button class="icon-btn" data-eye="${esc(k)}" title="${hidden.has(k) ? "Show" : "Hide"}">${hidden.has(k) ? "🙈" : "👁"}</button>
+          <b>${esc(label)}</b>${custom ? `<span class="badge kind">Yours</span>` : ""}
+          <div class="tools"><button class="icon-btn" data-order="${i}:-1" ${i === 0 ? "disabled" : ""} title="Move up">↑</button>
+          <button class="icon-btn" data-order="${i}:1" ${i === order.length - 1 ? "disabled" : ""} title="Move down">↓</button>
+          ${custom ? `<button class="icon-btn" data-delsec="${esc(custom.id)}" title="Delete section">✕</button>` : ""}</div></div>
+        ${custom ? `<div class="sec-row-body"><input class="input" data-cs="${esc(custom.id)}:title" value="${esc(custom.title)}" placeholder="Section title, e.g. Awards">
+          <textarea class="input" data-cs="${esc(custom.id)}:body" rows="3" placeholder="- One item per line&#10;- **Bold** and [links](https://…) work">${esc(custom.body)}</textarea></div>`
+        : (k !== "summary" ? `<div class="sec-row-body"><input class="input sm" data-rename="${esc(k)}" value="${esc(titles[k] || "")}" placeholder="Rename heading (now: ${esc(names[k])})"></div>` : "")}
+      </div>`;
+    }).join("");
+    return `${rows}<div class="add-sec"><b>Add a section</b><div class="chips-row">${["Awards", "Certifications", "Volunteering", "Interests", "References", "Publications", "Custom"].map((x) => `<button class="chip" data-newsec="${x}">+ ${x}</button>`).join("")}</div></div>
+      <label class="switch" style="margin-top:12px;font-weight:500"><input type="checkbox" id="hideContact" ${hidden.has("contact") ? "" : "checked"}> Show contact details</label>`;
+  }
+
+  /* Pages */
+  function pagesPanel() {
+    const pages = S.site.data.pages || [];
+    return `${pages.map((p, i) => `<div class="post-row" data-page="${i}" tabindex="0" role="button"><div class="t"><b>${esc(p.title || "Untitled page")}</b><span>…&amp;pg=${esc(p.slug)}</span></div>
+        <div class="tools"><button class="icon-btn" data-pmove="${i}:-1" ${i === 0 ? "disabled" : ""}>↑</button><button class="icon-btn" data-pmove="${i}:1" ${i === pages.length - 1 ? "disabled" : ""}>↓</button></div></div>`).join("")}
+      ${pages.length ? "" : `<p class="muted">No extra pages yet. Your site has just its home page.</p>`}
+      <div class="add-sec"><b>Add a page</b><div class="chips-row">${["About me", "Portfolio", "Services", "Contact", "Gallery", "Blank page"].map((x) => `<button class="chip" data-newpage="${x}">+ ${x}</button>`).join("")}</div></div>
+      ${pages.length ? `<label class="field" style="margin-top:14px"><span>Menu name for your home page</span><input class="input" id="homeLabel" value="${esc(S.site.data.homeLabel || "")}" placeholder="Home"></label>` : ""}`;
+  }
+  const PAGE_STARTERS = {
+    "About me": "## Hi, I'm glad you're here\n\nWrite a few lines about who you are, what you love and what you're looking for.\n\n![A photo of me](https://)",
+    "Portfolio": "Here are a few things I'm proud of.\n\n### Project one\nWhat it was, what you did, and how it turned out.\n\n### Project two\nAnother great piece of work.",
+    "Services": "## What I can do for you\n\n- **Service one**: a short description\n- **Service two**: a short description\n\n[Get in touch](mailto:you@example.com)",
+    "Contact": "I'd love to hear from you!\n\n- Email: [you@example.com](mailto:you@example.com)\n- Phone: +63 900 000 0000",
+    "Gallery": "![Photo 1](https://)\n\n![Photo 2](https://)",
+    "Blank page": "",
+  };
+  function pagePanel() {
+    const p = S.site.data.pages[S.pageIdx];
+    return `<button class="btn sm ghost" id="backPages" style="margin-bottom:10px">← All pages</button>
+      <label class="field"><span>Page name (shown in the menu)</span><input class="input" id="pgTitle" value="${esc(p.title)}" maxlength="60"></label>
+      <label class="field"><span>Page address</span><input class="input" id="pgSlug" value="${esc(p.slug)}" maxlength="60" spellcheck="false"><small>Lowercase letters, numbers and dashes.</small></label>
+      <label class="field"><span>Page content</span>${mdBar()}<textarea class="input tall" id="pgBody" placeholder="Write anything…">${esc(p.body)}</textarea></label>
+      ${mdHelp()}<button class="btn sm danger" id="delPage">Delete this page</button>`;
+  }
+  const mdBar = () => `<div class="md-bar"><button type="button" data-md="h">Heading</button><button type="button" data-md="b"><b>B</b></button><button type="button" data-md="i"><i>I</i></button>
+    <button type="button" data-md="ul">• List</button><button type="button" data-md="ol">1. List</button><button type="button" data-md="q">❝ Quote</button>
+    <button type="button" data-md="a">🔗 Link</button><button type="button" data-md="img">🖼 Photo</button><button type="button" data-md="hr">― Line</button></div>`;
+  const mdHelp = () => `<div class="md-help">Tips: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>- list item</code> · <code>&gt; quote</code> · <code>[text](https://link)</code></div>`;
+
+  /* Buttons */
+  function buttonsPanel() {
+    const d = S.site.data, btns = d.buttons || [], pages = d.pages || [];
+    const targets = [["home", "Home page"], ...pages.map((p) => ["page:" + p.slug, "Page: " + (p.title || p.slug)])];
+    return `${btns.map((b, i) => {
+      const to = b.to || "", isPage = to === "home" || to.startsWith("page:");
+      return `<div class="repeat"><div class="repeat-head"><b>${esc(b.label || "New button")}</b><div class="tools">
+          <button class="icon-btn" data-bmove="${i}:-1" ${i === 0 ? "disabled" : ""}>↑</button><button class="icon-btn" data-bmove="${i}:1" ${i === btns.length - 1 ? "disabled" : ""}>↓</button>
+          <button class="icon-btn" data-bdel="${i}">✕</button></div></div>
+        <label class="field"><span>Button text</span><input class="input" data-b="${i}:label" value="${esc(b.label)}" placeholder="Hire me" maxlength="40"></label>
+        <label class="field"><span>Goes to</span><select class="input" data-bto="${i}">${targets.map(([v, l]) => `<option value="${esc(v)}" ${to === v ? "selected" : ""}>${esc(l)}</option>`).join("")}
+          <option value="__url" ${!isPage ? "selected" : ""}>A web address or email…</option></select></label>
+        ${!isPage ? `<label class="field"><input class="input" data-b="${i}:to" value="${esc(to)}" placeholder="https://… or you@email.com"></label>` : ""}
+        <label class="switch" style="font-weight:500;margin-bottom:10px"><input type="checkbox" data-bout="${i}" ${b.outline ? "checked" : ""}> Outline style</label></div>`;
+    }).join("")}
+      ${btns.length ? "" : `<p class="muted">No buttons yet. Try "Download my CV", "Hire me" or "Read my blog".</p>`}
+      <div class="add-sec"><b>Quick add</b><div class="chips-row">${[["Hire me", "mailto"], ["See my work", "page"], ["Contact me", "mailto"], ["LinkedIn", "https://linkedin.com/in/"], ["Custom", ""]].map(([l, to]) => `<button class="chip" data-newbtn="${esc(l)}" data-to="${esc(to)}">+ ${esc(l)}</button>`).join("")}</div></div>
+      <p class="muted" style="font-size:12.5px">Button shape is in Design.</p>`;
   }
 
   function publishPanel() {
     const s = S.site, url = liveUrl(s.slug);
     return `<div class="publish-box">
-        <label class="switch"><input type="checkbox" id="pubToggle" ${s.published ? "checked" : ""}> <span id="pubLabel">${s.published ? "Your " + s.kind + " is live" : "Not live yet"}</span></label>
-        <p class="muted" style="margin:8px 0 0;font-size:13.5px">${s.published ? "Anyone with the link can see it. Changes you make show up right away." : "Switch this on to get a link you can share. Only you can see drafts."}</p>
+        <label class="switch"><input type="checkbox" id="pubToggle" ${s.published ? "checked" : ""}> <span id="pubLabel">${s.published ? "Your " + s.kind + " website is live" : "Not live yet"}</span></label>
+        <p class="muted" style="margin:8px 0 0;font-size:13.5px">${s.published ? "Anyone with the link can see it. Changes show up right away." : "Switch this on to get a real website link you can share. Only you can see drafts."}</p>
         ${s.kind === "blog" ? `<p class="muted" style="margin:6px 0 0;font-size:13.5px">Each post also has its own switch, so unfinished posts stay private.</p>` : ""}
         ${s.published ? `<div class="live-link"><a href="${esc(url)}" target="_blank" rel="noopener" id="liveA">${esc(url)}</a>
           <button class="btn sm" id="copyLive">Copy link</button><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a></div>` : ""}
       </div>
       <details class="sec" open><summary>Your address</summary><div class="sec-body">
-        <div class="addr" style="display:flex;align-items:center;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff">
-          <span style="padding:9px 0 9px 10px;color:var(--muted);font-size:13px;white-space:nowrap">…site.html?s=</span>
-          <input id="slugIn" style="border:0;outline:none;padding:9px 10px 9px 2px;flex:1;min-width:60px" value="${esc(s.slug)}" maxlength="40" autocomplete="off" spellcheck="false">
-        </div>
+        <div class="addr-box"><span>…site.html?s=</span><input id="slugIn" value="${esc(s.slug)}" maxlength="40" autocomplete="off" spellcheck="false"></div>
         <small class="muted" style="display:block;margin-top:6px">Lowercase letters, numbers and dashes. For example: <b>juan-dela-cruz</b></small>
         <p class="err" id="slugErr" hidden></p>
-        <div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm primary" id="slugSave">Save address</button>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm primary" id="slugSave">Save address</button>
           <button class="btn sm" id="slugSuggest">Suggest one from my name</button></div>
       </div></details>`;
   }
@@ -589,7 +803,7 @@
           <div class="t"><b>${esc(p.title || "Untitled")}</b><span>${p.published ? "Published " + esc(R.fmtDate(p.published_at)) : "Draft · only you can see it"}</span></div>
           <span class="badge ${p.published ? "live" : "draft"}">${p.published ? "Live" : "Draft"}</span></div>`).join("")
         : `<p class="muted">No posts yet. Your first one is a click away.</p>`}
-      ${!S.site.published && posts.some((p) => p.published) ? `<p class="muted" style="font-size:13px">Tip: your blog itself isn't live yet. Turn it on in <b>Go live</b>.</p>` : ""}`;
+      ${!S.site.published && posts.some((p) => p.published) ? `<p class="muted" style="font-size:13px">Tip: your blog itself isn't live yet. Press <b>Go live</b>.</p>` : ""}`;
   }
 
   function postPanel() {
@@ -599,45 +813,118 @@
       <div class="publish-box">
         <label class="switch"><input type="checkbox" id="postPub" ${p.published ? "checked" : ""}> <span>${p.published ? "Published" : "Draft"}</span></label>
         ${p.published && S.site.published ? `<div class="live-link"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><button class="btn sm" id="copyPost">Copy</button></div>` : ""}
-        ${p.published && !S.site.published ? `<p class="muted" style="margin:8px 0 0;font-size:13px">Visitors will see it once your blog is live (in <b>Go live</b>).</p>` : ""}
+        ${p.published && !S.site.published ? `<p class="muted" style="margin:8px 0 0;font-size:13px">Visitors will see it once your blog is live (press <b>Go live</b>).</p>` : ""}
       </div>
       <label class="field"><span>Title</span><input class="input" id="pTitle" value="${esc(p.title)}" maxlength="200" placeholder="A catchy title"></label>
       <label class="field"><span>Post address</span><input class="input" id="pSlug" value="${esc(p.slug)}" maxlength="80" spellcheck="false">
         <small>Part of the link to this post. Lowercase letters, numbers and dashes.</small><p class="err" id="postSlugErr" hidden>Another post already uses that address.</p></label>
-      <label class="field"><span>Cover photo address (optional)</span><input class="input" id="pCover" value="${esc(p.cover_url)}" maxlength="500" placeholder="https://…/photo.jpg"></label>
-      <label class="field"><span>Your post</span>
-        <div class="md-bar">
-          <button type="button" data-md="h">Heading</button><button type="button" data-md="b"><b>B</b></button><button type="button" data-md="i"><i>I</i></button>
-          <button type="button" data-md="ul">• List</button><button type="button" data-md="ol">1. List</button><button type="button" data-md="q">❝ Quote</button>
-          <button type="button" data-md="a">🔗 Link</button><button type="button" data-md="img">🖼 Photo</button>
-        </div>
-        <textarea class="input tall" id="pBody" maxlength="100000" placeholder="Start writing…">${esc(p.body)}</textarea></label>
-      <div class="md-help">Tips: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>- list item</code> · <code>&gt; quote</code> · <code>[text](https://link)</code></div>
+      <label class="field"><span>Cover photo link (optional)</span><input class="input" id="pCover" value="${esc(p.cover_url)}" maxlength="500" placeholder="https://…/photo.jpg"></label>
+      <label class="field"><span>Your post</span>${mdBar()}<textarea class="input tall" id="pBody" maxlength="100000" placeholder="Start writing…">${esc(p.body)}</textarea></label>
+      ${mdHelp()}
       <label class="field"><span>Short summary (optional)</span><textarea class="input" id="pExcerpt" maxlength="400" placeholder="Shown in the post list. Leave empty to use the first lines.">${esc(p.excerpt)}</textarea></label>
       <button class="btn sm danger" id="delPost">Delete this post</button>`;
   }
 
-  function wirePanel() {
-    const s = S.site, body = $("#panelBody");
-    // plain fields
-    $$("[data-path]", body).forEach((el) => el.addEventListener("input", () => {
-      setPath(s.data, el.dataset.path, el.value);
-      const head = el.closest(".repeat"); // refresh the little label on repeated items
-      if (head) { const sec = RESUME_FIELDS.find((x) => x.list === el.dataset.path.split(".")[0]); const n = +el.dataset.path.split(".")[1];
-        if (sec) $(".repeat-head b", head).textContent = sec.label(s.data[sec.list][n] || {}); }
-      if (el.dataset.path === "name" || el.dataset.path === "blogName") $(".panel-head h1").textContent = el.value || "Untitled";
-      siteChanged();
-    }));
-    $$("[data-add]", body).forEach((b) => b.onclick = () => { const k = b.dataset.add; if (!Array.isArray(s.data[k])) s.data[k] = []; s.data[k].push({}); siteChanged(); redrawKeepOpen(); });
-    $$("[data-remove]", body).forEach((b) => b.onclick = () => { const [k, n] = b.dataset.remove.split(":"); s.data[k].splice(+n, 1); siteChanged(); redrawKeepOpen(); });
-    $$("[data-move]", body).forEach((b) => b.onclick = () => {
-      const [k, n, d] = b.dataset.move.split(":"), i = +n, j = i + +d, a = s.data[k];
-      if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; siteChanged(); redrawKeepOpen();
+  /** Shrinks a photo from the device so it fits comfortably in the saved site (max 520px, JPEG). */
+  function readPhoto(file) {
+    return new Promise((res, rej) => {
+      if (!file || !/^image\//.test(file.type)) return rej(new Error("Please pick a photo file."));
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const max = 520, k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("That photo couldn't be opened.")); };
+      img.src = url;
     });
+  }
+
+  function uniqueSlug(base, taken, max = 60) {
+    const b = R.slugify(base, max) || "page"; let s = b, n = 1;
+    while (taken.includes(s)) s = b.slice(0, max - 4) + "-" + ++n;
+    return s;
+  }
+  const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; };
+
+  function wirePanel() {
+    const s = S.site, d = s.data, body = $("#panelBody"), on = (sel, ev, fn) => $$(sel, body).forEach((el) => el.addEventListener(ev, (e) => fn(el, e)));
+    // content fields
+    on("[data-path]", "input", (el) => {
+      setPath(d, el.dataset.path, el.value);
+      const head = el.closest(".repeat");
+      if (head && S.tab === "content") { const sec = RESUME_FIELDS.find((x) => x.list === el.dataset.path.split(".")[0]); const n = +el.dataset.path.split(".")[1];
+        if (sec) $(".repeat-head b", head).textContent = sec.label(d[sec.list][n] || {}); }
+      if (el.dataset.path === "name" || el.dataset.path === "blogName") $("#stTitle").textContent = el.value || "Untitled";
+      siteChanged("type");
+    });
+    on("[data-photo]", "change", async (el) => {
+      try { setPath(d, el.dataset.photo, await readPhoto(el.files[0])); siteChanged(); redrawKeepOpen(); toast("Photo added. Try a frame in Design!"); }
+      catch (e) { toast(e.message); }
+    });
+    on("[data-photo-clear]", "click", (el) => { setPath(d, el.dataset.photoClear, ""); siteChanged(); redrawKeepOpen(); });
+    on("[data-add]", "click", (el) => { const k = el.dataset.add; if (!Array.isArray(d[k])) d[k] = []; d[k].push({}); siteChanged(); redrawKeepOpen(); });
+    on("[data-remove]", "click", (el) => { const [k, n] = el.dataset.remove.split(":"); d[k].splice(+n, 1); siteChanged(); redrawKeepOpen(); });
+    on("[data-move]", "click", (el) => { const [k, n, dd] = el.dataset.move.split(":"); if (move(d[k], +n, +dd)) { siteChanged(); redrawKeepOpen(); } });
+    // templates
+    on("[data-occ]", "click", (el) => { S.tplFilter = el.dataset.occ; drawPanel(); });
+    on(".tpl[data-tpl]", "click", (el) => { s.template = el.dataset.tpl; siteChanged(); $$(".tpl", body).forEach((x) => x.classList.toggle("on", x === el)); toast("Template switched. Undo with ↶ if you miss the old one."); });
     // design
-    $$("[data-tpl]", body).forEach((b) => b.onclick = () => { s.template = b.dataset.tpl; siteChanged(); drawPanel(); });
-    $$("[data-color]", body).forEach((b) => b.onclick = () => { s.data.accent = b.dataset.color; siteChanged(); drawPanel(); });
-    const cc = $("#customColor", body); if (cc) cc.oninput = () => { s.data.accent = cc.value; siteChanged(); $$("[data-color]", body).forEach((x) => x.classList.remove("on")); };
+    on("[data-kit]", "click", (el) => {
+      const k = R.STYLE_KITS.find((x) => x.id === el.dataset.kit), st = style();
+      if (!k) { d.accent = ""; ["bg", "text", "headFont", "bodyFont"].forEach((x) => delete st[x]); }
+      else { d.accent = k.accent; Object.assign(st, { bg: k.bg, text: k.text, headFont: k.headFont, bodyFont: k.bodyFont }); }
+      siteChanged(); redrawKeepOpen();
+    });
+    const color = (attr, set) => {
+      on(`[${attr}]`, "click", (el) => { set(el.getAttribute(attr)); siteChanged(); redrawKeepOpen(); });
+      on(`[${attr}-pick]`, "input", (el) => { set(el.value); siteChanged("type"); });
+      on(`[${attr}-pick]`, "change", () => redrawKeepOpen());
+    };
+    color("data-accent", (v) => { d.accent = v; });
+    color("data-bg", (v) => { style().bg = v; });
+    color("data-text", (v) => { style().text = v; });
+    ["headFont", "bodyFont"].forEach((k) => { const el = $("#" + k, body); if (el) el.onchange = () => { style()[k] = el.value; siteChanged(); }; });
+    on("[data-st]", "click", (el) => { style()[el.dataset.st] = el.dataset.v; siteChanged(); $$(`[data-st="${el.dataset.st}"]`, body).forEach((x) => x.classList.toggle("on", x === el)); });
+    // sections
+    on("[data-eye]", "click", (el) => { const h = new Set(d.hidden || []), k = el.dataset.eye; h.has(k) ? h.delete(k) : h.add(k); d.hidden = [...h]; siteChanged(); redrawKeepOpen(); });
+    on("[data-order]", "click", (el) => { const [i, dd] = el.dataset.order.split(":").map(Number); const o = R.resumeOrder(d); if (move(o, i, dd)) { d.order = o; siteChanged(); redrawKeepOpen(); } });
+    on("[data-rename]", "input", (el) => { d.titles = d.titles || {}; d.titles[el.dataset.rename] = el.value; siteChanged("type"); });
+    on("[data-cs]", "input", (el) => { const [id, f] = el.dataset.cs.split(":"); const c = (d.custom || []).find((x) => x.id === id); if (c) { c[f] = el.value; siteChanged("type"); } });
+    on("[data-delsec]", "click", async (el) => { const c = (d.custom || []).find((x) => x.id === el.dataset.delsec); if (!(await confirmBox("Delete this section?", `"${c.title || "Untitled"}" will be removed. You can undo with ↶.`))) return; d.custom = d.custom.filter((x) => x !== c); siteChanged(); redrawKeepOpen(); });
+    on("[data-newsec]", "click", (el) => {
+      const t = el.dataset.newsec, id = Math.random().toString(36).slice(2, 8);
+      const starter = { Awards: "- **Award name**, Who gave it · 2025", Certifications: "- **Certificate**, Issuer · 2024", Volunteering: "- **Role**, Organization · 2023: what you did", Interests: "Photography, hiking, baking", References: "Available on request.", Publications: "- *Title of paper*, Journal · 2024" }[t] || "";
+      d.custom = d.custom || []; d.custom.push({ id, title: t === "Custom" ? "" : t, body: starter });
+      siteChanged(); redrawKeepOpen(); const ta = $(`[data-cs="${id}:${t === "Custom" ? "title" : "body"}"]`, body); ta && ta.focus();
+    });
+    const hc = $("#hideContact", body); if (hc) hc.onchange = () => { const h = new Set(d.hidden || []); hc.checked ? h.delete("contact") : h.add("contact"); d.hidden = [...h]; siteChanged(); };
+    // pages
+    on("[data-newpage]", "click", (el) => {
+      const t = el.dataset.newpage, pages = (d.pages = d.pages || []);
+      const title = t === "Blank page" ? "New page" : t;
+      pages.push({ title, slug: uniqueSlug(title, pages.map((p) => p.slug)), body: PAGE_STARTERS[t] || "" });
+      S.pageIdx = pages.length - 1; S.previewView = "page:" + pages[S.pageIdx].slug; siteChanged(); drawPanel();
+    });
+    on("[data-page]", "click", (el, e) => { if (e.target.closest(".tools")) return; S.pageIdx = +el.dataset.page; S.previewView = "page:" + d.pages[S.pageIdx].slug; drawPanel(); refreshPreview(); });
+    on("[data-pmove]", "click", (el) => { const [i, dd] = el.dataset.pmove.split(":").map(Number); if (move(d.pages, i, dd)) { siteChanged(); drawPanel(); } });
+    const hl = $("#homeLabel", body); if (hl) hl.oninput = () => { d.homeLabel = hl.value; siteChanged("type"); };
+    if (S.tab === "pages" && S.pageIdx != null) wirePage(body);
+    // buttons
+    on("[data-newbtn]", "click", (el) => {
+      d.buttons = d.buttons || [];
+      let to = el.dataset.to;
+      if (to === "mailto") to = d.email || "";
+      else if (to === "page") to = (d.pages && d.pages[0]) ? "page:" + d.pages[0].slug : "";
+      d.buttons.push({ label: el.dataset.newbtn === "Custom" ? "My button" : el.dataset.newbtn, to, outline: d.buttons.length > 0 });
+      siteChanged(); drawPanel();
+    });
+    on("[data-b]", "input", (el) => { const [i, f] = el.dataset.b.split(":"); d.buttons[+i][f] = el.value; if (f === "label") $(".repeat-head b", el.closest(".repeat")).textContent = el.value || "New button"; siteChanged("type"); });
+    on("[data-bto]", "change", (el) => { const b = d.buttons[+el.dataset.bto]; b.to = el.value === "__url" ? "" : el.value; siteChanged(); drawPanel(); });
+    on("[data-bout]", "change", (el) => { d.buttons[+el.dataset.bout].outline = el.checked; siteChanged(); });
+    on("[data-bdel]", "click", (el) => { d.buttons.splice(+el.dataset.bdel, 1); siteChanged(); drawPanel(); });
+    on("[data-bmove]", "click", (el) => { const [i, dd] = el.dataset.bmove.split(":").map(Number); if (move(d.buttons, i, dd)) { siteChanged(); drawPanel(); } });
     // publish
     const pt = $("#pubToggle", body);
     if (pt) pt.onchange = async () => {
@@ -645,26 +932,25 @@
       const { error } = await sb.from("genius_sites").update({ published: pt.checked }).eq("id", s.id);
       pt.disabled = false;
       if (error) { pt.checked = !pt.checked; return toast(why(error)); }
-      s.published = pt.checked; toast(s.published ? "🎉 You're live!" : "Taken offline. Only you can see it now.");
-      const badge = $("#liveBadge"); badge.className = "badge " + (s.published ? "live" : "draft"); badge.textContent = s.published ? "Live" : "Draft";
-      drawPanel();
+      s.published = pt.checked; toast(s.published ? "🎉 Your website is live!" : "Taken offline. Only you can see it now.");
+      drawEditor();
     };
     const cl = $("#copyLive", body); if (cl) cl.onclick = () => copy(liveUrl(s.slug));
     const slugIn = $("#slugIn", body);
     if (slugIn) {
       const err = $("#slugErr", body);
       slugIn.oninput = () => { const c = slugIn.selectionStart; slugIn.value = slugIn.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"); slugIn.setSelectionRange(c, c); err.hidden = true; };
-      $("#slugSuggest", body).onclick = () => { slugIn.value = R.slugify((s.kind === "resume" ? s.data.name : s.data.blogName) || s.title || "", 40) || slugIn.value; slugIn.focus(); };
+      $("#slugSuggest", body).onclick = () => { slugIn.value = R.slugify((s.kind === "resume" ? d.name : d.blogName) || s.title || "", 40) || slugIn.value; slugIn.focus(); };
       $("#slugSave", body).onclick = async () => {
         const v = slugIn.value.replace(/^-+|-+$/g, "");
         if (!/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(v)) { err.textContent = "Use 3 to 40 lowercase letters, numbers or dashes (not starting or ending with a dash)."; err.hidden = false; return; }
         if (v === s.slug) return toast("That's already your address.");
         const { error } = await sb.from("genius_sites").update({ slug: v }).eq("id", s.id);
         if (error) { err.textContent = why(error); err.hidden = false; return; }
-        s.slug = v; toast(s.published ? "Address updated. Your old link no longer works." : "Address saved."); drawPanel();
+        s.slug = v; toast(s.published ? "Address updated. Your old link no longer works." : "Address saved."); drawEditor();
       };
     }
-    // posts list
+    // posts
     const np = $("#newPost", body);
     if (np) np.onclick = async () => {
       np.disabled = true;
@@ -678,14 +964,33 @@
       const open = () => go(`#/edit/${s.id}/post/${r.dataset.post}`);
       r.onclick = open; r.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
     });
-    // one post
     if (S.postId) wirePost(body);
   }
   function redrawKeepOpen() {
-    const open = $$("details.sec", $("#panelBody")).map((d) => d.open), y = $(".panel").scrollTop;
+    const pb = $("#panelBody"); if (!pb) return;
+    const open = $$("details.sec", pb).map((x) => x.open), y = $(".st-panel").scrollTop;
     drawPanel();
-    $$("details.sec", $("#panelBody")).forEach((d, i) => { if (open[i] !== undefined) d.open = open[i]; });
-    $(".panel").scrollTop = y;
+    $$("details.sec", $("#panelBody")).forEach((x, i) => { if (open[i] !== undefined) x.open = open[i]; });
+    $(".st-panel").scrollTop = y;
+  }
+
+  function wirePage(body) {
+    const d = S.site.data, p = d.pages[S.pageIdx];
+    const fixButtons = (from, to) => (d.buttons || []).forEach((b) => { if (b.to === "page:" + from) b.to = to ? "page:" + to : ""; });
+    $("#backPages", body).onclick = () => { S.pageIdx = null; drawPanel(); };
+    $("#pgTitle", body).oninput = (e) => { p.title = e.target.value; siteChanged("type"); };
+    $("#pgSlug", body).oninput = (e) => {
+      const v = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"); if (v !== e.target.value) e.target.value = v;
+      const clean = v.replace(/^-+|-+$/g, ""); if (!clean || d.pages.some((x) => x !== p && x.slug === clean)) return;
+      fixButtons(p.slug, clean); p.slug = clean; S.previewView = "page:" + clean; siteChanged("type");
+    };
+    const ta = $("#pgBody", body);
+    ta.oninput = () => { p.body = ta.value; siteChanged("type"); };
+    $$("[data-md]", body).forEach((b) => b.onclick = () => { mdInsert(ta, b.dataset.md); p.body = ta.value; siteChanged(); });
+    $("#delPage", body).onclick = async () => {
+      if (!(await confirmBox("Delete this page?", `"${p.title || "Untitled"}" will be removed. You can undo with ↶.`))) return;
+      fixButtons(p.slug, null); d.pages.splice(S.pageIdx, 1); S.pageIdx = null; S.previewView = "home"; siteChanged(); drawPanel();
+    };
   }
 
   function wirePost(body) {
@@ -696,7 +1001,7 @@
     $("#pTitle", body).oninput = (e) => {
       p.title = e.target.value;
       if (!slugTouched) { const auto = R.slugify(p.title, 80); if (auto) { p.slug = auto; $("#pSlug", body).value = auto; } }
-      S.previewView = p.slug; postChanged(p);
+      S.previewView = "post:" + p.slug; postChanged(p);
     };
     $("#pSlug", body).oninput = (e) => {
       slugTouched = true;
@@ -704,7 +1009,7 @@
       if (v !== e.target.value) e.target.value = v;
       const clean = v.replace(/^-+|-+$/g, "");
       if (!clean) return;
-      p.slug = clean; S.previewView = p.slug; postChanged(p);
+      p.slug = clean; S.previewView = "post:" + p.slug; postChanged(p);
     };
     $("#pCover", body).oninput = (e) => { p.cover_url = e.target.value.trim(); postChanged(p); };
     $("#pExcerpt", body).oninput = (e) => { p.excerpt = e.target.value; postChanged(p); };
@@ -735,6 +1040,7 @@
     else if (kind === "i") wrap("*", "*", "italic text");
     else if (kind === "a") wrap("[", "](https://)", "link text");
     else if (kind === "img") { ins = `![${sel || "description"}](https://)`; cursor = [a + ins.length - 9, a + ins.length - 1]; }
+    else if (kind === "hr") { ins = "\n\n---\n\n"; cursor = [a + ins.length, a + ins.length]; }
     else if (kind === "h") prefix("## ", "Heading");
     else if (kind === "ul") prefix("- ", "List item");
     else if (kind === "ol") prefix((i) => i + 1 + ". ", "List item");
@@ -756,6 +1062,17 @@
     const { data } = await sb.auth.getSession();
     S.user = data.session ? data.session.user : null;
     window.addEventListener("hashchange", route);
+    // Undo / redo in the editor (text boxes keep their own undo).
+    document.addEventListener("keydown", (e) => {
+      if (!S.site || !(e.ctrlKey || e.metaKey)) return;
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
+      const k = e.key.toLowerCase();
+      if (typing) return;
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
+    });
+    // So the font menu can show each font in its own style.
+    const fl = document.createElement("link"); fl.rel = "stylesheet"; fl.href = R.fontsUrl(R.FONT_CHOICES.map((f) => f.id)); document.head.appendChild(fl);
     window.addEventListener("beforeunload", (e) => { if (S._dirtySite || pendingPostIds.size) { flushSaves(); e.preventDefault(); e.returnValue = ""; } });
     if (!location.hash && S.user) location.replace("#/sites"); else route();
   }

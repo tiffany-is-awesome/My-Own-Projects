@@ -106,15 +106,319 @@
 
   /* ---------- fonts ---------- */
   const FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Lora:ital,wght@0,400;0,600;1,400&family=Space+Grotesk:wght@500;700&display=swap";
+  /** Fonts people can pick. g = the Google Fonts name and weights; fb = fallback. Built-ins are already in FONTS. */
+  const FONT_CHOICES = [
+    { id: "inter", name: "Inter", g: "", fb: "system-ui,sans-serif", kind: "Clean" },
+    { id: "poppins", name: "Poppins", g: "Poppins:wght@400;600;700", fb: "sans-serif", kind: "Clean" },
+    { id: "montserrat", name: "Montserrat", g: "Montserrat:wght@400;600;700", fb: "sans-serif", kind: "Clean" },
+    { id: "lato", name: "Lato", g: "Lato:wght@400;700", fb: "sans-serif", kind: "Clean" },
+    { id: "open-sans", name: "Open Sans", g: "Open+Sans:wght@400;600;700", fb: "sans-serif", kind: "Clean" },
+    { id: "nunito", name: "Nunito", g: "Nunito:wght@400;600;800", fb: "sans-serif", kind: "Friendly" },
+    { id: "raleway", name: "Raleway", g: "Raleway:wght@400;600;700", fb: "sans-serif", kind: "Clean" },
+    { id: "work-sans", name: "Work Sans", g: "Work+Sans:wght@400;600;700", fb: "sans-serif", kind: "Clean" },
+    { id: "space-grotesk", name: "Space Grotesk", g: "", fb: "sans-serif", kind: "Modern" },
+    { id: "josefin", name: "Josefin Sans", g: "Josefin+Sans:wght@400;600;700", fb: "sans-serif", kind: "Modern" },
+    { id: "bebas", name: "Bebas Neue", g: "Bebas+Neue", fb: "Impact,sans-serif", kind: "Display" },
+    { id: "abril", name: "Abril Fatface", g: "Abril+Fatface", fb: "Georgia,serif", kind: "Display" },
+    { id: "playfair", name: "Playfair Display", g: "Playfair+Display:ital,wght@0,500;0,700;1,500", fb: "Georgia,serif", kind: "Elegant" },
+    { id: "lora", name: "Lora", g: "", fb: "Georgia,serif", kind: "Elegant" },
+    { id: "merriweather", name: "Merriweather", g: "Merriweather:wght@400;700", fb: "Georgia,serif", kind: "Elegant" },
+    { id: "fraunces", name: "Fraunces", g: "", fb: "Georgia,serif", kind: "Elegant" },
+    { id: "dm-serif", name: "DM Serif Display", g: "DM+Serif+Display", fb: "Georgia,serif", kind: "Elegant" },
+    { id: "roboto-slab", name: "Roboto Slab", g: "Roboto+Slab:wght@400;700", fb: "Georgia,serif", kind: "Sturdy" },
+    { id: "space-mono", name: "Space Mono", g: "Space+Mono:wght@400;700", fb: "monospace", kind: "Techy" },
+    { id: "pacifico", name: "Pacifico", g: "Pacifico", fb: "cursive", kind: "Fun" },
+    { id: "caveat", name: "Caveat", g: "Caveat:wght@500;700", fb: "cursive", kind: "Handwritten" },
+    { id: "dancing", name: "Dancing Script", g: "Dancing+Script:wght@500;700", fb: "cursive", kind: "Handwritten" },
+    { id: "fredoka", name: "Fredoka", g: "Fredoka:wght@400;600", fb: "sans-serif", kind: "Fun" },
+  ];
+  const fontById = (id) => FONT_CHOICES.find((f) => f.id === id);
+  const fontStack = (id) => { const f = fontById(id); return f ? `'${f.name}',${f.fb}` : ""; };
+  /** Google Fonts address with the built-ins plus any extra fonts this page uses. */
+  function fontsUrl(ids) {
+    const extra = [...new Set(ids.filter(Boolean))].map(fontById).filter((f) => f && f.g).map((f) => "&family=" + f.g);
+    return extra.length ? FONTS.replace("&display=swap", extra.join("") + "&display=swap") : FONTS;
+  }
+  /** An image address that is safe: an http(s) link, or a small photo uploaded from the device (data: URL). */
+  function safeImg(raw) {
+    const s = String(raw || "").trim();
+    if (/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(s) && s.length < 300000) return s;
+    return safeUrl(s);
+  }
+
+  /* ---------- design options shared by every template ---------- */
+  const PHOTO_SHAPES = [
+    { id: "", name: "Template" }, { id: "circle", name: "Circle", css: "border-radius:50%" },
+    { id: "rounded", name: "Rounded", css: "border-radius:18%" }, { id: "square", name: "Square", css: "border-radius:0" },
+    { id: "arch", name: "Arch", css: "border-radius:999px 999px 14px 14px" },
+    { id: "blob", name: "Blob", css: "border-radius:42% 58% 63% 37% / 41% 44% 56% 59%" },
+    { id: "hexagon", name: "Hexagon", css: "border-radius:0;clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%)" },
+  ];
+  const PHOTO_FRAMES = [
+    { id: "", name: "Template" }, { id: "none", name: "None", css: () => "border:0;box-shadow:none;padding:0" },
+    { id: "thin", name: "Thin line", css: (a) => `border:2px solid ${a};padding:0` },
+    { id: "thick", name: "Thick", css: (a) => `border:7px solid ${a};padding:0` },
+    { id: "double", name: "Double", css: (a) => `border:7px double ${a};padding:0` },
+    { id: "ring", name: "Halo", css: (a) => `border:4px solid #fff;box-shadow:0 0 0 4px ${a};padding:0` },
+    { id: "shadow", name: "Shadow", css: () => "border:0;box-shadow:0 12px 30px rgba(0,0,0,.28);padding:0" },
+    { id: "polaroid", name: "Polaroid", css: () => "border:0;background:#fff;padding:8px 8px 28px;box-shadow:0 6px 20px rgba(0,0,0,.22);transform:rotate(-3deg)" },
+  ];
+  const PHOTO_SIZES = { s: 88, m: 120, l: 160, xl: 200 };
+  /** Ready-made looks: one click sets fonts and colors together. */
+  const STYLE_KITS = [
+    { id: "sunset", name: "Sunset", accent: "#e8590c", bg: "#fff8f0", text: "#3b2414", headFont: "playfair", bodyFont: "lato" },
+    { id: "ocean", name: "Ocean", accent: "#0e7490", bg: "#f0fbfd", text: "#0b2a33", headFont: "montserrat", bodyFont: "open-sans" },
+    { id: "forest", name: "Forest", accent: "#2f6f3e", bg: "#f5f8f1", text: "#1d2a1f", headFont: "merriweather", bodyFont: "lato" },
+    { id: "midnight", name: "Midnight", accent: "#a78bfa", bg: "#111827", text: "#e5e7eb", headFont: "space-grotesk", bodyFont: "inter" },
+    { id: "candy", name: "Candy", accent: "#db2777", bg: "#fff5fa", text: "#3a1730", headFont: "fredoka", bodyFont: "nunito" },
+    { id: "mono", name: "Mono", accent: "#111111", bg: "#ffffff", text: "#111111", headFont: "space-mono", bodyFont: "work-sans" },
+    { id: "royal", name: "Royal", accent: "#b08d3c", bg: "#fbf9f4", text: "#1b2340", headFont: "dm-serif", bodyFont: "raleway" },
+    { id: "coffee", name: "Coffee", accent: "#7c4a2d", bg: "#f7f1ea", text: "#2d2018", headFont: "roboto-slab", bodyFont: "lora" },
+    { id: "sky", name: "Sky", accent: "#2563eb", bg: "#f5f9ff", text: "#13213b", headFont: "poppins", bodyFont: "inter" },
+    { id: "notebook", name: "Notebook", accent: "#1d4ed8", bg: "#fffef6", text: "#262626", headFont: "caveat", bodyFont: "nunito" },
+  ];
+
+  /** Extra CSS from the person's own choices (fonts, colors, photo, buttons, menu). Goes after the template's CSS. */
+  function styleCss(d, kind, a, t) {
+    const st = d.style || {};
+    let c = `
+${buttonCss(st, a)}
+.g-nav{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.g-nav a{padding:7px 14px;border-radius:99px;text-decoration:none;font-weight:600;font-size:14px;opacity:.8}
+.g-nav a:hover{opacity:1;background:rgba(127,127,127,.12)}
+.g-nav a.on{opacity:1;background:${a};color:#fff}
+.g-page .content{font-size:16px;line-height:1.7}
+.g-page .content img{max-width:100%;height:auto;border-radius:10px}
+.g-page .content h2,.g-page .content h3{margin:1.4em 0 .4em}
+.g-page .content blockquote{margin:1.2em 0;padding:2px 0 2px 16px;border-left:4px solid ${a};font-style:italic}
+.g-custom .content p{margin:0 0 8px}.g-custom .content ul{margin:4px 0;padding-left:18px}
+.g-page .content h4{font-size:19px;margin:1.3em 0 .3em}
+.g-posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.g-post{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:12px;border:1px solid rgba(127,127,127,.22);text-decoration:none;color:inherit;transition:transform .12s,box-shadow .12s}
+.g-post:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.08)}
+.g-post img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-bottom:4px}
+.g-post b{font-size:15.5px;line-height:1.3}.g-post span{font-size:13.5px;opacity:.75}.g-post .g-post-date{font-size:12px;opacity:.6}
+.chips a.proof{padding:4px 10px;border-radius:99px;font-size:13px;background:${a}1f;color:${a};text-decoration:none;font-weight:600}
+.chips a.proof:hover{background:${a};color:#fff}
+.r-modern aside .chips a.proof{background:rgba(255,255,255,.28);color:#fff}
+.g-profile{text-align:center;padding:10px 0 20px}.g-profile .photo{width:140px;height:140px;border-radius:50%;object-fit:cover;margin:0 auto 14px;display:block}
+.g-profile h1{margin:0 0 4px}.g-profile .about-text{max-width:560px;margin:14px auto 0;font-size:17px}`;
+    if (kind === "resume") c += `
+.g-navbar{max-width:860px;margin:22px auto -14px;padding:0 6px}
+.g-navbar .g-nav a{background:rgba(255,255,255,.7)}.g-navbar .g-nav a.on{background:${a}}
+.r-modern aside .g-btn,.r-bold header .g-btn{background:#fff;color:${a};border-color:#fff}
+.r-modern aside .g-btn.outline,.r-bold header .g-btn.outline{background:transparent;color:#fff}
+.r-classic .g-btns{justify-content:center}
+.g-page .g-page-in{padding:52px 60px}.g-page h1.g-title{font-size:36px;color:${a};margin:0 0 18px}
+@media (max-width:640px){.g-page .g-page-in{padding:30px 22px}}`;
+    else c += `
+.site-head .g-nav{margin-top:16px}${t.layout !== "clean" ? ".site-head .g-nav,.site-head .g-btns{justify-content:center}" : ""}
+.g-page h1.g-title{margin:0 0 10px}`;
+    const hf = fontStack(st.headFont), bf = fontStack(st.bodyFont);
+    if (bf) c += `body,.page,.content,.post-list p,.summary,.details,.tagline{font-family:${bf}!important}`;
+    if (hf) c += `h1,h2,h3,.site-name,.post-list h2,.summary-quote,.r-bold .summary{font-family:${hf}!important}`;
+    const okc = (x) => /^#[0-9a-f]{6}$/i.test(String(x || ""));
+    if (okc(st.bg)) c += kind === "resume"
+      ? `.page{background:${st.bg}!important}.chips span{background:rgba(127,127,127,.14)!important}`
+      : `body{background:${st.bg}!important}.post-list li,.about{background:rgba(127,127,127,.08)!important;box-shadow:none!important}.post-list li{border-color:rgba(127,127,127,.2)!important}`;
+    if (okc(st.text)) c += kind === "resume"
+      ? `.page:not(.r-modern),.r-modern main{color:${st.text}!important}.page .at,.page .when,.page .where,.page .details,.r-classic .summary,.r-minimal .summary,.r-bold .summary{color:inherit!important}.page .when,.page .where{opacity:.75}`
+      : `body{color:${st.text}!important}.post-list p,.post-list h2 a{color:inherit!important}`;
+    const shape = PHOTO_SHAPES.find((x) => x.id === st.photoShape), frame = PHOTO_FRAMES.find((x) => x.id === st.photoFrame);
+    let ph = "";
+    if (shape && shape.css) ph += shape.css + ";";
+    if (frame && frame.css) ph += frame.css(a) + ";";
+    if (PHOTO_SIZES[st.photoSize]) ph += `width:${PHOTO_SIZES[st.photoSize]}px;height:${PHOTO_SIZES[st.photoSize]}px;`;
+    if (ph) c += `.photo{${ph.replace(/;/g, "!important;")}}`;
+    return c;
+  }
+
+  /* ---------- icons for buttons (simple line drawings, drawn for this app) ---------- */
+  const ICONS = {
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+    download: '<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    link: '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
+    arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    home: '<path d="M3 11 12 4l9 7M5 10v10h14V10"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+    book: '<path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
+    play: '<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/>',
+    music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    code: '<path d="m8 7-5 5 5 5m8-10 5 5-5 5"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>',
+    pin: '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+    star: '<path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.3l1-6.2L3 9.7l6.2-.9z"/>',
+    heart: '<path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
+    sparkle: '<path d="M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+    cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l3 12h11l2-8H6"/>',
+    gift: '<rect x="3" y="8" width="18" height="5"/><path d="M5 13v8h14v-8M12 8v13M12 8S10 3 7.5 4.5 9 8 12 8zm0 0s2-5 4.5-3.5S15 8 12 8z"/>',
+  };
+  const iconSvg = (id) => ICONS[id] ? `<svg viewBox="0 0 24 24" width="1.15em" height="1.15em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[id]}</svg>` : "";
+  /** A button's icon: one of ours, or any emoji/short text the person typed. */
+  function iconHtml(b) {
+    let inner = iconSvg(b.icon);
+    if (!inner && b.emoji) inner = `<span class="g-emo">${esc(String(b.emoji).slice(0, 4))}</span>`;
+    if (!inner) return "";
+    const col = /^#[0-9a-f]{6}$/i.test(b.iconColor || "") ? ` style="color:${b.iconColor}${b.iconBg && b.iconBg !== "none" ? "" : ""}"` : "";
+    return `<span class="g-ico ${b.iconBg === "circle" || b.iconBg === "square" ? "bg-" + b.iconBg : ""}"${col}>${inner}</span>`;
+  }
+  /* ---------- buttons: looks, shapes, groups and where they go ---------- */
+  const BTN_STYLES = [
+    { id: "", name: "Solid" }, { id: "outline", name: "Outline" }, { id: "soft", name: "Soft" }, { id: "gradient", name: "Gradient" },
+    { id: "3d", name: "3D" }, { id: "glass", name: "Glass" }, { id: "link", name: "Text link" },
+  ];
+  const BTN_SHAPES = [{ id: "", name: "Pill" }, { id: "rounded", name: "Rounded" }, { id: "square", name: "Square" }, { id: "leaf", name: "Leaf" }, { id: "circle", name: "Circle (icon)" }];
+  const BTN_GROUPS = [{ id: "", name: "Separate" }, { id: "connected", name: "Connected" }, { id: "stacked", name: "Stacked" }];
+  const BTN_PLACES = [
+    { id: "", name: "Under my name" }, { id: "top", name: "Top of page" }, { id: "bottom", name: "Bottom of page" },
+    { id: "left", name: "Left side" }, { id: "right", name: "Right side" }, { id: "corner", name: "Floating corner" },
+  ];
+  function buttonCss(st, a) {
+    const r = { "": "999px", rounded: "10px", square: "3px", leaf: "18px 3px 18px 3px", circle: "999px" }[st.btnShape || ""] || "999px";
+    const pad = { s: "7px 13px", l: "14px 26px" }[st.btnSize] || "10px 18px";
+    const fs = { s: "13px", l: "16.5px" }[st.btnSize] || "14.5px";
+    const looks = {
+      "": `background:${a};color:#fff;border-color:${a}`,
+      outline: `background:transparent;color:${a};border-color:${a}`,
+      soft: `background:${a}22;color:${a};border-color:transparent`,
+      gradient: `background:linear-gradient(135deg,${a},${a}b3 60%,${a}80);color:#fff;border-color:transparent`,
+      "3d": `background:${a};color:#fff;border-color:${a};box-shadow:0 5px 0 rgba(0,0,0,.28)`,
+      glass: `background:rgba(255,255,255,.22);color:inherit;border-color:rgba(255,255,255,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 18px rgba(0,0,0,.12)`,
+      link: `background:transparent;color:${a};border-color:transparent;text-decoration:underline;text-underline-offset:3px;padding-left:4px;padding-right:4px`,
+    };
+    const main = looks[st.btnStyle || ""] || looks[""];
+    const alt = st.btnStyle === "outline" ? looks[""] : looks.outline;   // "alternate look" for individual buttons
+    return `
+.g-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.g-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:${pad};font-weight:650;font-size:${fs};line-height:1.2;text-decoration:none;border:2px solid;border-radius:${r};transition:transform .12s,filter .12s;${main}}
+.g-btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.g-btn.alt{${alt}}
+.g-btn.icon-only{padding:0;width:2.9em;height:2.9em;${st.btnShape === "circle" ? "border-radius:50%" : ""}}
+${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.g-btn{padding:0;width:2.9em;height:2.9em;border-radius:50%}" : ""}
+.g-ico{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.g-ico.bg-circle,.g-ico.bg-square{width:1.9em;height:1.9em;margin:-4px 0 -4px -8px;background:rgba(255,255,255,.25)}
+.g-btn.alt .g-ico.bg-circle,.g-btn.alt .g-ico.bg-square{background:${a}22}
+.g-btn.ico-right .g-ico.bg-circle,.g-btn.ico-right .g-ico.bg-square{margin:-4px -8px -4px 0}
+.g-ico.bg-circle{border-radius:50%}.g-ico.bg-square{border-radius:6px}
+.g-emo{font-size:1.15em}
+.g-btns.connected{gap:0}.g-btns.connected .g-btn{border-radius:0;margin-left:-2px}
+.g-btns.connected .g-btn:first-child{border-radius:${r} 0 0 ${r};margin-left:0}.g-btns.connected .g-btn:last-child{border-radius:0 ${r} ${r} 0}
+.g-btns.connected .g-btn:only-child{border-radius:${r}}
+.g-btns.stacked{flex-direction:column;align-items:stretch;max-width:300px}
+.g-place-top{display:flex;justify-content:center;padding:14px 10px 0}.g-place-top .g-btns{margin:0;justify-content:center}
+.g-place-bottom{display:flex;justify-content:center;padding:10px 10px 40px}.g-place-bottom .g-btns{justify-content:center}
+.g-place-left,.g-place-right{position:fixed;top:50%;transform:translateY(-50%);z-index:50}
+.g-place-left{left:0}.g-place-right{right:0}
+.g-place-left .g-btns,.g-place-right .g-btns{flex-direction:column;align-items:stretch;gap:6px;margin:0}
+.g-place-left .g-btns.connected,.g-place-right .g-btns.connected{gap:0}
+.g-place-left .g-btn{border-radius:0 ${r} ${r} 0!important;margin:0!important}.g-place-right .g-btn{border-radius:${r} 0 0 ${r}!important;margin:0!important}
+.g-place-corner{position:fixed;right:18px;bottom:18px;z-index:50}
+.g-place-corner .g-btns{flex-direction:column;align-items:flex-end;margin:0}
+.g-place-corner .g-btn{box-shadow:0 8px 24px rgba(0,0,0,.22)}
+@media (max-width:640px){.g-place-left,.g-place-right{top:auto;bottom:0;transform:none;left:0;right:0}.g-place-left .g-btns,.g-place-right .g-btns{flex-direction:row}.g-place-left .g-btn,.g-place-right .g-btn{flex:1;border-radius:0!important}}
+@media print{.g-place-left,.g-place-right,.g-place-corner{display:none}}`;
+  }
+  /** Where the buttons go: "header" ones are drawn inside the template; the rest wrap the page. */
+  function placeButtons(d, o, html) {
+    const place = (d.btnLayout || {}).place || "";
+    if (!place) return html;
+    const b = buttonsHtml(d, o, true);
+    if (!b) return html;
+    if (place === "top") return `<div class="g-place-top">${b}</div>` + html;
+    if (place === "bottom") return html + `<div class="g-place-bottom">${b}</div>`;
+    return html + `<div class="g-place-${place}">${b}</div>`;
+  }
+  /** The site's menu: Home, extra pages, and Blog (portfolio mode). Empty when there's only one page. */
+  function menuItems(d, o) {
+    const items = list(d.pages).filter((p) => has(p.title) && has(p.slug)).map((p) => ({ t: "page:" + p.slug, label: p.title }));
+    if (o.blog && d.blogLink && d.blogLink.menu) items.push({ t: "blog", label: d.blogLink.label || "Blog" });
+    return items;
+  }
+  function navHtml(d, o, cur) {
+    const items = menuItems(d, o);
+    if (!items.length) return "";
+    return `<nav class="g-nav"><a href="${esc(o.link(null))}" class="${cur === "home" ? "on" : ""}">${esc(d.homeLabel || "Home")}</a>${items.map((x) =>
+      `<a href="${esc(o.link(x.t))}" class="${cur === x.t ? "on" : ""}">${esc(x.label)}</a>`).join("")}</nav>`;
+  }
+  /** Turns a button's "goes to" into an address. Next/previous follow the menu (or the posts, on a post). */
+  function buttonHref(to, d, o) {
+    const view = normView(o.view);
+    if (to === "home") return { href: o.link(null) };
+    if (to === "top") return { href: "#top" };
+    if (to === "about" || to === "blog" || to.startsWith("page:")) return { href: o.link(to) };
+    if (to === "next" || to === "prev") {
+      const step = to === "next" ? 1 : -1;
+      let seq, cur;
+      if (view.startsWith("post:") && o.posts && o.posts.length) { seq = o.posts.map((p) => "post:" + p.slug); cur = seq.indexOf(view); }
+      else { seq = ["home"].concat(menuItems(d, o).map((x) => x.t)); cur = Math.max(0, seq.indexOf(view)); }
+      const t = seq[cur + step];
+      return t ? { href: o.link(t === "home" ? null : t) } : null;
+    }
+    const u = safeUrl(to, { allowMail: true });
+    return u ? { href: u, ext: true } : null;
+  }
+  function buttonsHtml(d, o, force) {
+    const lay = d.btnLayout || {};
+    if (lay.place && !force) return "";
+    const btns = list(d.buttons).filter((b) => has(b.label) || b.icon || b.emoji).map((b) => {
+      const h = buttonHref(String(b.to || "").trim(), d, o);
+      if (!h) return "";
+      const ico = iconHtml(b), pos = b.iconPos || "left", only = pos === "only" && ico;
+      const label = only ? `<span class="g-lbl" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(b.label)}</span>` : `<span class="g-lbl">${esc(b.label)}</span>`;
+      const inner = pos === "right" ? label + ico : ico + label;
+      return `<a class="g-btn${b.outline ? " alt" : ""}${only ? " icon-only" : ""}${pos === "right" ? " ico-right" : ""}" href="${esc(h.href)}"${h.ext ? ' target="_blank" rel="noopener noreferrer"' : ""}${only ? ` title="${esc(b.label)}"` : ""}>${inner}</a>`;
+    }).join("");
+    return btns ? `<div class="g-btns ${esc(lay.group || "")}">${btns}</div>` : "";
+  }
+  /** "post:x" / "page:x" / "blog" / "about" / "home". Older callers passed a bare post slug. */
+  const normView = (v) => !v || v === "home" ? "home" : (v === "blog" || v === "about" || /^(post|page):/.test(v)) ? v : "post:" + v;
+
+  /* ---------- portfolio mode: a resume that shows its owner's blog ----------
+     o.blog = { name, posts: [{ title, slug, excerpt, body, cover_url, published_at }], url(postSlug) }  */
+  function blogCards(o, max) {
+    const posts = list(o.blog && o.blog.posts).slice(0, max || 99);
+    if (!posts.length) return `<p class="details">No posts yet.</p>`;
+    return `<div class="g-posts">${posts.map((p) => {
+      const cover = safeImg(p.cover_url);
+      return `<a class="g-post" href="${esc(o.blog.url(p.slug))}" target="_blank" rel="noopener">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : ""}
+        <span class="g-post-date">${esc(fmtDate(p.published_at))}</span><b>${esc(p.title || "Untitled")}</b><span>${esc(p.excerpt || plainText(p.body, 110))}</span></a>`;
+    }).join("")}</div>`;
+  }
+  /** Skills can point at a blog post that proves them. */
+  function proofFor(d, o, skill) {
+    const slug = d.skillProof && d.skillProof[skill];
+    if (!slug || !o.blog) return "";
+    const p = list(o.blog.posts).find((x) => x.slug === slug);
+    return p ? o.blog.url(p.slug) : "";
+  }
 
   /* ================================================================
      RESUMES
      ================================================================ */
   const RESUME_TEMPLATES = [
-    { id: "classic", name: "Classic", blurb: "Timeless, centered, recruiter-friendly", accent: "#1f3a5f" },
-    { id: "modern", name: "Modern", blurb: "Colored sidebar with contact and skills", accent: "#0f766e" },
-    { id: "minimal", name: "Minimal", blurb: "Lots of white space, quietly confident", accent: "#111827" },
-    { id: "bold", name: "Bold", blurb: "Big header, made to be remembered", accent: "#c2410c" },
+    { id: "classic", layout: "classic", name: "Classic", blurb: "Timeless, centered, recruiter-friendly", accent: "#1f3a5f", occasion: "Job hunting" },
+    { id: "modern", layout: "modern", name: "Modern", blurb: "Colored sidebar with contact and skills", accent: "#0f766e", occasion: "Job hunting" },
+    { id: "minimal", layout: "minimal", name: "Minimal", blurb: "Lots of white space, quietly confident", accent: "#111827", occasion: "Job hunting" },
+    { id: "executive", layout: "classic", name: "Executive", blurb: "Polished serif and gold details for senior roles", accent: "#1b2a4a", occasion: "Senior & corporate", fonts: ["playfair"],
+      extra: () => `.t-executive h1{font-family:'Playfair Display',Georgia,serif;letter-spacing:.02em}.t-executive header{border-bottom:3px double #b08d3c}.t-executive h2{color:#b08d3c;border-color:#e8dfc8}.t-executive .headline{font-family:'Playfair Display',Georgia,serif}` },
+    { id: "bold", layout: "bold", name: "Bold", blurb: "Big header, made to be remembered", accent: "#c2410c", occasion: "Creative jobs" },
+    { id: "creative", layout: "modern", name: "Creative", blurb: "Gradient sidebar and playful type for designers and artists", accent: "#7c3aed", occasion: "Creative jobs", fonts: ["poppins"],
+      extra: (a) => `.t-creative aside{background:linear-gradient(160deg,${a},#db2777)}.t-creative,.t-creative h1,.t-creative main h2{font-family:Poppins,sans-serif}.t-creative main h2:after{background:linear-gradient(90deg,${a},#db2777);opacity:.5}.t-creative .item{background:#faf7ff;border-radius:12px;padding:12px 14px}` },
+    { id: "student", layout: "minimal", name: "Fresh Start", blurb: "Friendly and light for students and first jobs", accent: "#0891b2", occasion: "Students & first job", fonts: ["nunito"],
+      extra: (a) => `.t-student{font-family:Nunito,sans-serif;border-top:10px solid ${a}}.t-student h1{font-weight:800}.t-student h2{color:${a}}.t-student .chips span{background:${a}1a;padding:4px 10px;color:${a};border-radius:99px}.t-student .chips span:not(:last-child):after{content:""}` },
+    { id: "tech", layout: "minimal", name: "Terminal", blurb: "Monospace headers for developers and engineers", accent: "#16a34a", occasion: "Tech & IT", fonts: ["space-mono"],
+      extra: (a) => `.t-tech h1,.t-tech h2,.t-tech .when{font-family:'Space Mono',monospace}.t-tech h1:before{content:"> ";color:${a}}.t-tech h2{color:${a}}.t-tech h2:before{content:"# "}.t-tech section{border-top:1px dashed #d4d4d4}` },
+    { id: "academic", layout: "classic", name: "Academic", blurb: "Formal and calm for scholarships, schools and research", accent: "#7f1d1d", occasion: "School & scholarships", fonts: ["merriweather"],
+      extra: (a) => `.t-academic{font-family:Merriweather,Georgia,serif;font-size:14px}.t-academic h1{font-family:Merriweather,Georgia,serif;font-size:32px}.t-academic header{text-align:left;border-bottom:1px solid ${a}}.t-academic .contact{justify-content:flex-start}.t-academic .photo{margin:0 0 14px}.t-academic .summary{text-align:left}.t-academic .g-btns{justify-content:flex-start}` },
+    { id: "spotlight", layout: "bold", name: "Spotlight", blurb: "Dark, dramatic header for performers, hosts and freelancers", accent: "#f59e0b", occasion: "Freelance & gigs", fonts: ["bebas"],
+      extra: (a) => `.t-spotlight header{background:#111}.t-spotlight h1{font-family:'Bebas Neue',Impact,sans-serif;font-size:76px;font-weight:400;letter-spacing:.03em;color:${a}}.t-spotlight .photo{border-color:${a}}` },
   ];
 
   const RESUME_SAMPLE = {
@@ -181,7 +485,7 @@
     }).join("");
     const section = (title, body) => body ? `<section><h2>${title}</h2>${body}</section>` : "";
     const chips = (arr) => arr.length ? `<div class="chips">${arr.map((s) => `<span>${esc(s)}</span>`).join("")}</div>` : "";
-    const photo = safeUrl(d.photo);
+    const photo = safeImg(d.photo);
     return { contact, contactHtml, skills, languages, experience, education, projects, section, chips,
       photoHtml: photo ? `<img class="photo" src="${esc(photo)}" alt="${esc(d.name || "Photo")}">` : "",
       summary: has(d.summary) ? `<p class="summary">${inline(d.summary)}</p>` : "" };
@@ -265,48 +569,107 @@ a{color:inherit}h1,h2,h3{margin:0}
 @media print{.r-bold header{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`,
   };
 
-  function renderResume(data, templateId) {
+  function renderResume(data, templateId, opts) {
     const d = data || {};
+    const o = Object.assign({ view: "home", link: (s) => (s ? "#" + s : "#") }, opts || {});
+    const view = normView(o.view);
     const t = RESUME_TEMPLATES.find((x) => x.id === templateId) || RESUME_TEMPLATES[0];
+    const L = t.layout || t.id;
     const a = safeColor(d.accent, t.accent);
     const p = resumeParts(d);
     const name = esc(d.name || "Your Name");
     const headline = has(d.headline) ? `<div class="headline">${esc(d.headline)}</div>` : "";
-    const sk = p.section("Skills", p.chips(p.skills));
-    const lang = p.section("Languages", p.chips(p.languages));
-    let html;
-    if (t.id === "modern") {
-      html = `<div class="page r-modern"><aside>${p.photoHtml}<h1>${name}</h1>${headline}
-        ${p.contact.length ? `<h2>Contact</h2><div class="contact">${p.contactHtml()}</div>` : ""}
-        ${p.skills.length ? `<h2>Skills</h2>${p.chips(p.skills)}` : ""}
-        ${p.languages.length ? `<h2>Languages</h2>${p.chips(p.languages)}` : ""}</aside>
-        <main>${p.summary}${p.section("Experience", p.experience)}${p.section("Education", p.education)}${p.section("Projects", p.projects)}</main></div>`;
-    } else if (t.id === "bold") {
-      html = `<div class="page r-bold"><header><div class="inner">${p.photoHtml}<div><h1>${name}</h1>${headline}
-        <div class="contact">${p.contactHtml()}</div></div></div></header>
-        <div class="body">${p.summary}${p.section("Experience", p.experience)}${p.section("Education", p.education)}${p.section("Projects", p.projects)}${sk}${lang}</div></div>`;
-    } else {
-      const sum = t.id === "minimal" ? (p.summary ? `<section><h2>About</h2><div>${p.summary}</div></section>` : "") : p.summary;
-      const hdr = t.id === "minimal"
-        ? `<header>${p.photoHtml}<div><h1>${name}</h1>${headline}<div class="contact">${p.contactHtml()}</div></div></header>`
-        : `<header>${p.photoHtml}<h1>${name}</h1>${headline}<div class="contact">${p.contactHtml()}</div></header>`;
-      html = `<div class="page r-${t.id}">${hdr}${sum}${p.section("Experience", p.experience)}${p.section("Education", p.education)}${p.section("Projects", p.projects)}${sk}${lang}</div>`;
+    const hidden = new Set(list(d.hidden));
+    const nav = navHtml(d, o, view);
+    const btns = buttonsHtml(d, o);
+    const wrap = (h) => placeButtons(d, o, h);
+    const css = RESUME_BASE_CSS + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t);
+    const fonts = fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]);
+
+    // An extra page (Portfolio, About me, …)
+    if (view.startsWith("page:")) {
+      const pg = list(d.pages).find((x) => "page:" + x.slug === view);
+      const html = `${nav ? `<div class="g-navbar">${nav}</div>` : ""}<div class="page g-page t-${t.id}"><div class="g-page-in">
+        ${pg ? `<h1 class="g-title">${esc(pg.title)}</h1><div class="content">${markdown(pg.body) || ""}</div>` : `<p>That page isn't here anymore.</p>`}
+        <p style="margin-top:28px"><a href="${esc(o.link(null))}">← Back to ${name}</a></p></div></div>`;
+      return { title: (pg ? pg.title + " · " : "") + (d.name || "Resume"), description: plainText(pg ? pg.body : "", 160), css, html: wrap(html), fonts };
     }
-    return {
-      title: (d.name || "Resume") + (d.headline ? " · " + d.headline : ""),
-      description: plainText(d.summary || d.headline || "", 160),
-      css: RESUME_BASE_CSS + RESUME_CSS[t.id](a),
-      html,
+    // Portfolio mode: the owner's blog, inside the resume site
+    if (view === "blog") {
+      const html = `${nav ? `<div class="g-navbar">${nav}</div>` : ""}<div class="page g-page t-${t.id}"><div class="g-page-in">
+        <h1 class="g-title">${esc((o.blog && o.blog.name) || "Blog")}</h1>${o.blog ? blogCards(o) : `<p>The blog isn't connected.</p>`}
+        <p style="margin-top:28px"><a href="${esc(o.link(null))}">← Back to ${name}</a></p></div></div>`;
+      return { title: ((o.blog && o.blog.name) || "Blog") + " · " + (d.name || "Resume"), description: "", css, html: wrap(html), fonts };
+    }
+    const skillChips = (arr) => arr.length ? `<div class="chips">${arr.map((x) => { const u = proofFor(d, o, x);
+      return u ? `<a class="proof" href="${esc(u)}" target="_blank" rel="noopener" title="Read the proof on my blog">${esc(x)} ✓</a>` : `<span>${esc(x)}</span>`; }).join("")}</div>` : "";
+
+    // Sections in the order the person chose; skills/languages live in the sidebar for sidebar layouts.
+    const sidebar = L === "modern";
+    const blocks = {
+      summary: () => hidden.has("summary") ? "" : (L === "minimal" ? (p.summary ? `<section><h2>About</h2><div>${p.summary}</div></section>` : "") : p.summary),
+      experience: () => p.section(esc(d.titles && d.titles.experience || "Experience"), p.experience),
+      education: () => p.section(esc(d.titles && d.titles.education || "Education"), p.education),
+      projects: () => p.section(esc(d.titles && d.titles.projects || "Projects"), p.projects),
+      skills: () => sidebar ? "" : p.section(esc(d.titles && d.titles.skills || "Skills"), skillChips(p.skills)),
+      blog: () => o.blog && d.blogLink && d.blogLink.latest ? p.section(esc(d.titles && d.titles.blog || "From my blog"), blogCards(o, 3)) : "",
+      languages: () => sidebar ? "" : p.section(esc(d.titles && d.titles.languages || "Languages"), p.chips(p.languages)),
     };
+    for (const c of list(d.custom)) if (c && c.id) blocks["c:" + c.id] = () => has(c.title) || has(c.body)
+      ? `<section class="g-custom"><h2>${esc(c.title || "")}</h2><div class="content">${markdown(c.body)}</div></section>` : "";
+    const order = resumeOrder(d);
+    const body = order.filter((k) => !hidden.has(k) && blocks[k]).map((k) => blocks[k]()).join("");
+    const contact = hidden.has("contact") ? "" : p.contactHtml();
+
+    let html;
+    if (L === "modern") {
+      html = `<div class="page r-modern t-${t.id}"><aside>${p.photoHtml}<h1>${name}</h1>${headline}${btns}
+        ${p.contact.length && contact ? `<h2>Contact</h2><div class="contact">${contact}</div>` : ""}
+        ${p.skills.length && !hidden.has("skills") ? `<h2>${esc(d.titles && d.titles.skills || "Skills")}</h2>${skillChips(p.skills)}` : ""}
+        ${p.languages.length && !hidden.has("languages") ? `<h2>${esc(d.titles && d.titles.languages || "Languages")}</h2>${p.chips(p.languages)}` : ""}</aside>
+        <main>${body}</main></div>`;
+    } else if (L === "bold") {
+      html = `<div class="page r-bold t-${t.id}"><header><div class="inner">${p.photoHtml}<div><h1>${name}</h1>${headline}
+        <div class="contact">${contact}</div>${btns}</div></div></header><div class="body">${body}</div></div>`;
+    } else {
+      const hdr = L === "minimal"
+        ? `<header>${p.photoHtml}<div><h1>${name}</h1>${headline}<div class="contact">${contact}</div>${btns}</div></header>`
+        : `<header>${p.photoHtml}<h1>${name}</h1>${headline}<div class="contact">${contact}</div>${btns}</header>`;
+      html = `<div class="page r-${L} t-${t.id}">${hdr}${body}</div>`;
+    }
+    if (nav) html = `<div class="g-navbar">${nav}</div>` + html;
+    return { title: (d.name || "Resume") + (d.headline ? " · " + d.headline : ""), description: plainText(d.summary || d.headline || "", 160), css, html: `<a id="top"></a>` + wrap(html), fonts };
   }
+  const RESUME_SECTIONS = [["summary", "Summary"], ["experience", "Experience"], ["education", "Education"], ["projects", "Projects"], ["skills", "Skills"], ["languages", "Languages"]];
+  /** Every section key in display order: the saved order first, then anything new at the end. */
+  function resumeOrder(d) {
+    const all = RESUME_SECTIONS.map((x) => x[0]).concat(d.blogLink && d.blogLink.id && d.blogLink.latest ? ["blog"] : []).concat(list(d.custom).filter((c) => c && c.id).map((c) => "c:" + c.id));
+    const saved = list(d.order).filter((k) => all.includes(k));
+    return saved.concat(all.filter((k) => !saved.includes(k)));
+  }
+
 
   /* ================================================================
      BLOGS
      ================================================================ */
   const BLOG_TEMPLATES = [
-    { id: "clean", name: "Clean", blurb: "Simple and readable, like a good notebook", accent: "#2563eb" },
-    { id: "magazine", name: "Magazine", blurb: "Big cover photos in a grid", accent: "#be123c" },
-    { id: "cozy", name: "Cozy", blurb: "Warm paper colors and a serif font", accent: "#9a3412" },
+    { id: "clean", layout: "clean", name: "Clean", blurb: "Simple and readable, like a good notebook", accent: "#2563eb", occasion: "Everyday blogging" },
+    { id: "magazine", layout: "magazine", name: "Magazine", blurb: "Big cover photos in a grid", accent: "#be123c", occasion: "News & lifestyle" },
+    { id: "cozy", layout: "cozy", name: "Cozy", blurb: "Warm paper colors and a serif font", accent: "#9a3412", occasion: "Personal stories" },
+    { id: "travel", layout: "magazine", name: "Wanderlust", blurb: "Photo cards for trips and adventures", accent: "#0d9488", occasion: "Travel", fonts: ["poppins"],
+      extra: () => `body{background:#f0fdfa}.site-name{font:700 44px/1.1 Poppins,sans-serif;text-transform:uppercase;letter-spacing:.06em}.post-list h2,.article h1{font-family:Poppins,sans-serif}.post-list .thumb{aspect-ratio:4/3}` },
+    { id: "kitchen", layout: "cozy", name: "Kitchen", blurb: "Cheerful and warm for food and recipes", accent: "#dc2626", occasion: "Food & recipes", fonts: ["pacifico", "nunito"],
+      extra: () => `body{background:#fffaf5;font-family:Nunito,sans-serif;color:#3f2a1d}.site-name{font-family:Pacifico,cursive;font-style:normal;font-weight:400}.post-list h2,.article h1{font-family:Nunito,sans-serif;font-weight:800}.post-list li{border-bottom:2px dotted #fca5a5}.about{background:#fee2e2}.site-head{background:repeating-linear-gradient(45deg,#fff 0 14px,#fef2f2 14px 28px)}` },
+    { id: "night", layout: "clean", name: "Night Owl", blurb: "Dark mode for tech, games and late thoughts", accent: "#a78bfa", occasion: "Tech & gaming", fonts: ["space-grotesk"],
+      extra: () => `body{background:#0b1020;color:#e2e8f0}.site-name{font-family:'Space Grotesk',sans-serif}.site-head,.post-list li{border-color:#1e293b}.post-list p{color:#94a3b8}.about{background:#111a33}.content code{background:#1e293b}` },
+    { id: "confetti", layout: "magazine", name: "Confetti", blurb: "Bright and bouncy for hobbies, kids and clubs", accent: "#f97316", occasion: "Hobbies & fun", fonts: ["fredoka"],
+      extra: () => `body{background:#fffbeb;font-family:Fredoka,sans-serif}.site-name,.post-list h2,.article h1{font-family:Fredoka,sans-serif;font-weight:600}.post-list li{border-radius:24px;border:3px solid #fde68a;box-shadow:6px 6px 0 #fde68a}.post-list li:nth-child(3n+2) .thumb{background:linear-gradient(135deg,#06b6d4,#a5f3fc)}.post-list li:nth-child(3n) .thumb{background:linear-gradient(135deg,#a855f7,#f0abfc)}.site-head:after{height:8px;width:120px;background:repeating-linear-gradient(90deg,#f97316 0 12px,#06b6d4 12px 24px,#a855f7 24px 36px)}` },
+    { id: "showcase", layout: "magazine", name: "Showcase", blurb: "Square tiles for portfolios and photography", accent: "#111827", occasion: "Portfolio & photos", fonts: ["montserrat"],
+      extra: () => `body{background:#fff}.site-name{font-family:Montserrat,sans-serif;font-weight:700;letter-spacing:-.03em}.post-list{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}.post-list li{border-radius:0;box-shadow:none}.post-list .thumb{aspect-ratio:1}.post-list .txt{padding:12px 4px}.post-list h2{font-family:Montserrat,sans-serif;font-size:17px}` },
+    { id: "diary", layout: "cozy", name: "Dear Diary", blurb: "Soft pink and handwriting for journals and poems", accent: "#be185d", occasion: "Journals & poetry", fonts: ["dancing"],
+      extra: () => `body{background:#fdf2f8}.site-name{font-family:'Dancing Script',cursive;font-style:normal;font-size:56px}.post-list li{border-bottom:1px solid #fbcfe8}.about{background:#fce7f3}` },
+    { id: "celebration", layout: "cozy", name: "Celebration", blurb: "Gold script for weddings, birthdays and events", accent: "#b08d3c", occasion: "Weddings & events", fonts: ["playfair", "dancing"],
+      extra: () => `body{background:#fffdf8}.site-name{font-family:'Dancing Script',cursive;font-style:normal;font-size:60px}.tagline{font-family:'Playfair Display',serif;letter-spacing:.2em;text-transform:uppercase;font-size:13px;font-style:normal}.post-list h2,.article h1{font-family:'Playfair Display',serif}.post-list li{border-bottom:1px solid #eadfc4}.about{background:#f7f0e1}.site-head:before{content:"♡";display:block;color:#b08d3c;font-size:26px}` },
   ];
 
   const BLOG_SAMPLE = {
@@ -345,7 +708,8 @@ a{color:inherit}img{max-width:100%;height:auto;border-radius:10px}
 .cover{width:100%;aspect-ratio:16/8;object-fit:cover;border-radius:14px;margin:18px 0 0}
 .back{display:inline-block;margin-bottom:26px;text-decoration:none;font-weight:600;font-size:15px}
 .about{margin:48px 0 0;padding:24px;border-radius:14px}
-.about h2{margin:0 0 6px;font-size:18px}.about p{margin:0}
+.about h2{margin:0 0 6px;font-size:18px}.about p{margin:0}.about:after{content:"";display:block;clear:both}
+.about .photo{width:76px;height:76px;border-radius:50%;object-fit:cover;float:left;margin:0 16px 8px 0}
 .site-foot{padding:40px 0 60px;font-size:14px;opacity:.6}
 .empty{padding:40px 0;opacity:.7}
 .btn-row{margin-top:30px}`;
@@ -398,43 +762,57 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
   };
 
   /**
-   * site: { blogName, tagline, author, about, accent }   posts: newest first, already filtered by the caller
-   * opts.view: "home" | post slug.  opts.link(slug|null) builds the address for a post (or the home page).
+   * data: { blogName, tagline, author, about, photo, accent, style, pages, buttons }   posts: newest first, already filtered by the caller
+   * opts.view: "home" | "post:slug" | "page:slug".  opts.link(target) builds an address (null = home).
    */
   function renderBlog(data, templateId, posts, opts) {
     const d = data || {};
     const o = Object.assign({ view: "home", link: (s) => (s ? "#" + s : "#") }, opts || {});
+    const view = normView(o.view);
     const t = BLOG_TEMPLATES.find((x) => x.id === templateId) || BLOG_TEMPLATES[0];
+    const L = t.layout || t.id;
     const a = safeColor(d.accent, t.accent);
     const name = esc(d.blogName || "My Blog");
     const all = list(posts);
-    const head = `<header class="site-head"><div class="wrap"><h1 class="site-name"><a href="${esc(o.link(null))}">${name}</a></h1>
-      ${has(d.tagline) ? `<p class="tagline">${esc(d.tagline)}</p>` : ""}</div></header>`;
+    o.posts = all;
+    const head = `<a id="top"></a><header class="site-head"><div class="wrap"><h1 class="site-name"><a href="${esc(o.link(null))}">${name}</a></h1>
+      ${has(d.tagline) ? `<p class="tagline">${esc(d.tagline)}</p>` : ""}${navHtml(d, o, view)}${buttonsHtml(d, o)}</div></header>`;
     const foot = `<footer class="site-foot"><div class="wrap">© ${new Date().getFullYear()} ${esc(d.author || d.blogName || "")}</div></footer>`;
-    const about = has(d.about) ? `<div class="about"><h2>About${has(d.author) ? " " + esc(d.author) : ""}</h2><p>${inline(d.about)}</p></div>` : "";
+    const photo = safeImg(d.photo);
+    const about = has(d.about) ? `<div class="about">${photo ? `<img class="photo" src="${esc(photo)}" alt="">` : ""}<h2>About${has(d.author) ? " " + esc(d.author) : ""}</h2><p>${inline(d.about)}</p></div>` : "";
     const metaLine = (p) => [fmtDate(p.published_at || p.updated_at || p.created_at), readingTime(p.body)].filter(Boolean).join(" · ");
     let main, title = d.blogName || "My Blog", description = d.tagline || "";
 
-    const post = o.view !== "home" && all.find((p) => p.slug === o.view);
-    if (post) {
-      const cover = safeUrl(post.cover_url);
-      title = (post.title || "Untitled") + " · " + (d.blogName || "Blog");
-      description = post.excerpt || plainText(post.body, 160);
-      main = `<article class="article ${t.id === "magazine" ? "" : ""}">
-        <a class="back" href="${esc(o.link(null))}">← All posts</a>
-        <h1>${esc(post.title || "Untitled")}</h1><div class="meta">${esc(metaLine(post))}${has(d.author) ? " · " + esc(d.author) : ""}</div>
-        ${cover ? `<img class="cover" src="${esc(cover)}" alt="">` : ""}
-        <div class="content">${markdown(post.body) || "<p class=\"empty\">This post is empty so far.</p>"}</div></article>${about}`;
-    } else if (o.view !== "home") {
-      main = `<p class="empty">That post isn't here. It may have been unpublished.</p><a class="back" href="${esc(o.link(null))}">← All posts</a>`;
+    if (view === "about") {
+      title = (d.author || "About") + " · " + (d.blogName || "Blog"); description = plainText(d.about, 160);
+      main = `<article class="article g-profile">${photo ? `<img class="photo" src="${esc(photo)}" alt="">` : ""}<h1>${esc(d.author || "About me")}</h1>
+        ${has(d.tagline) ? `<div class="meta">${esc(d.tagline)}</div>` : ""}<div class="about-text">${inline(d.about || "")}</div>
+        <p style="margin-top:22px"><a class="back" href="${esc(o.link(null))}">← All posts</a></p></article>`;
+    } else if (view.startsWith("page:")) {
+      const pg = list(d.pages).find((x) => "page:" + x.slug === view);
+      title = (pg ? pg.title + " · " : "") + (d.blogName || "Blog"); description = pg ? plainText(pg.body, 160) : "";
+      main = pg ? `<article class="article g-page"><h1 class="g-title">${esc(pg.title)}</h1><div class="content">${markdown(pg.body)}</div></article>`
+        : `<p class="empty">That page isn't here anymore.</p><a class="back" href="${esc(o.link(null))}">← Home</a>`;
+    } else if (view.startsWith("post:")) {
+      const post = all.find((p) => "post:" + p.slug === view);
+      if (post) {
+        const cover = safeImg(post.cover_url);
+        title = (post.title || "Untitled") + " · " + (d.blogName || "Blog");
+        description = post.excerpt || plainText(post.body, 160);
+        main = `<article class="article">
+          <a class="back" href="${esc(o.link(null))}">← All posts</a>
+          <h1>${esc(post.title || "Untitled")}</h1><div class="meta">${esc(metaLine(post))}${has(d.author) ? " · " + esc(d.author) : ""}</div>
+          ${cover ? `<img class="cover" src="${esc(cover)}" alt="">` : ""}
+          <div class="content">${markdown(post.body) || "<p class=\"empty\">This post is empty so far.</p>"}</div></article>${about}`;
+      } else main = `<p class="empty">That post isn't here. It may have been unpublished.</p><a class="back" href="${esc(o.link(null))}">← All posts</a>`;
     } else if (!all.length) {
       main = `<p class="empty">No posts yet. Good things are brewing.</p>${about}`;
     } else {
       const items = all.map((p) => {
-        const href = esc(o.link(p.slug));
+        const href = esc(o.link("post:" + p.slug));
         const ex = esc(p.excerpt || plainText(p.body));
-        if (t.id === "magazine") {
-          const cover = safeUrl(p.cover_url);
+        if (L === "magazine") {
+          const cover = safeImg(p.cover_url);
           const initial = esc((p.title || "?").trim().charAt(0).toUpperCase());
           return `<li><a class="card" href="${href}"><div class="thumb">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : initial}</div>
             <div class="txt"><div class="meta">${esc(metaLine(p))}</div><h2>${esc(p.title || "Untitled")}</h2><p>${ex}</p></div></a></li>`;
@@ -443,8 +821,10 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       }).join("");
       main = `<ul class="post-list">${items}</ul>${about}`;
     }
-    return { title, description: plainText(description, 160), css: BLOG_BASE_CSS + BLOG_CSS[t.id](a),
-      html: `${head}<main class="wrap">${main}</main>${foot}` };
+    return { title, description: plainText(description, 160),
+      css: BLOG_BASE_CSS + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t),
+      fonts: fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]),
+      html: placeButtons(d, o, `${head}<main class="wrap">${main}</main>${foot}`) };
   }
 
   /** A complete, stand-alone HTML file (for the live preview and for "Download"). */
@@ -452,7 +832,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(r.title)}</title>${r.description ? `<meta name="description" content="${esc(r.description)}">` : ""}
-<link rel="stylesheet" href="${FONTS}">${extraHead || ""}
+<link rel="stylesheet" href="${esc(r.fonts || FONTS)}">${extraHead || ""}
 <style>${r.css}</style></head><body>${r.html}</body></html>`;
   }
 
@@ -462,7 +842,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { esc, safeUrl, markdown, plainText, slugify, fmtDate, FONTS,
+  const api = { esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
