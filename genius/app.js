@@ -715,6 +715,7 @@
     }
     const { error } = await sb.from("genius_sites").update({ data: pub, template: s.template, title: s.title }).eq("id", s.id);
     if (error) { S._dirtySite = true; setSave("error: " + why(error)); setTimeout(() => saveSite(), 5000); return; }
+    if (s.data.syncGroup) pushShared(s).catch(() => {});
     setSave("saved");
   }
   async function doSavePost() {
@@ -774,6 +775,7 @@
         const r = await sb.from("genius_posts").select(POST_COLS).eq("site_id", siteId);
         S.posts = r.data || [];
       }
+      S.site._syncSnap = sharedOf(S.site); S.site._syncReady = true;
       S.tab = data.kind === "blog" ? "posts" : "content"; S.previewView = "home"; S.panelOpen = true;
       await loadLinkedBlog();
       histReset();
@@ -929,7 +931,7 @@
     else if (T === "check") html = head("Check", "A friendly second pair of eyes. It looks for mistakes and tells you what already works.") + checkPanel();
     else if (T === "publish") html = head(s.published ? "You're live" : "Go live", "Your site gets its own link that anyone can open.") + publishPanel();
     else if (T === "posts") html = S.postId ? postPanel() : head("Posts", "Write, edit and publish your blog posts.") + postsPanel();
-    else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type here, or tap any words on the preview to edit them right there. Drag the dots beside a section to move it.") + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data) + (s.kind === "resume" ? proofHtml() : "");
+    else html = head(s.kind === "resume" ? "Content" : "Blog info", "Type here, or tap any words on the preview to edit them right there. Drag the dots beside a section to move it.") + syncBox() + formSections(s.kind === "resume" ? RESUME_FIELDS : BLOG_FIELDS, s.data) + (s.kind === "resume" ? proofHtml() : "");
     body.innerHTML = html;
     wirePanel();
   }
@@ -999,6 +1001,63 @@
     return `<div class="priv-box"><div class="flabel">${ic("lock")} Keep private</div>
       <p class="muted">Private details stay off your live website and out of its public data. They still print on your PDF, so employers get them.</p>
       <div class="chips-row">${R.PRIVATE_KEYS.map((k) => `<button class="chip priv-chip${on.has(k) ? " on" : ""}" data-priv="${k}" aria-pressed="${on.has(k)}">${on.has(k) ? ic("lock") : ""}${PRIV_NAMES[k]}</button>`).join("")}</div></div>`;
+  }
+  /* ---------- one source of truth: shared details across projects ---------- */
+  const SHARED = { name: ["name", "author"], headline: ["headline", null], summary: ["summary", "about"], photo: ["photo", "photo"],
+    email: ["email", null], location: ["location", null], website: ["website", null], linkedin: ["linkedin", null] };
+  const sharedKey = (kind, k) => SHARED[k][kind === "blog" ? 1 : 0];
+  function sharedOf(site) {
+    const out = {}, priv = R.privateSet(site.data);
+    Object.keys(SHARED).forEach((k) => { const f = sharedKey(site.kind, k); if (f && !priv.has(f)) out[k] = site.data[f] == null ? "" : site.data[f]; });
+    return out;
+  }
+  /** After a save: copy changed shared details into every project in the same sync group. */
+  async function pushShared(s) {
+    if (!s.data.syncGroup) return;
+    const now = sharedOf(s), before = s._syncSnap || {};
+    const changed = Object.keys(now).filter((k) => now[k] !== before[k]);
+    s._syncSnap = now;
+    if (!changed.length || !s._syncReady) { s._syncReady = true; return; }
+    const { data: others } = await sb.from("genius_sites").select("id,kind,data").neq("id", s.id);
+    let n = 0;
+    for (const o of (others || []).filter((x) => x.data && x.data.syncGroup === s.data.syncGroup)) {
+      const od = o.data, priv = R.privateSet(od); let touched = false;
+      changed.forEach((k) => { const f = sharedKey(o.kind, k); if (f && !priv.has(f) && od[f] !== now[k]) { od[f] = now[k]; touched = true; } });
+      if (touched) { const r = await sb.from("genius_sites").update({ data: od }).eq("id", o.id); if (!r.error) n++; }
+    }
+    if (n) toast(`Also updated in ${n} other project${n > 1 ? "s" : ""}.`);
+  }
+  function syncBox() {
+    const d = S.site.data;
+    return `<div class="sync-box"><div class="flabel">${ic("link")} Same details everywhere</div>
+      <p class="muted">${d.syncGroup ? "Your name, title, bio, photo and contact details stay the same in your linked projects. Change them here and they update there too." : "Link your projects and change your name, title, bio or photo once. It updates everywhere."}</p>
+      <button class="btn sm" id="syncPick">${d.syncGroup ? "Linked projects…" : "Link my projects"}</button></div>`;
+  }
+  async function syncPicker() {
+    const s = S.site, d = s.data;
+    const { data: others, error } = await sb.from("genius_sites").select("id,kind,title,data").neq("id", s.id);
+    if (error) return toast(why(error));
+    if (!others || !others.length) return toast("Make another resume or blog first, then link them here.");
+    const m = modal(`<h2>Same details everywhere</h2><p class="sub">Pick the projects that should share your name, title, bio, photo and contact details with this one.</p>
+      <div class="xf-list">${others.map((x) => `<label class="xf-site"><input type="checkbox" data-sy="${x.id}" ${d.syncGroup && x.data && x.data.syncGroup === d.syncGroup ? "checked" : ""}><span><b>${esc(x.title || "Untitled")}</b><small> ${x.kind === "blog" ? "Blog" : "Resume"}</small></span></label>`).join("")}</div>
+      <p class="muted" style="font-size:12.5px">Linking copies this project's details into the ones you pick. Private details are never copied into a project where they would show.</p>
+      <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="syGo">Save</button></div>`);
+    $("#syGo", m.el).onclick = async () => {
+      const want = new Set($$("[data-sy]", m.el).filter((c) => c.checked).map((c) => c.dataset.sy));
+      const g = d.syncGroup || (want.size ? "g" + Math.random().toString(36).slice(2, 10) : "");
+      const now = sharedOf(s);
+      for (const o of others) {
+        const od = o.data || {}, inG = g && od.syncGroup === g;
+        if (want.has(o.id)) {
+          od.syncGroup = g; const priv = R.privateSet(od);
+          Object.keys(now).forEach((k) => { const f = sharedKey(o.kind, k); if (f && !priv.has(f)) od[f] = now[k]; });
+        } else if (inG) delete od.syncGroup; else continue;
+        await sb.from("genius_sites").update({ data: od }).eq("id", o.id);
+      }
+      if (want.size) d.syncGroup = g; else delete d.syncGroup;
+      s._syncSnap = now; s._syncReady = true; siteChanged(); m.close(); drawPanel();
+      toast(want.size ? `Linked with ${want.size} project${want.size > 1 ? "s" : ""}. Your details now match.` : "Unlinked. Each project keeps its own details.");
+    };
   }
   /** Splits a site's data into what the world may read and what only its owner keeps. */
   function splitPrivate(data) {
@@ -2617,6 +2676,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       set.has(k) ? set.delete(k) : set.add(k); d.private = [...set]; if (!d.private.length) delete d.private;
       siteChanged(); redrawKeepOpen(); toast(set.has(k) ? `${PRIV_NAMES[k]} is private now. Only your PDF shows it.` : `${PRIV_NAMES[k]} shows on your website again.`);
     });
+    const syp = $("#syncPick", body); if (syp) syp.onclick = syncPicker;
     on("[data-photo-clear]", "click", (el) => { setPath(d, el.dataset.photoClear, ""); siteChanged(); redrawKeepOpen(); });
     on("[data-add]", "click", (el) => { const k = el.dataset.add; if (!Array.isArray(d[k])) d[k] = []; d[k].push({}); siteChanged(); redrawKeepOpen(); });
     on("[data-dupe]", "click", (el) => { const [k, n] = el.dataset.dupe.split(":"); d[k].splice(+n + 1, 0, JSON.parse(JSON.stringify(d[k][+n] || {}))); siteChanged(); redrawKeepOpen(); toast("Copied. Edit the new one below."); });

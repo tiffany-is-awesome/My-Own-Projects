@@ -780,3 +780,6 @@ details.sec>summary{font-weight:650}
 .xf-list{display:grid;gap:6px;max-height:46vh;overflow:auto}
 .xf-site{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;cursor:pointer}
 .xf-site svg{grid-row:1/3}.xf-site small{color:var(--muted);font-size:12px}.xf-site.on{border-color:var(--ink);box-shadow:3px 3px 0 var(--accent)}
+.sync-box{margin:0 0 14px;padding:11px 12px;border:1px dashed var(--line);border-radius:10px}
+.sync-box .flabel{display:flex;align-items:center;gap:6px}.sync-box p{font-size:12.5px;margin:4px 0 8px}
+label.xf-site{grid-template-columns:auto 1fr;grid-template-rows:auto}label.xf-site input{margin:0}
