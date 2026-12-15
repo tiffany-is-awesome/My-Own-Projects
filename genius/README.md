@@ -40,8 +40,9 @@ Design a resume or a blog as a real website: pick a template for the occasion, m
 - **New look:** the app itself is paper, ink and one accent color, with serif headings and no gradients anywhere
 
 - **Layout & spacing:** Snug, Normal or Airy spacing, narrow/standard/wide pages and three text sizes, applied to every section at once. Resumes get ✨ Squeeze onto one page, and Check points to it when a resume runs long. Stickers can be nudged pixel by pixel with arrow buttons or the keyboard
+- **Writing editor (blog posts):** live word and character count, reading time and reading level. 🎯 Focus opens a full-screen page with just you and your words (Esc to leave). 🧱 Starters add a ready structure (Story, How-to, List, Review, Reflection). 🔍 Review proofreads as you type: repeated words, very long sentences, small-letter starts, lowercase "i", double spaces, "!!!", filler words, walls of text and broken characters, and clicking an issue highlights it. Pasting from Word or Google Docs is cleaned up automatically (bullets, odd spaces, extra blank lines)
 
-Next: an ATS-friendly resume mode, a graphics library and backgrounds, freer layouts, team editing and AI drafting.
+Next: AI drafting (ideas to paragraphs), quick updates, team editing.
 
 ## Files
 | File | What it does |

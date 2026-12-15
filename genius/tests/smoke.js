@@ -232,6 +232,17 @@ function filt(rows, url) {
   await p.screenshot({ path: '/tmp/genius-13-muse.png' });
   await p.click('[data-md=img]'); await p.waitForSelector('#pkGrid .pic-pick'); await p.locator('#pkGrid .pic-pick').first().click(); await p.waitForTimeout(300);
   console.log('post picture inserted:', (await p.inputValue('#pBody')).includes('![describe the picture](https://hvhbygkgvxdpvwvclyns.supabase.co/storage/v1/object/public/genius-media/'));
+  // writing modes: counts, review, starter, focus
+  await p.fill('#pBody', 'i think the the plan is good!!! basically it works.'); await p.waitForTimeout(200);
+  console.log('word count:', await p.locator('#wCount').textContent());
+  await p.click('[data-wm=review]'); await p.waitForSelector('#proofBox .proof-list li');
+  console.log('review issues:', JSON.stringify(await p.locator('#proofBox .proof-list li').allTextContents()));
+  await p.click('[data-wm=starter]'); await p.click('[data-starter=howto]'); await p.waitForTimeout(200);
+  console.log('starter added steps:', (await p.inputValue('#pBody')).includes('## Steps'));
+  await p.click('[data-wm=focus]'); await p.waitForSelector('#fmText'); await p.locator('#fmText').press('End'); await p.keyboard.type(' Focus words here.');
+  console.log('focus count:', await p.locator('#fmCount').textContent()); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  console.log('focus saved to body:', (await p.inputValue('#pBody')).includes('Focus words here.'), '| overlay gone:', await p.locator('.focus-mode').count() === 0);
+  await p.screenshot({ path: '/tmp/genius-14-writing.png' });
   // sound
   await p.click('[data-tab=sound]'); await p.click('[data-fx=pop]'); await p.click('[data-music=calm]'); await p.click('[data-mplay=calm]'); await p.waitForTimeout(600);
   console.log('sound: playing in editor', await p.evaluate(() => GeniusSound.playing()), '| saved after wait');

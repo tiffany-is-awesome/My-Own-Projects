@@ -1257,6 +1257,72 @@
     toast(`📦 Downloaded ${files.length - 1} page${files.length > 2 ? "s" : ""}. Unzip and open index.html.`);
   }
 
+  /* ---------- writing modes: focus, starters, review ---------- */
+  const STARTERS = [
+    { id: "story", name: "Story", hint: "Something that happened to you", body: "## The moment\n\nSet the scene. Where were you, and what happened?\n\n## What changed\n\nWhat surprised you, or what did you decide?\n\n## What I learned\n\nOne idea the reader can take with them.\n" },
+    { id: "howto", name: "How-to", hint: "Teach something step by step", body: "Why this is worth learning, in one or two sentences.\n\n## What you need\n\n- Item one\n- Item two\n\n## Steps\n\n1. First step\n2. Second step\n3. Third step\n\n## Tips\n\nOne mistake to avoid, and one trick that helps.\n" },
+    { id: "list", name: "List", hint: "Top picks, ideas or reasons", body: "A one-line promise: what the reader gets from this list.\n\n## 1. First pick\n\nWhy it made the list.\n\n## 2. Second pick\n\nWhy it made the list.\n\n## 3. Third pick\n\nWhy it made the list.\n\n## Which one would you choose?\n" },
+    { id: "review", name: "Review", hint: "A product, place, book or game", body: "**In one sentence:** your verdict.\n\n## What I liked\n\n- \n\n## What could be better\n\n- \n\n## Who it's for\n\n## Score\n\n⭐⭐⭐⭐☆\n" },
+    { id: "reflect", name: "Reflection", hint: "Thoughts about a week, a year or a goal", body: "## Where I started\n\n## What went well\n\n## What was hard\n\n## What's next\n" },
+  ];
+  function writeStats(ta) {
+    const el = $("#wCount"); if (!el) return;
+    const r = window.GeniusCheck.proof(ta.value);
+    el.textContent = r.stats.words ? `${r.stats.words.toLocaleString()} words · ${ta.value.length.toLocaleString()} characters · ${r.stats.minutes} min read · ${r.stats.level}` : "";
+    if (S.proofOpen) drawProof(ta);
+  }
+  function drawProof(ta) {
+    const box = $("#proofBox"); if (!box) return;
+    const r = window.GeniusCheck.proof(ta.value);
+    box.innerHTML = `<div class="proof-head"><b>Review</b><span>${r.stats.words ? `Readability: ${esc(r.stats.level)} (${r.stats.ease})` : "Write something first."}</span></div>` +
+      (r.issues.length ? `<ul class="proof-list">${r.issues.map((x, i) => `<li class="${x.kind}"><button type="button" data-pf="${i}">${esc(x.msg)}</button></li>`).join("")}</ul>`
+        : r.stats.words ? `<p class="proof-ok">✓ Nothing to fix. Nice writing! Your browser's spell checker underlines any typos in red.</p>` : "");
+    $$("[data-pf]", box).forEach((b) => b.onclick = () => {
+      const x = r.issues[+b.dataset.pf]; if (!x.find) return;
+      const i = ta.value.indexOf(x.find.trim()); if (i < 0) return;
+      ta.focus(); ta.setSelectionRange(i, i + x.find.trim().length);
+    });
+  }
+  function wireWriting(ta, p) {
+    writeStats(ta);
+    ta.addEventListener("paste", (e) => {
+      const t = (e.clipboardData || window.clipboardData).getData("text"); if (!t) return;
+      const c = window.GeniusCheck.cleanPaste(t); if (c === t) return;
+      e.preventDefault(); const a = ta.selectionStart, b = ta.selectionEnd;
+      ta.value = ta.value.slice(0, a) + c + ta.value.slice(b); ta.setSelectionRange(a + c.length, a + c.length);
+      p.body = ta.value; postChanged(p); writeStats(ta); toast("🧹 Cleaned up the pasted text (bullets, odd spaces, extra blank lines).");
+    });
+    $$("[data-wm]").forEach((b) => b.onclick = () => {
+      const m = b.dataset.wm;
+      if (m === "review") { S.proofOpen = !S.proofOpen; b.classList.toggle("on", S.proofOpen); $("#proofBox").hidden = !S.proofOpen; if (S.proofOpen) drawProof(ta); }
+      if (m === "starter") {
+        const md = modal(`<h2>Start from a structure</h2><p class="sub">Pick a shape for your post. You fill in the words.</p>
+          <div class="starters">${STARTERS.map((x) => `<button data-starter="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.hint)}</span></button>`).join("")}</div>
+          <div class="foot"><button class="btn" data-close>Cancel</button></div>`);
+        $$("[data-starter]", md.el).forEach((x) => x.onclick = () => {
+          const st = STARTERS.find((y) => y.id === x.dataset.starter);
+          ta.value = ta.value.trim() ? ta.value.replace(/\s*$/, "\n\n") + st.body : st.body;
+          p.body = ta.value; postChanged(p); writeStats(ta); md.close(); ta.focus(); toast("🧱 Structure added. Swap the example lines for your own words.");
+        });
+      }
+      if (m === "focus") openFocus(ta, p);
+    });
+  }
+  function openFocus(ta, p) {
+    const ov = document.createElement("div"); ov.className = "focus-mode";
+    ov.innerHTML = `<div class="focus-top"><span id="fmCount"></span><button class="btn sm" id="fmExit">Done (Esc)</button></div>
+      <input class="focus-title" id="fmTitle" placeholder="Title" value="${esc(p.title || "")}"><textarea class="focus-text" id="fmText" spellcheck="true" placeholder="Just write. Everything saves as you go."></textarea>`;
+    document.body.appendChild(ov);
+    const t = $("#fmText", ov), ti = $("#fmTitle", ov); t.value = ta.value;
+    const count = () => { const r = window.GeniusCheck.proof(t.value); $("#fmCount", ov).textContent = `${r.stats.words} words · ${r.stats.minutes} min read`; };
+    count(); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+    t.oninput = () => { p.body = t.value; postChanged(p); count(); };
+    ti.oninput = () => { p.title = ti.value; postChanged(p); };
+    const close = () => { ov.remove(); document.removeEventListener("keydown", esc_); drawPanel(); };
+    const esc_ = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", esc_); $("#fmExit", ov).onclick = close;
+  }
+
   /* ---------- sound: click effects for everyone, music for blogs ---------- */
   function soundPanel() {
     const G = window.GeniusSound, d = S.site.data, sd = d.sound || {}, playing = G.playing();
@@ -1741,7 +1807,10 @@
       <label class="field"><span>Post address</span><input class="input" id="pSlug" value="${esc(p.slug)}" maxlength="80" spellcheck="false">
         <small>Part of the link to this post. Lowercase letters, numbers and dashes.</small><p class="err" id="postSlugErr" hidden>Another post already uses that address.</p></label>
       <label class="field"><span>Cover photo link (optional)</span><div class="pick-row"><input class="input" id="pCover" value="${esc(p.cover_url)}" maxlength="500" placeholder="https://…/photo.jpg"><button type="button" class="btn sm" id="pCoverPick">🖼 Pick</button></div></label>
-      <label class="field"><span>Your post</span>${mdBar()}<textarea class="input tall" id="pBody" maxlength="100000" placeholder="Start writing…">${esc(p.body)}</textarea></label>
+      <div class="field"><span class="flabel">Your post</span>
+        <div class="wmodes"><button type="button" data-wm="focus" title="Full-screen writing with nothing else around">🎯 Focus</button><button type="button" data-wm="starter" title="Start from a structure">🧱 Starters</button><button type="button" data-wm="review" class="${S.proofOpen ? "on" : ""}" title="Proofread and check readability">🔍 Review</button></div>
+        ${mdBar()}<textarea class="input tall" id="pBody" maxlength="100000" spellcheck="true" placeholder="Start writing…">${esc(p.body)}</textarea>
+        <div class="wcount" id="wCount"></div><div id="proofBox"${S.proofOpen ? "" : " hidden"}></div></div>
       ${mdHelp()}
       <label class="field"><span>Short summary (optional)</span><textarea class="input" id="pExcerpt" maxlength="400" placeholder="Shown in the post list. Leave empty to use the first lines.">${esc(p.excerpt)}</textarea></label>
       <button class="btn sm danger" id="delPost">Delete this post</button>`;
@@ -1941,7 +2010,8 @@
     $("#pCoverPick", body).onclick = async (e) => { e.preventDefault(); const u = await pickPicture(); if (!u) return; p.cover_url = u; $("#pCover", body).value = u; postChanged(p); };
     $("#pExcerpt", body).oninput = (e) => { p.excerpt = e.target.value; postChanged(p); };
     const ta = $("#pBody", body);
-    ta.oninput = () => { p.body = ta.value; postChanged(p); };
+    ta.oninput = () => { p.body = ta.value; postChanged(p); writeStats(ta); };
+    wireWriting(ta, p);
     $$("[data-md]", body).forEach((b) => b.onclick = async () => { if (b.dataset.md === "img") { const u = await pickPicture(); if (!u) return; mdImage(ta, u); } else mdInsert(ta, b.dataset.md); p.body = ta.value; postChanged(p); });
     $("#postPub", body).onchange = async (e) => { p.published = e.target.checked; slugTouched = true; postChanged(p); await savePost.flush(); drawPanel(); toast(p.published ? "Post published." : "Post moved back to drafts."); };
     const cp = $("#copyPost", body); if (cp) cp.onclick = () => copy(liveUrl(s.slug, p.slug));
