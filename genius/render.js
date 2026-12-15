@@ -606,49 +606,55 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     languages: "English, Filipino, basic Japanese",
   };
 
-  function resumeParts(d) {
+  function resumeParts(d, ed) {
+    // In the editor (ed), text carries data-gp="path" so it can be tapped and edited right on the preview.
+    const g = (path, line) => ed ? ` data-gp="${esc(path)}"${line != null ? ` data-gl="${line}"` : ""}` : "";
     const contact = [
-      has(d.email) && { label: d.email, href: safeUrl(d.email, { allowMail: true }), icon: "✉" },
-      has(d.phone) && { label: d.phone, href: safeUrl("tel:" + String(d.phone).replace(/[^\d+]/g, ""), { allowMail: true }), icon: "☎" },
-      has(d.location) && { label: d.location, icon: "⌂" },
-      has(d.website) && { label: prettyUrl(d.website), href: safeUrl(d.website), icon: "↗" },
+      has(d.email) && { k: "email", label: d.email, href: safeUrl(d.email, { allowMail: true }), icon: "✉" },
+      has(d.phone) && { k: "phone", label: d.phone, href: safeUrl("tel:" + String(d.phone).replace(/[^\d+]/g, ""), { allowMail: true }), icon: "☎" },
+      has(d.location) && { k: "location", label: d.location, icon: "⌂" },
+      has(d.website) && { k: "website", label: prettyUrl(d.website), href: safeUrl(d.website), icon: "↗" },
     ].filter(Boolean);
     const contactHtml = (sep) => contact.map((c) => {
-      const inner = `<span class="ico" aria-hidden="true">${c.icon}</span>${esc(c.label)}`;
+      const inner = `<span class="ico" aria-hidden="true">${c.icon}</span><span${g(c.k)}>${esc(c.label)}</span>`;
       return c.href ? `<a href="${esc(c.href)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<span>${inner}</span>`;
     }).join(sep || "");
     const skills = String(d.skills || "").split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
     const languages = String(d.languages || "").split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
-    const dates = (a, b) => [a, b].filter(has).map(esc).join(" – ");
-    const bullets = (t) => {
-      const items = String(t || "").split("\n").map((s) => s.replace(/^\s*(?:[-–—•*·▪●◦‣➢>]|\d{1,2}[.)])\s+|^\s*[•▪●◦‣➢]\s*/, "").trim()).filter(Boolean);
-      return items.length ? `<ul>${items.map((b) => `<li>${inline(b)}</li>`).join("")}</ul>` : "";
+    const dates = (a, b, base) => ed ? [has(a) && `<span${g(base + ".start")}>${esc(a)}</span>`, has(b) && `<span${g(base + ".end")}>${esc(b)}</span>`].filter(Boolean).join(" – ")
+      : [a, b].filter(has).map(esc).join(" – ");
+    const bullets = (t, path) => {
+      // keep each line's original number so a tap edits exactly that line
+      const items = String(t || "").split("\n").map((s, n) => [s.replace(/^\s*(?:[-–—•*·▪●◦‣➢>]|\d{1,2}[.)])\s+|^\s*[•▪●◦‣➢]\s*/, "").trim(), n]).filter((x) => x[0]);
+      return items.length ? `<ul>${items.map(([b, n]) => `<li${g(path, n)}>${inline(b)}</li>`).join("")}</ul>` : "";
     };
-    const experience = list(d.experience).filter((x) => has(x.role) || has(x.company)).map((x) => `
-      <div class="item">
-        <div class="item-head"><h3>${esc(x.role)}${has(x.company) ? `<span class="at"> · ${esc(x.company)}</span>` : ""}</h3>
-          <div class="when">${dates(x.start, x.end)}</div></div>
-        ${has(x.location) ? `<div class="where">${esc(x.location)}</div>` : ""}
-        ${bullets(x.bullets)}
+    const idx = (arr, keep) => list(arr).map((x, i) => [x || {}, i]).filter(([x]) => keep(x));
+    const item = (path) => ed ? ` data-gi="${path}"` : "";
+    const experience = idx(d.experience, (x) => has(x.role) || has(x.company)).map(([x, i]) => `
+      <div class="item"${item("experience." + i)}>
+        <div class="item-head"><h3><span${g(`experience.${i}.role`)}>${esc(x.role)}</span>${has(x.company) ? `<span class="at"> · <span${g(`experience.${i}.company`)}>${esc(x.company)}</span></span>` : ""}</h3>
+          <div class="when">${dates(x.start, x.end, "experience." + i)}</div></div>
+        ${has(x.location) ? `<div class="where"${g(`experience.${i}.location`)}>${esc(x.location)}</div>` : ""}
+        ${bullets(x.bullets, `experience.${i}.bullets`)}
       </div>`).join("");
-    const education = list(d.education).filter((x) => has(x.school) || has(x.degree)).map((x) => `
-      <div class="item">
-        <div class="item-head"><h3>${esc(x.degree || x.school)}${has(x.degree) && has(x.school) ? `<span class="at"> · ${esc(x.school)}</span>` : ""}</h3>
-          <div class="when">${dates(x.start, x.end)}</div></div>
-        ${has(x.details) ? `<p class="details">${inline(x.details)}</p>` : ""}
+    const education = idx(d.education, (x) => has(x.school) || has(x.degree)).map(([x, i]) => `
+      <div class="item"${item("education." + i)}>
+        <div class="item-head"><h3><span${g(`education.${i}.${has(x.degree) ? "degree" : "school"}`)}>${esc(x.degree || x.school)}</span>${has(x.degree) && has(x.school) ? `<span class="at"> · <span${g(`education.${i}.school`)}>${esc(x.school)}</span></span>` : ""}</h3>
+          <div class="when">${dates(x.start, x.end, "education." + i)}</div></div>
+        ${has(x.details) ? `<p class="details"${g(`education.${i}.details`)}>${inline(x.details)}</p>` : ""}
       </div>`).join("");
-    const projects = list(d.projects).filter((x) => has(x.name)).map((x) => {
+    const projects = idx(d.projects, (x) => has(x.name)).map(([x, i]) => {
       const u = safeUrl(x.link);
-      return `<div class="item"><div class="item-head"><h3>${esc(x.name)}</h3>
+      return `<div class="item"${item("projects." + i)}><div class="item-head"><h3${g(`projects.${i}.name`)}>${esc(x.name)}</h3>
         ${u ? `<a class="when" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(prettyUrl(x.link))} ↗</a>` : ""}</div>
-        ${has(x.description) ? `<p class="details">${inline(x.description)}</p>` : ""}</div>`;
+        ${has(x.description) ? `<p class="details"${g(`projects.${i}.description`)}>${inline(x.description)}</p>` : ""}</div>`;
     }).join("");
-    const section = (title, body) => body ? `<section><h2>${title}</h2>${body}</section>` : "";
-    const chips = (arr) => arr.length ? `<div class="chips">${arr.map((s) => `<span>${esc(s)}</span>`).join("")}</div>` : "";
+    const section = (title, body, key) => body ? `<section${ed && key ? ` data-gsec="${esc(key)}"` : ""}><h2>${title}</h2>${body}</section>` : "";
+    const chips = (arr, path) => arr.length ? `<div class="chips"${path ? g(path) : ""}>${arr.map((s) => `<span>${esc(s)}</span>`).join("")}</div>` : "";
     const photo = safeImg(d.photo);
     return { contact, contactHtml, skills, languages, experience, education, projects, section, chips,
       photoHtml: photo ? `<img class="photo" src="${esc(photo)}" alt="${esc(d.name || "Photo")}">` : "",
-      summary: has(d.summary) ? `<p class="summary">${inline(d.summary)}</p>` : "" };
+      g, summary: has(d.summary) ? `<p class="summary"${g("summary")}${ed ? ' data-gsec="summary"' : ""}>${inline(d.summary)}</p>` : "" };
   }
 
   const RESUME_BASE_CSS = `
@@ -742,9 +748,11 @@ a{color:inherit}h1,h2,h3{margin:0}
     const t = RESUME_TEMPLATES.find((x) => x.id === templateId) || RESUME_TEMPLATES[0];
     const L = t.layout || t.id;
     const a = safeColor(d.accent, t.accent); o._a = a;
-    const p = resumeParts(d);
-    const name = esc(d.name || "Your Name");
-    const headline = has(d.headline) ? `<div class="headline">${esc(d.headline)}</div>` : "";
+    const ed = !!o.edit && view === "home";
+    const p = resumeParts(d, ed), g = p.g;
+    const name = ed ? `<span${g("name")}>${esc(d.name || "Your Name")}</span>` : esc(d.name || "Your Name");
+    const headline = has(d.headline) ? `<div class="headline"${g("headline")}>${esc(d.headline)}</div>` : "";
+    const ttl = (k, def) => `<span${g("titles." + k)}>${esc(d.titles && d.titles[k] || def)}</span>`;
     const hidden = new Set(list(d.hidden));
     const nav = navHtml(d, o, view);
     const btns = buttonsHtml(d, o);
@@ -768,24 +776,25 @@ a{color:inherit}h1,h2,h3{margin:0}
       return { title: ((o.blog && o.blog.name) || "Blog") + " · " + (d.name || "Resume"), description: "", css, html: wrap(html), fonts };
     }
     const skillChips = (arr) => arr.length ? `<div class="chips">${arr.map((x) => { const u = proofFor(d, o, x);
-      return u ? `<a class="proof" href="${esc(u)}" target="_blank" rel="noopener" title="Read the proof on my blog">${esc(x)} ✓</a>` : `<span>${esc(x)}</span>`; }).join("")}</div>` : "";
+      return u ? `<a class="proof" href="${esc(u)}" target="_blank" rel="noopener" title="Read the proof on my blog">${esc(x)} ✓</a>` : `<span>${esc(x)}</span>`; }).join("")}</div>`.replace('<div class="chips">', `<div class="chips"${g("skills")}>`) : "";
 
     // Sections in the order the person chose; skills/languages live in the sidebar for sidebar layouts.
     const sidebar = L === "modern";
     const blocks = {
-      summary: () => hidden.has("summary") ? "" : (L === "minimal" ? (p.summary ? `<section><h2>About</h2><div>${p.summary}</div></section>` : "") : p.summary),
-      experience: () => p.section(esc(d.titles && d.titles.experience || "Experience"), p.experience),
-      education: () => p.section(esc(d.titles && d.titles.education || "Education"), p.education),
-      projects: () => p.section(esc(d.titles && d.titles.projects || "Projects"), p.projects),
-      skills: () => sidebar ? "" : p.section(esc(d.titles && d.titles.skills || "Skills"), skillChips(p.skills)),
-      blog: () => o.blog && d.blogLink && d.blogLink.latest ? p.section(esc(d.titles && d.titles.blog || "From my blog"), blogCards(o, 3)) : "",
-      languages: () => sidebar ? "" : p.section(esc(d.titles && d.titles.languages || "Languages"), p.chips(p.languages)),
+      summary: () => hidden.has("summary") ? "" : (L === "minimal" ? (p.summary ? `<section${ed ? ' data-gsec="summary"' : ""}><h2>About</h2><div>${p.summary.replace(' data-gsec="summary"', "")}</div></section>` : "") : p.summary),
+      experience: () => p.section(ttl("experience", "Experience"), p.experience, "experience"),
+      education: () => p.section(ttl("education", "Education"), p.education, "education"),
+      projects: () => p.section(ttl("projects", "Projects"), p.projects, "projects"),
+      skills: () => sidebar ? "" : p.section(ttl("skills", "Skills"), skillChips(p.skills), "skills"),
+      blog: () => o.blog && d.blogLink && d.blogLink.latest ? p.section(ttl("blog", "From my blog"), blogCards(o, 3), "blog") : "",
+      languages: () => sidebar ? "" : p.section(ttl("languages", "Languages"), p.chips(p.languages, "languages"), "languages"),
     };
     for (const c of list(d.custom)) if (c && c.id) blocks["c:" + c.id] = () => has(c.title) || has(c.body)
-      ? `<section class="g-custom"><h2>${esc(c.title || "")}</h2><div class="content">${markdown(c.body)}</div></section>` : "";
+      ? `<section class="g-custom"${ed ? ` data-gsec="c:${esc(c.id)}"` : ""}><h2>${esc(c.title || "")}</h2><div class="content">${markdown(c.body)}</div></section>` : "";
     const order = resumeOrder(d);
     const hl = hidden.has("highlights") ? [] : highlightLines(d);
-    const hlHtml = hl.length ? `<div class="g-hl"><span class="g-hl-k">At a glance</span><ul>${hl.map((x) => `<li>${inline(x)}</li>`).join("")}</ul></div>` : "";
+    const hlN = String(d.highlights || "").split("\n").map((x, n) => [x.trim(), n]).filter((x) => x[0].replace(/^\s*(?:[-*•●▪◦➢]|\d+[.)])\s*/, "")).map((x) => x[1]);
+    const hlHtml = hl.length ? `<div class="g-hl"><span class="g-hl-k">At a glance</span><ul>${hl.map((x, k) => `<li${g("highlights", hlN[k])}>${inline(x)}</li>`).join("")}</ul></div>` : "";
     const body = hlHtml + order.filter((k) => !hidden.has(k) && blocks[k]).map((k) => blocks[k]()).join("");
     const contact = hidden.has("contact") ? "" : p.contactHtml();
 
@@ -793,8 +802,8 @@ a{color:inherit}h1,h2,h3{margin:0}
     if (L === "modern") {
       html = `<div class="page r-modern t-${t.id}"><aside>${p.photoHtml}<h1>${name}</h1>${headline}${btns}
         ${p.contact.length && contact ? `<h2>Contact</h2><div class="contact">${contact}</div>` : ""}
-        ${p.skills.length && !hidden.has("skills") ? `<h2>${esc(d.titles && d.titles.skills || "Skills")}</h2>${skillChips(p.skills)}` : ""}
-        ${p.languages.length && !hidden.has("languages") ? `<h2>${esc(d.titles && d.titles.languages || "Languages")}</h2>${p.chips(p.languages)}` : ""}</aside>
+        ${p.skills.length && !hidden.has("skills") ? `<h2>${ttl("skills", "Skills")}</h2>${skillChips(p.skills)}` : ""}
+        ${p.languages.length && !hidden.has("languages") ? `<h2>${ttl("languages", "Languages")}</h2>${p.chips(p.languages, "languages")}` : ""}</aside>
         <main>${body}</main></div>`;
     } else if (L === "bold") {
       html = `<div class="page r-bold t-${t.id}"><header><div class="inner">${p.photoHtml}<div><h1>${name}</h1>${headline}
@@ -1031,8 +1040,8 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
     const name = esc(d.blogName || "My Blog");
     const all = list(posts);
     o.posts = all;
-    const head = `<a id="top"></a><header class="site-head"><div class="wrap"><h1 class="site-name"><a href="${esc(o.link(null))}">${name}</a></h1>
-      ${has(d.tagline) ? `<p class="tagline">${esc(d.tagline)}</p>` : ""}${navHtml(d, o, view)}${buttonsHtml(d, o)}</div></header>`;
+    const head = `<a id="top"></a><header class="site-head"><div class="wrap"><h1 class="site-name"><a href="${esc(o.link(null))}"${o.edit ? ' data-gp="blogName"' : ""}>${name}</a></h1>
+      ${has(d.tagline) ? `<p class="tagline"${o.edit ? ' data-gp="tagline"' : ""}>${esc(d.tagline)}</p>` : ""}${navHtml(d, o, view)}${buttonsHtml(d, o)}</div></header>`;
     const foot = `<footer class="site-foot"><div class="wrap">© ${new Date().getFullYear()} ${esc(d.author || d.blogName || "")}</div></footer>`;
     const photo = safeImg(d.photo);
     const about = has(d.about) ? `<div class="about">${photo ? `<img class="photo" src="${esc(photo)}" alt="">` : ""}<h2>About${has(d.author) ? " " + esc(d.author) : ""}</h2><p>${inline(d.about)}</p></div>` : "";
