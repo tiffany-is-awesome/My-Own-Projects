@@ -55,6 +55,12 @@
   const PROG = { calm: [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65]], lofi: [[62, 65, 69, 72], [55, 59, 62, 65], [60, 64, 67, 71], [57, 60, 64, 67]],
     happy: [[60, 64, 67], [65, 69, 72], [67, 71, 74], [60, 64, 67]], space: [[50, 57, 62, 64], [48, 55, 60, 64], [45, 52, 57, 60], [47, 54, 59, 62]] };
   const PENTA = [72, 74, 76, 79, 81, 84];
+  const JZ = [[62, 65, 69, 72], [55, 65, 71, 74], [60, 64, 67, 71], [57, 61, 64, 67]], WALK = [0, 4, 7, 9], BLUES = [72, 75, 77, 78, 79, 82];
+  const BOS = [[62, 65, 69, 72], [64, 67, 71, 74], [57, 60, 64, 67], [55, 59, 62, 65]];
+  const CHIP = [[60, 64, 67], [57, 60, 64], [65, 69, 72], [67, 71, 74]], MAJOR = [72, 74, 76, 77, 79, 81, 83, 84];
+  const BOX = [[60, 64, 67], [65, 69, 72], [67, 71, 74], [60, 64, 67]], SYN = [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]];
+  const FOLK = [[55, 59, 62, 67], [60, 64, 67, 72], [62, 66, 69, 74], [55, 59, 62, 67]];
+  let mel = null;
   const MUSIC = [
     { id: "calm", name: "Calm keys", mood: "Soft piano-like chords for reading", bpm: 68, step(c, d, s, t, spb) {
       const ch = PROG.calm[Math.floor(s / 16) % 4];
@@ -82,6 +88,49 @@
       const ch = PROG.space[Math.floor(s / 32) % 4];
       if (s % 32 === 0) ch.forEach((m) => { tone(c, d, { type: "sawtooth", f: hz(m), t, dur: spb * 34, vol: 0.016, attack: 1.2, detune: -7 }); tone(c, d, { type: "sawtooth", f: hz(m), t, dur: spb * 34, vol: 0.016, attack: 1.2, detune: 7 }); });
       if (s % 8 === 4 && Math.random() < 0.3) tone(c, d, { type: "sine", f: hz(ch[Math.floor(Math.random() * ch.length)] + 24), t, dur: spb * 8, vol: 0.03, attack: 0.3 });
+    } },
+    // ---- more styles (all original: generic chord moves + random notes from a scale, never real songs) ----
+    { id: "jazz", name: "Cafe jazz", mood: "Walking bass and soft swing chords", bpm: 96, step(c, d, s, t, spb) {
+      const sw = s % 2 ? spb * 0.33 : 0, bar = Math.floor(s / 16) % 4, ch = JZ[bar];
+      if (s % 4 === 0) tone(c, d, { type: "triangle", f: hz(ch[0] - 24 + WALK[(s / 4) % 4]), t, dur: spb * 3.6, vol: 0.13 });
+      if (s % 8 === 2 || s % 16 === 13) ch.slice(1).forEach((m) => tone(c, d, { type: "sine", f: hz(m), t: t + sw, dur: spb * 2.4, vol: 0.035, attack: 0.02 }));
+      if (s % 4 === 0 || s % 4 === 2) hiss(c, d, { t: t + sw, dur: 0.07, vol: 0.02, f: 8000 });
+      if (s % 2 === 1 && Math.random() < 0.18) tone(c, d, { type: "sine", f: hz(BLUES[Math.floor(Math.random() * BLUES.length)]), t: t + sw, dur: spb * 1.5, vol: 0.05 });
+    } },
+    { id: "bossa", name: "Bossa breeze", mood: "Laid-back guitar rhythm, sunny afternoon", bpm: 128, step(c, d, s, t, spb) {
+      const ch = BOS[Math.floor(s / 32) % 4], hit = [0, 3, 6, 10, 13];
+      if (s % 8 === 0) tone(c, d, { type: "sine", f: hz(ch[0] - 24), t, dur: spb * 5, vol: 0.13 });
+      if (s % 8 === 6) tone(c, d, { type: "sine", f: hz(ch[0] - 17), t, dur: spb * 2, vol: 0.09 });
+      if (hit.includes(s % 16)) ch.forEach((m, i) => tone(c, d, { type: "triangle", f: hz(m), t: t + i * 0.012, dur: spb * 1.4, vol: 0.03 }));
+      if (s % 2 === 0) hiss(c, d, { t, dur: 0.05, vol: s % 4 ? 0.012 : 0.022, type: "bandpass", f: 5000, q: 1.2 });
+    } },
+    { id: "chip", name: "8-bit adventure", mood: "Retro game-style bleeps, upbeat", bpm: 140, step(c, d, s, t, spb) {
+      const ch = CHIP[Math.floor(s / 16) % 4];
+      if (s % 2 === 0) tone(c, d, { type: "square", f: hz(ch[(s / 2) % 3] + 12), t, dur: spb * 0.9, vol: 0.03 });
+      if (s % 4 === 0) tone(c, d, { type: "triangle", f: hz(ch[0] - 12), t, dur: spb * 2, vol: 0.1 });
+      if (s % 8 === 4) hiss(c, d, { t, dur: 0.06, vol: 0.05, f: 4000 });
+      if (s % 16 === 0) { mel = MAJOR.map(() => MAJOR[Math.floor(Math.random() * MAJOR.length)]); }
+      if (s % 2 === 1 && mel) tone(c, d, { type: "square", f: hz(mel[(s >> 1) % mel.length] + 12), t, dur: spb * 0.8, vol: 0.018 });
+    } },
+    { id: "musicbox", name: "Music box", mood: "Tiny, sweet chimes in three-four time", bpm: 84, step(c, d, s, t, spb) {
+      const bar = Math.floor(s / 12) % 4, ch = BOX[bar], k = s % 12;
+      if (k === 0) tone(c, d, { type: "sine", f: hz(ch[0] - 12), t, dur: spb * 10, vol: 0.06 });
+      if (k === 4 || k === 8) [ch[1], ch[2]].forEach((m) => tone(c, d, { type: "sine", f: hz(m + 12), t, dur: spb * 3, vol: 0.03 }));
+      if (k % 2 === 0 && Math.random() < 0.55) tone(c, d, { type: "sine", f: hz(PENTA[Math.floor(Math.random() * PENTA.length)] + 12), t, dur: spb * 4, vol: 0.045, attack: 0.002 });
+    }, beats: 12 },
+    { id: "synth", name: "Night drive", mood: "Retro synth pulse with a steady beat", bpm: 100, step(c, d, s, t, spb) {
+      const ch = SYN[Math.floor(s / 16) % 4];
+      if (s % 2 === 0) tone(c, d, { type: "sawtooth", f: hz(ch[0] - 12), t, dur: spb * 0.8, vol: 0.035 });
+      if (s % 16 === 0) ch.forEach((m) => { tone(c, d, { type: "sawtooth", f: hz(m), t, dur: spb * 15, vol: 0.012, attack: 0.4, detune: -6 }); tone(c, d, { type: "sawtooth", f: hz(m), t, dur: spb * 15, vol: 0.012, attack: 0.4, detune: 6 }); });
+      if (s % 4 === 0) tone(c, d, { f: 110, f2: 40, t, dur: 0.25, vol: 0.28 });
+      if (s % 8 === 4) hiss(c, d, { t, dur: 0.2, vol: 0.06, type: "bandpass", f: 1500, q: 0.7 });
+      if (s % 2 === 1) hiss(c, d, { t, dur: 0.03, vol: 0.02, f: 9000 });
+    } },
+    { id: "folk", name: "Campfire folk", mood: "Strummed guitar, warm and homey", bpm: 92, step(c, d, s, t, spb) {
+      const ch = FOLK[Math.floor(s / 16) % 4], strum = [0, 4, 6, 10, 12, 14];
+      if (s % 8 === 0) tone(c, d, { type: "triangle", f: hz(ch[0] - 12), t, dur: spb * 6, vol: 0.1 });
+      if (strum.includes(s % 16)) { const up = s % 4 === 2; (up ? ch.slice().reverse() : ch).forEach((m, i) => tone(c, d, { type: "triangle", f: hz(m), t: t + i * 0.018, dur: spb * 2.2, vol: up ? 0.022 : 0.035, attack: 0.003 })); }
+      if (s % 16 === 8 && Math.random() < 0.5) tone(c, d, { type: "sine", f: hz(MAJOR[Math.floor(Math.random() * MAJOR.length)] + 12), t, dur: spb * 5, vol: 0.04, attack: 0.05 });
     } },
   ];
   const music = { track: null, timer: null, step: 0, next: 0, bus: null };
