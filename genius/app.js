@@ -873,7 +873,7 @@
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
       a.download = (R.slugify(s.title) || s.kind) + ".html"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     };
-    const pb = $("#printBtn"); if (pb) pb.onclick = () => { const w = $("#pv").contentWindow; w.focus(); w.print(); };
+    const pb = $("#printBtn"); if (pb) pb.onclick = () => { const w = $("#pv").contentWindow; const t = R.RESUME_TEMPLATES.find((x) => x.id === s.template) || {}; if (["modern", "rail", "split", "columns", "cards"].includes(t.layout)) toast("Tip: two-column designs look great to people, but job-site robots read one column best. Applying online? Send your ATS version too (Check tab)."); w.focus(); w.print(); };
     drawPanel();
     drawPreview();
   }

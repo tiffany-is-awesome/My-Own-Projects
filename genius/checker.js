@@ -10,6 +10,14 @@
   const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const PRESENT = /^(present|current|now|today|ongoing)$/i;
   const MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec";
+  // Lines that describe a duty instead of a result, and phrases every other resume (or AI) uses.
+  const DUTY = /^(responsible for|duties (included|include)|tasked with|in charge of|worked on|helped (with|to)|assisted (with|in)|handled|involved in|participated in)\b/i;
+  const RESULT = /\d|%|\b(increas|reduc|grew|grow|sav|cut|improv|launch|won|award|built|creat|led|doubl|tripl|boost|lower|raised|rais|achiev|deliver|record|first|top|rank)/i;
+  const CLICHES = ["team player", "hard-working", "hardworking", "hard worker", "detail-oriented", "detail oriented", "results-driven", "results driven", "go-getter", "self-starter", "think outside the box",
+    "synergy", "proven track record", "fast-paced environment", "excellent communication skills", "dynamic professional", "passionate about", "highly motivated", "wears many hats", "go above and beyond"];
+  const AI_TELLS = ["delve", "tapestry", "ever-evolving", "ever evolving", "in today's fast-paced", "in today’s fast-paced", "it's important to note", "it is important to note", "seamlessly", "unlock the power",
+    "embark on a journey", "navigating the complexities", "a testament to", "leverage synergies", "in the realm of", "game-changer", "cutting-edge", "spearheaded", "elevate your", "look no further"];
+  const found = (text, arr) => { const t = String(text || "").toLowerCase(); return arr.filter((p) => t.includes(p)); };
 
   /* ---------- colors ---------- */
   function rgb(hex) {
@@ -101,6 +109,20 @@
         if (b.some((x) => /\d/.test(x))) withNumbers++;
         allBullets = allBullets.concat(b.map((x) => ({ x, i })));
       });
+      // bullet coach: duty lines and lines with no result
+      const duty = allBullets.filter(({ x }) => DUTY.test(x));
+      if (duty.length) T(`${duty.length} line${duty.length > 1 ? "s say" : " says"} what your job was, not what you achieved.`, `Like "${duty[0].x.slice(0, 50)}${duty[0].x.length > 50 ? "…" : ""}". Start with an action word and end with a result: "Cut wait times by 20%" beats "Responsible for customer service".`, { tab: "content", path: `experience.${duty[0].i}.bullets` });
+      const flat = allBullets.filter(({ x }) => !RESULT.test(x));
+      if (allBullets.length >= 4 && flat.length / allBullets.length > 0.6) T("Most of your lines don't show a result.", "Recruiters skim for what changed because of you. Add what grew, shrank, sped up or got built, even a rough number.", { tab: "content", path: `experience.${flat[0].i}.bullets` });
+      else if (allBullets.length >= 3 && !duty.length) G("Your lines show results, not just duties.");
+      // cliches and AI-sounding words
+      const all = [d.summary, d.highlights, ...jobs.map((j) => j.bullets)].join("\n"), cl = found(all, CLICHES), ai = found(all, AI_TELLS);
+      if (cl.length) T(`Some phrases sound like every other resume: "${cl.slice(0, 3).join("\", \"")}".`, "Recruiters see them all day. Swap one for a real example of you doing it.", { tab: "content", path: "summary" });
+      if (ai.length) T(`Some words sound AI-written: "${ai.slice(0, 3).join("\", \"")}".`, "Most hiring managers now spot these. Say it the way you'd say it out loud.", { tab: "content", path: "summary" });
+      if (!cl.length && !ai.length && allBullets.length >= 3) G("Your words sound like you, not like a template.");
+      // two columns: robots read one column best
+      const tpl = (R.RESUME_TEMPLATES || []).find((t) => t.id === site.template) || {};
+      if (["modern", "rail", "split", "columns", "cards"].includes(tpl.layout)) T("Your design has two columns.", "People love it, but hiring robots (ATS) read one column best, and skills in a side column often get lost. When you apply online, also send your ATS version (Check tab), where skills are a plain list.", { tab: "check" });
       if (withNumbers) G("You show results with numbers. Recruiters love that.");
       else if (jobs.length) T("Add a number to at least one achievement.", "Like \"grew sign-ups by 30%\" or \"served 200 customers a day\".", { tab: "content", path: "experience.0.bullets" });
       const seenB = new Map(); let dupB = 0;
@@ -176,8 +198,19 @@
         if (m.badLinks || m.emptyLinks) F(`"${name}" has ${m.badLinks + m.emptyLinks} broken link${m.badLinks + m.emptyLinks > 1 ? "s" : ""}.`, "Each link needs a full address like https://example.com.", go);
         if (m.httpImgs) T(`"${name}" has pictures from http:// links.`, "Use https:// so browsers don't block them.", go);
         if (has(p.cover_url) && !R.safeImg(p.cover_url)) F(`The cover picture link for "${name}" doesn't work.`, "", go);
+        if (w >= 300) {
+          const body = String(p.body || ""), links = (body.match(/(^|[^!])\[[^\]]*\]\(https?:\/\//gm) || []).length, pics = (body.match(/!\[[^\]]*\]\(/g) || []).length + (has(p.cover_url) ? 1 : 0);
+          if (!links) T(`"${name}" doesn't link to any source.`, "One link to where a fact came from makes readers (and Google) trust you more.", go);
+          if (!/\b(I|I'm|I’m|I've|I’ve|my|me|we|our)\b/.test(body)) T(`"${name}" doesn't mention your own experience.`, "Add one line about what happened when you tried it. First-hand stories are what readers can't get anywhere else.", go);
+          if (w >= 500 && pics < 2) T(`"${name}" is a long wall of words.`, "Add 2 or 3 pictures, a chart or a screenshot. Posts with a few visuals get read further.", go);
+          const ai = found(body, AI_TELLS);
+          if (ai.length) T(`"${name}" has words that sound AI-written: "${ai.slice(0, 3).join("\", \"")}".`, "Readers notice. Say it the way you'd tell a friend.", go);
+        }
       });
       if (pub.length >= 3) G(`${pub.length} published posts. Readers have plenty to explore.`);
+      if (pub.length && !has(d.author)) T("Add your name.", "Each post then shows who wrote it. Readers trust posts with a real person behind them.", { tab: "content", path: "author" });
+      else if (pub.length && !has(d.about)) T("Add a short bio.", "It shows under every post, so readers know why to listen to you.", { tab: "content", path: "about" });
+      else if (pub.length) G("Every post shows who wrote it, with a short bio.");
       if (pub.length && pub.every((p) => has(p.excerpt))) G("Every published post has a short description.");
     }
 
