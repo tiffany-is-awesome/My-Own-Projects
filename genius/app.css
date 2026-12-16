@@ -817,3 +817,10 @@ label.xf-site{grid-template-columns:auto 1fr;grid-template-rows:auto}label.xf-si
 .team .tm-row span{overflow:hidden;text-overflow:ellipsis}.team select{width:auto}
 .tm-add{display:grid;grid-template-columns:1fr auto auto;gap:6px;margin-top:10px}
 .badge.shared{display:inline-flex;align-items:center;gap:4px;background:var(--soft);color:var(--ink)}.badge.shared svg{width:13px;height:13px}
+/* newsletter + ads */
+.w-add{display:flex;gap:8px;flex-wrap:wrap}
+.subs{margin-top:14px;padding-top:12px;border-top:1px solid var(--line,#e6e1d6)}
+.sub-list{max-height:220px;overflow:auto;margin:6px 0 10px}
+.sub-list .tm-row small{margin-left:auto;font-size:11.5px}
+.stk-list button svg{width:60%;height:60%}
+textarea.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}

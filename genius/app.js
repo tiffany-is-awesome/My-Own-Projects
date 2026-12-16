@@ -49,6 +49,8 @@
     trash: '<path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1l1-13M10.5 10.5v6M13.5 10.5v6"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>',
+    megaphone: '<path d="M4 10v4h3l8 4.5v-13L7 10z"/><path d="M7 14l1.5 5h2.5L10 14.8M18 9.5a3 3 0 0 1 0 5"/>',
     copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="1.5"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>',
     wrench: '<path d="M14.5 4a4.5 4.5 0 0 0 5.5 5.5L10 19.5a2.1 2.1 0 0 1-3-3L17 6.5"/>',
     zap: '<path d="M13 3L5 13.5h6L10.5 21 19 10.5h-6z"/>',
@@ -775,7 +777,7 @@
       const { data, error } = await sb.from("genius_sites").select(SITE_COLS).eq("id", siteId).maybeSingle();
       if (error || !data) { $("#app").innerHTML = `<div class="page"><div class="empty-state"><div class="big">${ic("search")}</div><h2>We couldn't find that one</h2><p class="muted">${esc(error ? why(error) : "It may have been deleted.")}</p><div class="cta"><a class="btn primary" href="#/sites">Back to my projects</a></div></div></div>`; return; }
       S.site = data; S.site.data = S.site.data || {}; S._dirtySite = false; S.posts = []; S.pageIdx = null;
-      S.members = undefined;
+      S.members = undefined; S.subs = undefined; S.subsFor = null;
       if ((R.privateSet(data.data).size || data.data.hasApps) && (!data.user_id || data.user_id === S.user.id)) {
         const pr = await sb.from("genius_private").select("data").eq("site_id", siteId).maybeSingle();
         if (pr.data && pr.data.data) { Object.assign(S.site.data, pr.data.data); S.site._hadPrivate = true; }
@@ -2048,11 +2050,12 @@
         <p class="muted" style="font-size:12.5px;margin:0 0 8px">Plain shapes filled with stripes, dots, cloth and more. Tap one to add it, then pick its pattern and colors.</p>
         <div class="stk-grid shp-grid">${R.SHAPE_FORMS.map((x, n) => `<button data-addshp="${x.id}" title="${esc(x.name)}">${R.shapeSvg({ shape: x.id, pat: R.SHAPE_PATTERNS[(n % 10) + 1].id, ps: 10, c1: R.SHAPE_PALETTES[n % 8][0], c2: R.SHAPE_PALETTES[n % 8][1], c3: R.SHAPE_PALETTES[n % 8][2] }, "pk" + n)}</button>`).join("")}</div>
       </div></details>
+      ${S.site.kind === "blog" ? widgetSection() : ""}
       <details class="sec" open><summary>Stickers</summary><div class="sec-body">
         <div class="stk-grid">${R.STICKERS.map((x) => `<button data-addstk="${x.id}" title="${esc(x.name)}" style="color:${esc(a)}">${R.stickerSvg(x.id)}</button>`).join("")}</div>
         ${stk.length ? `<p class="muted" style="font-size:12.5px;margin:10px 0 6px">Tap a sticker on the preview to pick it, then drag it anywhere.</p>
-          <div class="stk-list">${stk.map((k, i) => `<button data-selstk="${i}" class="${S.stkSel === i ? "on" : ""}" title="Sticker ${i + 1}" style="color:${esc(k.color || a)}">${k.shape ? R.shapeSvg(k, "pl" + i) : k.img ? `<img src="${esc(R.safeImg(k.img) || "")}" alt="">` : R.stickerSvg(k.g)}</button>`).join("")}</div>` : ""}
-        ${sel ? `<div class="stk-edit">
+          <div class="stk-list">${stk.map((k, i) => `<button data-selstk="${i}" class="${S.stkSel === i ? "on" : ""}" title="${k.w ? ({ sub: "Subscribe box", ad: "Ad spot", tip: "Support me" })[k.w] : "Sticker " + (i + 1)}" style="color:${esc(k.color || a)}">${k.w ? ic(({ sub: "mail", ad: "megaphone", tip: "heart" })[k.w]) : k.shape ? R.shapeSvg(k, "pl" + i) : k.img ? `<img src="${esc(R.safeImg(k.img) || "")}" alt="">` : R.stickerSvg(k.g)}</button>`).join("")}</div>` : ""}
+        ${sel && sel.w ? widgetEditor(sel) : sel ? `<div class="stk-edit">
           <label class="field"><span>Size</span><input type="range" data-stkv="size" min="20" max="320" value="${+sel.size || 72}"></label>
           <label class="field"><span>Turn</span><input type="range" data-stkv="rot" min="-180" max="180" value="${+sel.rot || 0}"></label>
           <label class="field"><span>See-through</span><input type="range" data-stkv="op" min="0.15" max="1" step="0.05" value="${sel.op == null ? 1 : +sel.op}"></label>
@@ -2070,6 +2073,70 @@
         ${S.pics ? picsGrid(S.pics, false) : `<p class="muted">Loading…</p>`}${S.picsErr ? `<p class="muted">${esc(S.picsErr)}</p>` : ""}
       </div></details>`;
   }
+  /* ---------- newsletter sign-up and ad spots: boxes you drag like stickers ---------- */
+  function widgetSection() {
+    const subs = S.subs, pub = S.site.published;
+    return `<details class="sec" open id="wSec"><summary>Newsletter and ads</summary><div class="sec-body">
+      <p class="muted" style="font-size:12.5px;margin:0 0 8px">Boxes you can drag anywhere on your blog, just like stickers.</p>
+      <div class="w-add"><button class="btn sm" data-addw="sub">${ic("mail")} Subscribe box</button><button class="btn sm" data-addw="ad">${ic("megaphone")} Ad spot</button><button class="btn sm" data-addw="tip">${ic("heart")} Support me</button></div>
+      ${isOwner() ? `<div class="subs"><div class="flabel">${ic("mail")} Subscribers ${subs ? `<span class="muted">(${subs.length})</span>` : ""} <button class="linkish" id="subRefresh">Refresh</button></div>
+        ${!pub ? `<p class="muted">Sign-ups start once your blog is live.</p>` : ""}
+        ${subs === undefined ? `<p class="muted">Loading…</p>` : subs.length ? `<div class="sub-list">${subs.slice(0, 60).map((x) => `<div class="tm-row"><span>${esc(x.email)}</span><small class="muted">${esc(R.fmtDate((x.created_at || "").slice(0, 10)))}</small><button class="icon-btn" data-subdel="${esc(x.email)}" title="Remove">${ic("trash")}</button></div>`).join("")}</div>
+          <button class="btn sm" id="subCsv">${ic("download")} Download list (.csv)</button>` : `<p class="muted">No subscribers yet.</p>`}
+        <p class="muted" style="font-size:12px;margin:8px 0 0">Subscribers stay private to you. To send them emails, import the list into a free email sender such as Buttondown or MailerLite.</p></div>` : ""}
+    </div></details>`;
+  }
+  function widgetEditor(k) {
+    const t = R.WIDGET_TEXT[k.w], f = (key, label, max, area) => `<label class="field"><span>${label}</span>${area
+      ? `<textarea class="input" data-wv="${key}" rows="2" maxlength="${max}" placeholder="${esc(t[key])}">${esc(k[key] || "")}</textarea>`
+      : `<input class="input" data-wv="${key}" maxlength="${max}" value="${esc(k[key] || "")}" placeholder="${esc(t[key])}">`}</label>`;
+    const ad = k.w === "ad", code = ad && !!k.adMode, tip = k.w === "tip";
+    return `<div class="stk-edit">
+      <p class="muted" style="font-size:12.5px;margin:0 0 8px">Drag the box on the preview to move it.</p>
+      <label class="field"><span>Width</span><input type="range" data-stkv="size" min="200" max="560" value="${+k.size || 300}"></label>
+      ${ad ? `<div class="seg sm" style="margin:0 0 10px">${[["", "Sponsor"], ["code", "Ad network code"]].map(([v, l]) => `<button data-admode="${v}" class="${(k.adMode || "") === v ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
+      ${code ? `<label class="field"><span>Paste the ad code from your ad network</span><textarea class="input mono" data-wv="code" rows="4" maxlength="4000" placeholder="&lt;script ...&gt;&lt;/script&gt;">${esc(k.code || "")}</textarea></label>
+        <label class="field"><span>Height</span><input type="range" data-stkv="h" min="50" max="700" step="10" value="${+k.h || 250}"></label>
+        <p class="muted" style="font-size:12px;margin:0 0 8px">For safety the ad runs in a locked box, so it can't touch your page or your visitors. Most networks (like Google AdSense) only approve sites on your own domain, so a sponsor ad is the easy start.</p>`
+      : tip ? `<div class="seg sm" style="margin:0 0 10px">${[["", "Box"], ["1", "Button only"]].map(([v, l]) => `<button data-tipc="${v}" class="${(k.compact ? "1" : "") === v ? "on" : ""}">${l}</button>`).join("")}</div>
+        <label class="field"><span>Your tip page link</span><input class="input" data-wv="to" maxlength="400" value="${esc(k.to || "")}" placeholder="https://ko-fi.com/yourname"></label>
+        <p class="muted" style="font-size:12px;margin:0 0 8px">Make a free page on Ko-fi, Buy Me a Coffee or Patreon and paste its link. Money goes straight to you there. Genius never touches payments.</p>
+        ${k.compact ? "" : f("title", "Title", 60) + f("text", "Text", 160, true)}${f("btn", "Button", 24)}`
+      : `${f("title", "Title", 60)}${f("text", "Text", 160, true)}${f("btn", ad ? "Link text" : "Button", 24)}`}
+      ${ad && !code ? `<div class="flabel">Picture</div><div class="stk-link"><button class="btn sm" id="wPic">${ic("image")} ${k.pic ? "Change picture" : "Add a picture"}</button>${k.pic ? `<button class="btn sm ghost" id="wPicDel">Remove</button>` : ""}</div>
+        <label class="field"><span>Sponsor's link</span><input class="input" data-wv="to" maxlength="400" value="${esc(k.to || "")}" placeholder="https://sponsor.example"></label>` : ""}
+      <div class="flabel">Nudge</div>
+      <div class="nudge">${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]].map(([d, l]) => `<button class="icon-btn" data-nudge="${d}" title="Move ${d}">${l}</button>`).join("")}</div>
+      <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">${ic("front")} To front</button><button class="btn sm ghost" id="stkDel">${ic("trash")} Remove</button></div></div>`;
+  }
+  async function loadSubs() {
+    const r = await sb.from("genius_subscribers").select("email,created_at").eq("site_id", S.site.id).order("created_at", { ascending: false });
+    S.subs = r.error ? [] : r.data || []; if (S.tab === "graphics") drawPanel();
+  }
+  function wireWidgets(body) {
+    const d = S.site.data, stk = () => (d.stickers = d.stickers || []), sel = () => stk()[S.stkSel];
+    if (S.site.kind === "blog" && isOwner() && (S.subsFor !== S.site.id || Date.now() - S.subsAt > 20000)) { S.subsFor = S.site.id; S.subsAt = Date.now(); loadSubs(); }
+    const sr = $("#subRefresh", body); if (sr) sr.onclick = () => { S.subsAt = Date.now(); loadSubs(); };
+    $$("[data-addw]", body).forEach((b) => b.onclick = () => {
+      const n = stk().length, w = b.dataset.addw;
+      const low = stk().filter((k) => k.w).reduce((m, k) => Math.max(m, (+k.y || 0) + (k.w === "tip" ? 120 : 240)), 80);
+      stk().push({ w, x: 50, y: low + 20, size: w === "sub" ? 340 : w === "tip" ? 260 : 300 });
+      S.stkSel = n; siteChanged(); drawPanel(); toast({ sub: "Subscribe box added. Drag it where you like.", ad: "Ad spot added. Fill in your sponsor below.", tip: "Support button added. Paste your tip page link below." }[w]);
+    });
+    $$("[data-wv]", body).forEach((x) => x.oninput = () => { const k = sel(); if (!k) return; const v = x.value; if (v.trim()) k[x.dataset.wv] = v; else delete k[x.dataset.wv]; siteChanged("type"); });
+    $$("[data-admode]", body).forEach((b) => b.onclick = () => { const k = sel(); if (b.dataset.admode) k.adMode = b.dataset.admode; else { delete k.adMode; } if (!k.adMode) delete k.code; siteChanged(); drawPanel(); });
+    $$("[data-tipc]", body).forEach((b) => b.onclick = () => { const k = sel(); if (b.dataset.tipc) k.compact = true; else delete k.compact; siteChanged(); drawPanel(); });
+    const wp = $("#wPic", body); if (wp) wp.onclick = async () => { const u = await pickPicture(); if (u) { sel().pic = u; siteChanged(); drawPanel(); } };
+    const wd = $("#wPicDel", body); if (wd) wd.onclick = () => { delete sel().pic; siteChanged(); drawPanel(); };
+    const csv = $("#subCsv", body); if (csv) csv.onclick = () => {
+      const q = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+      saveBlob(new Blob(["email,signed_up\n" + S.subs.map((x) => q(x.email) + "," + q((x.created_at || "").slice(0, 10))).join("\n")], { type: "text/csv" }), `${fileName(S.site)}-subscribers.csv`);
+    };
+    $$("[data-subdel]", body).forEach((b) => b.onclick = async () => {
+      const { error } = await sb.from("genius_subscribers").delete().eq("site_id", S.site.id).eq("email", b.dataset.subdel);
+      if (error) return toast(why(error)); toast("Removed from your list."); loadSubs();
+    });
+  }
   function shapeEditor(k) {
     const col = (n, v) => `<label class="shp-col"><input type="color" data-shpc="${n}" value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#cccccc"}"><span>${["Base", "Pattern", "Extra"][n - 1]}</span></label>`;
     return `<div class="flabel">Shape</div><div class="shp-forms">${R.SHAPE_FORMS.map((x) => `<button data-shpf="${x.id}" class="${k.shape === x.id ? "on" : ""}" title="${esc(x.name)}">${R.shapeSvg({ shape: x.id, pat: "solid", c1: "#2b2a27" }, "f" + x.id)}</button>`).join("")}</div>
@@ -2082,6 +2149,7 @@
   function wireGraphics(body) {
     const d = S.site.data, st = () => (d.style = d.style || {}), stk = () => (d.stickers = d.stickers || []);
     const redraw = () => { siteChanged(); drawPanel(); };
+    wireWidgets(body);
     $$("[data-bgp]", body).forEach((b) => b.onclick = () => { st().bgPattern = b.dataset.bgp; delete st().bgImage; redraw(); });
     $$("[data-bgfit]", body).forEach((b) => b.onclick = () => { st().bgFit = b.dataset.bgfit; redraw(); });
     const dim = $("#bgDim", body); if (dim) dim.oninput = () => { st().bgDim = +dim.value; siteChanged("type"); };

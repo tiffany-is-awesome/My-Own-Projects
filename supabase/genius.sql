@@ -151,3 +151,8 @@ revoke truncate, trigger, references on public.genius_private from authenticated
 --    Owners invite helpers by email (genius_members). genius_priv.is_member() (security definer, not in the API schema)
 --    lets editors read/update shared sites and posts and save versions; a trigger keeps user_id, slug, published and kind
 --    owner-only. Helpers never see genius_private. Full SQL is in the migration history.
+
+-- 10) Newsletter subscribers (migration "genius_subscribers", 16 Dec 2026).
+--     Visitors (anon or signed in) may only INSERT (site_id, email) for a published blog; owners read and delete their list.
+--     Emails are lowercased and checked; unique (site_id, email), so a repeat sign-up returns 23505 ("already on the list").
+--     Full SQL is in the migration history.

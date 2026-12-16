@@ -92,7 +92,7 @@
       links.push({ from, src, kind: k, label: label || "", to, broken, draft, ext, i });
     };
     list(d.buttons).forEach((b, i) => add("all", "button", "Button", b.label || "Button " + (i + 1), b.to, i));
-    list(d.stickers).forEach((k, i) => { if (has(k.to)) add("all", "sticker", "Sticker", k.alt || (k.img ? "Picture " : "Sticker ") + (i + 1), k.to, i); });
+    list(d.stickers).forEach((k, i) => { if (has(k.to)) add("all", "sticker", k.w ? "Ad" : "Sticker", k.w ? (k.title || "Sponsor ad") : k.alt || (k.img ? "Picture " : "Sticker ") + (i + 1), k.to, i); });
     const scan = (from, src, text) => {
       let n = 0;
       String(text || "").replace(MD_LINK_RE, (m, bang, label, url) => {
@@ -647,6 +647,22 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
 .g-stk-a{pointer-events:auto;cursor:pointer;transition:transform .25s cubic-bezier(.16,1,.3,1)}.g-stk-a:hover{translate:0 -3px}.g-stk-a:focus-visible{outline:2px dashed currentColor;outline-offset:4px}
 .g-stk.edit{pointer-events:auto;cursor:grab;touch-action:none}.g-stk.edit:hover,.g-stk.sel{outline:2px dashed #8b5cf6;outline-offset:4px}
 @media (max-width:640px){.g-stk{scale:.7}}@media print{.g-stk{display:none}}`;
+    // Newsletter and ad boxes (movable like stickers, but real, clickable boxes)
+    if (list(d.stickers).some((k) => k.w)) c += `.g-stk.g-w{pointer-events:auto;line-height:1.45;text-align:left;color:inherit}
+.g-wbox{background:#fff;color:#1f1d1a;border:1.5px solid currentColor;border-color:rgba(31,29,26,.14);border-radius:14px;padding:16px 18px;box-shadow:0 10px 28px rgba(20,20,19,.08);font-size:14.5px}
+.g-wbox b{display:block;font-size:16.5px;margin:0 0 4px}.g-wbox p{margin:0 0 10px;color:#5d5a53}
+.g-sub-row{display:flex;gap:6px}.g-sub-row input{flex:1;min-width:0;font:inherit;padding:9px 11px;border:1.5px solid rgba(31,29,26,.2);border-radius:9px;background:#fff;color:#1f1d1a}
+.g-sub-row button{font:inherit;font-weight:600;padding:9px 14px;border:0;border-radius:9px;background:var(--g-wa);color:#fff;cursor:pointer}
+.g-sub-msg{display:block;margin-top:8px;font-size:13px;color:#5d5a53;min-height:1em}
+.g-ad{position:relative}.g-ad-l{position:absolute;top:8px;right:10px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#8a857c;background:rgba(255,255,255,.9);padding:2px 6px;border-radius:5px}
+.g-ad a{color:inherit;text-decoration:none;display:block}.g-ad img{width:100%;height:auto;display:block;border-radius:9px;margin:0 0 10px}
+.g-ad .g-ad-go{font-weight:600;color:var(--g-wa)}
+.g-adcode{display:flex;align-items:center;justify-content:center;border:1.5px dashed rgba(31,29,26,.2);border-radius:9px;color:#8a857c;font-size:13px;text-align:center;padding:8px;box-sizing:border-box}
+.g-adcode iframe{width:100%;height:100%;border:0;display:block}.g-adcode.on{border:0;padding:0}
+.g-stk.g-w.edit .g-wbox *,.g-stk.g-w.edit .g-tip *{pointer-events:none}
+.g-tip-b{display:inline-flex;align-items:center;gap:7px;font-weight:600;padding:10px 16px;border-radius:99px;background:var(--g-wa);color:#fff;text-decoration:none;transition:transform .2s cubic-bezier(.16,1,.3,1)}
+.g-stk .g-tip-b svg{width:17px;height:17px;flex:none;display:inline}.g-tip-b{white-space:nowrap}a.g-tip-b:hover{transform:translateY(-2px)}.g-tip.only{text-align:center}
+@media (max-width:640px){.g-stk.g-w{scale:1;left:50%!important;margin-left:0!important;translate:-50% 0;max-width:92vw}}`;
     return c;
   }
   /* ---------- pattern shapes: plain forms filled with stripes, dots, cloth and more (no gradients) ---------- */
@@ -703,6 +719,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     return list(d.stickers).map((k, i) => {
       const x = Math.max(0, Math.min(100, +k.x || 0)), y = Math.max(0, Math.min(6000, +k.y || 0)), size = Math.max(16, Math.min(400, +k.size || 64));
       const color = okColor(k.color) ? k.color : a, rot = Math.max(-180, Math.min(180, +k.rot || 0)), op = Math.max(0.15, Math.min(1, k.op == null ? 1 : +k.op));
+      if (k.w === "sub" || k.w === "ad" || k.w === "tip") return widgetHtml(k, i, o, a);
       let inner;
       if (k.img) { const u = safeImg(k.img); if (!u) return ""; inner = `<img src="${esc(u)}" alt="${esc(k.alt || "")}">`; }
       else if (k.shape) inner = shapeSvg(k, "gpat" + i);
@@ -712,6 +729,35 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
       if (to) return `<a class="g-stk g-stk-a" href="${esc(to.href)}"${to.ext ? ' target="_blank" rel="noopener noreferrer"' : ""} aria-label="${esc(k.alt || "Open link")}" style="${sty}">${inner}</a>`;
       return `<div class="g-stk${o.editStickers ? " edit" : ""}${o.editStickers && o.selSticker === i ? " sel" : ""}${has(k.to) ? " linked" : ""}" data-stk="${i}" style="${sty}">${inner}</div>`;
     }).join("");
+  }
+  /** Newsletter sign-up and ad boxes. They sit on the page like stickers (x / y / width) and can be dragged in the editor.
+   *  Ad code from an ad network is never put in the page itself: the live site loads it in a locked box (see site.html). */
+  const WIDGET_TEXT = { sub: { title: "Get new posts by email", text: "One email when something new is up. No spam, unsubscribe any time.", btn: "Subscribe" },
+    ad: { title: "Your sponsor here", text: "A short line about what they offer.", btn: "Learn more" },
+    tip: { title: "Enjoying my writing?", text: "A small tip helps me keep the posts coming.", btn: "Support me" } };
+  function widgetHtml(k, i, o, a) {
+    const x = Math.max(0, Math.min(100, +k.x || 0)), y = Math.max(0, Math.min(6000, +k.y || 0)), w = Math.max(200, Math.min(560, +k.size || 300));
+    const t = WIDGET_TEXT[k.w], txt = (f) => esc(has(k[f]) ? k[f] : t[f]), wa = okColor(k.color) ? k.color : a;
+    const sty = `left:${x}%;top:${y}px;width:${w}px;margin-left:-${w / 2}px;--g-wa:${wa}`;
+    const edit = o.editStickers, cls = `g-stk g-w${edit ? " edit" : ""}${edit && o.selSticker === i ? " sel" : ""}`;
+    let inner;
+    if (k.w === "sub") {
+      inner = `<form class="g-wbox g-sub" data-gsub="${i}" novalidate><b>${txt("title")}</b><p>${txt("text")}</p>
+<div class="g-sub-row"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"${edit ? " tabindex=\"-1\"" : ""}><button type="submit">${txt("btn")}</button></div>
+<small class="g-sub-msg" role="status"></small></form>`;
+    } else if (k.w === "tip") {
+      const href = safeUrl(k.to), heart = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.5S3.5 14.6 3.5 9A4.5 4.5 0 0 1 12 6.6 4.5 4.5 0 0 1 20.5 9c0 5.6-8.5 10.5-8.5 10.5z"/></svg>`;
+      const b = href && !edit ? `<a class="g-tip-b" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${heart}${txt("btn")}</a>` : `<span class="g-tip-b">${heart}${txt("btn")}</span>`;
+      inner = k.compact ? `<div class="g-tip only">${b}</div>` : `<div class="g-wbox g-tip"><b>${txt("title")}</b><p>${txt("text")}</p>${b}</div>`;
+    } else if (has(k.code)) {
+      const h = Math.max(50, Math.min(700, +k.h || 250));
+      inner = `<div class="g-wbox g-ad"><span class="g-ad-l">Ad</span><div class="g-adcode" data-adi="${i}" style="height:${h}px">Your ad shows here on the live site.</div></div>`;
+    } else {
+      const pic = safeImg(k.pic), href = safeUrl(k.to);
+      const body = `${pic ? `<img src="${esc(pic)}" alt="${esc(k.alt || "")}">` : ""}<b>${txt("title")}</b><p>${txt("text")}</p><span class="g-ad-go">${txt("btn")} &rarr;</span>`;
+      inner = `<div class="g-wbox g-ad"><span class="g-ad-l">Sponsored</span>${href && !edit ? `<a href="${esc(href)}" target="_blank" rel="sponsored noopener noreferrer">${body}</a>` : body}</div>`;
+    }
+    return `<div class="${cls}" data-stk="${i}" style="${sty}">${inner}</div>`;
   }
   function okColor(c) { return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(c || "")); }
 
@@ -1552,7 +1598,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { stripNotes, SHAPE_FORMS, SHAPE_PATTERNS, SHAPE_PALETTES, shapeSvg, PRIVATE_KEYS, privateSet, pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
+  const api = { WIDGET_TEXT, stripNotes, SHAPE_FORMS, SHAPE_PATTERNS, SHAPE_PALETTES, shapeSvg, PRIVATE_KEYS, privateSet, pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
