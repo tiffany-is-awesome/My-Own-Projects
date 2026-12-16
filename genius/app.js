@@ -80,6 +80,7 @@
     upload: '<path d="M12 15.5v-11M7.5 9L12 4.5 16.5 9M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/>',
     download: '<path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/>',
     qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
+    help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 16.8h.01"/>',
     undo: '<path d="M9 14L4.5 9.5 9 5"/><path d="M4.5 9.5H15a4.5 4.5 0 0 1 0 9h-3"/>',
     redo: '<path d="M15 14l4.5-4.5L15 5"/><path d="M19.5 9.5H9a4.5 4.5 0 0 0 0 9h3"/>',
     front: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>',
@@ -812,7 +813,7 @@
           <span class="badge ${s.published ? "live" : "draft"}" id="liveBadge">${s.published ? "Live" : "Draft"}</span>
           <span class="save-state" id="saveState"></span></div>
         <div class="st-tools">
-          <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">${ic("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">${ic("redo")}</button><button class="icon-btn" id="findBtn" title="Find and replace (Ctrl+F)">${ic("search")}</button><button class="btn sm${S.tab === "history" && S.panelOpen ? " on" : ""}" id="histBtn" title="Version history: see and restore earlier versions">${ic("clock")}<span> History</span></button>
+          <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">${ic("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">${ic("redo")}</button><button class="icon-btn" id="tourBtn" title="Quick tour: how this works">${ic("help")}</button><button class="icon-btn" id="findBtn" title="Find and replace (Ctrl+F)">${ic("search")}</button><button class="btn sm${S.tab === "history" && S.panelOpen ? " on" : ""}" id="histBtn" title="Version history: see and restore earlier versions">${ic("clock")}<span> History</span></button>
           <div class="seg device">${[["desktop", "monitor", "Desktop"], ["tablet", "tablet", "Tablet"], ["phone", "phone", "Phone"]].map(([id, i, l]) => `<button data-dev="${id}" class="${S.device === id ? "on" : ""}" title="${l}">${ic(i)}<span> ${l}</span></button>`).join("")}</div>
           ${s.kind === "resume" ? `<button class="btn sm" id="printBtn" title="Save as PDF from the print window">${ic("printer")} PDF</button>` : ""}
           <button class="btn sm" id="dlBtn" title="Download this page as an HTML file">${ic("download")} HTML</button>
@@ -860,6 +861,8 @@
       };
     }
     $("#findBtn").onclick = () => findReplace();
+    $("#tourBtn").onclick = () => startTour();
+    if (!localStorage.getItem("genius.tour") && !S.tourShown) { S.tourShown = true; setTimeout(() => { if ($("#editor") && !$(".modal")) startTour(); }, 900); }
     $("#histBtn").onclick = () => { S.tab = "history"; S.panelOpen = true; S.pageIdx = null; if (S.postId) { S.postId = null; history.replaceState(null, "", "#/edit/" + s.id); } S.previewView = "home"; drawEditor(); };
     wireMuse();
     if (S.atsView && $("#atsExit")) $("#atsExit").onclick = () => { S.atsView = false; drawEditor(); };
@@ -917,8 +920,15 @@
       doc.addEventListener("click", (e) => {
         const a = e.target.closest("a"); if (!a || e.defaultPrevented) return;
         const href = a.getAttribute("href") || "";
-        if (href.startsWith("#")) { e.preventDefault(); S.previewView = href.slice(1) || "home"; drawPreview(); }
-        else if (!a.target) { e.preventDefault(); window.open(a.href, "_blank", "noopener"); }
+        const follow = () => { if (href.startsWith("#")) { S.previewView = href.slice(1) || "home"; drawPreview(); } else window.open(a.href, "_blank", "noopener"); };
+        if (!href.startsWith("#") && a.target) { if (!a.closest(".g-btn,.g-stk")) return; }
+        e.preventDefault();
+        // Buttons and stickers wait a moment, so a double-click can open their editor instead of following the link.
+        if (a.closest(".g-btn,.g-stk,.g-nav")) { clearTimeout(doc._gTap); doc._gTap = setTimeout(follow, 280); } else follow();
+      });
+      doc.addEventListener("dblclick", (e) => {
+        const el = e.target.closest(".g-btn[data-btn],[data-stk],.g-nav a"); if (!el || S.tab === "element") return;
+        e.preventDefault(); clearTimeout(doc._gTap); openEditorFor(el);
       });
     }
     wirePicker(f);
@@ -2071,7 +2081,9 @@
           <div class="flabel">When tapped, go to</div><div class="stk-link"><button class="btn sm" id="stkLink">${ic("link")} ${esc(sel.to ? linkName(sel.to) : "Add a link")}</button>${sel.to ? `<button class="btn sm ghost" id="stkUnlink">Remove</button>` : ""}</div>
           <label class="field"><span>Describe it (for screen readers)</span><input class="input" id="stkAlt" value="${esc(sel.alt || "")}" placeholder="My portfolio" maxlength="60"></label>
           <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">${ic("front")} To front</button><button class="btn sm" id="stkBack">To back</button><button class="btn sm${sel.lock ? " on" : ""}" id="stkLock">${ic("lock")} ${sel.lock ? "Locked" : "Lock"}</button><button class="btn sm ghost" id="stkDel">${ic("trash")} Remove</button></div>
-          <div class="flabel">Line up on the page</div><div class="seg sm">${[["left", "Left"], ["center", "Center"], ["right", "Right"]].map(([v, l]) => `<button data-stkal="${v}">${l}</button>`).join("")}</div>
+<div class="flabel">${ic("phone")} On phones</div><div class="chips-row"><button class="chip${sel.mh ? " on" : ""}" id="stkMh">${sel.mh ? "Hidden on phones" : "Hide on phones"}</button>${sel.m ? `<button class="chip" id="stkMr">Use the big-screen spot</button>` : ""}</div>
+          <p class="muted" style="font-size:12px;margin:4px 0 0">${sel.m ? "It has its own phone spot." : "Want a different spot on phones? Switch the preview to Phone and drag it there."}</p>
+      <div class="flabel">Line up on the page</div><div class="seg sm">${[["left", "Left"], ["center", "Center"], ["right", "Right"]].map(([v, l]) => `<button data-stkal="${v}">${l}</button>`).join("")}</div>
           <p class="muted" style="font-size:12px;margin:6px 0 0">Shortcuts: Ctrl+C copy, Ctrl+V paste, Ctrl+D duplicate, Delete removes, arrows move.</p></div>` : ""}
       </div></details>
       <details class="sec" open><summary>My pictures</summary><div class="sec-body">
@@ -2115,6 +2127,8 @@
       <div class="flabel">Nudge</div>
       <div class="nudge">${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]].map(([d, l]) => `<button class="icon-btn" data-nudge="${d}" title="Move ${d}">${l}</button>`).join("")}</div>
       <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">${ic("front")} To front</button><button class="btn sm" id="stkBack">To back</button><button class="btn sm${k.lock ? " on" : ""}" id="stkLock">${ic("lock")} ${k.lock ? "Locked" : "Lock"}</button><button class="btn sm ghost" id="stkDel">${ic("trash")} Remove</button></div>
+    <div class="flabel">${ic("phone")} On phones</div><div class="chips-row"><button class="chip${k.mh ? " on" : ""}" id="stkMh">${k.mh ? "Hidden on phones" : "Hide on phones"}</button>${k.m ? `<button class="chip" id="stkMr">Use the big-screen spot</button>` : ""}</div>
+          <p class="muted" style="font-size:12px;margin:4px 0 0">${k.m ? "It has its own phone spot." : "Want a different spot on phones? Switch the preview to Phone and drag it there."}</p>
       <div class="flabel">Line up on the page</div><div class="seg sm">${[["left", "Left"], ["center", "Center"], ["right", "Right"]].map(([v, l]) => `<button data-stkal="${v}">${l}</button>`).join("")}</div></div>`;
   }
   async function loadSubs() {
@@ -2241,6 +2255,7 @@
         <div class="nudge">${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]].map(([dd, l]) => `<button class="icon-btn" data-elnudge="${dd}" title="Move ${dd}">${l}</button>`).join("")}<button class="btn sm ghost" id="elHome">Back in place</button></div>
         <div class="flabel">Layer</div><div class="chips-row"><button class="chip" data-elz="1">${ic("front")} Bring forward</button><button class="chip" data-elz="-1">Send back</button><button class="chip" id="elCopyLook">${ic("copy")} Copy look</button>${S.lookClip ? `<button class="chip" id="elPasteLook">Paste look</button>` : ""}</div>
         <label class="switch" style="margin-top:8px"><input type="checkbox" id="elHide" ${e.hide ? "checked" : ""}> Hide this part</label>
+        <label class="switch"><input type="checkbox" id="elMh" ${e.mh ? "checked" : ""}> Hide it on phones only</label>
       </div></details>
       <details class="sec" open><summary>Animation <small class="muted">just for this part</small></summary><div class="sec-body">
         <div class="flabel">When it appears</div>${chips("in", R.EL_IN)}
@@ -2277,6 +2292,7 @@
     $$("[data-elz]", body).forEach((b) => b.onclick = () => { const e = cur(); e.z = Math.max(-5, Math.min(50, (+e.z || 0) + +b.dataset.elz)); siteChanged(); toast(+b.dataset.elz > 0 ? "Brought forward." : "Sent back."); });
     $("#elCopyLook", body).onclick = () => { const e = (d.els || {})[sel.key] || {}; S.lookClip = {}; ["color", "bg", "fs", "b", "it", "al", "ls", "lh", "op", "rot", "sc", "in", "loop", "hov", "dl", "sp"].forEach((x) => { if (e[x] != null) S.lookClip[x] = e[x]; }); toast("Look copied. Pick another part and press Paste look."); drawPanel(); };
     const pl = $("#elPasteLook", body); if (pl) pl.onclick = () => { Object.assign(cur(), clone(S.lookClip)); tidy(sel.key); siteChanged(); drawPanel(); toast("Look pasted."); };
+    $("#elMh", body).onchange = (ev) => set("mh", ev.target.checked ? 1 : "");
     $("#elHide", body).onchange = (ev) => set("hide", ev.target.checked ? 1 : "");
     $("#elPlay", body).onclick = () => replayPreview();
     $("#elReset", body).onclick = () => { if (d.els) delete d.els[sel.key]; tidy(""); siteChanged(); drawPanel(); };
@@ -2288,6 +2304,65 @@
       S.elSel = { key, label: elLabel(p), text: isTextEl(p), fs: Math.round(parseFloat(cs.fontSize) || 16) };
       doc.querySelectorAll(".g-pk-sel").forEach((x) => x.classList.remove("g-pk-sel")); p.classList.add("g-pk-sel"); drawPanel();
     };
+  }
+  /** Double-click (double-tap) a button, sticker, box or menu link on the preview to jump to its settings. */
+  function openEditorFor(el) {
+    let then;
+    if (el.matches(".g-btn[data-btn]")) {
+      const i = el.dataset.btn; S.tab = "buttons"; S.allTools = true;
+      then = () => { const r = $(`#btnList [data-sort="${i}"]`); if (!r) return; r.scrollIntoView({ block: "center", behavior: "smooth" }); r.classList.add("flash"); const inp = r.querySelector(`[data-b="${i}:label"]`); if (inp) inp.focus({ preventScroll: true }); };
+    } else if (el.matches("[data-stk]")) {
+      S.tab = "graphics"; S.stkSel = +el.dataset.stk;
+      then = () => { const r = $(".stk-edit"); if (r) { r.scrollIntoView({ block: "start", behavior: "smooth" }); r.classList.add("flash"); } };
+    } else { S.tab = "pages"; S.allTools = true; S.pageIdx = null; then = () => toast("Your menu shows your pages. Rename or reorder them here."); }
+    S.panelOpen = true; if (S.postId) { S.postId = null; history.replaceState(null, "", "#/edit/" + S.site.id); } drawEditor(); setTimeout(then, 120);
+  }
+  /* ---------- guided tour: a spotlight on each main tool, one short tip at a time ---------- */
+  function tourSteps() {
+    const blog = S.site.kind === "blog", ph = phone();
+    return [
+      { t: ph ? "#showPrev" : "#pv", h: "This is your " + S.site.kind, p: ph ? "Tap Preview any time to see it. Then tap any words on it to change them." : "It's a real website. Tap any words on it to change them right there." },
+      { t: '.st-rail [data-tab="' + (blog ? "posts" : "content") + '"]', h: blog ? "Write posts" : "Your details", p: blog ? "Write, publish and pin your posts here." : "Type your jobs, school and skills here if you'd rather use boxes." },
+      { t: '.st-rail [data-tab="templates"]', h: "Change the whole look", p: "Pick another template. Your words stay put." },
+      { t: '.st-rail [data-tab="design"]', h: "Colors and fonts", p: "One tap on a style kit restyles everything." },
+      { t: '.st-rail [data-tab="element"]', h: "Change any part", p: "Tap anything on your page to give it its own color, size or animation." },
+      { t: '.st-rail [data-tab="check"]', h: "Check before you share", p: "It finds typos, missing details and broken links for you." },
+      { t: "#undoBtn", h: "Oops? Undo", p: "Every change saves itself. Undo or open History to go back." },
+      { t: "#goLive", h: "Go live", p: "One switch gives you a real link to share. Only you see drafts." },
+      { t: "#tourBtn", h: "That's it!", p: "Tap this any time to see the tour again." },
+    ];
+  }
+  function startTour(at) {
+    endTour(); $$(".toast").forEach((x) => x.classList.remove("on"));
+    const steps = tourSteps().filter((x) => $(x.t)), n = steps.length; if (!n) return;
+    const ov = document.createElement("div"); ov.className = "tour"; ov.innerHTML = `<div class="tour-hole"></div><div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tourH"></div>`;
+    document.body.appendChild(ov);
+    let i = Math.max(0, Math.min(n - 1, at || 0));
+    const show = () => {
+      const st = steps[i], el = $(st.t); if (!el) return next();
+      if (el.closest(".st-rail")) el.scrollIntoView({ block: "nearest", inline: "center" });
+      const r = el.getBoundingClientRect(), pad = 6, hole = ov.firstChild, card = ov.lastChild;
+      Object.assign(hole.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+      card.innerHTML = `<small class="muted">${i + 1} of ${n}</small><h3 id="tourH">${esc(st.h)}</h3><p>${esc(st.p)}</p>
+        <div class="tour-btns"><button class="btn sm ghost" data-tour="skip">${i === n - 1 ? "" : "Skip"}</button><span>${i ? `<button class="btn sm" data-tour="back">Back</button>` : ""}<button class="btn sm primary" data-tour="next">${i === n - 1 ? "Start making" : "Next"}</button></span></div>`;
+      const W = innerWidth, H = innerHeight, cw = Math.min(300, W - 24), below = r.bottom + 14 + 170 < H || r.top < 190;
+      let left = r.left + r.width / 2 - cw / 2; left = Math.max(12, Math.min(W - cw - 12, left));
+      Object.assign(card.style, { width: cw + "px", left: left + "px", top: (below ? Math.min(H - 180, r.bottom + 14) : Math.max(12, r.top - 14 - card.offsetHeight)) + "px" });
+      if (!below) card.style.top = Math.max(12, r.top - 14 - card.offsetHeight) + "px";
+      card.querySelector('[data-tour="next"]').focus();
+    };
+    const next = () => { if (i >= n - 1) return endTour(true); i++; show(); };
+    ov.addEventListener("click", (e) => { const b = e.target.closest("[data-tour]"); if (!b) return; const a = b.dataset.tour; if (a === "next") next(); else if (a === "back") { i--; show(); } else endTour(true); });
+    S.tourKey = (e) => { if (e.key === "Escape") endTour(true); else if (e.key === "ArrowRight") next(); else if (e.key === "ArrowLeft" && i) { i--; show(); } };
+    S.tourResize = () => show();
+    document.addEventListener("keydown", S.tourKey); addEventListener("resize", S.tourResize);
+    show();
+  }
+  function endTour(done) {
+    const t = $(".tour"); if (t) t.remove();
+    if (S.tourKey) document.removeEventListener("keydown", S.tourKey); if (S.tourResize) removeEventListener("resize", S.tourResize);
+    S.tourKey = S.tourResize = null;
+    if (done) localStorage.setItem("genius.tour", "done");
   }
   function pasteSticker() {
     const st = (S.site.data.stickers = S.site.data.stickers || []), k = clone(S.clip);
@@ -2379,6 +2454,8 @@
     const sa = $("#stkAlt", body); if (sa) sa.oninput = () => { sel().alt = sa.value; siteChanged("type"); };
     const dup = $("#stkDup", body); if (dup) dup.onclick = () => { const k = clone(sel()); k.x = Math.min(100, (+k.x || 0) + 6); k.y = (+k.y || 0) + 24; stk().push(k); S.stkSel = stk().length - 1; redraw(); };
     const fr = $("#stkFront", body); if (fr) fr.onclick = () => { const k = stk().splice(S.stkSel, 1)[0]; stk().push(k); S.stkSel = stk().length - 1; redraw(); };
+    const mh = $("#stkMh", body); if (mh) mh.onclick = () => { const k = sel(); if (k.mh) delete k.mh; else k.mh = 1; redraw(); };
+    const mr = $("#stkMr", body); if (mr) mr.onclick = () => { delete sel().m; redraw(); toast("Phones use the big-screen spot again."); };
     const bk = $("#stkBack", body); if (bk) bk.onclick = () => { const k = stk().splice(S.stkSel, 1)[0]; stk().unshift(k); S.stkSel = 0; redraw(); };
     const lk = $("#stkLock", body); if (lk) lk.onclick = () => { const k = sel(); if (k.lock) delete k.lock; else k.lock = 1; redraw(); toast(k.lock ? "Locked. It won't move by accident." : "Unlocked."); };
     $$("[data-stkal]", body).forEach((b) => b.onclick = () => {
@@ -2400,8 +2477,10 @@
     });
   }
   /** Moves a sticker by a few pixels. Left/right are stored as a % of the page width, so 1 step ≈ 1px on a laptop. */
-  function nudgeSticker(k, dir, n) {
-    const W = (($("#pv") || {}).clientWidth) || 1000;
+  /** On phone-sized previews, stickers and boxes move in their own phone spot (k.m), so the big-screen layout stays put. */
+  function stkSpot(k, small) { if (!small) return k; if (!k.m) k.m = { x: +k.x || 0, y: +k.y || 0 }; return k.m; }
+  function nudgeSticker(k0, dir, n) {
+    const W = (($("#pv") || {}).clientWidth) || 1000, k = stkSpot(k0, W <= 640);
     if (dir === "left" || dir === "right") k.x = Math.max(0, Math.min(100, Math.round(((+k.x || 0) + (dir === "left" ? -n : n) / W * 100) * 100) / 100));
     else k.y = Math.max(0, (+k.y || 0) + (dir === "up" ? -n : n));
     siteChanged("type");
@@ -2413,14 +2492,19 @@
       const i = +el.dataset.stk, k = (S.site.data.stickers || [])[i]; if (!k) return;
       if (k.lock) { if (S.stkSel !== i) { S.stkSel = i; drawPanel(); refreshPreview(); } toast("This one is locked. Unlock it to move it."); return; }
       if (S.stkSel !== i) { S.stkSel = i; drawPanel(); doc.querySelectorAll(".g-stk.sel").forEach((x) => x.classList.remove("sel")); el.classList.add("sel"); }
-      const W = doc.documentElement.clientWidth || 1, sx = e.clientX, sy = e.clientY, x0 = +k.x || 0, y0 = +k.y || 0;
+      const W = doc.documentElement.clientWidth || 1, small = W <= 640, sx = e.clientX, sy = e.clientY, hadM = !!k.m;
+      const t = stkSpot(k, small), x0 = +t.x || 0, y0 = +t.y || 0;
       let moved = false;
       const mv = (ev) => {
         moved = true;
         const nx = Math.max(0, Math.min(100, x0 + (ev.clientX - sx) / W * 100)), ny = Math.max(0, y0 + ev.clientY - sy);
-        el.style.left = nx + "%"; el.style.top = ny + "px"; k.x = Math.round(nx * 10) / 10; k.y = Math.round(ny);
+        el.style.setProperty("left", nx + "%", "important"); el.style.setProperty("top", ny + "px", "important"); t.x = Math.round(nx * 10) / 10; t.y = Math.round(ny);
       };
-      const up = () => { doc.removeEventListener("pointermove", mv); doc.removeEventListener("pointerup", up); doc.removeEventListener("pointercancel", up); if (moved) siteChanged(); };
+      const up = () => {
+        doc.removeEventListener("pointermove", mv); doc.removeEventListener("pointerup", up); doc.removeEventListener("pointercancel", up);
+        if (!moved && small && !hadM) delete k.m;
+        if (moved) { siteChanged(); if (small && !hadM) { toast("Moved for phones only. Big screens keep their spot."); drawPanel(); } }
+      };
       doc.addEventListener("pointermove", mv); doc.addEventListener("pointerup", up); doc.addEventListener("pointercancel", up);
     }));
   }

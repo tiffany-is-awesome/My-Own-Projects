@@ -648,6 +648,14 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
 .g-stk-a{pointer-events:auto;cursor:pointer;transition:transform .25s cubic-bezier(.16,1,.3,1)}.g-stk-a:hover{translate:0 -3px}.g-stk-a:focus-visible{outline:2px dashed currentColor;outline-offset:4px}
 .g-stk.edit{pointer-events:auto;cursor:grab;touch-action:none}.g-stk.edit.locked{cursor:pointer}.g-stk.edit:hover,.g-stk.sel{outline:2px dashed #8b5cf6;outline-offset:4px}
 @media (max-width:640px){.g-stk{scale:.7}}@media print{.g-stk{display:none}}`;
+    // Phone spots: a sticker or box can sit somewhere else (or hide) on small screens.
+    const ph = list(d.stickers).map((k, i) => {
+      if (k.mh) return `[data-stk="${i}"]{display:none!important}`;
+      if (!k.m) return "";
+      const x = Math.max(0, Math.min(100, +k.m.x || 0)), y = Math.max(0, Math.min(6000, +k.m.y || 0));
+      return `[data-stk="${i}"]{left:${x}%!important;top:${y}px!important}`;
+    }).join("");
+    if (ph) c += `@media (max-width:640px){${ph}}`;
     // Newsletter and ad boxes (movable like stickers, but real, clickable boxes)
     if (list(d.stickers).some((k) => k.w)) c += `.g-stk.g-w{pointer-events:auto;line-height:1.45;text-align:left;color:inherit}
 .g-wbox{background:#fff;color:#1f1d1a;border:1.5px solid currentColor;border-color:rgba(31,29,26,.14);border-radius:14px;padding:16px 18px;box-shadow:0 10px 28px rgba(20,20,19,.08);font-size:14.5px}
@@ -889,6 +897,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
       const sc = num(e.sc, 0.3, 3); if (e.sc != null && sc && sc !== 1) r.push(`scale:${sc}`);
       if (e.hide) r.push("display:none!important");
       if (r.length) look += `${sel}{${r.join(";")}}`;
+      if (e.mh) look += `@media (max-width:640px){${sel}{display:none!important}}`;
       if (!animate) return;
       const sp = { slow: 1.6, fast: 0.6 }[e.sp] || 1, dl = (num(e.dl, 0, 5) || 0), list_ = [];
       if (EL_KEYS[e.in]) { keys.add("in-" + e.in); list_.push(`g-ei-${e.in} ${(e.in === "type" ? 1.4 : 0.8) * sp}s ${e.in === "type" ? "steps(28)" : "cubic-bezier(.16,1,.3,1)"} ${dl}s both`); }
