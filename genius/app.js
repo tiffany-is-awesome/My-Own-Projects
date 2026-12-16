@@ -163,7 +163,7 @@
     const o = { view: view || "home", link: (t) => (t ? "#" + t : "#") };   // preview links: #post:slug, #page:slug, #blog
     if (edit && S.site && S.site.id === site.id && !S.replay) o.edit = true;   // tap-to-edit marks on the text
     if (site.kind === "resume" && S.site && S.site.id === site.id && site.data.blogLink && S.linkedBlog) o.blog = blogOpts();
-    if (S.site && S.site.id === site.id && S.tab !== "animate" && !S.replay) o.animate = false;
+    if (S.site && S.site.id === site.id && S.tab !== "animate" && S.tab !== "element" && !S.replay) o.animate = false;
     if (S.site && S.site.id === site.id && S.tab === "graphics" && !S.replay && !S.peek) { o.editStickers = true; o.selSticker = S.stkSel; }
     const r = site.kind === "resume" ? R.renderResume(site.data, site.template, o) : R.renderBlog(site.data, site.template, posts, o);
     return R.toDocument(r, forExport ? ogHead(r, site.published ? liveUrl(site.slug) : "", siteImage(site, posts)) : "");
@@ -691,8 +691,8 @@
   const BGS = ["#ffffff", "#fafaf9", "#fff8f0", "#fdf2f8", "#f0fdfa", "#eff6ff", "#f5f3ff", "#fefce8", "#111827", "#0b1020"];
   const TEXTS = ["#111827", "#1f2937", "#3b2414", "#0b2a33", "#ffffff", "#e5e7eb"];
   const RAIL = {
-    resume: [["templates", "layout", "Templates"], ["content", "pen", "Content"], ["sections", "list", "Sections"], ["design", "brush", "Design"], ["graphics", "sparkle", "Graphics"], ["animate", "play", "Animate"], ["sound", "volume", "Sound"], ["pages", "files", "Pages"], ["buttons", "pointer", "Buttons"], ["check", "check", "Check"], ["publish", "globe", "Go live"]],
-    blog: [["templates", "layout", "Templates"], ["posts", "doc", "Posts"], ["content", "pen", "Blog info"], ["design", "brush", "Design"], ["graphics", "sparkle", "Graphics"], ["animate", "play", "Animate"], ["sound", "volume", "Sound"], ["pages", "files", "Pages"], ["buttons", "pointer", "Buttons"], ["check", "check", "Check"], ["publish", "globe", "Go live"]],
+    resume: [["templates", "layout", "Templates"], ["content", "pen", "Content"], ["sections", "list", "Sections"], ["design", "brush", "Design"], ["graphics", "sparkle", "Graphics"], ["element", "target", "Any part"], ["animate", "play", "Animate"], ["sound", "volume", "Sound"], ["pages", "files", "Pages"], ["buttons", "pointer", "Buttons"], ["check", "check", "Check"], ["publish", "globe", "Go live"]],
+    blog: [["templates", "layout", "Templates"], ["posts", "doc", "Posts"], ["content", "pen", "Blog info"], ["design", "brush", "Design"], ["graphics", "sparkle", "Graphics"], ["element", "target", "Any part"], ["animate", "play", "Animate"], ["sound", "volume", "Sound"], ["pages", "files", "Pages"], ["buttons", "pointer", "Buttons"], ["check", "check", "Check"], ["publish", "globe", "Go live"]],
   };
 
   const saveSite = debounce(() => doSaveSite(), 700);
@@ -777,7 +777,7 @@
       const { data, error } = await sb.from("genius_sites").select(SITE_COLS).eq("id", siteId).maybeSingle();
       if (error || !data) { $("#app").innerHTML = `<div class="page"><div class="empty-state"><div class="big">${ic("search")}</div><h2>We couldn't find that one</h2><p class="muted">${esc(error ? why(error) : "It may have been deleted.")}</p><div class="cta"><a class="btn primary" href="#/sites">Back to my projects</a></div></div></div>`; return; }
       S.site = data; S.site.data = S.site.data || {}; S._dirtySite = false; S.posts = []; S.pageIdx = null;
-      S.members = undefined; S.subs = undefined; S.subsFor = null;
+      S.members = undefined; S.subs = undefined; S.subsFor = null; S.elSel = null;
       if ((R.privateSet(data.data).size || data.data.hasApps) && (!data.user_id || data.user_id === S.user.id)) {
         const pr = await sb.from("genius_private").select("data").eq("site_id", siteId).maybeSingle();
         if (pr.data && pr.data.data) { Object.assign(S.site.data, pr.data.data); S.site._hadPrivate = true; }
@@ -802,7 +802,7 @@
   function drawEditor() {
     const s = S.site;
     S.allTools = localStorage.getItem("genius.allTools") === "1";
-    const SIMPLE = ["templates", "content", "posts", "design", "graphics", "check", "publish", "history"];
+    const SIMPLE = ["templates", "content", "posts", "design", "graphics", "element", "check", "publish", "history"];
     if (!S.allTools && !SIMPLE.includes(S.tab)) S.allTools = true;   // never hide the tool you're using
     const rail = RAIL[s.kind].filter(([id]) => S.allTools || SIMPLE.includes(id));
     $("#app").innerHTML = `<div class="studio${S.panelOpen ? "" : " closed"}" id="editor">
@@ -842,7 +842,7 @@
     $("#togglePanel").onclick = () => { S.panelOpen = !S.panelOpen; drawEditor(); };
     $("#moreTools").onclick = () => {
       const all = !S.allTools; localStorage.setItem("genius.allTools", all ? "1" : "0");
-      if (!all && !["templates", "content", "posts", "design", "graphics", "check", "publish", "history"].includes(S.tab)) { S.tab = s.kind === "blog" ? "posts" : "content"; S.pageIdx = null; }
+      if (!all && !["templates", "content", "posts", "design", "graphics", "element", "check", "publish", "history"].includes(S.tab)) { S.tab = s.kind === "blog" ? "posts" : "content"; S.pageIdx = null; }
       drawEditor(); if (all) toast("More tools: Sections, Animate, Pages and Buttons.");
     };
     $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
@@ -920,6 +920,8 @@
         else if (!a.target) { e.preventDefault(); window.open(a.href, "_blank", "noopener"); }
       });
     }
+    wirePicker(f);
+    if (S.tab === "element") return;
     if (S.tab === "graphics") wireStickerDrag(f);
     else if (!S.peek && !(S.atsView && S.site.kind === "resume")) wireInlineEdit(f);
   }
@@ -934,6 +936,7 @@
     else if (T === "design") html = head("Design", "Tap a style kit for an instant makeover. Open the boxes below for more.") + designPanel();
     else if (T === "graphics") html = head("Graphics", "Backgrounds, stickers and your own pictures. Drag stickers right on the preview.") + graphicsPanel();
     else if (T === "sound") html = head("Sound", s.kind === "blog" ? "Click sounds for your buttons and background music for readers. Nothing plays until a visitor taps." : "Little click sounds for your buttons. Nothing plays until a visitor taps.") + soundPanel();
+    else if (T === "element") html = head("Any part", "Tap anything on the preview, then change its look and give it its own animation.") + elementPanel();
     else if (T === "animate") html = head("Animate", "Pick a ready-made combo, or mix your own.") + animatePanel();
     else if (T === "sections") html = head("Sections", "Drag order with the arrows, hide what you don't need, add your own.") + sectionsPanel();
     else if (T === "pages") html = S.pageIdx != null ? pagePanel() : head("Pages", "Add more pages to your site, like a portfolio or an About me. They appear in a menu.") + pagesPanel();
@@ -2137,6 +2140,145 @@
       if (error) return toast(why(error)); toast("Removed from your list."); loadSubs();
     });
   }
+  /* ---------- Any part: pick any element on the preview, change its look, give it its own animation ---------- */
+  const PK_CSS = `.g-pk-hov{outline:2px dashed rgba(196,65,12,.7)!important;outline-offset:2px;cursor:pointer!important}
+.g-pk-sel{outline:2.5px solid #c4410c!important;outline-offset:3px}html.g-pk *{cursor:pointer!important}.g-ed-h{display:none!important}`;
+  function cssPath(el) {
+    const doc = el.ownerDocument, parts = [];
+    let x = el;
+    while (x && x !== doc.body) {
+      const p = x.parentElement; if (!p) return "";
+      parts.unshift(x.tagName.toLowerCase() + ":nth-child(" + ([...p.children].indexOf(x) + 1) + ")"); x = p;
+    }
+    return x === doc.body && parts.length ? "body>" + parts.join(">") : "";
+  }
+  /** The key an element's settings are saved under (see R.elementsCss). */
+  function elKey(el, exact) {
+    const gp = el.closest("[data-gp]"), btn = el.closest(".g-btn[data-btn]"), stk = el.closest("[data-stk]");
+    if (gp && (!exact || gp === el)) return "gp:" + gp.dataset.gp + (gp.dataset.gl != null ? "#" + gp.dataset.gl : "");
+    if (btn && (!exact || btn === el)) return "btn:" + btn.dataset.btn;
+    if (stk && (!exact || stk === el)) return "stk:" + stk.dataset.stk;
+    return "css:" + cssPath(el);
+  }
+  function findEl(doc, key) {
+    const m = /^(gp|btn|stk|css):(.+)$/.exec(key || ""); if (!m) return null;
+    try {
+      if (m[1] === "gp") { const [path, line] = m[2].split("#"); return doc.querySelector(`[data-gp="${CSS.escape(path)}"]${line != null ? `[data-gl="${CSS.escape(line)}"]` : ""}`); }
+      if (m[1] === "btn") return doc.querySelector(`.g-btn[data-btn="${CSS.escape(m[2])}"]`);
+      if (m[1] === "stk") return doc.querySelector(`[data-stk="${CSS.escape(m[2])}"]`);
+      return doc.querySelector(m[2]);
+    } catch (e) { return null; }
+  }
+  function elLabel(el) {
+    const t = el.tagName.toLowerCase(), words = (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 28);
+    const kind = el.closest(".g-btn") ? "Button" : el.closest(".g-stk") ? (el.closest(".g-w") ? "Box" : "Sticker")
+      : /^h[1-2]$/.test(t) ? "Title" : /^h[3-6]$/.test(t) ? "Heading" : t === "img" ? "Picture" : t === "svg" || t === "path" || t === "i" ? "Icon"
+      : t === "a" ? "Link" : t === "li" ? "List item" : t === "p" || t === "span" || t === "b" || t === "em" || t === "small" ? "Text"
+      : t === "nav" ? "Menu" : t === "header" ? "Top area" : t === "footer" ? "Bottom area" : "Box";
+    return kind + (words && kind !== "Picture" && kind !== "Icon" ? ": " + words + (el.textContent.trim().length > 28 ? "…" : "") : "");
+  }
+  const isTextEl = (el) => !el.querySelector("img,svg,iframe") && !!(el.textContent || "").trim() && el.querySelectorAll("*").length < 12 && !/^(img|svg)$/i.test(el.tagName);
+  function wirePicker(f) {
+    const doc = f.contentDocument; if (!doc) return;
+    const on = S.tab === "element";
+    doc.documentElement.classList.toggle("g-pk", on);
+    if (on && !doc.getElementById("g-pk")) { const st = doc.createElement("style"); st.id = "g-pk"; st.textContent = PK_CSS; doc.head.appendChild(st); }
+    doc.querySelectorAll(".g-pk-sel").forEach((x) => x.classList.remove("g-pk-sel"));
+    if (on && S.elSel) { const el = findEl(doc, S.elSel.key); if (el) el.classList.add("g-pk-sel"); }
+    if (doc._gPick) return;
+    doc._gPick = true;
+    const win = doc.defaultView;
+    win.addEventListener("click", (e) => {
+      if (S.tab !== "element") return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const el = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+      if (!el || el === doc.body || el === doc.documentElement || el.closest(".g-ed-h")) return;
+      pickEl(doc, el.closest("svg") || el);
+    }, true);
+    win.addEventListener("pointerover", (e) => {
+      if (S.tab !== "element") return;
+      doc.querySelectorAll(".g-pk-hov").forEach((x) => x.classList.remove("g-pk-hov"));
+      const el = e.target.nodeType === 1 ? (e.target.closest("svg") || e.target) : null;
+      if (el && el !== doc.body && el !== doc.documentElement) el.classList.add("g-pk-hov");
+    }, true);
+    win.addEventListener("pointerout", (e) => { if (e.target.classList) e.target.classList.remove("g-pk-hov"); }, true);
+  }
+  function pickEl(doc, el) {
+    const key = elKey(el, false), real = findEl(doc, key) || el;
+    const cs = doc.defaultView.getComputedStyle(real);
+    S.elSel = { key, label: elLabel(real), text: isTextEl(real), fs: Math.round(parseFloat(cs.fontSize) || 16) };
+    doc.querySelectorAll(".g-pk-sel").forEach((x) => x.classList.remove("g-pk-sel")); real.classList.add("g-pk-sel");
+    drawPanel();
+  }
+  const ELS_PALETTE = ["", "#141413", "#ffffff", "#c4410c", "#e63946", "#f59e0b", "#2a9d8f", "#457b9d", "#7c3aed", "#db2777", "#6b7280"];
+  function elementPanel() {
+    const d = S.site.data, els = d.els || {}, sel = S.elSel, resume = S.site.kind === "resume";
+    const changed = Object.keys(els).filter((k) => els[k] && (!els[k].v || els[k].v === R.normView(S.previewView)));
+    const list = changed.length ? `<details class="sec" open><summary>Parts you changed (${changed.length})</summary><div class="sec-body">${changed.map((k) => `<div class="tm-row"><button class="linkish" data-elgo="${esc(k)}">${esc(els[k].n || "Part")}</button><button class="icon-btn" data-elreset="${esc(k)}" title="Undo all changes to this part">${ic("trash")}</button></div>`).join("")}</div></details>` : "";
+    if (!sel) return `<div class="el-empty">${ic("pointer", "lg")}<p><b>Tap anything on the preview.</b> A title, a word, a picture, an icon, a button, a sticker or a whole box. It's yours to change.</p></div>` + list;
+    const e = els[sel.key] || {}, chips = (prop, opts) => `<div class="chips-row el-chips">${opts.map((x) => `<button class="chip${(e[prop] || "") === x.id ? " on" : ""}" data-elchip="${prop}" data-v="${x.id}">${esc(x.name)}</button>`).join("")}</div>`;
+    const tg = (prop, label, val) => `<button class="chip${e[prop] === val ? " on" : ""}" data-eltg="${prop}" data-v="${val}">${label}</button>`;
+    return `<div class="el-head"><div><small class="muted">Editing</small><b>${esc(sel.label)}</b></div>
+        <div class="el-head-btns"><button class="btn sm" id="elUp" title="Pick the box around it">${ic("box")} Bigger box</button><button class="btn sm ghost" id="elDone">Done</button></div></div>
+      ${sel.key.startsWith("gp:") ? `<p class="muted" style="font-size:12.5px;margin:0 0 10px">To change the words, go to Content and tap them on the preview.</p>` : ""}
+      <details class="sec" open><summary>Look</summary><div class="sec-body">
+        <div class="flabel">Color</div><div class="sw-row">${ELS_PALETTE.map((c) => `<button class="sw${(e.color || "") === c ? " on" : ""}" data-elcol="${c}" style="background:${c || "transparent"}" title="${c || "Original color"}">${c ? "" : "↺"}</button>`).join("")}<input type="color" data-elv="color" value="${/^#[0-9a-f]{6}$/i.test(e.color || "") ? e.color : "#c4410c"}" title="Any color"></div>
+        ${sel.text ? `<label class="field"><span>Text size <small class="muted">${e.fs || sel.fs}px</small></span><input type="range" data-elv="fs" min="8" max="96" value="${e.fs || sel.fs}"></label>
+          <div class="chips-row">${tg("b", "<b>Bold</b>", 1)}${tg("b", "Not bold", 0)}${tg("it", "<i>Italic</i>", 1)}</div>
+          <div class="seg sm" style="margin:8px 0">${[["left", "Left"], ["center", "Center"], ["right", "Right"]].map(([v, l]) => `<button data-elal="${v}" class="${e.al === v ? "on" : ""}">${l}</button>`).join("")}</div>`
+        : `<label class="field"><span>Size <small class="muted">${Math.round((e.sc || 1) * 100)}%</small></span><input type="range" data-elv="sc" min="0.3" max="3" step="0.05" value="${e.sc || 1}"></label>`}
+        <label class="field"><span>Turn</span><input type="range" data-elv="rot" min="-180" max="180" value="${e.rot || 0}"></label>
+        <label class="field"><span>See-through</span><input type="range" data-elv="op" min="0.1" max="1" step="0.05" value="${e.op == null ? 1 : e.op}"></label>
+        <div class="flabel">Move <small class="muted">(Shift for bigger steps)</small></div>
+        <div class="nudge">${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]].map(([dd, l]) => `<button class="icon-btn" data-elnudge="${dd}" title="Move ${dd}">${l}</button>`).join("")}<button class="btn sm ghost" id="elHome">Back in place</button></div>
+        <label class="switch" style="margin-top:8px"><input type="checkbox" id="elHide" ${e.hide ? "checked" : ""}> Hide this part</label>
+      </div></details>
+      <details class="sec" open><summary>Animation <small class="muted">just for this part</small></summary><div class="sec-body">
+        <div class="flabel">When it appears</div>${chips("in", R.EL_IN)}
+        ${resume ? `<p class="muted" style="font-size:12px;margin:6px 0">Resumes keep it calm: moving-all-the-time effects are for blogs.</p>` : `<div class="flabel">Keep moving</div>${chips("loop", R.EL_LOOP)}`}
+        <div class="flabel">When the mouse is on it</div>${chips("hov", R.EL_HOV)}
+        <label class="field"><span>Wait before starting <small class="muted">${(+e.dl || 0).toFixed(1)}s</small></span><input type="range" data-elv="dl" min="0" max="3" step="0.1" value="${+e.dl || 0}"></label>
+        <div class="seg sm" style="margin:6px 0">${[["slow", "Slow"], ["", "Normal"], ["fast", "Fast"]].map(([v, l]) => `<button data-elsp="${v}" class="${(e.sp || "") === v ? "on" : ""}">${l}</button>`).join("")}</div>
+        <button class="btn sm" id="elPlay">${ic("play")} Play it</button>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">Visitors who turned off motion on their device see it still.</p>
+      </div></details>
+      <button class="btn sm ghost" id="elReset">${ic("trash")} Undo all changes to this part</button>` + list;
+  }
+  function wireElement(body) {
+    const d = S.site.data, sel = S.elSel;
+    const tidy = (k) => { const e = d.els && d.els[k]; if (e && Object.keys(e).every((x) => x === "n" || x === "v")) delete d.els[k]; if (d.els && !Object.keys(d.els).length) delete d.els; };
+    const cur = () => { d.els = d.els || {}; const k = sel.key; if (!d.els[k]) d.els[k] = k.startsWith("css:") ? { v: R.normView(S.previewView) } : {}; d.els[k].n = sel.label.slice(0, 60); return d.els[k]; };
+    const set = (prop, v, typing) => { const e = cur(); if (v === "" || v == null) delete e[prop]; else e[prop] = v; tidy(sel.key); siteChanged(typing ? "type" : undefined); if (!typing) drawPanel(); };
+    $$("[data-elgo]", body).forEach((b) => b.onclick = () => { const doc = $("#pv").contentDocument, el = findEl(doc, b.dataset.elgo); if (el) { pickEl(doc, el); el.scrollIntoView({ block: "center", behavior: "smooth" }); } else toast("That part isn't on this page right now."); });
+    $$("[data-elreset]", body).forEach((b) => b.onclick = () => { delete d.els[b.dataset.elreset]; tidy(""); siteChanged(); drawPanel(); });
+    if (!sel) return;
+    $$("[data-elcol]", body).forEach((b) => b.onclick = () => set("color", b.dataset.elcol));
+    $$("[data-elv]", body).forEach((r) => r.oninput = () => { set(r.dataset.elv, r.type === "color" ? r.value : +r.value, true); const sm = r.closest(".field") && r.closest(".field").querySelector("small"); if (sm) sm.textContent = r.dataset.elv === "fs" ? r.value + "px" : r.dataset.elv === "sc" ? Math.round(r.value * 100) + "%" : r.dataset.elv === "dl" ? (+r.value).toFixed(1) + "s" : sm.textContent; });
+    $$("[data-elv]", body).forEach((r) => r.onchange = () => drawPanel());
+    $$("[data-eltg]", body).forEach((b) => b.onclick = () => { const e = cur(), v = +b.dataset.v; set(b.dataset.eltg, e[b.dataset.eltg] === v ? "" : v); });
+    $$("[data-elal]", body).forEach((b) => b.onclick = () => set("al", cur().al === b.dataset.elal ? "" : b.dataset.elal));
+    $$("[data-elchip]", body).forEach((b) => b.onclick = () => { set(b.dataset.elchip, b.dataset.v); replayPreview(); });
+    $$("[data-elsp]", body).forEach((b) => b.onclick = () => set("sp", b.dataset.elsp));
+    $$("[data-elnudge]", body).forEach((b) => b.onclick = (ev) => {
+      const e = cur(), n = ev.shiftKey ? 10 : 2, dir = b.dataset.elnudge;
+      if (dir === "left" || dir === "right") e.dx = (+e.dx || 0) + (dir === "left" ? -n : n); else e.dy = (+e.dy || 0) + (dir === "up" ? -n : n);
+      siteChanged("type");
+    });
+    const hm = $("#elHome", body); if (hm) hm.onclick = () => { const e = cur(); delete e.dx; delete e.dy; tidy(sel.key); siteChanged(); };
+    $("#elHide", body).onchange = (ev) => set("hide", ev.target.checked ? 1 : "");
+    $("#elPlay", body).onclick = () => replayPreview();
+    $("#elReset", body).onclick = () => { if (d.els) delete d.els[sel.key]; tidy(""); siteChanged(); drawPanel(); };
+    $("#elDone", body).onclick = () => { S.elSel = null; drawPanel(); refreshPreview(); };
+    $("#elUp", body).onclick = () => {
+      const doc = $("#pv").contentDocument, el = findEl(doc, sel.key), p = el && el.parentElement;
+      if (!p || p === doc.body) return toast("That's already the biggest box.");
+      const key = elKey(p, true), cs = doc.defaultView.getComputedStyle(p);
+      S.elSel = { key, label: elLabel(p), text: isTextEl(p), fs: Math.round(parseFloat(cs.fontSize) || 16) };
+      doc.querySelectorAll(".g-pk-sel").forEach((x) => x.classList.remove("g-pk-sel")); p.classList.add("g-pk-sel"); drawPanel();
+    };
+  }
+  /** Reloads the preview so appear-animations play again. */
+  function replayPreview() { const f = $("#pv"); if (f) f._key = null; drawPreview(); }
   function shapeEditor(k) {
     const col = (n, v) => `<label class="shp-col"><input type="color" data-shpc="${n}" value="${/^#[0-9a-f]{6}$/i.test(v || "") ? v : "#cccccc"}"><span>${["Base", "Pattern", "Extra"][n - 1]}</span></label>`;
     return `<div class="flabel">Shape</div><div class="shp-forms">${R.SHAPE_FORMS.map((x) => `<button data-shpf="${x.id}" class="${k.shape === x.id ? "on" : ""}" title="${esc(x.name)}">${R.shapeSvg({ shape: x.id, pat: "solid", c1: "#2b2a27" }, "f" + x.id)}</button>`).join("")}</div>
@@ -2254,12 +2396,13 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     if (doc._gEd) return finishFocus(doc);
     doc._gEd = true;
     doc.addEventListener("click", (e) => {
+      if (S.tab === "element") return;
       const el = e.target.closest("[data-gp]"); if (!el) return;
       e.preventDefault(); e.stopPropagation();          // links in the text are edited, not followed
       if (el.isContentEditable) return;
       startEdit(doc, el, caretAt(doc, el, e.clientX, e.clientY));
     }, true);
-    doc.addEventListener("pointerdown", (e) => { const h = e.target.closest(".g-ed-h"); if (h) startDrag(f, doc, h.parentElement, e); });
+    doc.addEventListener("pointerdown", (e) => { const h = S.tab !== "element" && e.target.closest(".g-ed-h"); if (h) startDrag(f, doc, h.parentElement, e); });
     finishFocus(doc);
   }
   function finishFocus(doc) {
@@ -2843,6 +2986,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     if (S.tab === "history") wireHistory(body);
     if (S.tab === "check") { wireAts(body); if (S.site.kind === "resume") wireJobs(body); }
     if (S.tab === "graphics") wireGraphics(body);
+    if (S.tab === "element") wireElement(body);
     if (S.tab === "sound") wireSound(body);
     const mt = $("#museToggle", body); if (mt) mt.onchange = () => { localStorage.setItem("genius.muse", mt.checked ? "on" : "off"); drawEditor(); };
     // content fields

@@ -278,13 +278,32 @@ function filt(rows, url) {
     await p.click('[data-selstk="0"]'); await p.waitForTimeout(300); }
   await p.click('#stkLink'); await p.waitForSelector('[data-lk^="page:"]'); await p.click('[data-lk^="page:"]'); await p.waitForTimeout(900);
   { const Rn = require('../render.js'); const h = Rn.renderResume(site().data, site().template, { view: 'home', link: (t) => '#' + (t || '') }).html;
-    console.log('sticker link:', site().data.stickers[0].to, '| live sticker is a link:', /<a class="g-stk g-stk-a" href="#page:/.test(h)); }
+    console.log('sticker link:', site().data.stickers[0].to, '| live sticker is a link:', /<a class="g-stk g-stk-a"[^>]*href="#page:/.test(h)); }
   await p.setInputFiles('#picFile', '/tmp/genius-1-landing.png'); await p.waitForSelector('.pics .pic'); await p.waitForTimeout(300);
   console.log('upload: stored', store.length, store[0] && store[0].path.split('.').pop(), '| bytes', store[0] && store[0].size, 'vs original', fs.statSync('/tmp/genius-1-landing.png').size, '| toast:', await p.locator('.toast').last().textContent());
   await p.locator('.pic').first().hover(); await p.click('[data-pbg="0"]'); await p.waitForTimeout(1000);
   console.log('bg image:', /genius-media/.test(site().data.style.bgImage), '| css url:', (await pvCss()).includes('genius-media'));
   await p.screenshot({ path: '/tmp/genius-14-graphics.png' });
   await p.click('[data-bgp=""]'); await p.waitForTimeout(300);
+  // ---- any part: pick any element, give it its own look and animation ----
+  { await p.click('[data-tab=element]'); await p.waitForSelector('.el-empty');
+    await pv().locator('[data-gp="name"]').click({ force: true }); await p.waitForSelector('.el-head');
+    console.log('picked:', await p.locator('.el-head b').textContent());
+    await p.click('[data-elcol="#2a9d8f"]'); await p.waitForTimeout(400); await p.click('[data-elchip=in][data-v=pop]'); await p.waitForTimeout(600);
+    await p.click('[data-elnudge=right]'); await p.waitForTimeout(1100);
+    console.log('loop offered on resume:', await p.locator('[data-elchip=loop]').count());
+    const e1 = site().data.els['gp:name']; console.log('name settings:', JSON.stringify({ color: e1.color, in: e1.in, dx: e1.dx }));
+    console.log('preview name color:', await pv().locator('[data-gp="name"]').evaluate(el => getComputedStyle(el).color), '| anim:', await pv().locator('[data-gp="name"]').evaluate(el => getComputedStyle(el).animationName));
+    // a part with no words of its own: the section heading box
+    const h2 = pv().locator('section h2').first(); const h2text = (await h2.textContent()).trim();
+    await h2.click({ force: true }); await p.waitForTimeout(300);
+    await p.click('#elUp'); await p.waitForTimeout(300); console.log('bigger box:', await p.locator('.el-head b').textContent());
+    await p.click('[data-eltg=it][data-v="1"]').catch(() => {}); await p.click('[data-elchip=hov][data-v=grow]'); await p.waitForTimeout(800);
+    const cssKey = Object.keys(site().data.els).find(k => k.startsWith('css:'));
+    console.log('box key:', cssKey, '| view:', site().data.els[cssKey].v);
+    global.__elCheck = { sel: cssKey.slice(4), h2text };
+    await p.click('[data-elgo="gp:name"]'); await p.waitForTimeout(300); console.log('reselect from list:', await p.locator('.el-head b').textContent());
+    await p.click('#elDone'); await p.waitForTimeout(300); }
   // ---- version history ----
   await p.click('#histBtn'); await p.waitForSelector('#verList .ver');
   console.log('versions on open:', db.genius_versions.length, '|', await p.locator('.ver-main b').first().textContent());
@@ -404,6 +423,7 @@ function filt(rows, url) {
   const v = await ctx.newPage(); v.on('pageerror', e => errs.push(e.message));
   await v.goto(base + 'site.html?s=tiffany-test'); await v.waitForSelector('.page'); console.log('live resume title:', await v.title(), '| nav links:', await v.locator('.g-nav a').count());
   await v.screenshot({ path: '/tmp/genius-6-live.png', fullPage: false });
+  console.log('live: name has own color:', await v.locator('[data-ge="name"]').evaluate(el => getComputedStyle(el).color), '| same box found:', (await v.locator(global.__elCheck.sel).textContent()).includes(global.__elCheck.h2text));
   await v.click('.g-nav a >> nth=1'); await v.waitForSelector('h1.g-title'); console.log('live page url:', v.url().replace(base, ''));
   await v.goto(base + 'site.html?s=' + blog.slug); await v.waitForSelector('.post-list'); await v.click('.post-list a >> nth=0'); await v.waitForSelector('.article'); console.log('post url:', v.url().replace(base, ''));
   // comments: a visitor posts one (trap field and timer in place)

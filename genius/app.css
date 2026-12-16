@@ -824,3 +824,9 @@ label.xf-site{grid-template-columns:auto 1fr;grid-template-rows:auto}label.xf-si
 .sub-list .tm-row small{margin-left:auto;font-size:11.5px}
 .stk-list button svg{width:60%;height:60%}
 textarea.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+/* any part */
+.el-empty{text-align:center;padding:18px 8px;color:var(--muted,#6b675e)}.el-empty .ic{width:34px;height:34px;color:var(--accent,#c4410c)}
+.el-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line,#e6e1d6);border-radius:10px;background:#fff}
+.el-head b{display:block;font-size:14px;word-break:break-word}.el-head-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.el-chips{margin:4px 0 8px}.el-chips .chip{font-size:12.5px}
+.sw-row input[type=color]{width:28px;height:28px;border:0;padding:0;background:none;cursor:pointer}
