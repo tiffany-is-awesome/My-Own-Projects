@@ -52,7 +52,8 @@ function filt(rows, url) {
     if (m === 'DELETE') { const hit = filt(rows, url); db[t] = rows.filter(x => !hit.includes(x)); return out(hit); }
   });
   // (Playwright's own helper scripts are blocked inside the script-free preview; that message is expected.)
-  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/fonts|ERR_|Blocked script execution in 'about:srcdoc'/.test(m.text()) && errs.push(m.text()));
+  await ctx.addInitScript(() => { try { localStorage.setItem('genius.tour', 'done'); } catch (e) {} });
+  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message + ' @ ' + (e.stack || '').split('\n')[1])); p.on('console', m => m.type() === 'error' && !/fonts|ERR_|Blocked script execution in 'about:srcdoc'/.test(m.text()) && errs.push(m.text()));
   await p.setViewportSize({ width: 1440, height: 900 });
   const base = 'http://localhost:8765/genius/';
   const pv = () => p.frameLocator('#pv');
@@ -72,6 +73,10 @@ function filt(rows, url) {
   await p.waitForSelector('#pv', { timeout: 60000 }); await p.waitForTimeout(500);
   console.log('guided result:', site().template, JSON.stringify(site().data.style), '| name', site().data.name, '| simple rail tools:', await p.locator('.st-rail [data-tab]').count());
   console.log('no emoji or raw icon code in editor UI:', !/[\u{1F300}-\u{1FAFF}]|\$\{ic/u.test(await p.innerHTML('#app').then(h => h.replace(/<iframe[\s\S]*?<\/iframe>/g, ''))));
+  { await p.click('#tourBtn'); await p.waitForSelector('.tour-card'); const steps = [];
+    for (let i = 0; i < 12 && await p.locator('.tour').count(); i++) { steps.push(await p.locator('.tour-card h3').textContent()); await p.click('[data-tour=next]'); await p.waitForTimeout(80); }
+    console.log('tour steps:', steps.length, '|', steps[0], '->', steps[steps.length - 1], '| closed:', !(await p.locator('.tour').count()));
+    await p.click('#tourBtn'); await p.keyboard.press('Escape'); console.log('tour escape closes:', !(await p.locator('.tour').count())); }
   await p.click('#moreTools'); console.log('all tools:', await p.locator('.st-rail [data-tab]').count());
   
   await p.fill('[data-path=name]', 'Tiffany Test'); await p.waitForTimeout(1200);
@@ -313,6 +318,18 @@ function filt(rows, url) {
     await p.click('#stkLock'); await p.waitForTimeout(900); console.log('locked:', site().data.stickers[0].lock);
     await p.keyboard.press('Control+d'); await p.waitForTimeout(900); console.log('ctrl+d:', n0, '->', site().data.stickers.length);
     await p.keyboard.press('Delete'); await p.waitForTimeout(900); console.log('delete key:', site().data.stickers.length);
+    // phone spot: drag in the Phone preview moves only the phone position
+    await p.click('[data-dev=phone]'); await p.waitForTimeout(800); const k1 = site().data.stickers[0]; const x1 = k1.x;
+    const sb = await pv().locator('[data-stk="0"]').boundingBox();
+    if (site().data.stickers[0].lock) { await p.click('[data-selstk="0"]'); await p.click('#stkLock'); await p.waitForTimeout(400); }
+    await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await p.mouse.down(); await p.mouse.move(sb.x + sb.width / 2 + 40, sb.y + sb.height / 2 + 30, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(1200);
+    console.log('phone spot:', JSON.stringify(site().data.stickers[0].m), '| desktop x kept:', site().data.stickers[0].x === x1, '| css:', (await pvCss()).includes('@media (max-width:640px){[data-stk="0"]'));
+    await p.click('[data-dev=desktop]'); await p.waitForTimeout(500);
+    // double-click a sticker or a button on the preview opens its settings
+    await p.click('[data-tab=content]'); await p.waitForTimeout(500); await pv().locator('[data-stk="0"]').dblclick({ force: true }); await p.waitForTimeout(600);
+    console.log('dblclick sticker -> tab:', await p.locator('.st-rail .on').getAttribute('data-tab'), '| editor shown:', await p.locator('.stk-edit').count());
+    if (site().data.buttons && site().data.buttons.length) { await p.click('[data-tab=content]'); await p.waitForTimeout(500); await pv().locator('.g-btn[data-btn]').first().dblclick({ force: true }); await p.waitForTimeout(700);
+      console.log('dblclick button -> tab:', await p.locator('.st-rail .on').getAttribute('data-tab'), '| label focused:', await p.evaluate(() => (document.activeElement.dataset.b || '').endsWith(':label')), '| no new window:', ctx.pages().length); }
     const Rn = require('../render.js'); console.log('marks:', Rn.markdown('++u++ ~~s~~ ==h==')); }
   // ---- version history ----
   await p.click('#histBtn'); await p.waitForSelector('#verList .ver');

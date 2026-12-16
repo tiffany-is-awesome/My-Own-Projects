@@ -830,3 +830,12 @@ textarea.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .el-head b{display:block;font-size:14px;word-break:break-word}.el-head-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .el-chips{margin:4px 0 8px}.el-chips .chip{font-size:12.5px}
 .sw-row input[type=color]{width:28px;height:28px;border:0;padding:0;background:none;cursor:pointer}
+/* guided tour */
+.tour{position:fixed;inset:0;z-index:200}
+.tour-hole{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(20,20,19,.55);outline:2px solid #fff;transition:all .35s cubic-bezier(.16,1,.3,1);pointer-events:none}
+.tour-card{position:fixed;background:#fff;color:#141413;border-radius:14px;padding:14px 16px;box-shadow:0 18px 40px rgba(0,0,0,.25);transition:top .35s cubic-bezier(.16,1,.3,1),left .35s cubic-bezier(.16,1,.3,1)}
+.tour-card h3{margin:2px 0 4px;font-family:Fraunces,Georgia,serif;font-size:19px}.tour-card p{margin:0 0 12px;font-size:14px;line-height:1.45;color:#4a463f}
+.tour-btns{display:flex;justify-content:space-between;align-items:center;gap:8px}.tour-btns span{display:flex;gap:6px}
+@media (prefers-reduced-motion:reduce){.tour-hole,.tour-card{transition:none}}
+.flash{animation:g-flash 1.4s ease}@keyframes g-flash{0%,60%{box-shadow:0 0 0 3px rgba(196,65,12,.55)}100%{box-shadow:0 0 0 0 rgba(196,65,12,0)}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none;outline:2px solid #c4410c}}
