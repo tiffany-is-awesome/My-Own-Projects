@@ -812,7 +812,7 @@
           <span class="badge ${s.published ? "live" : "draft"}" id="liveBadge">${s.published ? "Live" : "Draft"}</span>
           <span class="save-state" id="saveState"></span></div>
         <div class="st-tools">
-          <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">${ic("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">${ic("redo")}</button><button class="btn sm${S.tab === "history" && S.panelOpen ? " on" : ""}" id="histBtn" title="Version history: see and restore earlier versions">${ic("clock")}<span> History</span></button>
+          <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">${ic("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">${ic("redo")}</button><button class="icon-btn" id="findBtn" title="Find and replace (Ctrl+F)">${ic("search")}</button><button class="btn sm${S.tab === "history" && S.panelOpen ? " on" : ""}" id="histBtn" title="Version history: see and restore earlier versions">${ic("clock")}<span> History</span></button>
           <div class="seg device">${[["desktop", "monitor", "Desktop"], ["tablet", "tablet", "Tablet"], ["phone", "phone", "Phone"]].map(([id, i, l]) => `<button data-dev="${id}" class="${S.device === id ? "on" : ""}" title="${l}">${ic(i)}<span> ${l}</span></button>`).join("")}</div>
           ${s.kind === "resume" ? `<button class="btn sm" id="printBtn" title="Save as PDF from the print window">${ic("printer")} PDF</button>` : ""}
           <button class="btn sm" id="dlBtn" title="Download this page as an HTML file">${ic("download")} HTML</button>
@@ -859,6 +859,7 @@
         tt.onblur = done; tt.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); tt.blur(); } if (e.key === "Escape") { tt.textContent = s.data.docName || s.data.name || "My Resume"; tt.blur(); } };
       };
     }
+    $("#findBtn").onclick = () => findReplace();
     $("#histBtn").onclick = () => { S.tab = "history"; S.panelOpen = true; S.pageIdx = null; if (S.postId) { S.postId = null; history.replaceState(null, "", "#/edit/" + s.id); } S.previewView = "home"; drawEditor(); };
     wireMuse();
     if (S.atsView && $("#atsExit")) $("#atsExit").onclick = () => { S.atsView = false; drawEditor(); };
@@ -1308,7 +1309,7 @@
         <button class="btn sm ghost" id="plAll">Use this look on every page</button>` : `<p class="muted" style="font-size:13px;margin:0">Turn this off to give this page its own colors and heading font.</p>`}
     </div></details>`;
   }
-  const mdBar = () => `<div class="md-bar"><button type="button" data-md="h">Heading</button><button type="button" data-md="b"><b>B</b></button><button type="button" data-md="i"><i>I</i></button>
+  const mdBar = () => `<div class="md-bar"><button type="button" data-md="h">Heading</button><button type="button" data-md="b" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" data-md="i" title="Italic (Ctrl+I)"><i>I</i></button><button type="button" data-md="u" title="Underline (Ctrl+U)"><u>U</u></button><button type="button" data-md="s" title="Strikethrough"><s>S</s></button><button type="button" data-md="mark" title="Highlight"><mark>H</mark></button><button type="button" data-md="case" title="Change case: UPPER, lower, Title">Aa</button>
     <button type="button" data-md="ul">• List</button><button type="button" data-md="ol">1. List</button><button type="button" data-md="q">❝ Quote</button>
     <button type="button" data-md="a">${ic("link")} Link</button><button type="button" data-md="img">${ic("image")} Photo</button><button type="button" data-md="hr">― Line</button></div>`;
   const mdHelp = () => `<div class="md-help">Tips: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>- list item</code> · <code>&gt; quote</code> · <code>[text](https://link)</code> · <code>[toc]</code> table of contents · <code>[^1]</code> footnote · <code>%% note to self %%</code> never shows</div>`;
@@ -2068,7 +2069,9 @@
           <div class="nudge">${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]].map(([d, l]) => `<button class="icon-btn" data-nudge="${d}" title="Move ${d}">${l}</button>`).join("")}</div>
           <div class="flabel">When tapped, go to</div><div class="stk-link"><button class="btn sm" id="stkLink">${ic("link")} ${esc(sel.to ? linkName(sel.to) : "Add a link")}</button>${sel.to ? `<button class="btn sm ghost" id="stkUnlink">Remove</button>` : ""}</div>
           <label class="field"><span>Describe it (for screen readers)</span><input class="input" id="stkAlt" value="${esc(sel.alt || "")}" placeholder="My portfolio" maxlength="60"></label>
-          <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">${ic("front")} To front</button><button class="btn sm ghost" id="stkDel">${ic("trash")} Remove</button></div></div>` : ""}
+          <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">${ic("front")} To front</button><button class="btn sm" id="stkBack">To back</button><button class="btn sm${sel.lock ? " on" : ""}" id="stkLock">${ic("lock")} ${sel.lock ? "Locked" : "Lock"}</button><button class="btn sm ghost" id="stkDel">${ic("trash")} Remove</button></div>
+          <div class="flabel">Line up on the page</div><div class="seg sm">${[["left", "Left"], ["center", "Center"], ["right", "Right"]].map(([v, l]) => `<button data-stkal="${v}">${l}</button>`).join("")}</div>
+          <p class="muted" style="font-size:12px;margin:6px 0 0">Shortcuts: Ctrl+C copy, Ctrl+V paste, Ctrl+D duplicate, Delete removes, arrows move.</p></div>` : ""}
       </div></details>
       <details class="sec" open><summary>My pictures</summary><div class="sec-body">
         <label class="btn sm primary">${ic("upload")} Upload pictures<input type="file" accept="image/*" multiple hidden id="picFile"></label>
@@ -2110,7 +2113,8 @@
         <label class="field"><span>Sponsor's link</span><input class="input" data-wv="to" maxlength="400" value="${esc(k.to || "")}" placeholder="https://sponsor.example"></label>` : ""}
       <div class="flabel">Nudge</div>
       <div class="nudge">${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]].map(([d, l]) => `<button class="icon-btn" data-nudge="${d}" title="Move ${d}">${l}</button>`).join("")}</div>
-      <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">${ic("front")} To front</button><button class="btn sm ghost" id="stkDel">${ic("trash")} Remove</button></div></div>`;
+      <div class="stk-btns"><button class="btn sm" id="stkDup">⧉ Copy</button><button class="btn sm" id="stkFront">${ic("front")} To front</button><button class="btn sm" id="stkBack">To back</button><button class="btn sm${k.lock ? " on" : ""}" id="stkLock">${ic("lock")} ${k.lock ? "Locked" : "Lock"}</button><button class="btn sm ghost" id="stkDel">${ic("trash")} Remove</button></div>
+      <div class="flabel">Line up on the page</div><div class="seg sm">${[["left", "Left"], ["center", "Center"], ["right", "Right"]].map(([v, l]) => `<button data-stkal="${v}">${l}</button>`).join("")}</div></div>`;
   }
   async function loadSubs() {
     const r = await sb.from("genius_subscribers").select("email,created_at").eq("site_id", S.site.id).order("created_at", { ascending: false });
@@ -2227,10 +2231,13 @@
           <div class="chips-row">${tg("b", "<b>Bold</b>", 1)}${tg("b", "Not bold", 0)}${tg("it", "<i>Italic</i>", 1)}</div>
           <div class="seg sm" style="margin:8px 0">${[["left", "Left"], ["center", "Center"], ["right", "Right"]].map(([v, l]) => `<button data-elal="${v}" class="${e.al === v ? "on" : ""}">${l}</button>`).join("")}</div>`
         : `<label class="field"><span>Size <small class="muted">${Math.round((e.sc || 1) * 100)}%</small></span><input type="range" data-elv="sc" min="0.3" max="3" step="0.05" value="${e.sc || 1}"></label>`}
+        ${sel.text ? `<label class="field"><span>Letter spacing</span><input type="range" data-elv="ls" min="-0.1" max="0.6" step="0.01" value="${e.ls || 0}"></label>
+          <label class="field"><span>Line spacing</span><input type="range" data-elv="lh" min="0.8" max="3" step="0.05" value="${e.lh || 1.5}"></label>` : ""}
         <label class="field"><span>Turn</span><input type="range" data-elv="rot" min="-180" max="180" value="${e.rot || 0}"></label>
         <label class="field"><span>See-through</span><input type="range" data-elv="op" min="0.1" max="1" step="0.05" value="${e.op == null ? 1 : e.op}"></label>
         <div class="flabel">Move <small class="muted">(Shift for bigger steps)</small></div>
         <div class="nudge">${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]].map(([dd, l]) => `<button class="icon-btn" data-elnudge="${dd}" title="Move ${dd}">${l}</button>`).join("")}<button class="btn sm ghost" id="elHome">Back in place</button></div>
+        <div class="flabel">Layer</div><div class="chips-row"><button class="chip" data-elz="1">${ic("front")} Bring forward</button><button class="chip" data-elz="-1">Send back</button><button class="chip" id="elCopyLook">${ic("copy")} Copy look</button>${S.lookClip ? `<button class="chip" id="elPasteLook">Paste look</button>` : ""}</div>
         <label class="switch" style="margin-top:8px"><input type="checkbox" id="elHide" ${e.hide ? "checked" : ""}> Hide this part</label>
       </div></details>
       <details class="sec" open><summary>Animation <small class="muted">just for this part</small></summary><div class="sec-body">
@@ -2265,6 +2272,9 @@
       siteChanged("type");
     });
     const hm = $("#elHome", body); if (hm) hm.onclick = () => { const e = cur(); delete e.dx; delete e.dy; tidy(sel.key); siteChanged(); };
+    $$("[data-elz]", body).forEach((b) => b.onclick = () => { const e = cur(); e.z = Math.max(-5, Math.min(50, (+e.z || 0) + +b.dataset.elz)); siteChanged(); toast(+b.dataset.elz > 0 ? "Brought forward." : "Sent back."); });
+    $("#elCopyLook", body).onclick = () => { const e = (d.els || {})[sel.key] || {}; S.lookClip = {}; ["color", "bg", "fs", "b", "it", "al", "ls", "lh", "op", "rot", "sc", "in", "loop", "hov", "dl", "sp"].forEach((x) => { if (e[x] != null) S.lookClip[x] = e[x]; }); toast("Look copied. Pick another part and press Paste look."); drawPanel(); };
+    const pl = $("#elPasteLook", body); if (pl) pl.onclick = () => { Object.assign(cur(), clone(S.lookClip)); tidy(sel.key); siteChanged(); drawPanel(); toast("Look pasted."); };
     $("#elHide", body).onchange = (ev) => set("hide", ev.target.checked ? 1 : "");
     $("#elPlay", body).onclick = () => replayPreview();
     $("#elReset", body).onclick = () => { if (d.els) delete d.els[sel.key]; tidy(""); siteChanged(); drawPanel(); };
@@ -2275,6 +2285,46 @@
       const key = elKey(p, true), cs = doc.defaultView.getComputedStyle(p);
       S.elSel = { key, label: elLabel(p), text: isTextEl(p), fs: Math.round(parseFloat(cs.fontSize) || 16) };
       doc.querySelectorAll(".g-pk-sel").forEach((x) => x.classList.remove("g-pk-sel")); p.classList.add("g-pk-sel"); drawPanel();
+    };
+  }
+  function pasteSticker() {
+    const st = (S.site.data.stickers = S.site.data.stickers || []), k = clone(S.clip);
+    k.x = Math.min(100, (+k.x || 0) + 5); k.y = (+k.y || 0) + 30; delete k.lock;
+    st.push(k); S.stkSel = st.length - 1; S.clip = clone(k); siteChanged(); drawPanel(); toast("Pasted.");
+  }
+  /* ---------- find and replace, across the whole site ---------- */
+  const NOT_TEXT = /^(id|slug|to|img|pic|photo|url|cover_url|code|template|g|shape|pat|w|v|n|accent|color|c1|c2|c3|bg|text|edge|icon|iconSvg|bgImage|headFont|bodyFont|font|place|group|style|layout|anim|private|syncGroup|startHere|blogLink|sound|commentMode|adMode|look|els|kind|_own)$/;
+  function textSpots(obj, cb, key) {
+    if (typeof obj === "string") return key != null && !NOT_TEXT.test(key) ? cb(obj) : obj;
+    if (Array.isArray(obj)) { obj.forEach((v, i) => { const r = textSpots(v, cb, key); if (typeof v === "string" && r !== v) obj[i] = r; }); return obj; }
+    if (obj && typeof obj === "object") Object.keys(obj).forEach((k) => { if (NOT_TEXT.test(k)) return; const v = obj[k], r = textSpots(v, cb, k); if (typeof v === "string" && r !== v) obj[k] = r; });
+    return obj;
+  }
+  function findReplace() {
+    if (!S.site) return;
+    const m = modal(`<h2>${ic("search")} Find and replace</h2><p class="sub">Searches every word on your ${S.site.kind}${S.site.kind === "blog" ? ", its pages and all posts" : " and its pages"}.</p>
+      <label class="field"><span>Find</span><input class="input" id="frFind" autocomplete="off"></label>
+      <label class="field"><span>Replace with</span><input class="input" id="frRep" autocomplete="off"></label>
+      <label class="switch"><input type="checkbox" id="frCase"> Match capital letters</label><label class="switch"><input type="checkbox" id="frWord"> Whole words only</label>
+      <p class="muted" id="frCount" role="status" style="margin:10px 0 0">Type something to find.</p>
+      <div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="frGo">Replace all</button></div>`);
+    const q = () => { const f = $("#frFind", m.el).value; if (!f) return null; const src = f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return new RegExp($("#frWord", m.el).checked ? `\\b${src}\\b` : src, $("#frCase", m.el).checked ? "g" : "gi"); };
+    const count = () => {
+      const re = q(); if (!re) { $("#frCount", m.el).textContent = "Type something to find."; return 0; }
+      let n = 0; const tally = (t) => { n += (t.match(re) || []).length; return t; };
+      textSpots(clone(S.site.data), tally, "");
+      (S.posts || []).forEach((p) => ["title", "excerpt", "body"].forEach((k) => tally(String(p[k] || ""))));
+      $("#frCount", m.el).textContent = n ? `Found ${n} time${n > 1 ? "s" : ""}.` : "Not found anywhere."; return n;
+    };
+    ["frFind", "frCase", "frWord"].forEach((id) => $("#" + id, m.el).addEventListener("input", count));
+    $("#frFind", m.el).focus();
+    $("#frGo", m.el).onclick = () => {
+      const re = q(); if (!re || !count()) return;
+      const to = $("#frRep", m.el).value; let n = 0;
+      const sw = (t) => t.replace(re, () => { n++; return to; });
+      textSpots(S.site.data, sw, "");
+      (S.posts || []).forEach((p) => { let ch = false; ["title", "excerpt", "body"].forEach((k) => { if (p[k]) { const r = sw(p[k]); if (r !== p[k]) { p[k] = r; ch = true; } } }); if (ch) postChanged(p); });
+      siteChanged(); drawPanel(); count(); toast(`Replaced ${n} time${n > 1 ? "s" : ""}. Undo (Ctrl+Z) brings your site text back.`);
     };
   }
   /** Reloads the preview so appear-animations play again. */
@@ -2327,6 +2377,12 @@
     const sa = $("#stkAlt", body); if (sa) sa.oninput = () => { sel().alt = sa.value; siteChanged("type"); };
     const dup = $("#stkDup", body); if (dup) dup.onclick = () => { const k = clone(sel()); k.x = Math.min(100, (+k.x || 0) + 6); k.y = (+k.y || 0) + 24; stk().push(k); S.stkSel = stk().length - 1; redraw(); };
     const fr = $("#stkFront", body); if (fr) fr.onclick = () => { const k = stk().splice(S.stkSel, 1)[0]; stk().push(k); S.stkSel = stk().length - 1; redraw(); };
+    const bk = $("#stkBack", body); if (bk) bk.onclick = () => { const k = stk().splice(S.stkSel, 1)[0]; stk().unshift(k); S.stkSel = 0; redraw(); };
+    const lk = $("#stkLock", body); if (lk) lk.onclick = () => { const k = sel(); if (k.lock) delete k.lock; else k.lock = 1; redraw(); toast(k.lock ? "Locked. It won't move by accident." : "Unlocked."); };
+    $$("[data-stkal]", body).forEach((b) => b.onclick = () => {
+      const k = sel(), W = (($("#pv") || {}).clientWidth) || 1000, half = Math.max(16, +k.size || 64) / 2 / W * 100;
+      k.x = Math.round({ left: half + 2, center: 50, right: 98 - half }[b.dataset.stkal] * 10) / 10; redraw();
+    });
     const del = $("#stkDel", body); if (del) del.onclick = () => { stk().splice(S.stkSel, 1); S.stkSel = null; redraw(); };
     $("#picFile", body).onchange = async (e) => { await uploadPictures([...e.target.files]); drawPanel(); };
     const pic = (b, k) => S.pics[+b.dataset[k]];
@@ -2353,6 +2409,7 @@
     doc.querySelectorAll(".g-stk.edit").forEach((el) => el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       const i = +el.dataset.stk, k = (S.site.data.stickers || [])[i]; if (!k) return;
+      if (k.lock) { if (S.stkSel !== i) { S.stkSel = i; drawPanel(); refreshPreview(); } toast("This one is locked. Unlock it to move it."); return; }
       if (S.stkSel !== i) { S.stkSel = i; drawPanel(); doc.querySelectorAll(".g-stk.sel").forEach((x) => x.classList.remove("sel")); el.classList.add("sel"); }
       const W = doc.documentElement.clientWidth || 1, sx = e.clientX, sy = e.clientY, x0 = +k.x || 0, y0 = +k.y || 0;
       let moved = false;
@@ -3258,6 +3315,14 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     };
     if (kind === "b") wrap("**", "**", "bold text");
     else if (kind === "i") wrap("*", "*", "italic text");
+    else if (kind === "u") wrap("++", "++", "underlined text");
+    else if (kind === "s") wrap("~~", "~~", "crossed-out text");
+    else if (kind === "mark") wrap("==", "==", "highlighted text");
+    else if (kind === "case") {
+      if (!sel) { toast("Select some words first."); ins = ""; cursor = [a, a]; }
+      else { const title = sel.toLowerCase().replace(/(^|[\s(\-"“])(\p{L})/gu, (m, p1, c) => p1 + c.toUpperCase());
+        ins = sel === sel.toUpperCase() && sel !== sel.toLowerCase() ? sel.toLowerCase() : sel === sel.toLowerCase() ? title : sel.toUpperCase(); cursor = [a, a + ins.length]; }
+    }
     else if (kind === "a") wrap("[", "](https://)", "link text");
     else if (kind === "img") { ins = `![${sel || "description"}](https://)`; cursor = [a + ins.length - 9, a + ins.length - 1]; }
     else if (kind === "hr") { ins = "\n\n---\n\n"; cursor = [a + ins.length, a + ins.length]; }
@@ -3288,6 +3353,12 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     // Undo / redo in the editor (text boxes keep their own undo).
     // Arrow keys nudge the selected sticker (Shift = bigger steps).
     document.addEventListener("keydown", (e) => {
+      if (!S.site || S.tab !== "graphics" || S.stkSel == null || !/^(Delete|Backspace)$/.test(e.key)) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) return;
+      const st = S.site.data.stickers || []; if (!st[S.stkSel]) return;
+      e.preventDefault(); st.splice(S.stkSel, 1); S.stkSel = null; siteChanged(); drawPanel(); toast("Removed. Ctrl+Z brings it back.");
+    });
+    document.addEventListener("keydown", (e) => {
       if (!S.site || S.tab !== "graphics" || S.stkSel == null || !/^Arrow/.test(e.key)) return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) return;
       const k = (S.site.data.stickers || [])[S.stkSel]; if (!k) return;
@@ -3297,7 +3368,15 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       if (!S.site || !(e.ctrlKey || e.metaKey)) return;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
       const k = e.key.toLowerCase();
+      if (k === "f" && !e.shiftKey) { e.preventDefault(); return findReplace(); }
+      const ae = document.activeElement;
+      if (typing && ae.tagName === "TEXTAREA" && ae.parentElement && ae.parentElement.querySelector(".md-bar") && ["b", "i", "u", "k"].includes(k)) {
+        const btn = ae.parentElement.querySelector(`[data-md="${k === "k" ? "a" : k}"]`); if (btn) { e.preventDefault(); btn.click(); } return;
+      }
       if (typing) return;
+      const stk = S.tab === "graphics" && S.stkSel != null && (S.site.data.stickers || [])[S.stkSel];
+      if (stk && (k === "c" || k === "d")) { e.preventDefault(); S.clip = clone(stk); if (k === "d") pasteSticker(); else toast("Copied. Press Ctrl+V to paste."); return; }
+      if (k === "v" && S.tab === "graphics" && S.clip) { e.preventDefault(); return pasteSticker(); }
       if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
       else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
     });

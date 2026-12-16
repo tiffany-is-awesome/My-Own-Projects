@@ -121,6 +121,7 @@
       return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${label}</a>` : m;
     });
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/~~([^~]+)~~/g, "<s>$1</s>").replace(/==([^=]+)==/g, "<mark>$1</mark>").replace(/\+\+([^+]+)\+\+/g, "<u>$1</u>");
     s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
     s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[+i]}</code>`);
     return s;
@@ -268,7 +269,7 @@ pre code{white-space:pre;tab-size:2}pre{overflow:auto}
   /** Plain text from Markdown, for excerpts. */
   function plainText_(src, max = 180) {
     const t = String(src || "").replace(/^::.*$/gm, " ").replace(/```[\s\S]*?```/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[#>*`_-]+/g, " ").replace(/\s+/g, " ").trim();
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/~~|==|\+\+/g, "").replace(/[#>*`_-]+/g, " ").replace(/\s+/g, " ").trim();
     return t.length > max ? t.slice(0, max).replace(/\s+\S*$/, "") + "…" : t;
   }
 
@@ -645,7 +646,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     if (list(d.stickers).length) c += `body{position:relative;overflow-x:hidden}.g-stk{position:absolute;z-index:3;pointer-events:none;line-height:0;transform-origin:center}
 .g-stk svg,.g-stk img{width:100%;height:auto;display:block;overflow:visible}.g-stk img{border-radius:10px}
 .g-stk-a{pointer-events:auto;cursor:pointer;transition:transform .25s cubic-bezier(.16,1,.3,1)}.g-stk-a:hover{translate:0 -3px}.g-stk-a:focus-visible{outline:2px dashed currentColor;outline-offset:4px}
-.g-stk.edit{pointer-events:auto;cursor:grab;touch-action:none}.g-stk.edit:hover,.g-stk.sel{outline:2px dashed #8b5cf6;outline-offset:4px}
+.g-stk.edit{pointer-events:auto;cursor:grab;touch-action:none}.g-stk.edit.locked{cursor:pointer}.g-stk.edit:hover,.g-stk.sel{outline:2px dashed #8b5cf6;outline-offset:4px}
 @media (max-width:640px){.g-stk{scale:.7}}@media print{.g-stk{display:none}}`;
     // Newsletter and ad boxes (movable like stickers, but real, clickable boxes)
     if (list(d.stickers).some((k) => k.w)) c += `.g-stk.g-w{pointer-events:auto;line-height:1.45;text-align:left;color:inherit}
@@ -727,7 +728,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
       const sty = `left:${x}%;top:${y}px;width:${size}px;margin-left:-${size / 2}px;color:${color};opacity:${op};transform:rotate(${rot}deg)`;
       const to = !o.editStickers && has(k.to) ? (innerTarget(k.to) ? { href: "#g:" + k.to, ext: false } : (safeUrl(k.to, { allowMail: true }) ? { href: safeUrl(k.to, { allowMail: true }), ext: true } : null)) : null;
       if (to) return `<a class="g-stk g-stk-a" data-stk="${i}" href="${esc(to.href)}"${to.ext ? ' target="_blank" rel="noopener noreferrer"' : ""} aria-label="${esc(k.alt || "Open link")}" style="${sty}">${inner}</a>`;
-      return `<div class="g-stk${o.editStickers ? " edit" : ""}${o.editStickers && o.selSticker === i ? " sel" : ""}${has(k.to) ? " linked" : ""}" data-stk="${i}" style="${sty}">${inner}</div>`;
+      return `<div class="g-stk${o.editStickers ? (k.lock ? " edit locked" : " edit") : ""}${o.editStickers && o.selSticker === i ? " sel" : ""}${has(k.to) ? " linked" : ""}" data-stk="${i}" style="${sty}">${inner}</div>`;
     }).join("");
   }
   /** Newsletter sign-up and ad boxes. They sit on the page like stickers (x / y / width) and can be dragged in the editor.
@@ -879,6 +880,9 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
       if (e.b != null) r.push(`font-weight:${e.b ? 700 : 400}!important`);
       if (e.it != null) r.push(`font-style:${e.it ? "italic" : "normal"}!important`);
       if (["left", "center", "right"].includes(e.al)) r.push(`text-align:${e.al}!important`);
+      const ls = num(e.ls, -0.1, 0.6); if (e.ls != null && ls != null) r.push(`letter-spacing:${ls}em!important`);
+      const lh = num(e.lh, 0.8, 3); if (e.lh != null && lh) r.push(`line-height:${lh}!important`);
+      const z = num(e.z, -5, 50); if (e.z != null && z != null) r.push(`position:relative;z-index:${Math.round(z)}`);
       const op = num(e.op, 0.1, 1); if (e.op != null && op != null) r.push(`opacity:${op}`);
       const dx = num(e.dx, -800, 800) || 0, dy = num(e.dy, -800, 800) || 0; if (dx || dy) r.push(`translate:${dx}px ${dy}px;position:relative;z-index:2`);
       const rot = num(e.rot, -180, 180) || 0; if (rot) r.push(`rotate:${rot}deg`);

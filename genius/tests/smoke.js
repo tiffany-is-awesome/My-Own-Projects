@@ -303,7 +303,17 @@ function filt(rows, url) {
     console.log('box key:', cssKey, '| view:', site().data.els[cssKey].v);
     global.__elCheck = { sel: cssKey.slice(4), h2text };
     await p.click('[data-elgo="gp:name"]'); await p.waitForTimeout(300); console.log('reselect from list:', await p.locator('.el-head b').textContent());
+    await p.click('[data-elgo="gp:name"]'); await p.waitForTimeout(200); await p.click('[data-elz="1"]'); await p.click('#elCopyLook'); await p.waitForTimeout(300);
     await p.click('#elDone'); await p.waitForTimeout(300); }
+  // ---- editing basics: find and replace, sticker lock / delete key, formatting marks ----
+  { await p.click('#findBtn'); await p.fill('#frFind', 'Tiffany'); await p.waitForTimeout(200); console.log('find:', await p.locator('#frCount').textContent());
+    await p.fill('#frRep', 'Tiff'); await p.click('#frGo'); await p.waitForTimeout(1200); console.log('replaced name:', site().data.name);
+    await p.click('[data-close]'); await p.keyboard.press('Control+z'); await p.waitForTimeout(1200); console.log('undo replace:', site().data.name);
+    await p.click('[data-tab=graphics]'); await p.click('[data-selstk="0"]'); await p.waitForTimeout(300); const n0 = site().data.stickers.length;
+    await p.click('#stkLock'); await p.waitForTimeout(900); console.log('locked:', site().data.stickers[0].lock);
+    await p.keyboard.press('Control+d'); await p.waitForTimeout(900); console.log('ctrl+d:', n0, '->', site().data.stickers.length);
+    await p.keyboard.press('Delete'); await p.waitForTimeout(900); console.log('delete key:', site().data.stickers.length);
+    const Rn = require('../render.js'); console.log('marks:', Rn.markdown('++u++ ~~s~~ ==h==')); }
   // ---- version history ----
   await p.click('#histBtn'); await p.waitForSelector('#verList .ver');
   console.log('versions on open:', db.genius_versions.length, '|', await p.locator('.ver-main b').first().textContent());
