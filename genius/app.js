@@ -2402,8 +2402,9 @@
         <p class="muted" id="hpNone" hidden>No match. Try Check: it finds most problems for you.</p>`;
     }
     const tabs = [["next", "What next?"], ["page", "What goes here?"], ["tools", "What does this do?"], ["stuck", "I'm stuck"]];
-    const m = modal(`<h2>${ic("help")} Helper</h2><div class="seg sm hp-tabs">${tabs.map(([id, l]) => `<button data-hp="${id}" class="${t === id ? "on" : ""}">${l}</button>`).join("")}</div><div class="hp-body">${body}</div><div class="foot">${uiLangSelect("hpLang")}<button class="btn" data-close>Close</button></div>`);
+    const m = modal(`<h2>${ic("help")} Helper</h2><div class="seg sm hp-tabs">${tabs.map(([id, l]) => `<button data-hp="${id}" class="${t === id ? "on" : ""}">${l}</button>`).join("")}</div><div class="hp-body">${body}</div><div class="foot">${uiLangSelect("hpLang")}${window.SiteFeedback ? `<button class="btn" id="hpFb">${ic("send")} Send feedback</button>` : ""}<button class="btn" data-close>Close</button></div>`);
     m.el.classList.add("helper"); wireUiLang(m.el);
+    const fb = $("#hpFb", m.el); if (fb) fb.onclick = () => { m.close(); window.SiteFeedback.extra = () => ({ tool: S.tab || "", kind: (S.site && S.site.kind) || "" }); window.SiteFeedback.open(t === "stuck" ? "problem" : "idea"); };
     $$("[data-hp]", m.el).forEach((b) => b.onclick = () => { m.close(); helper(b.dataset.hp); });
     $$("[data-hpgo]", m.el).forEach((b) => b.onclick = () => { const it = helper._items[+b.dataset.hpgo]; m.close(); if (it.guide) { S.tab = "content"; S.panelOpen = true; drawEditor(); guideModal(false); } else checkGo(it.go); });
     $$("[data-hptab]", m.el).forEach((b) => b.onclick = () => { m.close(); S.tab = b.dataset.hptab; S.panelOpen = true; S.pageIdx = null; if (S.postId && S.tab !== "posts") { S.postId = null; history.replaceState(null, "", "#/edit/" + S.site.id); } drawEditor(); });

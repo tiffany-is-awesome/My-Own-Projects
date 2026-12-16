@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Feedback inbox</title>
+<style>
+  :root{--ink:#1c1917;--muted:#78716c;--line:#e7e5e4;--paper:#faf7f2;--acc:#c2410c}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:860px;margin:0 auto;padding:28px 16px 60px}
+  h1{font:600 30px/1.15 Georgia,serif;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}
+  input,select{font:inherit;padding:9px 12px;border:1.5px solid #d6d3d1;border-radius:10px;background:#fff;color:inherit}
+  button{font:600 14px system-ui,sans-serif;padding:9px 14px;border-radius:10px;border:1px solid #d6d3d1;background:#fff;color:inherit;cursor:pointer;min-height:38px}
+  button.p{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+  .bar .sp{flex:1}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chips button{border-radius:99px;font-weight:500;min-height:34px;padding:6px 12px}
+  .chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .note{background:#fff;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 10px}
+  .note.new{border-left-color:var(--acc)}
+  .note.done{opacity:.6}
+  .meta{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--muted);font-size:13px;margin:0 0 6px}
+  .tag{font-weight:600;color:var(--ink);background:#f5f5f4;border-radius:99px;padding:1px 9px}
+  .body{white-space:pre-wrap;word-break:break-word;margin:0 0 10px}
+  .act{display:flex;gap:6px;flex-wrap:wrap}
+  .act button{font-size:13px;min-height:34px;padding:6px 11px}
+  .empty{color:var(--muted);text-align:center;padding:40px 10px}
+  .err{color:#b91c1c}
+  form{display:grid;gap:10px;max-width:340px}
+  a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Feedback inbox</h1>
+  <p class="sub">Every note from every site, in one place. Only you can open it.</p>
+  <div id="app"><p class="sub">Loading…</p></div>
+</main>
+<script src="../genius/config.js"></script>
+<script src="../genius/vendor/supabase.js"></script>
+<script>
+(async () => {
+  const CFG = window.GENIUS_CONFIG, app = document.getElementById("app");
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
+  const KIND = { problem: "Problem", idea: "Idea", love: "Likes", other: "Other" };
+  const F = { site: "", kind: "", show: "open" };
+  let rows = [];
+  const ago = (t) => { const s = (Date.now() - Date.parse(t)) / 1000; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
+
+  function signIn(msg) {
+    app.innerHTML = `<div class="card"><form id="f"><b>Sign in with your Genius account</b>
+      <input name="email" type="email" placeholder="Email" autocomplete="email" required>
+      <input name="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+      <button class="p">Sign in</button><p class="err" id="e">${esc(msg || "")}</p></form></div>`;
+    document.getElementById("f").onsubmit = async (e) => {
+      e.preventDefault(); const f = e.target;
+      const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.pw.value });
+      if (error) document.getElementById("e").textContent = /Invalid login/i.test(error.message) ? "That email and password don't match." : error.message; else start();
+    };
+  }
+  async function start() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return signIn();
+    const { data: adm, error: ae } = await sb.from("feedback_admins").select("user_id").eq("user_id", session.user.id).maybeSingle();
+    if (ae && /does not exist|schema cache|relation/i.test(ae.message)) return (app.innerHTML = `<div class="card">The inbox isn't switched on yet. It needs one database step first.</div>`);
+    if (!adm) return (app.innerHTML = `<div class="card">This inbox is private. You're signed in, but this account can't open it. <button id="so">Sign out</button></div>`, document.getElementById("so").onclick = async () => { await sb.auth.signOut(); signIn(); });
+    load();
+  }
+  async function load() {
+    const { data, error } = await sb.from("site_feedback").select("id,site,kind,body,email,context,status,created_at").order("created_at", { ascending: false }).limit(500);
+    if (error) return (app.innerHTML = `<p class="err">${esc(error.message)}</p>`);
+    rows = data || []; draw();
+  }
+  function draw() {
+    const sites = [...new Set(rows.map((r) => r.site))].sort();
+    const list = rows.filter((r) => (!F.site || r.site === F.site) && (!F.kind || r.kind === F.kind) && (F.show === "all" || (F.show === "open" ? r.status !== "done" : r.status === "done")));
+    const chip = (key, v, l, n) => `<button data-f="${key}" data-v="${esc(v)}" class="${F[key] === v ? "on" : ""}">${esc(l)}${n != null ? ` (${n})` : ""}</button>`;
+    const fresh = rows.filter((r) => r.status === "new").length;
+    app.innerHTML = `
+      <div class="bar"><b>${fresh} new</b><span class="sp"></span><button id="rf">Refresh</button><button id="so">Sign out</button></div>
+      <div class="bar chips">${chip("site", "", "All sites", rows.length)}${sites.map((s) => chip("site", s, s, rows.filter((r) => r.site === s).length)).join("")}</div>
+      <div class="bar chips">${chip("kind", "", "Any type")}${Object.keys(KIND).map((k) => chip("kind", k, KIND[k])).join("")}<span class="sp"></span>${chip("show", "open", "To do")}${chip("show", "done", "Done")}${chip("show", "all", "Everything")}</div>
+      ${list.length ? list.map((r) => { const c = r.context || {}; return `<div class="note ${r.status}"><div class="meta"><span class="tag">${esc(r.site)}</span><span>${esc(KIND[r.kind] || r.kind)}</span><span>${esc(ago(r.created_at))}</span>${c.page ? `<span title="${esc(c.ua || "")}">on ${esc(c.page)}${c.w ? ` · ${c.w < 700 ? "phone" : c.w < 1100 ? "tablet" : "computer"}` : ""}</span>` : ""}${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ""}</div>
+        <p class="body">${esc(r.body)}</p><div class="act">${r.status !== "done" ? `<button data-st="${r.id}:done">Done</button>` : `<button data-st="${r.id}:seen">Not done</button>`}${r.status === "new" ? `<button data-st="${r.id}:seen">Seen</button>` : ""}<button data-del="${r.id}">Delete</button></div></div>`; }).join("")
+        : `<p class="empty">${rows.length ? "Nothing here with these filters." : "No notes yet. They'll show up here."}</p>`}`;
+    app.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { F[b.dataset.f] = b.dataset.v; draw(); }));
+    document.getElementById("rf").onclick = load;
+    document.getElementById("so").onclick = async () => { await sb.auth.signOut(); signIn(); };
+    app.querySelectorAll("[data-st]").forEach((b) => (b.onclick = async () => { const [id, st] = b.dataset.st.split(":"); const { error } = await sb.from("site_feedback").update({ status: st }).eq("id", id); if (error) return alert(error.message); rows.find((r) => r.id === id).status = st; draw(); }));
+    app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => { if (!confirm("Delete this note for good?")) return; const id = b.dataset.del; const { error } = await sb.from("site_feedback").delete().eq("id", id); if (error) return alert(error.message); rows = rows.filter((r) => r.id !== id); draw(); }));
+  }
+  start();
+})();
+</script>
+</body>
+</html>
