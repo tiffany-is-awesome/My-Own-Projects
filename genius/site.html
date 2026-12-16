@@ -80,6 +80,28 @@
     document.getElementById("siteCss").textContent = r.css;
     document.body.innerHTML = r.html + `<div class="genius-badge">${site.kind === "resume" ? `<button type="button" onclick="print()">⬇ Save PDF</button>` : ""}<a href="./">Made with ${esc(CFG.APP_NAME)} ✨</a></div>`;
     if (window.GeniusSound) window.GeniusSound.attach(document, site.data && site.data.sound, site.kind);
+    // Newsletter sign-up boxes
+    document.querySelectorAll("form[data-gsub]").forEach((f) => f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const inp = f.querySelector("input[type=email]"), msg = f.querySelector(".g-sub-msg"), btn = f.querySelector("button");
+      const email = (inp.value || "").trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email) || email.length > 254) { msg.textContent = "Please check your email address."; return; }
+      btn.disabled = true; msg.textContent = "Signing you up…";
+      const { error: se } = await sb.from("genius_subscribers").insert({ site_id: site.id, email });
+      btn.disabled = false;
+      if (se && se.code !== "23505") { msg.textContent = "Couldn't sign you up. Please try again."; return; }
+      msg.textContent = se ? "You're already on the list. Thanks!" : "You're in! Thanks for subscribing."; inp.value = "";
+    }));
+    // Ad network code runs only inside a locked box: its own blank origin, no access to this page, visitors or sign-ins.
+    const stks = (site.data && site.data.stickers) || [];
+    document.querySelectorAll(".g-adcode[data-adi]").forEach((el) => {
+      const k = stks[+el.dataset.adi]; if (!k || !k.code) return;
+      const fr = document.createElement("iframe");
+      fr.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
+      fr.setAttribute("title", "Advertisement"); fr.setAttribute("loading", "lazy"); fr.setAttribute("referrerpolicy", "no-referrer");
+      fr.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;overflow:hidden}</style></head><body>' + String(k.code).slice(0, 4000) + "</body></html>";
+      el.textContent = ""; el.classList.add("on"); el.appendChild(fr);
+    });
     if (site.kind === "blog" && postSlug && window.GeniusComments) {
       const post = posts.find((x) => x.slug === postSlug), art = document.querySelector("article.article");
       if (post && art) window.GeniusComments.mount(sb, site, post, art.parentElement, site.data && site.data.accent);

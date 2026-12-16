@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const SB = fs.readFileSync(process.env.SUPABASE_UMD || 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
-const db = { genius_sites: [], genius_posts: [], genius_versions: [], genius_comments: [], genius_private: [], genius_members: [] };
+const db = { genius_sites: [], genius_posts: [], genius_versions: [], genius_comments: [], genius_private: [], genius_members: [], genius_subscribers: [] };
 const store = [];
 const uid = '11111111-1111-1111-1111-111111111111';
 let n = 0; const id = () => '00000000-0000-0000-0000-' + String(++n).padStart(12, '0');
@@ -39,6 +39,9 @@ function filt(rows, url) {
     const single = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
     const out = (x) => r.fulfill({ headers: H, body: JSON.stringify(single ? (x[0] ?? null) : x) });
     if (m === 'GET') { let got = filt(rows, url); if ((url.searchParams.get('order') || '').endsWith('.desc')) got = got.slice().reverse(); return out(got); }
+    if (m === 'POST' && t === 'genius_subscribers') { const x = JSON.parse(req.postData());
+      if (rows.some(y => y.site_id === x.site_id && y.email === x.email)) return r.fulfill({ status: 409, headers: H, body: JSON.stringify({ code: '23505', message: 'duplicate key' }) });
+      rows.push({ ...x, created_at: new Date().toISOString() }); return r.fulfill({ status: 201, headers: H, body: '' }); }
     if (m === 'POST' && t === 'genius_private') { let body = JSON.parse(req.postData()); if (!Array.isArray(body)) body = [body];
       for (const x of body) { const hit = rows.find(y => y.site_id === x.site_id); if (hit) Object.assign(hit, x); else rows.push({ user_id: uid, ...x }); } return out(body); }
     if (m === 'POST') { let body = JSON.parse(req.postData()); if (!Array.isArray(body)) body = [body];
@@ -433,6 +436,35 @@ function filt(rows, url) {
     console.log('sync linked:', !!rsd().syncGroup, '| resume name now blog author:', rsd().name === db.genius_sites.find(x => x.kind === 'blog').data.author);
     await p.fill('[data-path=author]', 'Harper Sync'); await p.waitForTimeout(2500);
     console.log('sync push: resume name ->', rsd().name, '| toast:', await p.locator('.toast').last().textContent());
+    await p.click('[data-tab=posts]'); await p.waitForTimeout(300); }
+  // newsletter box + ad spot: added in the editor, dragged like stickers, working on the live blog
+  { await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(300); await p.click('[data-tab=graphics]'); await p.click('[data-addw=sub]'); await p.waitForTimeout(500);
+    await p.fill('[data-wv=title]', 'Join my list'); await p.waitForTimeout(700);
+    console.log('subscribe box in preview:', await pv().locator('.g-sub b').textContent());
+    await p.click('[data-addw=ad]'); await p.waitForTimeout(500); await p.fill('[data-wv=to]', 'https://sponsor.example'); await p.waitForTimeout(400);
+    await p.click('[data-admode=code]'); await p.waitForTimeout(300); await p.click('[data-admode=""]'); await p.waitForTimeout(300);
+    console.log('ad spot in preview:', await pv().locator('.g-ad .g-ad-l').textContent());
+    await p.click('[data-addw=tip]'); await p.waitForTimeout(400); await p.fill('[data-wv=to]', 'https://ko-fi.com/harper'); await p.click('[data-tipc="1"]'); await p.waitForTimeout(700);
+    console.log('tip button in preview:', await pv().locator('.g-tip.only .g-tip-b').textContent());
+    const wsub = pv().locator('.g-w.edit:has(.g-sub)'); await wsub.scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
+    const bx = await wsub.boundingBox(); const fb = await p.locator('#pv').boundingBox();
+    const bl = db.genius_sites.find(x => x.kind === 'blog'), y0 = bl.data.stickers.find(k => k.w === 'sub').y;
+    await p.mouse.move(bx.x + 30, bx.y + 20); await p.mouse.down(); await p.mouse.move(bx.x + 30, bx.y + 80, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(1200);
+    console.log('subscribe box dragged:', bl.data.stickers.find(k => k.w === 'sub').y > y0);
+    // an ad-network box too (stored directly), then visit the live blog
+    bl.data.stickers.push({ w: 'ad', adMode: 'code', code: '<p id=x>ad</p><script>document.getElementById("x").textContent="ran"</script>', x: 50, y: 900, size: 300, h: 120 });
+    const v2 = await ctx.newPage(); v2.on('pageerror', e => errs.push(e.message));
+    await v2.goto(base + 'site.html?s=' + bl.slug); await v2.waitForSelector('form[data-gsub]');
+    await v2.fill('form[data-gsub] input', 'Reader@Example.com'); await v2.click('form[data-gsub] button'); await v2.waitForTimeout(700);
+    console.log('subscribed:', JSON.stringify(db.genius_subscribers.map(x => x.email)), '|', await v2.locator('.g-sub-msg').textContent());
+    await v2.fill('form[data-gsub] input', 'reader@example.com'); await v2.click('form[data-gsub] button'); await v2.waitForTimeout(700);
+    console.log('again:', db.genius_subscribers.length, '|', await v2.locator('.g-sub-msg').textContent());
+    const fr = v2.locator('.g-adcode iframe'); console.log('ad code sandbox:', await fr.getAttribute('sandbox'), '| ran inside box:', await v2.frameLocator('.g-adcode iframe').locator('#x').textContent());
+    console.log('sponsor link:', await v2.locator('.g-ad a').getAttribute('rel'), '| tip link:', await v2.locator('a.g-tip-b').getAttribute('href'));
+    await v2.screenshot({ path: '/tmp/genius-30-widgets.png' }); await v2.close();
+    await p.click('#subRefresh'); await p.waitForTimeout(800);
+    console.log('owner sees subscribers:', await p.locator('.sub-list .tm-row').count());
+    await p.click('[data-subdel="reader@example.com"]'); await p.waitForTimeout(600); console.log('subscriber removed:', db.genius_subscribers.length);
     await p.click('[data-tab=posts]'); await p.waitForTimeout(300); }
   { const R2 = require('../render.js'); const bl = db.genius_sites.find(x => x.kind === 'blog'), ps = db.genius_posts.filter(x => x.site_id === bl.id);
     ps[0].body = '[toc]\n## Part one\nText[^1] %%my secret%%\n[^1]: Source'; const h = R2.renderBlog(bl.data, bl.template, ps, { view: 'post:' + ps[0].slug }).html;

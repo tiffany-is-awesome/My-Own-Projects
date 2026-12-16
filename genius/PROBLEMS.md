@@ -116,6 +116,9 @@ Waves still to come, in order:
 | Cookie consent | Solved | Genius sites set no tracking cookies, so none is needed |
 | Different audiences | Planned | Wave 4: "for recruiters / for clients" start-here views |
 | Multiple languages | Out of scope | For now: duplicate a project for each language |
-| Team editing, permissions, audit log | Planned | Wave 9 |
+| Team editing, permissions, audit log | Solved | Invite helpers by email, owner-only publishing, "by a helper" in history (PR 148) |
 | Stolen content, analytics accuracy | Out of scope | Not solvable reliably by a static site |
 | Pricing trust | Solved | Free, no hidden charges, no upsells in the editor |
+| Newsletter sign-ups | Solved | Movable Subscribe box; private subscriber list with CSV download (PR 149) |
+| Ads and sponsors | Solved | Movable Ad spot: sponsor ad anywhere; ad-network code runs only in a locked box (PR 149) |
+| Reader support / tips | Solved | Movable "Support me" button linking to Ko-fi, Buy Me a Coffee or Patreon; no payments in Genius (PR 149) |
