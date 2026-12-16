@@ -51,6 +51,10 @@
       return base + (m ? (m[1] === "post" ? "&p=" : "&pg=") + encodeURIComponent(m[2]) : "");
     };
     let r, posts = [];
+    {
+      const moved = (site.data && site.data.moved) || {};
+      if (pageSlug && !((site.data && site.data.pages) || []).some((x) => x.slug === pageSlug) && moved["page:" + pageSlug]) return location.replace(link(moved["page:" + pageSlug]));
+    }
     if (site.kind === "resume") {
       // Portfolio mode: bring in the owner's blog (only if it's live, and only its published posts).
       let blog = null;
@@ -69,7 +73,10 @@
       const { data: ps, error: e2 } = await sb.from("genius_posts").select("id,title,slug,excerpt,body,cover_url,published,published_at,updated_at")
         .eq("site_id", site.id).eq("published", true).order("published_at", { ascending: false });
       if (e2) throw e2;
-      posts = ps || [];
+      posts = (ps || []).filter((x) => !x.published_at || Date.parse(x.published_at) <= Date.now());   // scheduled posts wait for their day
+      // Renamed pages and posts: old links still land in the right place.
+      const moved = (site.data && site.data.moved) || {};
+      if (postSlug && !posts.some((x) => x.slug === postSlug) && moved["post:" + postSlug]) return location.replace(link(moved["post:" + postSlug]));
       r = R.renderBlog(site.data, site.template, posts, { view, link });
     }
     document.title = r.title;
@@ -80,6 +87,21 @@
     document.getElementById("siteCss").textContent = r.css;
     document.body.innerHTML = r.html + `<div class="genius-badge">${site.kind === "resume" ? `<button type="button" onclick="print()">⬇ Save PDF</button>` : ""}<a href="./">Made with ${esc(CFG.APP_NAME)} ✨</a></div>`;
     if (window.GeniusSound) window.GeniusSound.attach(document, site.data && site.data.sound, site.kind);
+    // Search and topics on the blog's post list
+    const fb = document.querySelector(".g-find");
+    if (fb) {
+      const qi = fb.querySelector(".g-q"), lis = [...document.querySelectorAll(".post-list>li[data-q]")], none = document.querySelector(".g-none");
+      let tag = (q.get("t") || "").toLowerCase();
+      const run = () => {
+        const words = (qi.value || "").toLowerCase().trim().split(/\s+/).filter(Boolean); let n = 0;
+        lis.forEach((li) => { const ok = words.every((w) => li.dataset.q.includes(w)) && (!tag || li.dataset.t.split("|").includes(tag)); li.hidden = !ok; if (ok) n++; });
+        if (none) none.hidden = !!n;
+        fb.querySelectorAll("[data-tag]").forEach((b) => b.classList.toggle("on", b.dataset.tag === tag));
+      };
+      qi.addEventListener("input", run);
+      fb.querySelectorAll("[data-tag]").forEach((b) => b.addEventListener("click", () => { tag = b.dataset.tag; run(); }));
+      if (tag) run();
+    }
     // Newsletter sign-up boxes
     document.querySelectorAll("form[data-gsub]").forEach((f) => f.addEventListener("submit", async (e) => {
       e.preventDefault();

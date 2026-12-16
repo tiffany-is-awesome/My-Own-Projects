@@ -734,7 +734,7 @@
     for (const id of ids) {
       const p = S.posts.find((x) => x.id === id); if (!p) continue;
       setSave("saving");
-      const { data, error } = await sb.from("genius_posts").update({ title: p.title, slug: p.slug, excerpt: p.excerpt, body: p.body, cover_url: p.cover_url, published: p.published })
+      const { data, error } = await sb.from("genius_posts").update(Object.assign({ title: p.title, slug: p.slug, excerpt: p.excerpt, body: p.body, cover_url: p.cover_url, published: p.published }, p._when ? { published_at: p.published_at } : {}))
         .eq("id", id).select("published_at").single();
       if (error) {
         if (error.code === "23505") { setSave("error: another post already uses that address"); markSlugErr(true); }
@@ -742,7 +742,7 @@
         return;
       }
       markSlugErr(false);
-      p.published_at = data.published_at;
+      p.published_at = data.published_at; delete p._when;
     }
     setSave("saved");
   }
@@ -2454,7 +2454,7 @@
     st.push(k); S.stkSel = st.length - 1; S.clip = clone(k); siteChanged(); drawPanel(); toast("Pasted.");
   }
   /* ---------- find and replace, across the whole site ---------- */
-  const NOT_TEXT = /^(id|slug|to|img|pic|photo|url|cover_url|code|template|g|shape|pat|w|v|n|accent|color|c1|c2|c3|bg|text|edge|icon|iconSvg|bgImage|headFont|bodyFont|font|place|group|style|layout|anim|private|syncGroup|startHere|blogLink|sound|commentMode|adMode|look|els|kind|_own)$/;
+  const NOT_TEXT = /^(id|slug|moved|postTags|to|img|pic|photo|url|cover_url|code|template|g|shape|pat|w|v|n|accent|color|c1|c2|c3|bg|text|edge|icon|iconSvg|bgImage|headFont|bodyFont|font|place|group|style|layout|anim|private|syncGroup|startHere|blogLink|sound|commentMode|adMode|look|els|kind|_own)$/;
   function textSpots(obj, cb, key) {
     if (typeof obj === "string") return key != null && !NOT_TEXT.test(key) ? cb(obj) : obj;
     if (Array.isArray(obj)) { obj.forEach((v, i) => { const r = textSpots(v, cb, key); if (typeof v === "string" && r !== v) obj[i] = r; }); return obj; }
@@ -3129,7 +3129,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
         <b>${posts.length} post${posts.length === 1 ? "" : "s"}</b><button class="btn sm primary" id="newPost">+ New post</button></div>
       ${posts.length ? posts.map((p) => `<div class="post-row" data-post="${p.id}" tabindex="0" role="button">
-          <div class="t"><b>${esc(p.title || "Untitled")}</b><span>${p.published ? "Published " + esc(R.fmtDate(p.published_at)) : "Draft · only you can see it"}</span></div>
+          <div class="t"><b>${esc(p.title || "Untitled")}</b><span>${p.published ? (p.published_at && Date.parse(p.published_at) > Date.now() ? "Scheduled for " : "Published ") + esc(R.fmtDate(p.published_at)) : "Draft · only you can see it"}</span></div>
           <span class="badge ${p.published ? "live" : "draft"}">${p.published ? "Live" : "Draft"}</span></div>`).join("")
         : `<p class="muted">No posts yet. Your first one is a click away.</p>`}
       ${!S.site.published && posts.some((p) => p.published) ? `<p class="muted" style="font-size:13px">Tip: your blog itself isn't live yet. Press <b>Go live</b>.</p>` : ""}
@@ -3164,7 +3164,10 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     const url = liveUrl(S.site.slug, p.slug);
     return `<button class="btn sm ghost" id="backPosts" style="margin-bottom:10px">← All posts</button>
       <div class="publish-box">
-        <label class="switch"><input type="checkbox" id="postPub" ${p.published ? "checked" : ""}> <span>${p.published ? "Published" : "Draft"}</span></label>
+        <label class="switch"><input type="checkbox" id="postPub" ${p.published ? "checked" : ""}> <span>${p.published ? (p.published_at && Date.parse(p.published_at) > Date.now() ? "Scheduled" : "Published") : "Draft"}</span></label>
+        <details class="sched"${p.published_at && Date.parse(p.published_at) > Date.now() ? " open" : ""}><summary>${ic("clock")} Publish later</summary>
+          <div class="pick-row"><input class="input sm" type="datetime-local" id="pWhen" value="${p.published_at && Date.parse(p.published_at) > Date.now() ? localDT(p.published_at) : ""}">${p.published_at && Date.parse(p.published_at) > Date.now() ? `<button class="btn sm ghost" id="pWhenNow">Publish now instead</button>` : ""}</div>
+          <small class="muted">Pick a day and time. It appears on your blog by itself then.</small></details>
         <label class="switch start-pin" title="Shown at the top of your blog for first-time visitors"><input type="checkbox" id="postPin" ${(S.site.data.startHere || []).includes(p.id) ? "checked" : ""}> <span>${ic("pin")} Show in "Start here"</span></label>
         <label class="switch" title="Readers can leave comments under this post"><input type="checkbox" id="postCm" ${(S.site.data.commentsOff || []).includes(p.id) || S.site.data.commentMode === "off" ? "" : "checked"} ${S.site.data.commentMode === "off" ? "disabled" : ""}> <span>Comments${S.site.data.commentMode === "off" ? " (off for the whole blog)" : ""}</span></label>
         ${p.published && S.site.published ? `<div class="live-link"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><button class="btn sm" id="copyPost">Copy</button></div>` : ""}
@@ -3173,6 +3176,8 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       <label class="field"><span>Title</span><input class="input" id="pTitle" value="${esc(p.title)}" maxlength="200" placeholder="A catchy title"></label>
       <label class="field"><span>Post address</span><input class="input" id="pSlug" value="${esc(p.slug)}" maxlength="80" spellcheck="false">
         <small>Part of the link to this post. Lowercase letters, numbers and dashes.</small><p class="err" id="postSlugErr" hidden>Another post already uses that address.</p></label>
+      <label class="field"><span>Topics <small class="muted">(optional, separated by commas)</small></span><input class="input" id="pTags" value="${esc(((S.site.data.postTags || {})[p.id] || []).join(", "))}" maxlength="160" placeholder="travel, food, tips">
+        <small>Readers can tap a topic to see related posts.</small></label>
       <label class="field"><span>Cover photo link (optional)</span><div class="pick-row"><input class="input" id="pCover" value="${esc(p.cover_url)}" maxlength="500" placeholder="https://…/photo.jpg"><button type="button" class="btn sm" id="pCoverPick">${ic("image")} Pick</button></div></label>
       <div class="field"><span class="flabel">Your post</span>
         <div class="wmodes"><button type="button" data-wm="focus" title="Full-screen writing with nothing else around">${ic("target")} Focus</button><button type="button" data-wm="starter" title="Start from a structure">${ic("blocks")} Starters</button><button type="button" data-wm="review" class="${S.proofOpen ? "on" : ""}" title="Proofread and check readability">${ic("search")} Review</button><button type="button" data-wm="ideas" title="Turn rough notes into a paragraph">${ic("bulb")} Ideas → paragraph</button><button type="button" data-wm="fx" title="Add a scroll, sticky note, book, letter, confetti or curtain">${ic("gift")} Surprises</button></div>
@@ -3391,9 +3396,11 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     const fixButtons = (from, to) => (d.buttons || []).forEach((b) => { if (b.to === "page:" + from) b.to = to ? "page:" + to : ""; });
     $("#backPages", body).onclick = () => { S.pageIdx = null; drawPanel(); };
     $("#pgTitle", body).oninput = (e) => { p.title = e.target.value; siteChanged("type"); };
+    const pgOrig = p.slug;
     $("#pgSlug", body).oninput = (e) => {
       const v = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"); if (v !== e.target.value) e.target.value = v;
       const clean = v.replace(/^-+|-+$/g, ""); if (!clean || d.pages.some((x) => x !== p && x.slug === clean)) return;
+      if (S.site.published) remember(d, "page:" + pgOrig, "page:" + clean);
       fixButtons(p.slug, clean); p.slug = clean; S.previewView = "page:" + clean; siteChanged("type");
     };
     const ta = $("#pgBody", body);
@@ -3418,6 +3425,15 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     };
   }
 
+  /** Old address → new address, so shared links keep working after a rename. */
+  function remember(d, from, to) {
+    const m = (d.moved = d.moved || {});
+    Object.keys(m).forEach((k) => { if (m[k] === from) m[k] = to; });
+    if (from === to) delete m[from]; else m[from] = to;
+    Object.keys(m).forEach((k) => { if (k === m[k]) delete m[k]; });
+    if (!Object.keys(m).length) delete d.moved;
+  }
+  const localDT = (iso) => { const t = new Date(iso); return new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
   function wirePost(body) {
     const s = S.site, p = S.posts.find((x) => x.id === S.postId);
     let slugTouched = !(p.slug === R.slugify(p.title, 80) || /^new-post(-\d+)?$/.test(p.slug) || p.slug === "my-first-post");
@@ -3428,14 +3444,27 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       if (!slugTouched) { const auto = R.slugify(p.title, 80); if (auto) { p.slug = auto; $("#pSlug", body).value = auto; } }
       S.previewView = "post:" + p.slug; postChanged(p);
     };
+    const pOrig = p.published ? p.slug : null;
     $("#pSlug", body).oninput = (e) => {
       slugTouched = true;
+      const cl = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/^-+|-+$/g, "");
+      if (pOrig && cl) { remember(S.site.data, "post:" + pOrig, "post:" + cl); siteChanged("type"); }
       const v = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-");
       if (v !== e.target.value) e.target.value = v;
       const clean = v.replace(/^-+|-+$/g, "");
       if (!clean) return;
       p.slug = clean; S.previewView = "post:" + p.slug; postChanged(p);
     };
+    $("#pTags", body).oninput = (e) => {
+      const d = S.site.data, tg = [...new Set(e.target.value.split(",").map((x) => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 8);
+      d.postTags = d.postTags || {}; if (tg.length) d.postTags[p.id] = tg; else delete d.postTags[p.id]; siteChanged("type");
+    };
+    const when = $("#pWhen", body); if (when) when.onchange = () => {
+      const t = Date.parse(when.value); if (!when.value || isNaN(t)) return;
+      if (t <= Date.now()) { toast("Pick a time in the future, or just switch it to Published."); return; }
+      p.published = true; p.published_at = new Date(t).toISOString(); p._when = 1; postChanged(p); drawPanel(); toast("Scheduled for " + new Date(t).toLocaleString() + ".");
+    };
+    const wn = $("#pWhenNow", body); if (wn) wn.onclick = () => { p.published_at = new Date().toISOString(); p._when = 1; postChanged(p); drawPanel(); toast("Published now."); };
     $("#pCover", body).oninput = (e) => { p.cover_url = e.target.value.trim(); postChanged(p); };
     $("#pCoverPick", body).onclick = async (e) => { e.preventDefault(); const u = await pickPicture(); if (!u) return; p.cover_url = u; $("#pCover", body).value = u; postChanged(p); };
     $("#pExcerpt", body).oninput = (e) => { p.excerpt = e.target.value; postChanged(p); };

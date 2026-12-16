@@ -1625,7 +1625,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
         main = `<article class="article">
           <a class="back" href="${esc(o.link(null))}">← All posts</a>
           <h1>${esc(post.title || "Untitled")}</h1><div class="meta g-byline">${has(d.author) ? `${photo ? `<img class="g-by-ph" src="${esc(photo)}" alt="">` : ""}<span>By <a href="${esc(o.link("about"))}" rel="author">${esc(d.author)}</a></span><span class="g-by-dot">·</span>` : ""}<span>${esc(metaLine(post))}</span></div>
-          ${cover ? `<img class="cover" src="${esc(cover)}" alt="">` : ""}
+          ${postTagsHtml(d, post, o)}${cover ? `<img class="cover" src="${esc(cover)}" alt="">` : ""}
           <div class="content">${markdown(post.body) || "<p class=\"empty\">This post is empty so far.</p>"}</div>${relatedHtml(post, all, o)}</article>${about}`;
       } else main = `<p class="empty">That post isn't here. It may have been unpublished.</p><a class="back" href="${esc(o.link(null))}">← All posts</a>`;
     } else if (!all.length) {
@@ -1642,19 +1642,34 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
             <div class="txt"><div class="meta">${esc(metaLine(p))}</div><h2>${esc(p.title || "Untitled")}</h2><p>${ex}</p></div></a></li>`;
         }
         return `<li><div class="meta">${esc(metaLine(p))}</div><h2><a href="${href}">${esc(p.title || "Untitled")}</a></h2><p>${ex}</p></li>`;
-      }).join("");
+      }).map((h, n) => h.replace(/^<li/, `<li data-q="${esc((all[n].title + " " + (all[n].excerpt || "") + " " + plainText(all[n].body, 600) + " " + tagsOf(d, all[n]).join(" ")).toLowerCase())}" data-t="${esc(tagsOf(d, all[n]).join("|").toLowerCase())}"`)).join("");
       // "Start here": the 1-3 posts the writer wants a first-time visitor to read
       const pins = list(d.startHere).map((id) => all.find((p) => p.id === id)).filter(Boolean).slice(0, 3);
       const start = pins.length ? `<section class="g-start"><h2>New here? Start with ${pins.length === 1 ? "this" : "these"}</h2><div class="g-start-grid">${pins.map((p) =>
         `<a class="g-start-card" href="${esc(o.link("post:" + p.slug))}"><b>${esc(p.title || "Untitled")}</b><span>${esc(plainText(p.excerpt || p.body, 110))}</span><i>Read →</i></a>`).join("")}</div></section>` : "";
-      main = `${start}<ul class="post-list">${items}</ul>${about}`;
+      main = `${start}${findBarHtml(d, all)}<ul class="post-list">${items}</ul><p class="g-none" hidden>No posts match. Try another word.</p>${about}`;
     }
     return { title, description: plainText(description, 160),
-      css: BLOG_BASE_CSS + FX_CSS + `.g-byline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.g-byline a{color:inherit;font-weight:600;text-decoration:none;border-bottom:1px solid currentColor}.g-by-ph{width:30px;height:30px;border-radius:50%;object-fit:cover;margin:0!important}.g-by-dot{opacity:.5}.g-by-more{display:inline-block;margin-top:8px;font-weight:600;color:${a};text-decoration:none}` + (o.animate === false ? "" : EFF_CSS) + `.g-start{margin:6px 0 40px}.g-start h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;color:${a}}.g-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.g-start-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgba(127,127,127,.25);border-top:3px solid ${a};border-radius:10px;text-decoration:none;color:inherit;background:rgba(255,255,255,.5)}.g-start-card b{font-size:17px;line-height:1.3}.g-start-card span{font-size:14px;opacity:.75;line-height:1.5}.g-start-card i{font-style:normal;font-weight:600;color:${a};font-size:14px;margin-top:auto}.g-start-card:hover{border-color:${a}}` + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)) + elementsCss(d, "blog", view, o.animate !== false),
+      css: BLOG_BASE_CSS + FX_CSS + FIND_CSS + `:root{--g-acc:${a}}` + `.g-byline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.g-byline a{color:inherit;font-weight:600;text-decoration:none;border-bottom:1px solid currentColor}.g-by-ph{width:30px;height:30px;border-radius:50%;object-fit:cover;margin:0!important}.g-by-dot{opacity:.5}.g-by-more{display:inline-block;margin-top:8px;font-weight:600;color:${a};text-decoration:none}` + (o.animate === false ? "" : EFF_CSS) + `.g-start{margin:6px 0 40px}.g-start h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;color:${a}}.g-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.g-start-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgba(127,127,127,.25);border-top:3px solid ${a};border-radius:10px;text-decoration:none;color:inherit;background:rgba(255,255,255,.5)}.g-start-card b{font-size:17px;line-height:1.3}.g-start-card span{font-size:14px;opacity:.75;line-height:1.5}.g-start-card i{font-style:normal;font-weight:600;color:${a};font-size:14px;margin-top:auto}.g-start-card:hover{border-color:${a}}` + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)) + elementsCss(d, "blog", view, o.animate !== false),
       fonts: fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]),
       html: placeButtons(d, o, `${head}<main class="wrap">${main}</main>${foot}`) };
   }
 
+  /* ---------- topics (tags) and search for readers. Tags live in site data: d.postTags = { postId: ["travel", "food"] } ---------- */
+  function tagsOf(d, p) { return list((d.postTags || {})[p.id]).map((t) => String(t).trim()).filter(Boolean).slice(0, 8); }
+  function postTagsHtml(d, p, o) {
+    const tg = tagsOf(d, p); if (!tg.length) return "";
+    const home = o.link(null), live = !/^#/.test(home);
+    return `<div class="g-ptags">${tg.map((t) => live ? `<a href="${esc(home + (home.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(t.toLowerCase()))}">${esc(t)}</a>` : `<span>${esc(t)}</span>`).join("")}</div>`;
+  }
+  function findBarHtml(d, all) {
+    const tg = [...new Set(all.flatMap((p) => tagsOf(d, p).map((t) => t.toLowerCase())))].sort();
+    if (all.length < 4 && !tg.length) return "";
+    return `<div class="g-find" role="search"><input type="search" class="g-q" placeholder="Search posts" aria-label="Search posts">${tg.length ? `<div class="g-tags"><button type="button" class="on" data-tag="">All</button>${tg.map((t) => `<button type="button" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>`;
+  }
+  const FIND_CSS = `.g-find{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 22px}.g-q{flex:1 1 220px;font:inherit;padding:10px 14px;border:1.5px solid rgba(127,127,127,.35);border-radius:99px;background:transparent;color:inherit}
+.g-tags{display:flex;flex-wrap:wrap;gap:6px}.g-tags button,.g-ptags a,.g-ptags span{font:inherit;font-size:13px;padding:5px 12px;border:1.5px solid rgba(127,127,127,.35);border-radius:99px;background:transparent;color:inherit;cursor:pointer;text-decoration:none}
+.g-tags button.on{background:var(--g-acc,#333);border-color:var(--g-acc,#333);color:#fff}.g-ptags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}.g-none{opacity:.7}@media print{.g-find{display:none}}`;
   /** Up to 3 posts that share the most title/body words with this one (newest break ties). */
   function relatedHtml(post, all, o) {
     const words = (p) => new Set(plainText((p.title || "") + " " + (p.title || "") + " " + (p.body || ""), 4000).toLowerCase().match(/[a-z]{4,}/g) || []);
