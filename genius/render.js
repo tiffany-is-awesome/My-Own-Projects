@@ -772,7 +772,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
 
   function placeButtons(d, o, html) {
     const stk = list(d.stickers).length ? stickersHtml(d, o, o._a || "#7c3aed") : "";
-    return (placeButtonsOnly(d, o, html) + stk).replace(/href="#g:([^"]+)"/g, (m, t) => {
+    return (langSwitch(d, o) + placeButtonsOnly(d, o, html) + stk).replace(/href="#g:([^"]+)"/g, (m, t) => {
       const h = buttonHref(t.replace(/&amp;/g, "&"), d, o);
       return h ? `href="${esc(h.href)}"` : 'href="#top"';
     });
@@ -1240,7 +1240,8 @@ a{color:inherit}h1,h2,h3{margin:0}
 
   function renderResume(data, templateId, opts) {
     const o = Object.assign({ view: "home", link: (s) => (s ? "#" + s : "#") }, opts || {});
-    const d = pageLook(data || {}, o.view);
+    CUR_LANG = o.lang && siteLangs(data).more.includes(o.lang) ? o.lang : "";
+    const d = pageLook(applyLang(data || {}, o.lang), o.view);
     const view = normView(o.view);
     const t = RESUME_TEMPLATES.find((x) => x.id === templateId) || RESUME_TEMPLATES[0];
     const L = t.layout || t.id;
@@ -1254,7 +1255,7 @@ a{color:inherit}h1,h2,h3{margin:0}
     const nav = navHtml(d, o, view);
     const btns = buttonsHtml(d, o);
     const wrap = (h) => placeButtons(d, o, h);
-    const css = RESUME_BASE_CSS + FX_CSS + `.g-hl{border-left-color:${a}}` + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t) + bgCss(d, "resume", a) + (o.animate === false ? "" : animCss(d, "resume", a)) + elementsCss(d, "resume", view, o.animate !== false);
+    const css = RESUME_BASE_CSS + FX_CSS + LANG_CSS + `.g-hl{border-left-color:${a}}` + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t) + bgCss(d, "resume", a) + (o.animate === false ? "" : animCss(d, "resume", a)) + elementsCss(d, "resume", view, o.animate !== false);
     const fonts = fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]);
 
     // An extra page (Portfolio, About me, …)
@@ -1263,14 +1264,14 @@ a{color:inherit}h1,h2,h3{margin:0}
       const html = `${nav ? `<div class="g-navbar">${nav}</div>` : ""}<div class="page g-page t-${t.id}"><div class="g-page-in">
         ${pg ? `<h1 class="g-title">${esc(pg.title)}</h1><div class="content">${markdown(pg.body) || ""}</div>` : `<p>That page isn't here anymore.</p>`}
         <p style="margin-top:28px"><a href="${esc(o.link(null))}">← Back to ${name}</a></p></div></div>`;
-      return { title: (pg ? pg.title + " · " : "") + (d.name || "Resume"), description: plainText(pg ? pg.body : "", 160), css, html: wrap(html), fonts };
+      return { title: (pg ? pg.title + " · " : "") + (d.name || "Resume"), description: plainText(pg ? pg.body : "", 160), css, html: wrap(html), fonts , lang: CUR_LANG || siteLangs(data).base };
     }
     // Portfolio mode: the owner's blog, inside the resume site
     if (view === "blog") {
       const html = `${nav ? `<div class="g-navbar">${nav}</div>` : ""}<div class="page g-page t-${t.id}"><div class="g-page-in">
         <h1 class="g-title">${esc((o.blog && o.blog.name) || "Blog")}</h1>${o.blog ? blogCards(o) : `<p>The blog isn't connected.</p>`}
         <p style="margin-top:28px"><a href="${esc(o.link(null))}">← Back to ${name}</a></p></div></div>`;
-      return { title: ((o.blog && o.blog.name) || "Blog") + " · " + (d.name || "Resume"), description: "", css, html: wrap(html), fonts };
+      return { title: ((o.blog && o.blog.name) || "Blog") + " · " + (d.name || "Resume"), description: "", css, html: wrap(html), fonts , lang: CUR_LANG || siteLangs(data).base };
     }
     const skillChips = (arr) => arr.length ? `<div class="chips">${arr.map((x) => { const u = proofFor(d, o, x);
       return u ? `<a class="proof" href="${esc(u)}" target="_blank" rel="noopener" title="Read the proof on my blog">${esc(x)} ✓</a>` : `<span>${esc(x)}</span>`; }).join("")}</div>`.replace('<div class="chips">', `<div class="chips"${g("skills")}>`) : "";
@@ -1326,7 +1327,7 @@ a{color:inherit}h1,h2,h3{margin:0}
       html = `<div class="page r-${L} t-${t.id}">${hdr}${body}</div>`;
     }
     if (nav) html = `<div class="g-navbar">${nav}</div>` + html;
-    return { title: (d.name || "Resume") + (d.headline ? " · " + d.headline : ""), description: plainText(d.summary || d.headline || "", 160), css, html: `<a id="top"></a>` + wrap(html), fonts };
+    return { title: (d.name || "Resume") + (d.headline ? " · " + d.headline : ""), description: plainText(d.summary || d.headline || "", 160), css, html: `<a id="top"></a>` + wrap(html), fonts , lang: CUR_LANG || siteLangs(data).base };
   }
   /** Up to 3 "at a glance" lines: what a reader should know in 10 seconds. */
   function highlightLines(d) { return String((d && d.highlights) || "").split("\n").map((x) => x.replace(/^\s*(?:[-*•●▪◦➢]|\d+[.)])\s*/, "").trim()).filter(Boolean).slice(0, 3); }
@@ -1589,7 +1590,9 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
    */
   function renderBlog(data, templateId, posts, opts) {
     const o = Object.assign({ view: "home", link: (s) => (s ? "#" + s : "#") }, opts || {});
-    const d = pageLook(data || {}, o.view);
+    CUR_LANG = o.lang && siteLangs(data).more.includes(o.lang) ? o.lang : "";
+    if (CUR_LANG) posts = list(posts).map((p) => postInLang(p, data, CUR_LANG));
+    const d = pageLook(applyLang(data || {}, o.lang), o.view);
     const view = normView(o.view);
     const t = BLOG_TEMPLATES.find((x) => x.id === templateId) || BLOG_TEMPLATES[0];
     const L = t.layout || t.id;
@@ -1601,7 +1604,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       ${has(d.tagline) ? `<p class="tagline"${o.edit ? ' data-gp="tagline"' : ""}${(d.els || {})["gp:tagline"] ? ' data-ge="tagline"' : ""}>${esc(d.tagline)}</p>` : ""}${navHtml(d, o, view)}${buttonsHtml(d, o)}</div></header>`;
     const foot = `<footer class="site-foot"><div class="wrap">© ${new Date().getFullYear()} ${esc(d.author || d.blogName || "")}</div></footer>`;
     const photo = safeImg(d.photo);
-    const about = has(d.about) ? `<div class="about">${photo ? `<img class="photo" src="${esc(photo)}" alt="">` : ""}<h2>About${has(d.author) ? " " + esc(d.author) : ""}</h2><p>${inline(d.about)}</p>${view.startsWith("post:") && has(d.author) ? `<a class="g-by-more" href="${esc(o.link("about"))}">More about me &rarr;</a>` : ""}</div>` : "";
+    const about = has(d.about) ? `<div class="about">${photo ? `<img class="photo" src="${esc(photo)}" alt="">` : ""}<h2>About${has(d.author) ? " " + esc(d.author) : ""}</h2><p>${inline(d.about)}</p>${view.startsWith("post:") && has(d.author) ? `<a class="g-by-more" href="${esc(o.link("about"))}">${W("More about me")} &rarr;</a>` : ""}</div>` : "";
     const updated = (p) => { const pub = Date.parse(p.published_at || p.created_at || ""), up = Date.parse(p.edited_at || p.updated_at || ""); return pub && up && up - pub > 2 * 864e5 ? "Updated " + fmtDate(new Date(up).toISOString()) : ""; };
     const metaLine = (p) => [fmtDate(p.published_at || p.updated_at || p.created_at), updated(p), readingTime(p.body)].filter(Boolean).join(" · ");
     let main, title = d.blogName || "My Blog", description = d.tagline || "";
@@ -1610,7 +1613,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       title = (d.author || "About") + " · " + (d.blogName || "Blog"); description = plainText(d.about, 160);
       main = `<article class="article g-profile">${photo ? `<img class="photo" src="${esc(photo)}" alt="">` : ""}<h1>${esc(d.author || "About me")}</h1>
         ${has(d.tagline) ? `<div class="meta">${esc(d.tagline)}</div>` : ""}<div class="about-text">${inline(d.about || "")}</div>
-        <p style="margin-top:22px"><a class="back" href="${esc(o.link(null))}">← All posts</a></p></article>`;
+        <p style="margin-top:22px"><a class="back" href="${esc(o.link(null))}">${W("← All posts")}</a></p></article>`;
     } else if (view.startsWith("page:")) {
       const pg = list(d.pages).find((x) => "page:" + x.slug === view);
       title = (pg ? pg.title + " · " : "") + (d.blogName || "Blog"); description = pg ? plainText(pg.body, 160) : "";
@@ -1623,11 +1626,11 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
         title = (post.title || "Untitled") + " · " + (d.blogName || "Blog");
         description = post.excerpt || plainText(post.body, 160);
         main = `<article class="article">
-          <a class="back" href="${esc(o.link(null))}">← All posts</a>
-          <h1>${esc(post.title || "Untitled")}</h1><div class="meta g-byline">${has(d.author) ? `${photo ? `<img class="g-by-ph" src="${esc(photo)}" alt="">` : ""}<span>By <a href="${esc(o.link("about"))}" rel="author">${esc(d.author)}</a></span><span class="g-by-dot">·</span>` : ""}<span>${esc(metaLine(post))}</span></div>
+          <a class="back" href="${esc(o.link(null))}">${W("← All posts")}</a>
+          <h1>${esc(post.title || "Untitled")}</h1><div class="meta g-byline">${has(d.author) ? `${photo ? `<img class="g-by-ph" src="${esc(photo)}" alt="">` : ""}<span>${W("By")} <a href="${esc(o.link("about"))}" rel="author">${esc(d.author)}</a></span><span class="g-by-dot">·</span>` : ""}<span>${esc(metaLine(post))}</span></div>
           ${postTagsHtml(d, post, o)}${cover ? `<img class="cover" src="${esc(cover)}" alt="">` : ""}
           <div class="content">${markdown(post.body) || "<p class=\"empty\">This post is empty so far.</p>"}</div>${relatedHtml(post, all, o)}</article>${about}`;
-      } else main = `<p class="empty">That post isn't here. It may have been unpublished.</p><a class="back" href="${esc(o.link(null))}">← All posts</a>`;
+      } else main = `<p class="empty">That post isn't here. It may have been unpublished.</p><a class="back" href="${esc(o.link(null))}">${W("← All posts")}</a>`;
     } else if (!all.length) {
       main = `<p class="empty">No posts yet. Good things are brewing.</p>${about}`;
     } else {
@@ -1645,16 +1648,95 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       }).map((h, n) => h.replace(/^<li/, `<li data-q="${esc((all[n].title + " " + (all[n].excerpt || "") + " " + plainText(all[n].body, 600) + " " + tagsOf(d, all[n]).join(" ")).toLowerCase())}" data-t="${esc(tagsOf(d, all[n]).join("|").toLowerCase())}"`)).join("");
       // "Start here": the 1-3 posts the writer wants a first-time visitor to read
       const pins = list(d.startHere).map((id) => all.find((p) => p.id === id)).filter(Boolean).slice(0, 3);
-      const start = pins.length ? `<section class="g-start"><h2>New here? Start with ${pins.length === 1 ? "this" : "these"}</h2><div class="g-start-grid">${pins.map((p) =>
-        `<a class="g-start-card" href="${esc(o.link("post:" + p.slug))}"><b>${esc(p.title || "Untitled")}</b><span>${esc(plainText(p.excerpt || p.body, 110))}</span><i>Read →</i></a>`).join("")}</div></section>` : "";
-      main = `${start}${findBarHtml(d, all)}<ul class="post-list">${items}</ul><p class="g-none" hidden>No posts match. Try another word.</p>${about}`;
+      const start = pins.length ? `<section class="g-start"><h2>${W(pins.length === 1 ? "New here? Start with this" : "New here? Start with these")}</h2><div class="g-start-grid">${pins.map((p) =>
+        `<a class="g-start-card" href="${esc(o.link("post:" + p.slug))}"><b>${esc(p.title || "Untitled")}</b><span>${esc(plainText(p.excerpt || p.body, 110))}</span><i>${W("Read →")}</i></a>`).join("")}</div></section>` : "";
+      main = `${start}${findBarHtml(d, all)}<ul class="post-list">${items}</ul><p class="g-none" hidden>${W("No posts match. Try another word.")}</p>${about}`;
     }
     return { title, description: plainText(description, 160),
-      css: BLOG_BASE_CSS + FX_CSS + FIND_CSS + `:root{--g-acc:${a}}` + `.g-byline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.g-byline a{color:inherit;font-weight:600;text-decoration:none;border-bottom:1px solid currentColor}.g-by-ph{width:30px;height:30px;border-radius:50%;object-fit:cover;margin:0!important}.g-by-dot{opacity:.5}.g-by-more{display:inline-block;margin-top:8px;font-weight:600;color:${a};text-decoration:none}` + (o.animate === false ? "" : EFF_CSS) + `.g-start{margin:6px 0 40px}.g-start h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;color:${a}}.g-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.g-start-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgba(127,127,127,.25);border-top:3px solid ${a};border-radius:10px;text-decoration:none;color:inherit;background:rgba(255,255,255,.5)}.g-start-card b{font-size:17px;line-height:1.3}.g-start-card span{font-size:14px;opacity:.75;line-height:1.5}.g-start-card i{font-style:normal;font-weight:600;color:${a};font-size:14px;margin-top:auto}.g-start-card:hover{border-color:${a}}` + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)) + elementsCss(d, "blog", view, o.animate !== false),
-      fonts: fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]),
+      css: BLOG_BASE_CSS + FX_CSS + FIND_CSS + LANG_CSS + `:root{--g-acc:${a}}` + `.g-byline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.g-byline a{color:inherit;font-weight:600;text-decoration:none;border-bottom:1px solid currentColor}.g-by-ph{width:30px;height:30px;border-radius:50%;object-fit:cover;margin:0!important}.g-by-dot{opacity:.5}.g-by-more{display:inline-block;margin-top:8px;font-weight:600;color:${a};text-decoration:none}` + (o.animate === false ? "" : EFF_CSS) + `.g-start{margin:6px 0 40px}.g-start h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;color:${a}}.g-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.g-start-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgba(127,127,127,.25);border-top:3px solid ${a};border-radius:10px;text-decoration:none;color:inherit;background:rgba(255,255,255,.5)}.g-start-card b{font-size:17px;line-height:1.3}.g-start-card span{font-size:14px;opacity:.75;line-height:1.5}.g-start-card i{font-style:normal;font-weight:600;color:${a};font-size:14px;margin-top:auto}.g-start-card:hover{border-color:${a}}` + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)) + elementsCss(d, "blog", view, o.animate !== false),
+      fonts: fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]), lang: CUR_LANG ? (CUR_LANG === "fil" ? "fil" : CUR_LANG) : siteLangs(data).base,
       html: placeButtons(d, o, `${head}<main class="wrap">${main}</main>${foot}`) };
   }
 
+
+  /* ---------- languages: one site, many languages ----------
+   * d.langs = { base: "en", more: ["fil", "es"] }   d.tr = { fil: { "<original text>": "<translation>" } }
+   * Translations are keyed by the original words, so reordering or moving things never mixes them up. */
+  const LANGS = [["en", "English"], ["fil", "Filipino"], ["es", "Español"], ["fr", "Français"], ["pt", "Português"], ["de", "Deutsch"], ["id", "Bahasa Indonesia"],
+    ["it", "Italiano"], ["ja", "日本語"], ["ko", "한국어"], ["zh", "中文"], ["hi", "हिन्दी"], ["vi", "Tiếng Việt"], ["th", "ไทย"]];
+  const SITE_WORDS = {
+    fil: { Summary: "Buod", Experience: "Karanasan", Education: "Edukasyon", Projects: "Mga Proyekto", Skills: "Mga Kasanayan", Languages: "Mga Wika", Home: "Home", Present: "Kasalukuyan",
+      "← All posts": "← Lahat ng post", "Keep reading": "Basahin pa", "New here? Start with these": "Bago ka rito? Simulan dito", "New here? Start with this": "Bago ka rito? Simulan dito", "Read →": "Basahin →",
+      "Search posts": "Maghanap ng post", "More about me": "Higit pa tungkol sa akin", By: "Ni", All: "Lahat", "No posts match. Try another word.": "Walang tugma. Subukan ang ibang salita.", About: "Tungkol" },
+    es: { Summary: "Resumen", Experience: "Experiencia", Education: "Educación", Projects: "Proyectos", Skills: "Habilidades", Languages: "Idiomas", Home: "Inicio", Present: "Actualidad",
+      "← All posts": "← Todas las entradas", "Keep reading": "Sigue leyendo", "New here? Start with these": "¿Eres nuevo? Empieza por aquí", "New here? Start with this": "¿Eres nuevo? Empieza por aquí", "Read →": "Leer →",
+      "Search posts": "Buscar entradas", "More about me": "Más sobre mí", By: "Por", All: "Todo", "No posts match. Try another word.": "Nada coincide. Prueba otra palabra.", About: "Sobre mí" },
+    fr: { Summary: "Résumé", Experience: "Expérience", Education: "Formation", Projects: "Projets", Skills: "Compétences", Languages: "Langues", Home: "Accueil", Present: "Aujourd'hui",
+      "← All posts": "← Tous les articles", "Keep reading": "À lire aussi", "New here? Start with these": "Nouveau ici ? Commencez par ceux-ci", "New here? Start with this": "Nouveau ici ? Commencez par celui-ci", "Read →": "Lire →",
+      "Search posts": "Rechercher", "More about me": "En savoir plus sur moi", By: "Par", All: "Tout", "No posts match. Try another word.": "Aucun résultat. Essayez un autre mot.", About: "À propos" },
+    pt: { Summary: "Resumo", Experience: "Experiência", Education: "Formação", Projects: "Projetos", Skills: "Competências", Languages: "Idiomas", Home: "Início", Present: "Atual",
+      "← All posts": "← Todos os posts", "Keep reading": "Continue lendo", "New here? Start with these": "Novo por aqui? Comece por estes", "New here? Start with this": "Novo por aqui? Comece por este", "Read →": "Ler →",
+      "Search posts": "Pesquisar posts", "More about me": "Mais sobre mim", By: "Por", All: "Todos", "No posts match. Try another word.": "Nada encontrado. Tente outra palavra.", About: "Sobre" },
+    de: { Summary: "Profil", Experience: "Berufserfahrung", Education: "Ausbildung", Projects: "Projekte", Skills: "Kenntnisse", Languages: "Sprachen", Home: "Start", Present: "heute",
+      "← All posts": "← Alle Beiträge", "Keep reading": "Weiterlesen", "New here? Start with these": "Neu hier? Fang hier an", "New here? Start with this": "Neu hier? Fang hier an", "Read →": "Lesen →",
+      "Search posts": "Beiträge suchen", "More about me": "Mehr über mich", By: "Von", All: "Alle", "No posts match. Try another word.": "Nichts gefunden. Versuch ein anderes Wort.", About: "Über mich" },
+    id: { Summary: "Ringkasan", Experience: "Pengalaman", Education: "Pendidikan", Projects: "Proyek", Skills: "Keahlian", Languages: "Bahasa", Home: "Beranda", Present: "Sekarang",
+      "← All posts": "← Semua tulisan", "Keep reading": "Baca juga", "New here? Start with these": "Baru di sini? Mulai dari sini", "New here? Start with this": "Baru di sini? Mulai dari sini", "Read →": "Baca →",
+      "Search posts": "Cari tulisan", "More about me": "Lebih lanjut tentang saya", By: "Oleh", All: "Semua", "No posts match. Try another word.": "Tidak ada yang cocok. Coba kata lain.", About: "Tentang" },
+  };
+  let CUR_LANG = "";
+  const W = (en) => (SITE_WORDS[CUR_LANG] && SITE_WORDS[CUR_LANG][en]) || en;
+  const TEXT_SKIP = /^(id|slug|to|img|pic|photo|url|cover_url|code|template|g|shape|pat|w|v|n|accent|color|c1|c2|c3|bg|text|edge|icon|iconSvg|iconMy|bgImage|headFont|bodyFont|font|place|group|style|layout|anim|private|syncGroup|startHere|blogLink|sound|commentMode|commentsOff|adMode|look|els|kind|_own|moved|postTags|tr|langs|email|phone|website|linkedin|portfolio|start|end|order|btnLayout|hasApps|iconPos|iconBg|iconColor|outline|m|mh|lock|x|y|size|rot|op|h|ps|pr|alt_|emoji)$/;
+  const isWords = (t) => /\p{L}/u.test(t) && !/^(https?:|mailto:|tel:|#|data:)/i.test(t.trim()) && t.trim().length > 0;
+  /** Every piece of words in the site data, for the translation list. */
+  function siteTexts(d) {
+    const out = new Set();
+    const walk = (v, key) => {
+      if (typeof v === "string") { if (key != null && !TEXT_SKIP.test(key) && isWords(v)) out.add(v); return; }
+      if (Array.isArray(v)) return v.forEach((x) => walk(x, key));
+      if (v && typeof v === "object") Object.keys(v).forEach((k) => { if (!TEXT_SKIP.test(k)) walk(v[k], k); });
+    };
+    walk(d || {}, "");
+    return [...out];
+  }
+  function siteLangs(d) {
+    const L = (d && d.langs) || {}, base = L.base || "en";
+    return { base, more: list(L.more).filter((x) => x !== base && LANGS.some((l) => l[0] === x)) };
+  }
+  /** The site data with words swapped for one language (falls back to the original where nothing is translated yet). */
+  function applyLang(d, lang) {
+    const ls = siteLangs(d);
+    if (!lang || lang === ls.base || !ls.more.includes(lang)) return d;
+    const tr = (d.tr && d.tr[lang]) || {}, c = JSON.parse(JSON.stringify(d));
+    const swap = (v, key) => {
+      if (typeof v === "string") return key != null && !TEXT_SKIP.test(key) && has(tr[v]) ? tr[v] : v;
+      if (Array.isArray(v)) return v.map((x) => swap(x, key));
+      if (v && typeof v === "object") { Object.keys(v).forEach((k) => { if (!TEXT_SKIP.test(k)) v[k] = swap(v[k], k); }); return v; }
+      return v;
+    };
+    swap(c, "");
+    const sw = SITE_WORDS[lang] || {};
+    c.titles = Object.assign({}, c.titles || {});
+    RESUME_SECTIONS.forEach(([k, en]) => { if (!has((d.titles || {})[k]) && sw[en]) c.titles[k] = sw[en]; });
+    if (!has(d.homeLabel) && sw.Home) c.homeLabel = sw.Home;
+    [c.experience, c.education].forEach((arr) => list(arr).forEach((it) => { if (/^present$/i.test(String(it.end || "").trim()) && sw.Present) it.end = sw.Present; }));
+    return c;
+  }
+  function postInLang(p, d, lang) {
+    const ls = siteLangs(d); if (!lang || lang === ls.base || !ls.more.includes(lang)) return p;
+    const tr = (d.tr && d.tr[lang]) || {}, q = Object.assign({}, p);
+    ["title", "excerpt", "body"].forEach((k) => { if (has(p[k]) && has(tr[p[k]])) q[k] = tr[p[k]]; });
+    return q;
+  }
+  /** A small language switcher for readers (only when the site has more than one language). */
+  function langSwitch(d, o) {
+    const ls = siteLangs(d); if (!ls.more.length) return "";
+    const cur = o.lang && ls.more.includes(o.lang) ? o.lang : ls.base, name = (c) => (LANGS.find((l) => l[0] === c) || [c, c])[1];
+    const href = (c) => (o.langLink ? o.langLink(c) : "#lang:" + c);
+    return `<nav class="g-langs" aria-label="Language">${[ls.base, ...ls.more].map((c) => `<a href="${esc(href(c))}" hreflang="${c}" lang="${c}"${c === cur ? ' class="on" aria-current="true"' : ""}>${esc(name(c))}</a>`).join("")}</nav>`;
+  }
+  const LANG_CSS = `.g-langs{position:relative;z-index:6;display:flex;justify-content:flex-end;padding:8px 12px 0;gap:4px;flex-wrap:wrap;font:600 12.5px/1 system-ui,sans-serif}
+.g-langs a{padding:6px 10px;border-radius:99px;text-decoration:none;color:inherit;background:rgba(255,255,255,.78);border:1px solid rgba(127,127,127,.3)}.g-langs a.on{background:#141413;color:#fff;border-color:#141413}@media print{.g-langs{display:none}}`;
   /* ---------- topics (tags) and search for readers. Tags live in site data: d.postTags = { postId: ["travel", "food"] } ---------- */
   function tagsOf(d, p) { return list((d.postTags || {})[p.id]).map((t) => String(t).trim()).filter(Boolean).slice(0, 8); }
   function postTagsHtml(d, p, o) {
@@ -1665,7 +1747,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
   function findBarHtml(d, all) {
     const tg = [...new Set(all.flatMap((p) => tagsOf(d, p).map((t) => t.toLowerCase())))].sort();
     if (all.length < 4 && !tg.length) return "";
-    return `<div class="g-find" role="search"><input type="search" class="g-q" placeholder="Search posts" aria-label="Search posts">${tg.length ? `<div class="g-tags"><button type="button" class="on" data-tag="">All</button>${tg.map((t) => `<button type="button" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>`;
+    return `<div class="g-find" role="search"><input type="search" class="g-q" placeholder="${W("Search posts")}" aria-label="${W("Search posts")}">${tg.length ? `<div class="g-tags"><button type="button" class="on" data-tag="">${W("All")}</button>${tg.map((t) => `<button type="button" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>`;
   }
   const FIND_CSS = `.g-find{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 22px}.g-q{flex:1 1 220px;font:inherit;padding:10px 14px;border:1.5px solid rgba(127,127,127,.35);border-radius:99px;background:transparent;color:inherit}
 .g-tags{display:flex;flex-wrap:wrap;gap:6px}.g-tags button,.g-ptags a,.g-ptags span{font:inherit;font-size:13px;padding:5px 12px;border:1.5px solid rgba(127,127,127,.35);border-radius:99px;background:transparent;color:inherit;cursor:pointer;text-decoration:none}
@@ -1676,11 +1758,11 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
     const mine = words(post);
     const scored = all.filter((p) => p !== post && p.slug).map((p, n) => { let sc = 0; words(p).forEach((w) => { if (mine.has(w)) sc++; }); return [sc, -n, p]; })
       .sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, 3).map((x) => x[2]);
-    return scored.length ? `<section class="g-related"><h2>Keep reading</h2><ul>${scored.map((p) => `<li><a href="${esc(o.link("post:" + p.slug))}"><b>${esc(p.title || "Untitled")}</b><small>${esc(readingTime(p.body))}</small></a></li>`).join("")}</ul></section>` : "";
+    return scored.length ? `<section class="g-related"><h2>${W("Keep reading")}</h2><ul>${scored.map((p) => `<li><a href="${esc(o.link("post:" + p.slug))}"><b>${esc(p.title || "Untitled")}</b><small>${esc(readingTime(p.body))}</small></a></li>`).join("")}</ul></section>` : "";
   }
   /** A complete, stand-alone HTML file (for the live preview and for "Download"). */
   function toDocument(r, extraHead) {
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+    return `<!DOCTYPE html><html lang="${esc(r.lang || "en")}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(r.title)}</title>${r.description ? `<meta name="description" content="${esc(r.description)}">` : ""}
 <link rel="stylesheet" href="${esc(r.fonts || FONTS)}">${extraHead || ""}
@@ -1693,7 +1775,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { EL_IN, EL_LOOP, EL_HOV, elSelector, elementsCss, WIDGET_TEXT, stripNotes, SHAPE_FORMS, SHAPE_PATTERNS, SHAPE_PALETTES, shapeSvg, PRIVATE_KEYS, privateSet, pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
+  const api = { LANGS, SITE_WORDS, siteTexts, siteLangs, applyLang, postInLang, EL_IN, EL_LOOP, EL_HOV, elSelector, elementsCss, WIDGET_TEXT, stripNotes, SHAPE_FORMS, SHAPE_PATTERNS, SHAPE_PALETTES, shapeSvg, PRIVATE_KEYS, privateSet, pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

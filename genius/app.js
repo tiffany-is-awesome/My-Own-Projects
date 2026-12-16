@@ -163,6 +163,7 @@
   /* ---------- rendering a site into a full HTML document ---------- */
   function siteDoc(site, posts, view, forExport, edit) {
     const o = { view: view || "home", link: (t) => (t ? "#" + t : "#") };   // preview links: #post:slug, #page:slug, #blog
+    if (!forExport && S.previewLang && S.site && S.site.id === site.id) o.lang = S.previewLang;
     if (edit && S.site && S.site.id === site.id && !S.replay) o.edit = true;   // tap-to-edit marks on the text
     if (site.kind === "resume" && S.site && S.site.id === site.id && site.data.blogLink && S.linkedBlog) o.blog = blogOpts();
     if (S.site && S.site.id === site.id && S.tab !== "animate" && S.tab !== "element" && !S.replay) o.animate = false;
@@ -921,7 +922,7 @@
       doc.addEventListener("click", (e) => {
         const a = e.target.closest("a"); if (!a || e.defaultPrevented) return;
         const href = a.getAttribute("href") || "";
-        const follow = () => { if (href.startsWith("#")) { S.previewView = href.slice(1) || "home"; drawPreview(); } else window.open(a.href, "_blank", "noopener"); };
+        const follow = () => { if (href.startsWith("#lang:")) { const c = href.slice(6); S.previewLang = c === R.siteLangs(S.site.data).base ? "" : c; drawPreview(); if (S.tab === "publish") drawPanel(); } else if (href.startsWith("#")) { S.previewView = href.slice(1) || "home"; drawPreview(); } else window.open(a.href, "_blank", "noopener"); };
         if (!href.startsWith("#") && a.target) { if (!a.closest(".g-btn,.g-stk")) return; }
         e.preventDefault();
         // Buttons and stickers wait a moment, so a double-click can open their editor instead of following the link.
@@ -2454,7 +2455,7 @@
     st.push(k); S.stkSel = st.length - 1; S.clip = clone(k); siteChanged(); drawPanel(); toast("Pasted.");
   }
   /* ---------- find and replace, across the whole site ---------- */
-  const NOT_TEXT = /^(id|slug|moved|postTags|to|img|pic|photo|url|cover_url|code|template|g|shape|pat|w|v|n|accent|color|c1|c2|c3|bg|text|edge|icon|iconSvg|bgImage|headFont|bodyFont|font|place|group|style|layout|anim|private|syncGroup|startHere|blogLink|sound|commentMode|adMode|look|els|kind|_own)$/;
+  const NOT_TEXT = /^(id|slug|moved|postTags|to|img|pic|photo|url|cover_url|code|template|g|shape|pat|w|v|n|accent|color|c1|c2|c3|bg|text|edge|icon|iconSvg|bgImage|headFont|bodyFont|font|place|group|style|layout|anim|private|syncGroup|startHere|blogLink|sound|commentMode|adMode|look|els|kind|_own|tr|langs)$/;
   function textSpots(obj, cb, key) {
     if (typeof obj === "string") return key != null && !NOT_TEXT.test(key) ? cb(obj) : obj;
     if (Array.isArray(obj)) { obj.forEach((v, i) => { const r = textSpots(v, cb, key); if (typeof v === "string" && r !== v) obj[i] = r; }); return obj; }
@@ -3107,7 +3108,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
         <p>${shown.length ? "Your " + shown.map((k) => PRIV_NAMES[k].toLowerCase()).join(", ") + " will be on the page." : "No contact details are on the page."}
         ${pv.size ? ` Kept private (PDF only): <b>${[...pv].map((k) => PRIV_NAMES[k]).join(", ")}</b>.` : ""} <button class="linkish" data-gocontact>Change</button></p></div>` : "";
     if (!isOwner()) return banner + teamCard();
-    return banner + lives + pub + teamCard() + `<div class="publish-box">
+    return banner + lives + pub + langBox() + teamCard() + `<div class="publish-box">
         <label class="switch"><input type="checkbox" id="pubToggle" ${s.published ? "checked" : ""}> <span id="pubLabel">${s.published ? "Your " + s.kind + " website is live" : "Not live yet"}</span></label>
         <p class="muted" style="margin:8px 0 0;font-size:13.5px">${s.published ? "Anyone with the link can see it. Changes show up right away." : "Switch this on to get a real website link you can share. Only you can see drafts."}</p>
         ${s.kind === "blog" ? `<p class="muted" style="margin:6px 0 0;font-size:13.5px">Each post also has its own switch, so unfinished posts stay private.</p>` : ""}
@@ -3122,6 +3123,79 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm primary" id="slugSave">Save address</button>
           <button class="btn sm" id="slugSuggest">Suggest one from my name</button></div>
       </div></details>`;
+  }
+
+  /* ---------- languages: one site, more languages. Words live in d.tr[lang][original text]; readers get a switcher. ---------- */
+  const LNAME = (c) => (R.LANGS.find((l) => l[0] === c) || [c, c])[1];
+  function langTexts() {
+    const d = S.site.data, out = R.siteTexts(d);
+    if (S.site.kind === "blog") S.posts.forEach((p) => ["title", "excerpt", "body"].forEach((k) => { if (p[k] && String(p[k]).trim()) out.push(p[k]); }));
+    return [...new Set(out)];
+  }
+  function langDone(c) { const tr = (S.site.data.tr || {})[c] || {}, all = langTexts(); return [all.filter((t) => tr[t] && String(tr[t]).trim()).length, all.length]; }
+  function langBox() {
+    const d = S.site.data, ls = R.siteLangs(d), opt = (c, sel) => `<option value="${c}"${c === sel ? " selected" : ""}>${esc(LNAME(c))}</option>`;
+    const rows = ls.more.map((c) => { const [n, t] = langDone(c); return `<div class="lg-row"><b>${esc(LNAME(c))}</b><span class="muted">${n} of ${t} translated</span>
+        <button class="btn sm" data-lgtr="${c}">${ic("pen")} Translate</button><button class="btn sm ghost" data-lgsee="${c}">${ic("eye")} See it</button><button class="icon-btn" data-lgdel="${c}" title="Remove ${esc(LNAME(c))}">${ic("trash")}</button></div>`; }).join("");
+    return `<details class="sec" ${ls.more.length ? "open" : ""}><summary>${ic("globe")} Languages</summary><div class="sec-body">
+      <p class="muted" style="font-size:13px;margin:0 0 8px">Same site, same design, more languages. Visitors get a language switch, and see their own language first when you have it.</p>
+      <label class="lg-base">Written in <select class="input sm" id="lgBase">${R.LANGS.map((l) => opt(l[0], ls.base)).join("")}</select></label>
+      ${rows}
+      <label class="lg-add">${ic("plus")} Add a language <select class="input sm" id="lgAdd"><option value="">Pick one…</option>${R.LANGS.filter((l) => l[0] !== ls.base && !ls.more.includes(l[0])).map((l) => opt(l[0])).join("")}</select></label>
+      ${S.previewLang ? `<p class="muted" style="font-size:12.5px">Preview shows <b>${esc(LNAME(S.previewLang))}</b>. <button class="linkish" data-lgsee="">Back to ${esc(LNAME(ls.base))}</button></p>` : ""}
+    </div></details>`;
+  }
+  function wireLangs(body) {
+    const d = S.site.data, setL = (fn) => { const L = Object.assign({ base: "en", more: [] }, d.langs || {}); fn(L); d.langs = L; siteChanged(); drawPanel(); };
+    const b = $("#lgBase", body); if (b) b.onchange = () => setL((L) => { L.base = b.value; L.more = (L.more || []).filter((x) => x !== b.value); if (S.previewLang === b.value) S.previewLang = ""; });
+    const a = $("#lgAdd", body); if (a) a.onchange = () => { const c = a.value; if (!c) return; setL((L) => { L.more = [...(L.more || []), c]; }); S.previewLang = c; drawPreview(); drawPanel(); translateModal(c); };
+    $$("[data-lgtr]", body).forEach((x) => (x.onclick = () => translateModal(x.dataset.lgtr)));
+    $$("[data-lgsee]", body).forEach((x) => (x.onclick = () => { S.previewLang = x.dataset.lgsee; drawPreview(); drawPanel(); }));
+    $$("[data-lgdel]", body).forEach((x) => (x.onclick = async () => { const c = x.dataset.lgdel; if (!(await confirmBox(`Remove ${LNAME(c)}?`, "Its translations are deleted too. Your main language stays as it is.", "Remove"))) return;
+      if (d.tr) delete d.tr[c]; if (S.previewLang === c) S.previewLang = ""; setL((L) => { L.more = (L.more || []).filter((y) => y !== c); }); }));
+  }
+  async function puterTranslate(texts, lang) {
+    await loadPuter();
+    if (!(await window.puter.auth.isSignedIn())) { try { await window.puter.auth.signIn(); } catch (e) { throw { code: "sign_in" }; } if (!(await window.puter.auth.isSignedIn())) throw { code: "sign_in" }; }
+    const prompt = `Translate each string in this JSON array into ${LNAME(lang)} for a personal website. Keep the meaning, tone, names, links, numbers and any markdown or symbols like ** [ ] ( ) # exactly. Reply with only a JSON array of the same length, in the same order.\n\n${JSON.stringify(texts)}`;
+    let last;
+    for (const model of PUTER_MODELS) {
+      try {
+        const r = await window.puter.ai.chat(prompt, { model });
+        const c = r && r.message && r.message.content;
+        const t = typeof r === "string" ? r : typeof c === "string" ? c : Array.isArray(c) ? c.map((x) => (x && x.text) || "").join("") : (r && r.text) || "";
+        const arr = JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1));
+        if (Array.isArray(arr) && arr.length === texts.length) return arr.map(String);
+      } catch (e) { last = e; }
+    }
+    throw last || new Error("empty");
+  }
+  function translateModal(c) {
+    const d = S.site.data; d.tr = d.tr || {}; const tr = (d.tr[c] = d.tr[c] || {});
+    const all = langTexts(), long = (t) => t.length > 70 || t.includes("\n");
+    const md = modal(`<h2>${ic("globe")} ${esc(LNAME(c))}</h2><p class="sub">Write each text in ${esc(LNAME(c))}. Leave one empty and visitors see your original there. Section titles like "Experience" are done for you in many languages.</p>
+      <div class="id-ai"><button class="btn sm" id="trAi">${ic("sparkle")} Translate the empty ones (Puter AI)</button><span class="muted">Optional. Needs a free Puter account; your texts go to Puter's AI. Check the result, AI can slip.</span></div>
+      <p class="muted" id="trCount" style="font-size:13px"></p>
+      <div class="tr-list">${all.map((t, i) => `<div class="tr-row"><div class="tr-src">${esc(t.length > 400 ? t.slice(0, 400) + "…" : t)}</div>
+        ${long(t) ? `<textarea class="input" rows="${Math.min(8, 2 + Math.floor(t.length / 90))}" data-tri="${i}" lang="${c}">${esc(tr[t] || "")}</textarea>` : `<input class="input" data-tri="${i}" lang="${c}" value="${esc(tr[t] || "")}">`}</div>`).join("") || `<p class="muted">Nothing to translate yet. Add some words first.</p>`}</div>
+      <div class="foot"><button class="btn primary" data-close>Done</button></div>`, { wide: true, onClose: () => { if (S.tab === "publish") drawPanel(); } });
+    const count = () => { const [n, t] = langDone(c); $("#trCount", md.el).textContent = `${n} of ${t} translated`; };
+    count();
+    $$("[data-tri]", md.el).forEach((x) => (x.oninput = () => { const t = all[+x.dataset.tri]; if (x.value.trim()) tr[t] = x.value; else delete tr[t]; siteChanged("type"); count(); clearTimeout(md._t); md._t = setTimeout(drawPreview, 500); }));
+    $("#trAi", md.el).onclick = async (e) => {
+      const btn = e.currentTarget, todo = all.filter((t) => !(tr[t] && String(tr[t]).trim()));
+      if (!todo.length) return toast("Everything already has a translation.");
+      btn.disabled = true; const was = btn.innerHTML; btn.textContent = "Translating…";
+      try {
+        for (let i = 0; i < todo.length; i += 25) {
+          const part = todo.slice(i, i + 25), out = await puterTranslate(part, c);
+          part.forEach((t, j) => { if (out[j] && out[j].trim()) { tr[t] = out[j]; const el = $(`[data-tri="${all.indexOf(t)}"]`, md.el); if (el) el.value = out[j]; } });
+          count();
+        }
+        siteChanged("type"); drawPreview(); toast("Done. Give it a quick read.");
+      } catch (err) { toast(err && err.code === "sign_in" ? "Sign in to Puter to use the AI, or type them yourself." : "The AI didn't answer. Try again, or type them yourself."); }
+      btn.disabled = false; btn.innerHTML = was;
+    };
   }
 
   function postsPanel() {
@@ -3332,7 +3406,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     wireTeam(body);
     const gc = $("[data-gocontact]", body); if (gc) gc.onclick = () => checkGo({ tab: "content", path: "email" });
     const jb = $("#jsonBtn", body); if (jb) jb.onclick = async () => { await flushSaves(); downloadBackup(s, S.posts); };
-    if (S.tab === "publish") wireQr(body);
+    if (S.tab === "publish") { wireQr(body); wireLangs(body); }
     const slugIn = $("#slugIn", body);
     if (slugIn) {
       const err = $("#slugErr", body);

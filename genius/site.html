@@ -44,8 +44,18 @@
     if (error) throw error;
     if (!site) return say("This page isn't live", "It may be unpublished, or the address may have changed.");
     // Targets: null = home, "post:slug" = a blog post, "page:slug" = an extra page, "blog" / "about" = special pages.
+    // Language: ?l=xx, or the visitor's own language when the site has it.
+    const ls = R.siteLangs(site.data || {});
+    const pickLang = () => {
+      if (q.has("l")) return ls.more.includes(q.get("l")) ? q.get("l") : "";
+      for (const n of navigator.languages || [navigator.language || ""]) { const c = String(n).toLowerCase().split("-")[0], c2 = c === "tl" ? "fil" : c; if (c2 === ls.base) return ""; if (ls.more.includes(c2)) return c2; }
+      return "";
+    };
+    const lang = ls.more.length ? pickLang() : "";
+    const langQ = (c) => (c && c !== ls.base ? "&l=" + c : ls.more.length ? "&l=" + ls.base : "");
+    const langLink = (c) => { const u = new URLSearchParams(location.search); u.set("l", c); return "site.html?" + u.toString(); };
     const link = (t) => {
-      const base = "site.html?s=" + encodeURIComponent(site.slug);
+      const base = "site.html?s=" + encodeURIComponent(site.slug) + langQ(lang);
       if (t === "blog" || t === "about") return base + "&v=" + t;
       const m = /^(post|page):(.+)$/.exec(t || "");
       return base + (m ? (m[1] === "post" ? "&p=" : "&pg=") + encodeURIComponent(m[2]) : "");
@@ -67,7 +77,7 @@
           blog = { name: (b.data && b.data.blogName) || b.title || "Blog", posts: bp || [], url: (ps) => "site.html?s=" + encodeURIComponent(b.slug) + "&p=" + encodeURIComponent(ps) };
         }
       }
-      r = R.renderResume(site.data, site.template, { view, link, blog });
+      r = R.renderResume(site.data, site.template, { view, link, blog, lang, langLink });
     }
     else {
       const { data: ps, error: e2 } = await sb.from("genius_posts").select("id,title,slug,excerpt,body,cover_url,published,published_at,updated_at")
@@ -77,9 +87,10 @@
       // Renamed pages and posts: old links still land in the right place.
       const moved = (site.data && site.data.moved) || {};
       if (postSlug && !posts.some((x) => x.slug === postSlug) && moved["post:" + postSlug]) return location.replace(link(moved["post:" + postSlug]));
-      r = R.renderBlog(site.data, site.template, posts, { view, link });
+      r = R.renderBlog(site.data, site.template, posts, { view, link, lang, langLink });
     }
     document.title = r.title;
+    if (r.lang) document.documentElement.lang = r.lang;
     // Update the page's own tags too (search engines that run scripts read these; most chat apps don't).
     const setMeta = (sel, v) => { const m = document.querySelector(sel); if (m && v) m.setAttribute("content", v); };
     setMeta('meta[name="description"]', r.description); setMeta('meta[property="og:description"]', r.description); setMeta('meta[property="og:title"]', r.title);
