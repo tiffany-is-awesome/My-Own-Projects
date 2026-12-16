@@ -197,17 +197,26 @@
     authModal("signin", () => fn());
   }
 
+  /* Genius's own language (menus, tour, helper). The words come from i18n.js. */
+  function uiLangSelect(id) {
+    const U = window.GeniusUI; if (!U) return "";
+    return `<label class="ui-lang" title="Genius language">${ic("globe")}<select id="${id}" aria-label="Genius language">${U.LANGS.map(([c, n]) => `<option value="${c}"${c === U.lang ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
+  }
+  function wireUiLang(root) {
+    $$(".ui-lang select", root).forEach((x) => (x.onchange = async () => { await flushSaves(); window.GeniusUI.set(x.value); }));
+  }
   function renderNav() {
     const nav = $("#topnav");
     if (S.user) {
       nav.innerHTML = `<span class="who" title="${esc(S.user.email)}">${esc(S.user.email)}</span>
-        <a class="btn sm" href="#/sites">My projects</a><button class="btn sm ghost" id="signOut">Sign out</button>`;
+        <a class="btn sm" href="#/sites">My projects</a><button class="btn sm ghost" id="signOut">Sign out</button>${uiLangSelect("navLang")}`;
       $("#signOut").onclick = async () => { await flushSaves(); await sb.auth.signOut(); toast("Signed out. See you soon!"); go("#/"); };
     } else {
-      nav.innerHTML = `<button class="btn sm ghost" id="navIn">Sign in</button><button class="btn sm primary" id="navUp">Get started</button>`;
+      nav.innerHTML = `${uiLangSelect("navLang")}<button class="btn sm ghost" id="navIn">Sign in</button><button class="btn sm primary" id="navUp">Get started</button>`;
       $("#navIn").onclick = () => authModal("signin", () => go("#/sites"));
       $("#navUp").onclick = () => { if (location.hash && location.hash !== "#/") go("#/"); guidedStart(); };
     }
+    wireUiLang(nav);
   }
 
   /* ================================================================
@@ -2393,8 +2402,8 @@
         <p class="muted" id="hpNone" hidden>No match. Try Check: it finds most problems for you.</p>`;
     }
     const tabs = [["next", "What next?"], ["page", "What goes here?"], ["tools", "What does this do?"], ["stuck", "I'm stuck"]];
-    const m = modal(`<h2>${ic("help")} Helper</h2><div class="seg sm hp-tabs">${tabs.map(([id, l]) => `<button data-hp="${id}" class="${t === id ? "on" : ""}">${l}</button>`).join("")}</div><div class="hp-body">${body}</div><div class="foot"><button class="btn" data-close>Close</button></div>`);
-    m.el.classList.add("helper");
+    const m = modal(`<h2>${ic("help")} Helper</h2><div class="seg sm hp-tabs">${tabs.map(([id, l]) => `<button data-hp="${id}" class="${t === id ? "on" : ""}">${l}</button>`).join("")}</div><div class="hp-body">${body}</div><div class="foot">${uiLangSelect("hpLang")}<button class="btn" data-close>Close</button></div>`);
+    m.el.classList.add("helper"); wireUiLang(m.el);
     $$("[data-hp]", m.el).forEach((b) => b.onclick = () => { m.close(); helper(b.dataset.hp); });
     $$("[data-hpgo]", m.el).forEach((b) => b.onclick = () => { const it = helper._items[+b.dataset.hpgo]; m.close(); if (it.guide) { S.tab = "content"; S.panelOpen = true; drawEditor(); guideModal(false); } else checkGo(it.go); });
     $$("[data-hptab]", m.el).forEach((b) => b.onclick = () => { m.close(); S.tab = b.dataset.hptab; S.panelOpen = true; S.pageIdx = null; if (S.postId && S.tab !== "posts") { S.postId = null; history.replaceState(null, "", "#/edit/" + S.site.id); } drawEditor(); });
