@@ -123,3 +123,4 @@ Waves still to come, in order:
 | Ads and sponsors | Solved | Movable Ad spot: sponsor ad anywhere; ad-network code runs only in a locked box (PR 149) |
 | Reader support / tips | Solved | Movable "Support me" button linking to Ko-fi, Buy Me a Coffee or Patreon; no payments in Genius (PR 149) |
 | Edit and animate every single part | Solved | "Any part" tool: tap anything for its own color, size, style, position and animation (PR 150) |
+| Basic editing-app tools | Solved | Underline, strikethrough, highlight, text case, Ctrl+B/I/U/K, find and replace, copy/paste/duplicate/delete keys, to back, lock, line up, letter and line spacing, layers, copy look (PR 152) |
