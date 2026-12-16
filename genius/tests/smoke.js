@@ -530,6 +530,16 @@ function filt(rows, url) {
     await v3.click('.g-tags [data-tag=""]'); await v3.fill('.g-q', 'extra post 2'); console.log('search shows:', await v3.locator('.post-list>li:not([hidden])').count());
     await v3.goto(base + 'site.html?s=' + bl.slug + '&p=' + old); await v3.waitForURL(/-new/); console.log('old link lands on:', v3.url().split('&p=')[1]);
     await v3.close(); db.genius_posts = db.genius_posts.filter(x => !String(x.id).startsWith('sch-')); await p.goto(base + '#/edit/' + bl.id); await p.waitForSelector('#pv', { state: 'attached' }); await p.waitForTimeout(600); }
+  // languages: add Filipino, translate one text, readers switch with ?l=
+  { const bl = db.genius_sites.find(x => x.kind === 'blog'); await p.click('[data-tab=publish]'); await p.click('summary:has-text("Languages")');
+    await p.selectOption('#lgAdd', 'fil'); await p.waitForSelector('[data-tri]'); const src = await p.locator('.tr-src').first().textContent();
+    await p.locator('[data-tri]').first().fill('Kumusta mundo'); await p.waitForTimeout(1200); await p.click('.modal [data-close]');
+    console.log('langs saved:', JSON.stringify(bl.data.langs), '| translated:', bl.data.tr.fil[src] === 'Kumusta mundo', '| preview switch:', await p.frameLocator('#pv').locator('.g-langs a').count());
+    const v4 = await ctx.newPage(); v4.on('pageerror', e => errs.push(e.message));
+    await v4.goto(base + 'site.html?s=' + bl.slug + '&l=fil'); await v4.waitForSelector('.g-langs');
+    console.log('live fil: html lang', await v4.evaluate(() => document.documentElement.lang), '| has translation', (await v4.content()).includes('Kumusta mundo'), '| links keep l:', await v4.locator('a[href*="l=fil"]').count() > 1);
+    await v4.click('.g-langs a[hreflang=en]'); await v4.waitForLoadState(); console.log('back to en:', !(await v4.content()).includes('Kumusta mundo'));
+    await v4.close(); }
   { const R2 = require('../render.js'); const bl = db.genius_sites.find(x => x.kind === 'blog'), ps = db.genius_posts.filter(x => x.site_id === bl.id);
     ps[0].body = '[toc]\n## Part one\nText[^1] %%my secret%%\n[^1]: Source'; const h = R2.renderBlog(bl.data, bl.template, ps, { view: 'post:' + ps[0].slug }).html;
     console.log('writing extras: toc', h.includes('g-toc'), '| footnote', h.includes('g-fns'), '| note hidden', !h.includes('my secret'), '| related', h.includes('Keep reading') || ps.length < 2); }

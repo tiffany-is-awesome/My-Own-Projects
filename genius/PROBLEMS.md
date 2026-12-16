@@ -126,3 +126,4 @@ Waves still to come, in order:
 | Basic editing-app tools | Solved | Underline, strikethrough, highlight, text case, Ctrl+B/I/U/K, find and replace, copy/paste/duplicate/delete keys, to back, lock, line up, letter and line spacing, layers, copy look (PR 152) |
 | Next steps, decisions, explanations, getting unstuck | Solved | Help button: What next? (from the guide and Check), What goes here? (page structure with reasons), What does this do? (every tool explained), I am stuck (searchable answers), plus the tour (PR 155) |
 | Search, topics, scheduling, renamed links | Solved | Blog search box + topic chips for readers, Publish later, old page/post links redirect after a rename (PR 156) |
+| Site in more languages | Solved | Publish tab: Languages box, Translate window (optional Puter AI), readers get a switcher and see their own language first (PR 157) |
