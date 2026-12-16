@@ -73,10 +73,13 @@ function filt(rows, url) {
   await p.waitForSelector('#pv', { timeout: 60000 }); await p.waitForTimeout(500);
   console.log('guided result:', site().template, JSON.stringify(site().data.style), '| name', site().data.name, '| simple rail tools:', await p.locator('.st-rail [data-tab]').count());
   console.log('no emoji or raw icon code in editor UI:', !/[\u{1F300}-\u{1FAFF}]|\$\{ic/u.test(await p.innerHTML('#app').then(h => h.replace(/<iframe[\s\S]*?<\/iframe>/g, ''))));
-  { await p.click('#tourBtn'); await p.waitForSelector('.tour-card'); const steps = [];
+  { await p.click('#tourBtn'); await p.waitForSelector('.modal.helper'); console.log('helper next:', await p.locator('.hp-list li').count(), '|', (await p.locator('.hp-list li b').first().textContent()).slice(0, 40));
+    await p.click('[data-hp=page]'); console.log('helper page items:', await p.locator('.hp-list li').count());
+    await p.click('[data-hp=stuck]'); await p.fill('#hpQ', 'phone'); console.log('stuck search shows:', await p.locator('.hp-q:not([hidden])').count(), '| opened:', await p.locator('.hp-q[open] summary').textContent());
+    await p.click('[data-hp=tools]'); await p.click('#hpTour'); await p.waitForSelector('.tour-card'); const steps = [];
     for (let i = 0; i < 12 && await p.locator('.tour').count(); i++) { steps.push(await p.locator('.tour-card h3').textContent()); await p.click('[data-tour=next]'); await p.waitForTimeout(80); }
     console.log('tour steps:', steps.length, '|', steps[0], '->', steps[steps.length - 1], '| closed:', !(await p.locator('.tour').count()));
-    await p.click('#tourBtn'); await p.keyboard.press('Escape'); console.log('tour escape closes:', !(await p.locator('.tour').count())); }
+    await p.click('#tourBtn'); await p.click('[data-hp=tools]'); await p.click('#hpTour'); await p.keyboard.press('Escape'); console.log('tour escape closes:', !(await p.locator('.tour').count())); }
   await p.click('#moreTools'); console.log('all tools:', await p.locator('.st-rail [data-tab]').count());
   
   await p.fill('[data-path=name]', 'Tiffany Test'); await p.waitForTimeout(1200);
