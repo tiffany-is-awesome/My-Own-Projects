@@ -128,3 +128,4 @@ Waves still to come, in order:
 | Search, topics, scheduling, renamed links | Solved | Blog search box + topic chips for readers, Publish later, old page/post links redirect after a rename (PR 156) |
 | Site in more languages | Solved | Publish tab: Languages box, Translate window (optional Puter AI), readers get a switcher and see their own language first (PR 157) |
 | Genius in my language | Solved | Language picker on the top bar and in Help: menus, tools, tour and helper in Filipino, Spanish, French, Portuguese, Indonesian; opens in the browser's language (PR 158) |
+| Feedback to the maker | Solved | Help → Send feedback; one private inbox for all sites at /feedback/ (PR 159, needs the site_feedback migration) |

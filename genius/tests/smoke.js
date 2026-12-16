@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const SB = fs.readFileSync(process.env.SUPABASE_UMD || 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
-const db = { genius_sites: [], genius_posts: [], genius_versions: [], genius_comments: [], genius_private: [], genius_members: [], genius_subscribers: [] };
+const db = { genius_sites: [], genius_posts: [], genius_versions: [], genius_comments: [], genius_private: [], genius_members: [], genius_subscribers: [], site_feedback: [], feedback_admins: [] };
 const store = [];
 const uid = '11111111-1111-1111-1111-111111111111';
 let n = 0; const id = () => '00000000-0000-0000-0000-' + String(++n).padStart(12, '0');
@@ -563,6 +563,10 @@ function filt(rows, url) {
   await p.fill('#wzName', 'Scratch Person'); await p.click('#wzMake'); await p.waitForSelector('#pv', { state: 'attached' }); await p.waitForTimeout(900);
   console.log('from scratch:', site().data.name, '| sample jobs:', (site().data.experience || []).filter(x => x.role).length, '| template', site().template);
   await p.screenshot({ path: '/tmp/genius-18-scratch.png' });
+  // feedback to Tiffany from inside the Helper
+  { await p.goto(base + '#/edit/' + site().id); await p.waitForSelector('#tourBtn'); await p.click('#tourBtn'); await p.waitForSelector('#hpFb'); await p.click('#hpFb');
+    await p.waitForSelector('.sfb textarea'); await p.fill('.sfb textarea', 'The PDF button is hard to find'); await p.click('.sfb [data-send]'); await p.waitForSelector('.sfb h2:has-text("Thank you")');
+    const f = db.site_feedback[0]; console.log('feedback sent:', f.site, f.kind, f.body, '| page', f.context.page.includes('#/edit/'), '| tool', f.context.tool); await p.click('.sfb [data-x]'); }
   // Genius in Filipino: menus, rail and helper switch; tools still work
   { await p.goto(base + '#/sites'); await p.waitForSelector('#navLang'); await p.selectOption('#navLang', 'fil'); await p.waitForSelector('#navLang'); await p.waitForTimeout(800);
     console.log('ui fil nav:', (await p.locator('#topnav').textContent()).replace(/\s+/g, ' ').trim(), '| lang', await p.evaluate(() => document.documentElement.lang));

@@ -64,6 +64,7 @@
     ["I'm stuck", "Naiipit ako", "Estoy atascado", "Je suis bloqué", "Estou travado", "Saya bingung"],
     ["Take the 1-minute tour", "Sumama sa 1-minutong tour", "Hacer el recorrido de 1 minuto", "Faire la visite d'une minute", "Fazer o tour de 1 minuto", "Ikuti tur 1 menit"],
     ["Close", "Isara", "Cerrar", "Fermer", "Fechar", "Tutup"],
+    ["Send feedback", "Magpadala ng puna", "Enviar comentarios", "Envoyer un avis", "Enviar feedback", "Kirim masukan"],
     ["Helper", "Katulong", "Asistente", "Assistant", "Assistente", "Pemandu"],
     // tour
     ["This is your resume", "Ito ang resume mo", "Este es tu currículum", "Voici ton CV", "Este é o seu currículo", "Ini resume kamu"],
