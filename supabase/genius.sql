@@ -146,3 +146,8 @@ create policy "Owners change own private details" on public.genius_private for u
 create policy "Owners delete own private details" on public.genius_private for delete to authenticated using ((select auth.uid()) = user_id);
 revoke all on public.genius_private from anon;
 revoke truncate, trigger, references on public.genius_private from authenticated;
+
+-- 9) Team editing (migrations "genius_team_editing", "genius_team_versions_owner_read", "genius_members_grants", 16 Dec 2026).
+--    Owners invite helpers by email (genius_members). genius_priv.is_member() (security definer, not in the API schema)
+--    lets editors read/update shared sites and posts and save versions; a trigger keeps user_id, slug, published and kind
+--    owner-only. Helpers never see genius_private. Full SQL is in the migration history.
