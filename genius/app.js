@@ -90,7 +90,7 @@
   const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, {
     auth: { storageKey: "genius.auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
-  const SITE_COLS = "id,kind,slug,title,template,data,published,created_at,updated_at";
+  const SITE_COLS = "id,user_id,kind,slug,title,template,data,published,created_at,updated_at";
   const POST_COLS = "id,site_id,title,slug,excerpt,body,cover_url,published,published_at,created_at,updated_at";
 
   /** Friendly words for database errors. */
@@ -337,6 +337,12 @@
     $("#app").innerHTML = `<div class="loading">Fetching your projects…</div>`;
     const { data, error } = await sb.from("genius_sites").select(SITE_COLS).eq("user_id", S.user.id).order("updated_at", { ascending: false });
     if (error) { $("#app").innerHTML = `<div class="page"><p class="err">${esc(why(error))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`; return; }
+    // projects other people shared with me (team editing)
+    const inv = await sb.from("genius_members").select("site_id,role").eq("email", String(S.user.email || "").toLowerCase());
+    if (!inv.error && inv.data && inv.data.length) {
+      const sh = await sb.from("genius_sites").select(SITE_COLS).in("id", inv.data.map((x) => x.site_id));
+      (sh.data || []).forEach((x) => { if (x.user_id !== S.user.id) { x._shared = (inv.data.find((y) => y.site_id === x.id) || {}).role || "editor"; data.push(x); } });
+    }
     S.sites = data;
     const blogs = data.filter((s) => s.kind === "blog").map((s) => s.id);
     S.sitePosts = [];
@@ -394,8 +400,8 @@
         <div class="link">${s.published ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ""))}</a>` : "Not live yet"}</div>
         <div class="actions"><a class="btn sm primary" href="#/edit/${s.id}">Edit</a>
           ${s.published ? `<button class="btn sm" data-copy="${esc(url)}">Copy link</button><button class="btn sm" data-qr="${s.id}" title="Show QR code">${ic("qr")} QR</button>` : ""}
-          <button class="btn sm" data-dup="${s.id}">Duplicate</button><button class="btn sm" data-backup="${s.id}" title="Save a backup file you can open again later">${ic("save")} Backup</button>
-          <button class="btn sm danger" data-del="${s.id}">Delete</button></div></div></div>`;
+          ${s._shared ? `<span class="badge shared">${ic("user")} Shared with you${s._shared === "viewer" ? " (view only)" : ""}</span>` : `<button class="btn sm" data-dup="${s.id}">Duplicate</button><button class="btn sm" data-backup="${s.id}" title="Save a backup file you can open again later">${ic("save")} Backup</button>
+          <button class="btn sm danger" data-del="${s.id}">Delete</button>`}</div></div></div>`;
     };
     const el = $("#projCards");
     el.innerHTML = list.length ? list.map(card).join("") : `<p class="muted">Nothing matches. Try another search or filter.</p>`;
@@ -709,7 +715,7 @@
     s.title = ((s.kind === "resume" ? s.data.docName || s.data.name : s.data.blogName) || "").slice(0, 120);
     if (s.data.applications && s.data.applications.length) s.data.hasApps = 1; else delete s.data.hasApps;
     const { pub, priv } = splitPrivate(s.data);
-    if (Object.keys(priv).length || s._hadPrivate) {
+    if ((Object.keys(priv).length || s._hadPrivate) && isOwner()) {
       const r = await sb.from("genius_private").upsert({ site_id: s.id, data: priv }, { onConflict: "site_id" });
       if (r.error) { S._dirtySite = true; setSave("error: " + why(r.error)); setTimeout(() => saveSite(), 5000); return; }
       s._hadPrivate = true;
@@ -769,7 +775,8 @@
       const { data, error } = await sb.from("genius_sites").select(SITE_COLS).eq("id", siteId).maybeSingle();
       if (error || !data) { $("#app").innerHTML = `<div class="page"><div class="empty-state"><div class="big">${ic("search")}</div><h2>We couldn't find that one</h2><p class="muted">${esc(error ? why(error) : "It may have been deleted.")}</p><div class="cta"><a class="btn primary" href="#/sites">Back to my projects</a></div></div></div>`; return; }
       S.site = data; S.site.data = S.site.data || {}; S._dirtySite = false; S.posts = []; S.pageIdx = null;
-      if (R.privateSet(data.data).size || data.data.hasApps) {
+      S.members = undefined;
+      if ((R.privateSet(data.data).size || data.data.hasApps) && (!data.user_id || data.user_id === S.user.id)) {
         const pr = await sb.from("genius_private").select("data").eq("site_id", siteId).maybeSingle();
         if (pr.data && pr.data.data) { Object.assign(S.site.data, pr.data.data); S.site._hadPrivate = true; }
       }
@@ -1003,6 +1010,33 @@
     return `<div class="priv-box"><div class="flabel">${ic("lock")} Keep private</div>
       <p class="muted">Private details stay off your live website and out of its public data. They still print on your PDF, so employers get them.</p>
       <div class="chips-row">${R.PRIVATE_KEYS.map((k) => `<button class="chip priv-chip${on.has(k) ? " on" : ""}" data-priv="${k}" aria-pressed="${on.has(k)}">${on.has(k) ? ic("lock") : ""}${PRIV_NAMES[k]}</button>`).join("")}</div></div>`;
+  }
+  const isOwner = () => !!(S.site && S.user && (!S.site.user_id || S.site.user_id === S.user.id));
+  /* ---------- team editing: invite helpers by email ---------- */
+  function teamCard() {
+    if (!isOwner()) return `<div class="lives"><b>${ic("user")} You're a helper here</b><p>You can edit the words, design and posts. Only the owner can put it live, change its link or delete it.</p></div>`;
+    const ms = S.members || [];
+    return `<div class="lives team"><b>${ic("user")} Team</b><p>Invite someone to help. They sign in with that email and see this project in My projects. Private details stay hidden from them.</p>
+      ${S.members === undefined ? `<p class="muted">Loading…</p>` : ms.map((m) => `<div class="tm-row"><span>${esc(m.email)}</span><select class="input sm" data-tmrole="${esc(m.email)}">${[["editor", "Can edit"], ["viewer", "Can view"]].map(([v, l]) => `<option value="${v}" ${m.role === v ? "selected" : ""}>${l}</option>`).join("")}</select><button class="icon-btn" data-tmdel="${esc(m.email)}" title="Remove">${ic("trash")}</button></div>`).join("")}
+      <div class="tm-add"><input class="input sm" id="tmEmail" type="email" placeholder="helper@email.com"><select class="input sm" id="tmRole"><option value="editor">Can edit</option><option value="viewer">Can view</option></select><button class="btn sm" id="tmAdd">${ic("plus")} Invite</button></div>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">Every save is in Version history, with who made it, so nothing is lost.</p></div>`;
+  }
+  async function loadMembers() {
+    const r = await sb.from("genius_members").select("email,role,created_at").eq("site_id", S.site.id).order("created_at");
+    S.members = r.error ? [] : r.data || []; if (S.tab === "publish") drawPanel();
+  }
+  function wireTeam(body) {
+    if (S.members === undefined && isOwner()) loadMembers();
+    const add = $("#tmAdd", body); if (add) add.onclick = async () => {
+      const email = $("#tmEmail", body).value.trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) return toast("That doesn't look like an email.");
+      if (email === String(S.user.email || "").toLowerCase()) return toast("That's you! You already own this one.");
+      const { error } = await sb.from("genius_members").upsert({ site_id: S.site.id, email, role: $("#tmRole", body).value }, { onConflict: "site_id,email" });
+      if (error) return toast(why(error));
+      toast(`Invited ${email}. Tell them to sign in to Genius with that email.`); loadMembers();
+    };
+    $$("[data-tmrole]", body).forEach((x) => x.onchange = async () => { await sb.from("genius_members").update({ role: x.value }).eq("site_id", S.site.id).eq("email", x.dataset.tmrole); loadMembers(); });
+    $$("[data-tmdel]", body).forEach((b) => b.onclick = async () => { await sb.from("genius_members").delete().eq("site_id", S.site.id).eq("email", b.dataset.tmdel); toast("Removed. They can't open it anymore."); loadMembers(); });
   }
   /* ---------- one source of truth: shared details across projects ---------- */
   const SHARED = { name: ["name", "author"], headline: ["headline", null], summary: ["summary", "about"], photo: ["photo", "photo"],
@@ -2361,7 +2395,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     if (w) w.onclick = async () => {
       const title = museText(S.museI).t, s = S.site; w.disabled = true;
       let slug = R.slugify(title) || "new-post", n = 1; const base = slug; while (S.posts.some((p) => p.slug === slug)) slug = base + "-" + ++n;
-      const { data, error } = await sb.from("genius_posts").insert({ site_id: s.id, title, slug, body: "", published: false }).select(POST_COLS).single();
+      const { data, error } = await sb.from("genius_posts").insert({ site_id: s.id, user_id: s.user_id || undefined, title, slug, body: "", published: false }).select(POST_COLS).single();
       w.disabled = false;
       if (error) return toast(why(error));
       S.posts.push(data); go(`#/edit/${s.id}/post/${data.id}`);
@@ -2369,7 +2403,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
   }
 
   /* ---------- version history ---------- */
-  const VER_COLS = "id,label,auto,template,data,posts,created_at";
+  const VER_COLS = "id,label,auto,template,data,posts,created_at,user_id";
   const KEEP_AUTO = 30;
   const postSnap = (site, posts) => site.kind === "blog" ? posts.map((p) => ({ id: p.id, title: p.title, slug: p.slug, excerpt: p.excerpt, body: p.body, cover_url: p.cover_url, published: p.published })) : [];
   const verKey = (t, d, posts) => JSON.stringify([t, d, posts || []]);
@@ -2437,7 +2471,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       <p class="muted ver-note">We also save automatically every few minutes while you edit, and when you open or close a project. Versions you name are kept forever. The newest ${KEEP_AUTO} automatic ones are kept too.</p>
       ${S.versionsErr ? `<p class="ck-banner warn">History isn't available right now: ${esc(S.versionsErr)}</p>` : ""}
       <ul class="ver-list" id="verList">${vs.map((v, i) => `<li class="ver${v.auto ? "" : " named"}${S.peek && S.peek.id === v.id ? " on" : ""}">
-        <div class="ver-main"><b>${v.auto ? "" : ic("star") + " "}${esc(verName(v))}</b><small title="${esc(new Date(v.created_at).toLocaleString())}">${esc(ago(v.created_at))} · ${esc(diffSummary(v, vs[i + 1]))}</small></div>
+        <div class="ver-main"><b>${v.auto ? "" : ic("star") + " "}${esc(verName(v))}</b><small title="${esc(new Date(v.created_at).toLocaleString())}">${esc(ago(v.created_at))}${v.user_id && S.user && v.user_id !== S.user.id ? " · by a helper" : ""} · ${esc(diffSummary(v, vs[i + 1]))}</small></div>
         <div class="ver-act"><button class="btn sm ghost" data-vpeek="${v.id}" title="Preview without changing anything">${ic("eye")} Peek</button><button class="btn sm" data-vrestore="${v.id}">↩ Restore</button>
           <button class="btn sm ghost" data-vdel="${v.id}" title="Delete this version">✕</button></div></li>`).join("") || `<li class="muted">No versions yet. Save one above!</li>`}</ul>`;
   }
@@ -2486,7 +2520,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       const cur = S.posts.find((p) => p.id === sp.id);
       if (cur) { if (F.some((k) => cur[k] !== sp[k])) { F.forEach((k) => cur[k] = sp[k]); pendingPostIds.add(cur.id); } continue; }
       let slug = sp.slug; if (S.posts.some((p) => p.slug === slug)) slug = (slug.slice(0, 70) + "-restored");
-      const { data, error } = await sb.from("genius_posts").insert({ site_id: S.site.id, title: sp.title, slug, excerpt: sp.excerpt, body: sp.body, cover_url: sp.cover_url, published: false }).select(POST_COLS).single();
+      const { data, error } = await sb.from("genius_posts").insert({ site_id: S.site.id, user_id: S.site.user_id || undefined, title: sp.title, slug, excerpt: sp.excerpt, body: sp.body, cover_url: sp.cover_url, published: false }).select(POST_COLS).single();
       if (!error && data) { S.posts.push(data); made++; }
     }
     if (pendingPostIds.size) await doSavePost();
@@ -2634,7 +2668,8 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     const pub = s.kind === "resume" ? `<div class="lives"><b>${ic("eye")} What visitors will see</b>
         <p>${shown.length ? "Your " + shown.map((k) => PRIV_NAMES[k].toLowerCase()).join(", ") + " will be on the page." : "No contact details are on the page."}
         ${pv.size ? ` Kept private (PDF only): <b>${[...pv].map((k) => PRIV_NAMES[k]).join(", ")}</b>.` : ""} <button class="linkish" data-gocontact>Change</button></p></div>` : "";
-    return banner + lives + pub + `<div class="publish-box">
+    if (!isOwner()) return banner + teamCard();
+    return banner + lives + pub + teamCard() + `<div class="publish-box">
         <label class="switch"><input type="checkbox" id="pubToggle" ${s.published ? "checked" : ""}> <span id="pubLabel">${s.published ? "Your " + s.kind + " website is live" : "Not live yet"}</span></label>
         <p class="muted" style="margin:8px 0 0;font-size:13.5px">${s.published ? "Anyone with the link can see it. Changes show up right away." : "Switch this on to get a real website link you can share. Only you can see drafts."}</p>
         ${s.kind === "blog" ? `<p class="muted" style="margin:6px 0 0;font-size:13.5px">Each post also has its own switch, so unfinished posts stay private.</p>` : ""}
@@ -2850,6 +2885,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     };
     const cl = $("#copyLive", body); if (cl) cl.onclick = () => copy(liveUrl(s.slug));
     const zb = $("#zipBtn", body); if (zb) zb.onclick = async () => { await flushSaves(); downloadZip(s, S.posts); };
+    wireTeam(body);
     const gc = $("[data-gocontact]", body); if (gc) gc.onclick = () => checkGo({ tab: "content", path: "email" });
     const jb = $("#jsonBtn", body); if (jb) jb.onclick = async () => { await flushSaves(); downloadBackup(s, S.posts); };
     if (S.tab === "publish") wireQr(body);
@@ -2892,7 +2928,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     if (np) np.onclick = async () => {
       np.disabled = true;
       let n = 1, slug = "new-post"; while (S.posts.some((p) => p.slug === slug)) slug = "new-post-" + ++n;
-      const { data, error } = await sb.from("genius_posts").insert({ site_id: s.id, title: "", slug, body: "", published: false }).select(POST_COLS).single();
+      const { data, error } = await sb.from("genius_posts").insert({ site_id: s.id, user_id: s.user_id || undefined, title: "", slug, body: "", published: false }).select(POST_COLS).single();
       np.disabled = false;
       if (error) return toast(why(error));
       S.posts.push(data); go(`#/edit/${s.id}/post/${data.id}`);

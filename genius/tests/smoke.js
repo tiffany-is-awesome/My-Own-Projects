@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const SB = fs.readFileSync(process.env.SUPABASE_UMD || 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
-const db = { genius_sites: [], genius_posts: [], genius_versions: [], genius_comments: [], genius_private: [] };
+const db = { genius_sites: [], genius_posts: [], genius_versions: [], genius_comments: [], genius_private: [], genius_members: [] };
 const store = [];
 const uid = '11111111-1111-1111-1111-111111111111';
 let n = 0; const id = () => '00000000-0000-0000-0000-' + String(++n).padStart(12, '0');
@@ -104,7 +104,11 @@ function filt(rows, url) {
     await p.evaluate(()=>document.querySelector('[data-priv=phone]').click()); await p.waitForTimeout(1200);
     const Rn = require('../render.js'); const live = Rn.renderResume(site().data, site().template, { view: 'home' }).html;
     console.log('private phone: public data has it?', 'phone' in site().data, '| private table:', JSON.stringify(db.genius_private.map(x => x.data)), '| live shows it?', !!phone0 && live.includes(phone0), '| editor shows it marked:', await pv().locator('.g-priv').count());
-    await p.click('[data-tab=publish]'); await p.waitForTimeout(400); console.log('go live summary:', (await p.locator('.lives').nth(1).textContent()).replace(/\s+/g, ' ').trim());
+    await p.click('[data-tab=publish]'); await p.waitForSelector('#tmEmail');
+    await p.fill('#tmEmail', 'Helper@Example.org'); await p.click('#tmAdd'); await p.waitForSelector('.tm-row');
+    console.log('team invite:', JSON.stringify(db.genius_members.map(m => [m.email, m.role])), '| rows:', await p.locator('.tm-row').count());
+    await p.click('[data-tmdel="helper@example.org"]'); await p.waitForTimeout(600); console.log('team removed:', db.genius_members.length);
+    console.log('go live summary:', (await p.locator('.lives').nth(1).textContent()).replace(/\s+/g, ' ').trim());
     await p.click('[data-gocontact]'); await p.waitForTimeout(400);
     await p.evaluate(()=>document.querySelector('[data-priv=phone]').click()); await p.waitForTimeout(1200);
     console.log('phone public again:', site().data.phone === phone0, '| private table now:', JSON.stringify(db.genius_private.map(x => x.data))); }
@@ -378,7 +382,10 @@ function filt(rows, url) {
   await p.screenshot({ path: '/tmp/genius-5-blog.png' });
   const blog = db.genius_sites.find(s => s.kind === 'blog'); blog.published = true;
   // ---- wave 3: portfolio mode + skills proven by posts ----
+  db.genius_sites.push({ id: 'shared-1', user_id: 'someone-else', kind: 'resume', slug: 'friend-cv', title: 'Friend CV', template: 'classic', data: { name: 'Friend' }, published: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+  db.genius_members.push({ site_id: 'shared-1', email: 'test@example.com', role: 'editor' });
   await p.goto(base + '#/sites'); await p.waitForSelector('#projCards .card');
+  console.log('shared with me:', await p.locator('.badge.shared').count(), '| title:', await p.locator('.card', { hasText: 'Friend CV' }).count());
   const resumeId = db.genius_sites.find(s => s.kind === 'resume' && s.slug === 'tiffany-test').id;
   await p.goto(base + '#/edit/' + resumeId); await p.waitForSelector('#pv'); await p.waitForTimeout(400);
   await p.click('[data-tab=pages]'); await p.click('#pfOn'); await p.waitForSelector('#pfMenu'); await p.waitForTimeout(900);

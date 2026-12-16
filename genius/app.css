@@ -811,3 +811,9 @@ label.xf-site{grid-template-columns:auto 1fr;grid-template-rows:auto}label.xf-si
 .gd-ex,.gd-q{margin:8px 0;padding:9px 12px;border-radius:9px;background:var(--soft);font-size:13.5px}.gd-ex small,.gd-q small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
 .gd-q ul{margin:0;padding-left:18px}
 .gd-think{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.gd-think div{padding:12px 14px;border:1px solid var(--line);border-radius:11px}.gd-think ul{margin:6px 0 0;padding-left:18px;font-size:13.5px}.gd-think li{margin:4px 0}
+
+/* ---------- team ---------- */
+.team .tm-row{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.team .tm-row span{overflow:hidden;text-overflow:ellipsis}.team select{width:auto}
+.tm-add{display:grid;grid-template-columns:1fr auto auto;gap:6px;margin-top:10px}
+.badge.shared{display:inline-flex;align-items:center;gap:4px;background:var(--soft);color:var(--ink)}.badge.shared svg{width:13px;height:13px}

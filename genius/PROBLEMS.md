@@ -15,7 +15,7 @@ Waves still to come, in order:
 6. **Blog writing extras**: shipped in PR 145 ([toc], footnotes, %% notes to self %%, related posts, heading and placeholder checks, code keeps indentation). Was: table of contents, heading checks, footnotes, code blocks that keep indentation, notes to self that never publish, related posts at the end
 7. **Guides and inspiration**: shipped in PR 146 (10-step resume and blog guides with progress, examples, think questions, take-me-there buttons; Help me think question bank). Was: step-by-step beginner guides for a resume and a blog, deeper thinking questions
 8. **Original music** in familiar styles (never copies): shipped in PR 147 (11 tracks incl. cafe jazz, bossa, 8-bit, music box, night drive, campfire folk)
-9. **Team editing** (invite a helper, roles, change log)
+9. **Team editing** (invite a helper, roles, change log): shipped in PR 148
 
 ## Starting and editing
 
