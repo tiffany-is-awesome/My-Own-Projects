@@ -726,7 +726,7 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
       else { inner = stickerSvg(k.g); if (!inner) return ""; }
       const sty = `left:${x}%;top:${y}px;width:${size}px;margin-left:-${size / 2}px;color:${color};opacity:${op};transform:rotate(${rot}deg)`;
       const to = !o.editStickers && has(k.to) ? (innerTarget(k.to) ? { href: "#g:" + k.to, ext: false } : (safeUrl(k.to, { allowMail: true }) ? { href: safeUrl(k.to, { allowMail: true }), ext: true } : null)) : null;
-      if (to) return `<a class="g-stk g-stk-a" href="${esc(to.href)}"${to.ext ? ' target="_blank" rel="noopener noreferrer"' : ""} aria-label="${esc(k.alt || "Open link")}" style="${sty}">${inner}</a>`;
+      if (to) return `<a class="g-stk g-stk-a" data-stk="${i}" href="${esc(to.href)}"${to.ext ? ' target="_blank" rel="noopener noreferrer"' : ""} aria-label="${esc(k.alt || "Open link")}" style="${sty}">${inner}</a>`;
       return `<div class="g-stk${o.editStickers ? " edit" : ""}${o.editStickers && o.selSticker === i ? " sel" : ""}${has(k.to) ? " linked" : ""}" data-stk="${i}" style="${sty}">${inner}</div>`;
     }).join("");
   }
@@ -835,6 +835,71 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     return `@media (prefers-reduced-motion:no-preference){${c}}@media print{*{animation:none!important}}`;
   }
 
+  /* ---------- every single thing: its own look and its own animation ----------
+   * d.els = { key: { v, color, fs, b, it, al, op, dx, dy, rot, sc, hide, in, loop, hov, dl, sp } }
+   * key: "gp:<path>[#line]" (words you can type), "btn:<n>", "stk:<n>", or "css:body>tag:nth-child(n)>…" (anything else, on view v). */
+  const EL_IN = [{ id: "", name: "None" }, { id: "fade", name: "Fade in" }, { id: "rise", name: "Rise up" }, { id: "drop", name: "Drop in" }, { id: "slide", name: "Slide from left" },
+    { id: "slider", name: "Slide from right" }, { id: "zoom", name: "Zoom in" }, { id: "pop", name: "Pop" }, { id: "flip", name: "Flip up" }, { id: "blur", name: "Focus" }, { id: "spin", name: "Spin in" }, { id: "type", name: "Typewriter" }];
+  const EL_LOOP = [{ id: "", name: "None" }, { id: "float", name: "Float" }, { id: "pulse", name: "Pulse" }, { id: "wiggle", name: "Wiggle" }, { id: "swing", name: "Swing" },
+    { id: "bounce", name: "Bounce" }, { id: "spin", name: "Spin" }, { id: "glow", name: "Glow" }, { id: "blink", name: "Blink" }, { id: "rainbow", name: "Rainbow" }];
+  const EL_HOV = [{ id: "", name: "None" }, { id: "grow", name: "Grow" }, { id: "shrink", name: "Shrink" }, { id: "tilt", name: "Tilt" }, { id: "glow", name: "Glow" }, { id: "fade", name: "Fade" }];
+  const EL_KEYS = {
+    fade: "from{opacity:0}", rise: "from{opacity:0;transform:translateY(24px)}", drop: "from{opacity:0;transform:translateY(-24px)}",
+    slide: "from{opacity:0;transform:translateX(-40px)}", slider: "from{opacity:0;transform:translateX(40px)}", zoom: "from{opacity:0;transform:scale(.85)}",
+    pop: "0%{opacity:0;transform:scale(.6)}70%{opacity:1;transform:scale(1.08)}100%{transform:none}", flip: "from{opacity:0;transform:perspective(700px) rotateX(-70deg)}",
+    blur: "from{opacity:0;filter:blur(8px)}", spin: "from{opacity:0;transform:rotate(-200deg) scale(.5)}", type: "from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}",
+  };
+  const EL_LOOP_KEYS = {
+    float: "50%{transform:translateY(-8px)}", pulse: "50%{transform:scale(1.07)}", wiggle: "0%,100%{transform:rotate(0)}25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}",
+    swing: "0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}", bounce: "0%,100%{transform:translateY(0)}40%{transform:translateY(-12px)}60%{transform:translateY(-4px)}",
+    spin: "to{transform:rotate(360deg)}", glow: "50%{filter:drop-shadow(0 0 10px currentColor)}", blink: "50%{opacity:.35}", rainbow: "to{filter:hue-rotate(360deg)}",
+  };
+  const EL_LOOP_TIME = { float: 3, pulse: 1.8, wiggle: 1.2, swing: 2.4, bounce: 1.6, spin: 6, glow: 2.4, blink: 1.6, rainbow: 6 };
+  const CSS_PATH_RE = /^body(>[a-z][a-z0-9]{0,15}:nth-child\(\d{1,4}\)){1,40}$/;
+  function elSelector(key) {
+    const m = /^(gp|btn|stk|css):(.+)$/.exec(String(key || "")); if (!m) return "";
+    if (m[1] === "gp") return /^[\w.#-]{1,80}$/.test(m[2]) ? `[data-ge="${m[2]}"]` : "";
+    if (m[1] === "btn") return /^\d{1,3}$/.test(m[2]) ? `.g-btn[data-btn="${m[2]}"]` : "";
+    if (m[1] === "stk") return /^\d{1,3}$/.test(m[2]) ? `[data-stk="${m[2]}"]>*` : "";
+    return CSS_PATH_RE.test(m[2]) ? m[2] : "";
+  }
+  const num = (v, lo, hi) => { const n = +v; return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : null; };
+  function elementsCss(d, kind, view, animate) {
+    const els = d.els || {}, ids = Object.keys(els);
+    if (!ids.length) return "";
+    let look = "", motion = "", keys = new Set();
+    ids.forEach((key, n) => {
+      const e = els[key]; if (!e || typeof e !== "object") return;
+      if (e.v && e.v !== view) return;
+      const sel = elSelector(key); if (!sel) return;
+      const r = [];
+      if (okColor(e.color)) r.push(`color:${e.color}!important`);
+      if (okColor(e.bg)) r.push(`background-color:${e.bg}!important`);
+      const fs = num(e.fs, 8, 140); if (e.fs != null && fs) r.push(`font-size:${fs}px!important;line-height:1.25`);
+      if (e.b != null) r.push(`font-weight:${e.b ? 700 : 400}!important`);
+      if (e.it != null) r.push(`font-style:${e.it ? "italic" : "normal"}!important`);
+      if (["left", "center", "right"].includes(e.al)) r.push(`text-align:${e.al}!important`);
+      const op = num(e.op, 0.1, 1); if (e.op != null && op != null) r.push(`opacity:${op}`);
+      const dx = num(e.dx, -800, 800) || 0, dy = num(e.dy, -800, 800) || 0; if (dx || dy) r.push(`translate:${dx}px ${dy}px;position:relative;z-index:2`);
+      const rot = num(e.rot, -180, 180) || 0; if (rot) r.push(`rotate:${rot}deg`);
+      const sc = num(e.sc, 0.3, 3); if (e.sc != null && sc && sc !== 1) r.push(`scale:${sc}`);
+      if (e.hide) r.push("display:none!important");
+      if (r.length) look += `${sel}{${r.join(";")}}`;
+      if (!animate) return;
+      const sp = { slow: 1.6, fast: 0.6 }[e.sp] || 1, dl = (num(e.dl, 0, 5) || 0), list_ = [];
+      if (EL_KEYS[e.in]) { keys.add("in-" + e.in); list_.push(`g-ei-${e.in} ${(e.in === "type" ? 1.4 : 0.8) * sp}s ${e.in === "type" ? "steps(28)" : "cubic-bezier(.16,1,.3,1)"} ${dl}s both`); }
+      if (EL_LOOP_KEYS[e.loop] && kind !== "resume") { keys.add("loop-" + e.loop); list_.push(`g-el-${e.loop} ${EL_LOOP_TIME[e.loop] * sp}s ${e.loop === "spin" || e.loop === "rainbow" ? "linear" : "ease-in-out"} ${(dl + (EL_KEYS[e.in] ? 0.8 * sp : 0)).toFixed(2)}s infinite`); }
+      if (list_.length) motion += `${sel}{animation:${list_.join(",")}${e.in === "type" ? ";display:inline-block" : ""}}`;
+      if (e.hov) {
+        const base = sc && e.sc != null ? sc : 1;
+        const h = { grow: `scale:${(base * 1.08).toFixed(3)}`, shrink: `scale:${(base * 0.94).toFixed(3)}`, tilt: `rotate:${rot + 4}deg`, glow: "filter:drop-shadow(0 0 8px currentColor)", fade: "opacity:.6" }[e.hov];
+        if (h) motion += `${sel}{transition:scale .25s cubic-bezier(.16,1,.3,1),rotate .25s ease,filter .25s ease,opacity .25s ease}${sel}:hover{${h}}`;
+      }
+    });
+    keys.forEach((k) => { const [t, id] = k.split("-"); motion += t === "in" ? `@keyframes g-ei-${id}{${EL_KEYS[id]}}` : `@keyframes g-el-${id}{${EL_LOOP_KEYS[id]}}`; });
+    return look + (motion ? `@media (prefers-reduced-motion:no-preference){${motion}}@media print{[data-ge],[data-btn],[data-stk]>*{animation:none!important}}` : "");
+  }
+
   /** The site's menu: Home, extra pages, and Blog (portfolio mode). Empty when there's only one page. */
   function menuItems(d, o) {
     const items = list(d.pages).filter((p) => has(p.title) && has(p.slug)).map((p) => ({ t: "page:" + p.slug, label: p.title }));
@@ -868,13 +933,13 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
   function buttonsHtml(d, o, force) {
     const lay = d.btnLayout || {};
     if (lay.place && !force) return "";
-    const btns = list(d.buttons).filter((b) => has(b.label) || b.icon || b.emoji).map((b) => {
+    const btns = list(d.buttons).map((b, bi) => [b, bi]).filter(([b]) => has(b.label) || b.icon || b.emoji).map(([b, bi]) => {
       const h = buttonHref(String(b.to || "").trim(), d, o);
       if (!h) return "";
       const ico = iconHtml(b), pos = b.iconPos || "left", only = pos === "only" && ico;
       const label = only ? `<span class="g-lbl" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(b.label)}</span>` : `<span class="g-lbl">${esc(b.label)}</span>`;
       const inner = pos === "right" ? label + ico : ico + label;
-      return `<a class="g-btn${b.outline ? " alt" : ""}${only ? " icon-only" : ""}${pos === "right" ? " ico-right" : ""}" href="${esc(h.href)}"${h.ext ? ' target="_blank" rel="noopener noreferrer"' : ""}${only ? ` title="${esc(b.label)}"` : ""}>${inner}</a>`;
+      return `<a data-btn="${bi}" class="g-btn${b.outline ? " alt" : ""}${only ? " icon-only" : ""}${pos === "right" ? " ico-right" : ""}" href="${esc(h.href)}"${h.ext ? ' target="_blank" rel="noopener noreferrer"' : ""}${only ? ` title="${esc(b.label)}"` : ""}>${inner}</a>`;
     }).join("");
     return btns ? `<div class="g-btns ${esc(lay.group || "")}">${btns}</div>` : "";
   }
@@ -965,7 +1030,9 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
   function resumeParts(d, ed) {
     const priv = privateSet(d);
     // In the editor (ed), text carries data-gp="path" so it can be tapped and edited right on the preview.
-    const g = (path, line) => ed ? ` data-gp="${esc(path)}"${line != null ? ` data-gl="${line}"` : ""}` : "";
+    const els = d.els || {};
+    const g = (path, line) => (ed ? ` data-gp="${esc(path)}"${line != null ? ` data-gl="${line}"` : ""}` : "")
+      + (els["gp:" + path + (line != null ? "#" + line : "")] ? ` data-ge="${esc(path + (line != null ? "#" + line : ""))}"` : "");
     const contact = [
       has(d.email) && { k: "email", label: d.email, href: safeUrl(d.email, { allowMail: true }), icon: "✉" },
       has(d.phone) && { k: "phone", label: d.phone, href: safeUrl("tel:" + String(d.phone).replace(/[^\d+]/g, ""), { allowMail: true }), icon: "☎" },
@@ -1167,14 +1234,14 @@ a{color:inherit}h1,h2,h3{margin:0}
     const a = safeColor(d.accent, t.accent); o._a = a;
     const ed = !!o.edit && view === "home";
     const p = resumeParts(d, ed), g = p.g;
-    const name = ed ? `<span${g("name")}>${esc(d.name || "Your Name")}</span>` : esc(d.name || "Your Name");
+    const name = ed || (d.els || {})["gp:name"] ? `<span${g("name")}>${esc(d.name || "Your Name")}</span>` : esc(d.name || "Your Name");
     const headline = has(d.headline) ? `<div class="headline"${g("headline")}>${esc(d.headline)}</div>` : "";
     const ttl = (k, def) => `<span${g("titles." + k)}>${esc(d.titles && d.titles[k] || def)}</span>`;
     const hidden = new Set(list(d.hidden));
     const nav = navHtml(d, o, view);
     const btns = buttonsHtml(d, o);
     const wrap = (h) => placeButtons(d, o, h);
-    const css = RESUME_BASE_CSS + FX_CSS + `.g-hl{border-left-color:${a}}` + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t) + bgCss(d, "resume", a) + (o.animate === false ? "" : animCss(d, "resume", a));
+    const css = RESUME_BASE_CSS + FX_CSS + `.g-hl{border-left-color:${a}}` + RESUME_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "resume", a, t) + bgCss(d, "resume", a) + (o.animate === false ? "" : animCss(d, "resume", a)) + elementsCss(d, "resume", view, o.animate !== false);
     const fonts = fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]);
 
     // An extra page (Portfolio, About me, …)
@@ -1517,8 +1584,8 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
     const name = esc(d.blogName || "My Blog");
     const all = list(posts);
     o.posts = all;
-    const head = `<a id="top"></a><header class="site-head"><div class="wrap"><h1 class="site-name"><a href="${esc(o.link(null))}"${o.edit ? ' data-gp="blogName"' : ""}>${name}</a></h1>
-      ${has(d.tagline) ? `<p class="tagline"${o.edit ? ' data-gp="tagline"' : ""}>${esc(d.tagline)}</p>` : ""}${navHtml(d, o, view)}${buttonsHtml(d, o)}</div></header>`;
+    const head = `<a id="top"></a><header class="site-head"><div class="wrap"><h1 class="site-name"><a href="${esc(o.link(null))}"${o.edit ? ' data-gp="blogName"' : ""}${(d.els || {})["gp:blogName"] ? ' data-ge="blogName"' : ""}>${name}</a></h1>
+      ${has(d.tagline) ? `<p class="tagline"${o.edit ? ' data-gp="tagline"' : ""}${(d.els || {})["gp:tagline"] ? ' data-ge="tagline"' : ""}>${esc(d.tagline)}</p>` : ""}${navHtml(d, o, view)}${buttonsHtml(d, o)}</div></header>`;
     const foot = `<footer class="site-foot"><div class="wrap">© ${new Date().getFullYear()} ${esc(d.author || d.blogName || "")}</div></footer>`;
     const photo = safeImg(d.photo);
     const about = has(d.about) ? `<div class="about">${photo ? `<img class="photo" src="${esc(photo)}" alt="">` : ""}<h2>About${has(d.author) ? " " + esc(d.author) : ""}</h2><p>${inline(d.about)}</p></div>` : "";
@@ -1570,7 +1637,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       main = `${start}<ul class="post-list">${items}</ul>${about}`;
     }
     return { title, description: plainText(description, 160),
-      css: BLOG_BASE_CSS + FX_CSS + (o.animate === false ? "" : EFF_CSS) + `.g-start{margin:6px 0 40px}.g-start h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;color:${a}}.g-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.g-start-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgba(127,127,127,.25);border-top:3px solid ${a};border-radius:10px;text-decoration:none;color:inherit;background:rgba(255,255,255,.5)}.g-start-card b{font-size:17px;line-height:1.3}.g-start-card span{font-size:14px;opacity:.75;line-height:1.5}.g-start-card i{font-style:normal;font-weight:600;color:${a};font-size:14px;margin-top:auto}.g-start-card:hover{border-color:${a}}` + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)),
+      css: BLOG_BASE_CSS + FX_CSS + (o.animate === false ? "" : EFF_CSS) + `.g-start{margin:6px 0 40px}.g-start h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;color:${a}}.g-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.g-start-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgba(127,127,127,.25);border-top:3px solid ${a};border-radius:10px;text-decoration:none;color:inherit;background:rgba(255,255,255,.5)}.g-start-card b{font-size:17px;line-height:1.3}.g-start-card span{font-size:14px;opacity:.75;line-height:1.5}.g-start-card i{font-style:normal;font-weight:600;color:${a};font-size:14px;margin-top:auto}.g-start-card:hover{border-color:${a}}` + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)) + elementsCss(d, "blog", view, o.animate !== false),
       fonts: fontsUrl([...(t.fonts || []), (d.style || {}).headFont, (d.style || {}).bodyFont]),
       html: placeButtons(d, o, `${head}<main class="wrap">${main}</main>${foot}`) };
   }
@@ -1598,7 +1665,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/g, "");
   }
 
-  const api = { WIDGET_TEXT, stripNotes, SHAPE_FORMS, SHAPE_PATTERNS, SHAPE_PALETTES, shapeSvg, PRIVATE_KEYS, privateSet, pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
+  const api = { EL_IN, EL_LOOP, EL_HOV, elSelector, elementsCss, WIDGET_TEXT, stripNotes, SHAPE_FORMS, SHAPE_PATTERNS, SHAPE_PALETTES, shapeSvg, PRIVATE_KEYS, privateSet, pageLook, innerTarget, linkGraph, setMdLink, ICON_GROUPS, SHAPES, SHAPE_NAMES, iconSvgFor, customInner, esc, safeUrl, safeImg, markdown, plainText, slugify, fmtDate, FONTS, FONT_CHOICES, fontsUrl, ICONS, iconSvg, ANIM_ENTER, ANIM_NAME, ANIM_BTN, ANIM_BG, BTN_STYLES, BTN_SHAPES, BTN_GROUPS, BTN_PLACES, PHOTO_SHAPES, PHOTO_FRAMES, STYLE_KITS, RESUME_SECTIONS, resumeOrder, normView, BG_PATTERNS, STICKERS, STICKER_COLORS, stickerSvg, renderAts, atsText, atsSections, highlightLines, suggestHighlights,
     RESUME_TEMPLATES, RESUME_SAMPLE, renderResume,
     BLOG_TEMPLATES, BLOG_SAMPLE, BLOG_SAMPLE_POSTS, renderBlog, toDocument };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

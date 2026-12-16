@@ -122,3 +122,4 @@ Waves still to come, in order:
 | Newsletter sign-ups | Solved | Movable Subscribe box; private subscriber list with CSV download (PR 149) |
 | Ads and sponsors | Solved | Movable Ad spot: sponsor ad anywhere; ad-network code runs only in a locked box (PR 149) |
 | Reader support / tips | Solved | Movable "Support me" button linking to Ko-fi, Buy Me a Coffee or Patreon; no payments in Genius (PR 149) |
+| Edit and animate every single part | Solved | "Any part" tool: tap anything for its own color, size, style, position and animation (PR 150) |
