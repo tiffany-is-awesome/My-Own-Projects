@@ -847,3 +847,9 @@ textarea.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .hp-list b{display:flex;align-items:center;gap:6px;font-size:14.5px}.hp-list small{color:var(--muted,#6b675e);font-size:13px;line-height:1.45}
 .hp-done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:12px}
 .hp-q{border:1px solid var(--line,#e6e1d6);border-radius:10px;padding:8px 12px;margin:8px 0;background:#fff}.hp-q summary{cursor:pointer;font-weight:600}.hp-q p{margin:8px 0;font-size:14px;line-height:1.5}
+
+/* Genius language picker */
+.ui-lang{display:inline-flex;align-items:center;gap:4px;color:var(--muted,#6b6660);margin-right:auto}
+.ui-lang svg{width:16px;height:16px}
+.ui-lang select{font:inherit;font-size:13px;border:1px solid rgba(0,0,0,.15);border-radius:8px;padding:4px 6px;background:transparent;color:inherit;max-width:140px}
+#topnav .ui-lang{margin-right:0}

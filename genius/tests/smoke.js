@@ -563,6 +563,14 @@ function filt(rows, url) {
   await p.fill('#wzName', 'Scratch Person'); await p.click('#wzMake'); await p.waitForSelector('#pv', { state: 'attached' }); await p.waitForTimeout(900);
   console.log('from scratch:', site().data.name, '| sample jobs:', (site().data.experience || []).filter(x => x.role).length, '| template', site().template);
   await p.screenshot({ path: '/tmp/genius-18-scratch.png' });
+  // Genius in Filipino: menus, rail and helper switch; tools still work
+  { await p.goto(base + '#/sites'); await p.waitForSelector('#navLang'); await p.selectOption('#navLang', 'fil'); await p.waitForSelector('#navLang'); await p.waitForTimeout(800);
+    console.log('ui fil nav:', (await p.locator('#topnav').textContent()).replace(/\s+/g, ' ').trim(), '| lang', await p.evaluate(() => document.documentElement.lang));
+    await p.goto(base + '#/edit/' + site().id); await p.waitForSelector('.st-rail'); await p.waitForTimeout(600);
+    console.log('ui fil rail:', (await p.locator('.st-rail').textContent()).replace(/\s+/g, ' ').trim().slice(0, 80));
+    await p.click('#tourBtn'); await p.waitForSelector('.helper'); console.log('ui fil helper:', await p.locator('.hp-tabs').textContent());
+    await p.click('[data-hp=tools]'); await p.waitForSelector('.helper [data-hptab]'); await p.click('.helper [data-hptab=design]'); await p.waitForTimeout(400); console.log('tool still opens:', await p.locator('.st-rail [data-tab=design].on').count());
+    await p.screenshot({ path: '/tmp/genius-19-filipino.png' }); await p.evaluate(() => localStorage.setItem('genius.ui', 'en')); }
   console.log('errors:', errs);
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });
