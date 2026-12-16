@@ -516,6 +516,20 @@ function filt(rows, url) {
     console.log('owner sees subscribers:', await p.locator('.sub-list .tm-row').count());
     await p.click('[data-subdel="reader@example.com"]'); await p.waitForTimeout(600); console.log('subscriber removed:', db.genius_subscribers.length);
     await p.click('[data-tab=posts]'); await p.waitForTimeout(300); }
+  // topics, search, scheduled posts and renamed-post links on the live blog
+  { const bl = db.genius_sites.find(x => x.kind === 'blog'), ps = db.genius_posts.filter(x => x.site_id === bl.id);
+    const pp = ps.find(x => x.published); await p.goto(base + '#/edit/' + bl.id + '/post/' + pp.id); await p.waitForSelector('#pTags');
+    await p.fill('#pTags', 'Coffee, Tips'); await p.waitForTimeout(1200); console.log('tags saved:', JSON.stringify(bl.data.postTags[pp.id]));
+    const old = pp.slug; await p.fill('#pSlug', old + '-new'); await p.waitForTimeout(1500); console.log('moved:', JSON.stringify(bl.data.moved));
+    const future = new Date(Date.now() + 864e5 * 3).toISOString();
+    for (let i = 0; i < 4; i++) db.genius_posts.push({ id: 'sch-' + i, site_id: bl.id, title: i ? 'Extra post ' + i : 'Future post', slug: i ? 'extra-' + i : 'future', body: 'hello there', excerpt: '', cover_url: '', published: true, published_at: i ? new Date(Date.now() - 864e5 * i).toISOString() : future, updated_at: new Date().toISOString() });
+    const v3 = await ctx.newPage(); v3.on('pageerror', e => errs.push(e.message));
+    await v3.goto(base + 'site.html?s=' + bl.slug); await v3.waitForSelector('.post-list');
+    console.log('scheduled hidden:', !(await v3.locator('.post-list').textContent()).includes('Future post'), '| find bar:', await v3.locator('.g-find .g-q').count(), '| topics:', await v3.locator('.g-tags [data-tag]').count());
+    await v3.click('.g-tags [data-tag="coffee"]'); console.log('topic filter shows:', await v3.locator('.post-list>li:not([hidden])').count());
+    await v3.click('.g-tags [data-tag=""]'); await v3.fill('.g-q', 'extra post 2'); console.log('search shows:', await v3.locator('.post-list>li:not([hidden])').count());
+    await v3.goto(base + 'site.html?s=' + bl.slug + '&p=' + old); await v3.waitForURL(/-new/); console.log('old link lands on:', v3.url().split('&p=')[1]);
+    await v3.close(); db.genius_posts = db.genius_posts.filter(x => !String(x.id).startsWith('sch-')); await p.goto(base + '#/edit/' + bl.id); await p.waitForSelector('#pv', { state: 'attached' }); await p.waitForTimeout(600); }
   { const R2 = require('../render.js'); const bl = db.genius_sites.find(x => x.kind === 'blog'), ps = db.genius_posts.filter(x => x.site_id === bl.id);
     ps[0].body = '[toc]\n## Part one\nText[^1] %%my secret%%\n[^1]: Source'; const h = R2.renderBlog(bl.data, bl.template, ps, { view: 'post:' + ps[0].slug }).html;
     console.log('writing extras: toc', h.includes('g-toc'), '| footnote', h.includes('g-fns'), '| note hidden', !h.includes('my secret'), '| related', h.includes('Keep reading') || ps.length < 2); }
