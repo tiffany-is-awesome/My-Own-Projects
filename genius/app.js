@@ -529,12 +529,12 @@
           if (!S.user) { m.close(); return authModal("signup", async () => {
             // a brand-new session can take a moment to settle, so try twice before giving up
             for (let i = 0; i < 3; i++) {
-              try { const id = await createGuided(W); toast("Here it is! Click anything on the left to change it."); return go("#/edit/" + id); }
+              try { const id = await createGuided(W); toast(phone() ? "Here it is! Tap Preview to see it, or change anything below." : "Here it is! Click anything on the left to change it."); return go("#/edit/" + id); }
               catch (ex) { console.warn("create after sign-up", ex); if (i === 2) return toast(why(ex) + " Please try once more."); await new Promise((r) => setTimeout(r, 700)); }
             }
           }, true); }
           btn.disabled = true; btn.textContent = "Making your site…";
-          try { const id = await createGuided(W); m.close(); toast("Here it is! Click anything on the left to change it."); go("#/edit/" + id); }
+          try { const id = await createGuided(W); m.close(); toast(phone() ? "Here it is! Tap Preview to see it, or change anything below." : "Here it is! Click anything on the left to change it."); go("#/edit/" + id); }
           catch (ex) { const e = $("#wzErr", m.el); e.textContent = why(ex); e.hidden = false; btn.disabled = false; btn.textContent = "Make it!"; }
         };
         $("#wzMake", m.el).onclick = make;
@@ -867,7 +867,7 @@
     $("#goLive").onclick = () => { S.tab = "publish"; S.panelOpen = true; S.postId = null; S.pageIdx = null; drawEditor(); };
     $$("[data-dev]").forEach((b) => b.onclick = () => { S.device = b.dataset.dev; $("#stage").className = "st-stage " + S.device; $$("[data-dev]").forEach((x) => x.classList.toggle("on", x === b)); });
     const ed = $("#editor");
-    $("#showPrev").onclick = () => { const on = ed.classList.toggle("show-preview"); $("#showPrev").textContent = on ? "Back to editing" : "Preview"; };
+    $("#showPrev").onclick = () => { const on = ed.classList.toggle("show-preview"); $("#showPrev").innerHTML = on ? "Back to editing" : ic("eye") + " Preview"; };
     $("#dlBtn").onclick = () => {
       S.replay = true; const html = siteDoc(s, sortPosts(S.posts), S.previewView, true); S.replay = false;   // downloads keep their animations and get link-preview tags
       const blob = new Blob([html], { type: "text/html" });
@@ -1017,6 +1017,7 @@
       <p class="muted">Private details stay off your live website and out of its public data. They still print on your PDF, so employers get them.</p>
       <div class="chips-row">${R.PRIVATE_KEYS.map((k) => `<button class="chip priv-chip${on.has(k) ? " on" : ""}" data-priv="${k}" aria-pressed="${on.has(k)}">${on.has(k) ? ic("lock") : ""}${PRIV_NAMES[k]}</button>`).join("")}</div></div>`;
   }
+  const phone = () => window.matchMedia("(max-width: 860px)").matches;
   const isOwner = () => !!(S.site && S.user && (!S.site.user_id || S.site.user_id === S.user.id));
   /* ---------- team editing: invite helpers by email ---------- */
   function teamCard() {
@@ -2213,13 +2214,14 @@
     S.elSel = { key, label: elLabel(real), text: isTextEl(real), fs: Math.round(parseFloat(cs.fontSize) || 16) };
     doc.querySelectorAll(".g-pk-sel").forEach((x) => x.classList.remove("g-pk-sel")); real.classList.add("g-pk-sel");
     drawPanel();
+    const ed = $("#editor"); if (ed && ed.classList.contains("show-preview")) { ed.classList.remove("show-preview"); $("#showPrev").innerHTML = ic("eye") + " Preview"; toast("Picked. Change it below, then tap Preview to see it."); }
   }
   const ELS_PALETTE = ["", "#141413", "#ffffff", "#c4410c", "#e63946", "#f59e0b", "#2a9d8f", "#457b9d", "#7c3aed", "#db2777", "#6b7280"];
   function elementPanel() {
     const d = S.site.data, els = d.els || {}, sel = S.elSel, resume = S.site.kind === "resume";
     const changed = Object.keys(els).filter((k) => els[k] && (!els[k].v || els[k].v === R.normView(S.previewView)));
     const list = changed.length ? `<details class="sec" open><summary>Parts you changed (${changed.length})</summary><div class="sec-body">${changed.map((k) => `<div class="tm-row"><button class="linkish" data-elgo="${esc(k)}">${esc(els[k].n || "Part")}</button><button class="icon-btn" data-elreset="${esc(k)}" title="Undo all changes to this part">${ic("trash")}</button></div>`).join("")}</div></details>` : "";
-    if (!sel) return `<div class="el-empty">${ic("pointer", "lg")}<p><b>Tap anything on the preview.</b> A title, a word, a picture, an icon, a button, a sticker or a whole box. It's yours to change.</p></div>` + list;
+    if (!sel) return `<div class="el-empty">${ic("pointer", "lg")}<p>${phone() ? "<b>Tap Preview, then tap anything.</b>" : "<b>Tap anything on the preview.</b>"} A title, a word, a picture, an icon, a button, a sticker or a whole box. It's yours to change.</p></div>` + list;
     const e = els[sel.key] || {}, chips = (prop, opts) => `<div class="chips-row el-chips">${opts.map((x) => `<button class="chip${(e[prop] || "") === x.id ? " on" : ""}" data-elchip="${prop}" data-v="${x.id}">${esc(x.name)}</button>`).join("")}</div>`;
     const tg = (prop, label, val) => `<button class="chip${e[prop] === val ? " on" : ""}" data-eltg="${prop}" data-v="${val}">${label}</button>`;
     return `<div class="el-head"><div><small class="muted">Editing</small><b>${esc(sel.label)}</b></div>
