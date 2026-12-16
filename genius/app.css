@@ -839,3 +839,11 @@ textarea.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 @media (prefers-reduced-motion:reduce){.tour-hole,.tour-card{transition:none}}
 .flash{animation:g-flash 1.4s ease}@keyframes g-flash{0%,60%{box-shadow:0 0 0 3px rgba(196,65,12,.55)}100%{box-shadow:0 0 0 0 rgba(196,65,12,0)}}
 @media (prefers-reduced-motion:reduce){.flash{animation:none;outline:2px solid #c4410c}}
+/* helper */
+.hp-tabs{display:flex;flex-wrap:wrap;margin:4px 0 14px}.hp-tabs button{flex:1 1 auto}
+.hp-body{max-height:60vh;overflow:auto}
+.hp-list{margin:0;padding:0 0 0 22px;display:grid;gap:10px}.hp-list.plain{list-style:none;padding:0}
+.hp-list li{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.hp-list li>div{display:flex;flex-direction:column;gap:2px}
+.hp-list b{display:flex;align-items:center;gap:6px;font-size:14.5px}.hp-list small{color:var(--muted,#6b675e);font-size:13px;line-height:1.45}
+.hp-done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:12px}
+.hp-q{border:1px solid var(--line,#e6e1d6);border-radius:10px;padding:8px 12px;margin:8px 0;background:#fff}.hp-q summary{cursor:pointer;font-weight:600}.hp-q p{margin:8px 0;font-size:14px;line-height:1.5}

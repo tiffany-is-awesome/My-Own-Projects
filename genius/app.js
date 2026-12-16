@@ -130,6 +130,7 @@
   }
   function modal(html, { wide = false, onClose } = {}) {
     const root = $("#modalRoot");
+    const tt = $("#toast"); if (tt) tt.classList.remove("on");   // a popup never hides under an old message
     root.innerHTML = `<div class="modal-bg"><div class="modal${wide ? " wide" : ""}" role="dialog" aria-modal="true">${html}</div></div>`;
     const close = () => { root.innerHTML = ""; document.removeEventListener("keydown", onKey); onClose && onClose(); };
     const onKey = (e) => { if (e.key === "Escape") close(); };
@@ -813,7 +814,7 @@
           <span class="badge ${s.published ? "live" : "draft"}" id="liveBadge">${s.published ? "Live" : "Draft"}</span>
           <span class="save-state" id="saveState"></span></div>
         <div class="st-tools">
-          <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">${ic("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">${ic("redo")}</button><button class="icon-btn" id="tourBtn" title="Quick tour: how this works">${ic("help")}</button><button class="icon-btn" id="findBtn" title="Find and replace (Ctrl+F)">${ic("search")}</button><button class="btn sm${S.tab === "history" && S.panelOpen ? " on" : ""}" id="histBtn" title="Version history: see and restore earlier versions">${ic("clock")}<span> History</span></button>
+          <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)">${ic("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)">${ic("redo")}</button><button class="btn sm" id="tourBtn" title="Helper: what to do next, tips and answers">${ic("help")}<span> Help</span></button><button class="icon-btn" id="findBtn" title="Find and replace (Ctrl+F)">${ic("search")}</button><button class="btn sm${S.tab === "history" && S.panelOpen ? " on" : ""}" id="histBtn" title="Version history: see and restore earlier versions">${ic("clock")}<span> History</span></button>
           <div class="seg device">${[["desktop", "monitor", "Desktop"], ["tablet", "tablet", "Tablet"], ["phone", "phone", "Phone"]].map(([id, i, l]) => `<button data-dev="${id}" class="${S.device === id ? "on" : ""}" title="${l}">${ic(i)}<span> ${l}</span></button>`).join("")}</div>
           ${s.kind === "resume" ? `<button class="btn sm" id="printBtn" title="Save as PDF from the print window">${ic("printer")} PDF</button>` : ""}
           <button class="btn sm" id="dlBtn" title="Download this page as an HTML file">${ic("download")} HTML</button>
@@ -861,7 +862,7 @@
       };
     }
     $("#findBtn").onclick = () => findReplace();
-    $("#tourBtn").onclick = () => startTour();
+    $("#tourBtn").onclick = () => helper();
     if (!localStorage.getItem("genius.tour") && !S.tourShown) { S.tourShown = true; setTimeout(() => { if ($("#editor") && !$(".modal")) startTour(); }, 900); }
     $("#histBtn").onclick = () => { S.tab = "history"; S.panelOpen = true; S.pageIdx = null; if (S.postId) { S.postId = null; history.replaceState(null, "", "#/edit/" + s.id); } S.previewView = "home"; drawEditor(); };
     wireMuse();
@@ -2317,6 +2318,89 @@
     } else { S.tab = "pages"; S.allTools = true; S.pageIdx = null; then = () => toast("Your menu shows your pages. Rename or reorder them here."); }
     S.panelOpen = true; if (S.postId) { S.postId = null; history.replaceState(null, "", "#/edit/" + S.site.id); } drawEditor(); setTimeout(then, 120);
   }
+  /* ---------- the helper: what to do next, what goes where, what each tool does, and answers when stuck ---------- */
+  const TOOL_HELP = {
+    templates: ["Templates", "Swaps the whole look and arrangement. Your words stay exactly the same."],
+    content: ["Content / Blog info", "The words: name, jobs, school, skills, bio. You can also tap words right on the preview."],
+    posts: ["Posts", "Write blog posts. Each has its own switch, so drafts stay private."],
+    sections: ["Sections", "Turn parts of your resume on or off and change their order."],
+    design: ["Design", "Colors, fonts, spacing and photo shape. A style kit changes them all in one tap."],
+    graphics: ["Graphics", "Backgrounds, stickers, pattern shapes and your own pictures. Drag them on the preview."],
+    element: ["Any part", "Tap anything on the page to change just that one thing: color, size, position or animation."],
+    animate: ["Animate", "How the whole page moves when it opens. Visitors who turn off motion see it still."],
+    sound: ["Sound", "Click sounds for buttons, and background music for blogs. Nothing plays until a visitor taps."],
+    pages: ["Pages", "Extra pages like Portfolio or Contact. They show up in your menu by themselves."],
+    buttons: ["Buttons", "Buttons with icons that go to a page, an email or a website."],
+    check: ["Check", "Finds mistakes and gives tips, then takes you straight to the fix."],
+    publish: ["Go live", "One switch gives you a real link to share. Turn it off any time."],
+    history: ["History", "Every saved version. Peek at one and bring it back."],
+  };
+  const PAGE_HELP = {
+    resume: [["Name and job title", "Seen first. Say what you do in a few words."], ["10-second highlights", "Three bold wins at the top. Recruiters skim for about 7 seconds."],
+      ["Short summary", "2 or 3 lines: who you help and how."], ["Experience", "Newest first. Each line starts with an action word and ends with a result."],
+      ["Education", "School, degree and year. Students can put it above Experience."], ["Skills", "8 to 15 that match the job you want, as a plain list."],
+      ["Contact", "Email and one link. Keep your phone private if you like; it still prints on the PDF."]],
+    blog: [["Blog name and tagline", "Tell readers in one line what they'll get."], ["Start here", "Pin your 1 to 3 best posts, so new readers know where to begin."],
+      ["Posts, newest first", "Each with a clear title and a one-line description."], ["About you", "A short, friendly bio with a photo. Readers trust a real person."],
+      ["A way to keep in touch", "A Subscribe box (Graphics) or a button to your email."]],
+    post: [["A title that promises something", "Say what the reader gets: \"How I...\" or \"5 ways to...\"."], ["Your point in the first lines", "People decide in seconds whether to keep reading."],
+      ["Headings every few paragraphs", "Readers scan. Headings let them find their part."], ["Your own experience", "What happened when you tried it. Nobody else can write that."],
+      ["2 or 3 pictures", "Breaks up long text and shows what you mean."], ["A source link", "Shows where a fact came from."]],
+  };
+  const STUCK = [
+    ["I deleted something by mistake", "Press Undo (the curved arrow at the top) or Ctrl+Z. For older changes, open History and bring back any saved version.", "history"],
+    ["My changes don't show on my live link", "Changes save by themselves and show up right away. Refresh the live page. If it says it isn't live, turn it on in Go live.", "publish"],
+    ["My resume doesn't fit on one page", "Open Design, then Layout & spacing, and press Squeeze onto one page. Or cut lines that show no result.", "design"],
+    ["How do I move things around?", "Sections: drag the dots beside them on the preview. Stickers and boxes: drag them in Graphics. Anything else: Any part, then Move.", "element"],
+    ["It looks different on phones", "Switch the preview to Phone (top bar). Drag stickers there to give them a phone-only spot, or hide them on phones.", ""],
+    ["A link doesn't work", "Open Pages, then Link map. It shows every link and marks the broken ones in red.", "pages"],
+    ["How do I share it?", "Open Go live and switch it on. You get a link and a QR code. For jobs, also save a PDF.", "publish"],
+    ["I don't know what to write", "Open Content and press Help me think. It asks you questions instead of giving you a blank box.", "content"],
+    ["It looks messy", "Pick a style kit in Design. It sets matching colors, fonts and spacing in one tap.", "design"],
+    ["I want to start over", "Pick another template in Templates. Your words stay, and Undo always works.", "templates"],
+    ["My picture is too big or slow", "Nothing to do: pictures you upload are shrunk automatically so pages stay fast.", "graphics"],
+    ["How do I change one word's color?", "Open Any part and tap that word on the preview.", "element"],
+  ];
+  function helperNext() {
+    const ck = runCheck(), out = [];
+    const G = window.GeniusGuides, pg = G ? G.progress(S.site.kind, S.site.data, S.posts, S.site) : null;
+    if (pg && pg.next >= 0) out.push({ msg: `Next step: ${pg.guide.steps[pg.next].title}`, why: `Step ${pg.next + 1} of ${pg.total} in your step-by-step guide.`, guide: true });
+    ck.fix.slice(0, 2).forEach((x) => out.push(x));
+    ck.tips.slice(0, 3 - Math.min(3, out.length) + 1).forEach((x) => out.push(x));
+    if (!S.site.published && !ck.fix.length) out.push({ msg: "Put it online", why: "It looks ready. One switch gives you a link to share.", go: { tab: "publish" } });
+    return out.slice(0, 4);
+  }
+  function helper(tab) {
+    const kind = S.site.kind, t = tab || "next";
+    const view = R.normView(S.previewView), pageKey = kind === "resume" ? "resume" : view.startsWith("post:") ? "post" : "blog";
+    let body;
+    if (t === "next") {
+      const items = helperNext();
+      body = items.length ? `<ol class="hp-list">${items.map((x, i) => `<li><div><b>${esc(x.msg)}</b>${x.why ? `<small>${esc(x.why)}</small>` : ""}</div>${x.guide || x.go ? `<button class="btn sm" data-hpgo="${i}">Go</button>` : ""}</li>`).join("")}</ol>`
+        : `<p class="hp-done">${ic("check", "lg")}<b>Nothing urgent.</b> Your ${kind} is in good shape. Share it, or add a new ${kind === "blog" ? "post" : "win"} while it's fresh.</p>`;
+      helper._items = items;
+    } else if (t === "page") {
+      body = `<p class="muted">What usually goes on ${pageKey === "post" ? "a blog post" : pageKey === "blog" ? "a blog's home page" : "a resume"}, from top to bottom, and why.</p>
+        <ol class="hp-list plain">${PAGE_HELP[pageKey].map(([h, w]) => `<li><div><b>${esc(h)}</b><small>${esc(w)}</small></div></li>`).join("")}</ol>`;
+    } else if (t === "tools") {
+      const rail = RAIL[kind].map(([id]) => id).concat(["history"]);
+      body = `<ul class="hp-list plain">${rail.filter((id) => TOOL_HELP[id]).map((id) => `<li><div><b>${ic(({ templates: "layout", content: "pen", posts: "doc", sections: "list", design: "brush", graphics: "sparkle", element: "target", animate: "play", sound: "volume", pages: "files", buttons: "pointer", check: "check", publish: "globe", history: "clock" })[id])} ${esc(TOOL_HELP[id][0])}</b><small>${esc(TOOL_HELP[id][1])}</small></div><button class="btn sm ghost" data-hptab="${id}">Open</button></li>`).join("")}</ul>
+        <button class="btn sm" id="hpTour">${ic("play")} Take the 1-minute tour</button>`;
+    } else {
+      body = `<input class="input" id="hpQ" placeholder="Type your problem, like &quot;phone&quot; or &quot;undo&quot;" autocomplete="off">
+        <div id="hpStuck">${STUCK.map(([q, a, tb], i) => `<details class="hp-q" data-q="${esc((q + " " + a).toLowerCase())}"><summary>${esc(q)}</summary><p>${esc(a)}</p>${tb ? `<button class="btn sm" data-hptab="${tb}">Show me</button>` : ""}</details>`).join("")}</div>
+        <p class="muted" id="hpNone" hidden>No match. Try Check: it finds most problems for you.</p>`;
+    }
+    const tabs = [["next", "What next?"], ["page", "What goes here?"], ["tools", "What does this do?"], ["stuck", "I'm stuck"]];
+    const m = modal(`<h2>${ic("help")} Helper</h2><div class="seg sm hp-tabs">${tabs.map(([id, l]) => `<button data-hp="${id}" class="${t === id ? "on" : ""}">${l}</button>`).join("")}</div><div class="hp-body">${body}</div><div class="foot"><button class="btn" data-close>Close</button></div>`);
+    m.el.classList.add("helper");
+    $$("[data-hp]", m.el).forEach((b) => b.onclick = () => { m.close(); helper(b.dataset.hp); });
+    $$("[data-hpgo]", m.el).forEach((b) => b.onclick = () => { const it = helper._items[+b.dataset.hpgo]; m.close(); if (it.guide) { S.tab = "content"; S.panelOpen = true; drawEditor(); guideModal(false); } else checkGo(it.go); });
+    $$("[data-hptab]", m.el).forEach((b) => b.onclick = () => { m.close(); S.tab = b.dataset.hptab; S.panelOpen = true; S.pageIdx = null; if (S.postId && S.tab !== "posts") { S.postId = null; history.replaceState(null, "", "#/edit/" + S.site.id); } drawEditor(); });
+    const tr = $("#hpTour", m.el); if (tr) tr.onclick = () => { m.close(); startTour(); };
+    const q = $("#hpQ", m.el); if (q) { q.focus(); q.oninput = () => { const v = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean); let n = 0;
+      $$(".hp-q", m.el).forEach((d) => { const ok = v.every((w) => d.dataset.q.includes(w)); d.hidden = !ok; if (ok) n++; d.open = ok && v.length > 0 && n === 1; }); $("#hpNone", m.el).hidden = !!n; }; }
+  }
   /* ---------- guided tour: a spotlight on each main tool, one short tip at a time ---------- */
   function tourSteps() {
     const blog = S.site.kind === "blog", ph = phone();
@@ -2329,7 +2413,7 @@
       { t: '.st-rail [data-tab="check"]', h: "Check before you share", p: "It finds typos, missing details and broken links for you." },
       { t: "#undoBtn", h: "Oops? Undo", p: "Every change saves itself. Undo or open History to go back." },
       { t: "#goLive", h: "Go live", p: "One switch gives you a real link to share. Only you see drafts." },
-      { t: "#tourBtn", h: "That's it!", p: "Tap this any time to see the tour again." },
+      { t: "#tourBtn", h: "Stuck? Tap Help", p: "It tells you what to do next, explains every tool and answers common problems. The tour lives there too." },
     ];
   }
   function startTour(at) {
