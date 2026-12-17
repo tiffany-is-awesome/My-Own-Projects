@@ -512,6 +512,33 @@ footer{padding-bottom:84px}
   .fbfab{width:48px;height:48px;right:14px;bottom:14px}
   .page h1{font-size:38px}
 }
+/* About page editing (owner) */
+.footed{display:contents}
+.edbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:#faf6ef;border:1px solid rgba(180,143,90,.45);border-radius:12px;padding:10px 14px;margin:0 0 22px;font-size:14px;color:var(--soft)}
+.edbar>span:first-child{flex:1;min-width:220px}.edbar b{color:var(--ink)}
+.edstate{font-size:13px;color:#5d7a58;white-space:nowrap}.edstate::before{content:"✓ "}.edstate.busy{color:var(--gold)}.edstate.busy::before{content:"● "}
+.ed{border-radius:5px;outline:1px dashed rgba(180,143,90,.55);outline-offset:3px;cursor:text;transition:outline-color .15s,background .15s;white-space:pre-wrap}
+.ed:empty{display:inline-block;min-width:2em}
+div.ed,p.ed,h3.ed,h1 .ed{display:block}
+.ed:hover{outline-color:var(--gold);background:rgba(255,250,240,.7)}
+.ed:focus{outline:1.5px solid var(--gold);background:#fffaf0}
+.ed:empty::before{content:attr(data-ph);color:#b8a996;font-style:italic}
+footer .ed:hover,footer .ed:focus{background:rgba(255,255,255,.06)}
+.edn{width:72px;font:inherit;color:var(--ink);border:1px solid rgba(180,143,90,.7);border-radius:6px;padding:1px 6px;margin-left:2px;background:#fff}
+.edhint{font-size:12.5px;color:#a08f7d;font-style:italic}
+.edadd{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;margin-top:10px;border:1px dashed rgba(180,143,90,.8);border-radius:999px;background:transparent;color:var(--main);font:600 14px 'Manrope',sans-serif;cursor:pointer}
+.edadd:hover{background:#faf6ef}
+.steps .edadd{margin:0;min-height:60px;justify-content:center;border-radius:var(--r)}
+.editing .step,.faqed,.policy li{position:relative}
+.edtools{position:absolute;top:8px;right:8px;display:flex;gap:4px}
+.policy li .edtools{position:static;display:inline-flex;margin-left:6px;vertical-align:middle}
+.edi{width:28px;height:28px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--soft);cursor:pointer;font-size:15px;line-height:1}
+.edi:hover{color:var(--main);border-color:var(--gold)}.edi.confirming{width:auto;padding:0 10px;font-size:12px;background:var(--main);color:#fff;border-color:var(--main)}
+.faqed{border-bottom:1px solid var(--line);padding:14px 90px 14px 0}.faqed .q{font-weight:600}.faqed .ans{margin-top:8px;color:var(--soft);line-height:1.6}.faqed .edtools{top:12px;right:0}
+.faq p{white-space:pre-line}
+.editing .step{padding-right:48px}
+.panel.faded{opacity:.75}
+.small14{font-size:14px}
 </style>
 </head>
 <body>
@@ -613,9 +640,9 @@ footer{padding-bottom:84px}
 
 <footer>
   <div class="wrap">
-    <span><span class="hand">Lib'Row</span> · neighborhood book rentals</span>
+    <div id="footEd" class="footed"><span><span class="hand">Lib'Row</span> · neighborhood book rentals</span>
     <span id="pickupFoot"></span>
-    <span class="footlinks"><a href="#about">About &amp; FAQ</a> <a href="#account" id="footAcct">My account</a></span>
+    <span class="footlinks"><a href="#about">About &amp; FAQ</a> <a href="#account" id="footAcct">My account</a></span></div>
   </div>
 </footer>
 <button class="fbfab" id="fbFab" aria-label="Send feedback" title="Send feedback"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-4.5 3.6A.6.6 0 0 1 3.5 21V18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 6.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Zm5 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Zm5 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Z"/></svg></button>
@@ -650,7 +677,7 @@ function armed(btn, ask) {
 }
 const daysLate = r => r && r.due_at && r.status === "picked_up" ? Math.max(0, Math.floor((Date.now() - new Date(r.due_at)) / 864e5)) : 0;
 const lateFee = r => daysLate(r) * Number(settings.late_fee_per_day || 0);
-const feesHTML = () => `<div class="policy"><b>Good to know</b><ul>${Number(settings.late_fee_per_day) > 0 ? `<li>Late returns: ${money(settings.late_fee_per_day)} per day per order after the due date.</li>` : ""}<li>${esc(settings.damage_policy || "Damage fees may apply if a book comes back damaged or lost.")}</li></ul></div>`;
+const feesHTML = () => { const a = ap(); return `<div class="policy"><b>${esc(a.fees_title)}</b><ul>${Number(settings.late_fee_per_day) > 0 ? `<li>${esc(a.late_before)}${money(settings.late_fee_per_day)}${esc(a.late_after)}</li>` : ""}<li>${esc(settings.damage_policy || "Damage fees may apply if a book comes back damaged or lost.")}</li>${a.fees_extra.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`; };
 const isNew = b => b.created_at && (Date.now() - new Date(b.created_at)) < Number(settings.new_weeks || 4) * 7 * 864e5;
 let bag = [];
 try { bag = JSON.parse(localStorage.getItem("librow-bag") || "[]"); } catch (e) {}
@@ -704,7 +731,7 @@ async function loadSettings() {
   const { data } = await db.from("librow_settings").select("key,value");
   (data || []).forEach(r => settings[r.key] = r.value);
   renderHomeMember(); if ($("memLink")) $("memLink").classList.toggle("hidden", !subOn() || isAdmin);
-  $("pickupFoot").textContent = settings.pickup_info || "";
+  renderFoot();
 }
 let loaded = false;
 async function loadBooks() {
@@ -1176,35 +1203,123 @@ function feedbackModal() {
   };
 }
 $("fbFab").onclick = feedbackModal;
+/* ====== About page: owner edits it right on the page, changes save on their own ====== */
 function faqPairs() {
   const out = []; let cur = null;
   String(settings.faq || "").split("\n").forEach(l => { const t = l.trim(); if (/^q[:.]/i.test(t)) { cur = { q: t.slice(2).trim(), a: "" }; out.push(cur); } else if (/^a[:.]/i.test(t) && cur) cur.a += t.slice(2).trim(); else if (t && cur) cur.a += (cur.a ? " " : "") + t; });
   return out.filter(x => x.q);
 }
+const extendOn = () => settings.allow_extend !== false && settings.allow_extend !== "false";
+const AP_DEF = () => ({
+  tag: "about us", title: "About Lib'Row",
+  steps: [{ t: "Pick your books", p: "Add a few to your cart and reserve them." }, { t: "Pick them up", p: "Come to our door on the day you chose. Pay when you pick up." }, { t: "Bring them back", p: `Return them within ${RENTAL_DAYS} days${extendOn() ? ", or extend once from My account" : ""}.` }],
+  faq_title: "Questions", faq: faqPairs(),
+  pick_title: "Pickup & returns", where_lbl: "Where:", when_lbl: "When:", pick_note: `No delivery. Books are borrowed for ${RENTAL_DAYS} days.`,
+  fees_title: "Good to know", late_before: "Late returns: ", late_after: " per day per order after the due date.", fees_extra: [],
+  mem_btn: "See what's included",
+  hello_title: "Say hello", hello_text: "Questions, ideas or a book you'd love to see?", hello_fb: "Send feedback", hello_req: "Request a book",
+  foot_tag: "neighborhood book rentals", foot_link: "About & FAQ"
+});
+const ap = () => { const s = settings.about_page && typeof settings.about_page === "object" ? settings.about_page : {}; return { ...AP_DEF(), ...s }; };
+let abPreview = false, abEditing = false;
+const CE = (() => { try { const d = document.createElement("div"); d.contentEditable = "plaintext-only"; return d.contentEditable === "plaintext-only" ? "plaintext-only" : "true"; } catch (e) { return "true"; } })();
+/* one editable piece: p = spot in the about_page, k = a shop setting */
+function ed(val, { p, k, tag = "span", ph = "Type here", line = true, cls = "" } = {}) {
+  if (!abEditing) return `<${tag}${cls ? ` class="${cls}"` : ""}>${esc(val)}</${tag}>`;
+  return `<${tag} class="ed ${cls}" contenteditable="${CE}" spellcheck="true" ${p != null ? `data-p="${p}"` : `data-k="${k}"`}${line ? ` data-line="1"` : ""} data-ph="${esc(ph)}">${esc(val)}</${tag}>`;
+}
+const edNum = (k, v) => abEditing ? `<input class="edn" type="number" min="0" step="1" data-k="${k}" value="${esc(v)}" aria-label="Amount">` : esc(v);
+const abPending = new Set(); let abTimer = null;
+function abState(t) { const el = $("edState"); if (el) { el.textContent = t; el.classList.toggle("busy", t !== "All changes saved"); } }
+function abQueue(key, now) {
+  abPending.add(key); abState("Saving…"); clearTimeout(abTimer);
+  abTimer = setTimeout(abFlush, now ? 0 : 700);
+}
+async function abFlush() {
+  clearTimeout(abTimer); if (!abPending.size) return;
+  const keys = [...abPending]; abPending.clear();
+  const { error } = await db.from("librow_settings").upsert(keys.map(key => ({ key, value: settings[key] })));
+  if (error) { keys.forEach(k => abPending.add(k)); abState("Not saved yet, retrying…"); abTimer = setTimeout(abFlush, 4000); return; }
+  if (!abPending.size) abState("All changes saved");
+}
+addEventListener("beforeunload", e => { if (abPending.size) { abFlush(); e.preventDefault(); } });
+function apSet(path, val) {
+  const o = ap(); const parts = path.split("."); let cur = o;
+  for (let i = 0; i < parts.length - 1; i++) { cur[parts[i]] = Array.isArray(cur[parts[i]]) ? [...cur[parts[i]]] : { ...cur[parts[i]] }; cur = cur[parts[i]]; }
+  cur[parts.at(-1)] = val; settings.about_page = o;
+}
+function apEdit(fn) { const o = ap(); fn(o); settings.about_page = o; abQueue("about_page", true); renderAbout(); renderFoot(); }
+function wireEditable(root) {
+  root.querySelectorAll(".ed").forEach(el => {
+    el.addEventListener("paste", e => { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text/plain")); });
+    el.addEventListener("keydown", e => { if (e.key === "Enter" && el.dataset.line) { e.preventDefault(); el.blur(); } });
+    el.addEventListener("input", () => {
+      const v = el.innerText.replace(/\u00a0/g, " ").replace(/\n+$/, "");
+      if (el.dataset.p) { apSet(el.dataset.p, v); abQueue("about_page"); } else { settings[el.dataset.k] = v.trim(); abQueue(el.dataset.k); }
+      if (el.dataset.k === "pickup_info") { const f = $("pickupFoot"); if (f && f !== el) f.textContent = v; }
+    });
+    el.addEventListener("blur", () => { if (abPending.size) abQueue([...abPending][0], true); });
+  });
+  root.querySelectorAll(".edn").forEach(el => el.addEventListener("input", () => { settings[el.dataset.k] = Math.max(0, Number(el.value || 0)); abQueue(el.dataset.k); }));
+}
+function renderFoot() {
+  const a = ap(), box = $("footEd"); if (!box) return;
+  box.innerHTML = `<span><span class="hand">Lib'Row</span> · ${ed(a.foot_tag, { p: "foot_tag", ph: "Short tagline" })}</span>
+    ${ed(settings.pickup_info || "", { k: "pickup_info", ph: "Pickup info shown at the bottom of every page", line: false, cls: "footpick" }).replace(/^<span/, '<span id="pickupFoot"')}
+    <span class="footlinks">${abEditing ? `<span class="footlink">${ed(a.foot_link, { p: "foot_link", ph: "Link name" })}</span>` : `<a href="#about">${esc(a.foot_link)}</a>`} <a href="#account" id="footAcct"${isAdmin ? ' class="hidden"' : ""}>My account</a></span>`;
+  if (abEditing) wireEditable(box);
+}
+const tools = (list, i, n) => abEditing ? `<span class="edtools">${list === "faq" && i > 0 ? `<button class="edi" data-mv="${list}:${i}:-1" title="Move up" aria-label="Move up">↑</button>` : ""}${list === "faq" && i < n - 1 ? `<button class="edi" data-mv="${list}:${i}:1" title="Move down" aria-label="Move down">↓</button>` : ""}<button class="edi" data-rm="${list}:${i}" title="Remove" aria-label="Remove">×</button></span>` : "";
 function renderAbout() {
-  const faq = faqPairs();
-  $("aboutRoot").innerHTML = `<div class="aboutgrid">
+  abEditing = isAdmin && !abPreview;
+  const a = ap(), E = abEditing, mem = subOn();
+  const late = Number(settings.late_fee_per_day) || 0;
+  const bar = !isAdmin ? "" : E
+    ? `<div class="edbar"><span><b>Editing mode.</b> Click any text to change it. Your changes save on their own.</span><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
+    : `<div class="edbar"><span>This is what your customers see.</span><button class="btn small" id="edPrev">Back to editing</button></div>`;
+  $("aboutRoot").innerHTML = `${bar}<div class="aboutgrid${E ? " editing" : ""}">
     <div>
-      <span class="hand">about us</span><h1>About Lib'Row</h1>
-      <p class="lead">${esc(settings.about_text || "A little lending shelf in our neighborhood.")}</p>
+      ${ed(a.tag, { p: "tag", cls: "hand", ph: "Small heading" })}<h1>${ed(a.title, { p: "title", ph: "Page title" })}</h1>
+      ${ed(settings.about_text || (E ? "" : "A little lending shelf in our neighborhood."), { k: "about_text", tag: "p", cls: "lead", line: false, ph: "A few words about Lib'Row" })}
       <div class="steps" style="margin-top:22px">
-        <div><b>1.</b><h3>Pick your books</h3><p>Add a few to your cart and reserve them.</p></div>
-        <div><b>2.</b><h3>Pick them up</h3><p>Come to our door on the day you chose. Pay when you pick up.</p></div>
-        <div><b>3.</b><h3>Bring them back</h3><p>Return them within ${RENTAL_DAYS} days${settings.allow_extend !== false && settings.allow_extend !== "false" ? ", or extend once from My account" : ""}.</p></div>
+        ${(E ? a.steps : a.steps.filter(s => s.t || s.p)).map((s, i) => `<div class="step"><b>${i + 1}.</b>${tools("steps", i, a.steps.length)}${ed(s.t, { p: `steps.${i}.t`, tag: "h3", ph: "Step title" })}${ed(s.p, { p: `steps.${i}.p`, tag: "p", line: false, ph: "What happens in this step" })}</div>`).join("")}
+        ${E ? `<button class="edadd" id="addStep">+ Add a step</button>` : ""}
       </div>
-      ${faq.length ? `<h2 style="margin-top:36px">Questions</h2><div class="faq">${faq.map(x => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`).join("")}</div>` : ""}
+      ${a.faq.length || E ? `<h2 style="margin-top:36px">${ed(a.faq_title, { p: "faq_title", ph: "Section title" })}</h2>
+      <div class="faq">${E ? a.faq.map((x, i) => `<div class="faqed">${tools("faq", i, a.faq.length)}${ed(x.q, { p: `faq.${i}.q`, tag: "div", cls: "q", ph: "Type a question" })}${ed(x.a, { p: `faq.${i}.a`, tag: "div", cls: "ans", line: false, ph: "Type the answer" })}</div>`).join("") + `<button class="edadd" id="addFaq">+ Add a question</button>`
+        : a.faq.filter(x => x.q).map(x => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`).join("")}</div>` : ""}
     </div>
     <aside>
-      <div class="panel"><h3 style="font-size:24px">Pickup &amp; returns</h3>
-        ${settings.pickup_spot ? `<p><b>Where:</b> ${esc(settings.pickup_spot)}</p>` : ""}
-        ${settings.pickup_hours ? `<p><b>When:</b> ${esc(settings.pickup_hours)}</p>` : ""}
-        <p class="sub">${esc(settings.pickup_info || "Pick up and return at our door.")}</p>
-        <p class="sub" style="font-size:14px">No delivery. Books are borrowed for ${RENTAL_DAYS} days.</p></div>
-      ${feesHTML()}
-      ${subOn() ? `<div class="panel" style="margin-top:18px"><h3 style="font-size:22px">${esc(settings.sub_name || "Membership")}</h3><p class="sub">${money(settings.sub_price || 0)} ${esc(perTxt())}</p><a class="btn light small" href="#membership">See what's included</a></div>` : ""}
-      <div class="panel" style="margin-top:18px"><h3 style="font-size:22px">Say hello</h3><p class="sub">Questions, ideas or a book you'd love to see?</p><div class="rowbtns"><button class="btn small" id="abFb">Send feedback</button><button class="btn light small" id="abReq">Request a book</button></div></div>
+      <div class="panel"><h3 style="font-size:24px">${ed(a.pick_title, { p: "pick_title", ph: "Box title" })}</h3>
+        ${settings.pickup_spot || E ? `<p><b>${ed(a.where_lbl, { p: "where_lbl" })}</b> ${ed(settings.pickup_spot || "", { k: "pickup_spot", ph: "Like: Blue gate, near the corner store" })}</p>` : ""}
+        ${settings.pickup_hours || E ? `<p><b>${ed(a.when_lbl, { p: "when_lbl" })}</b> ${ed(settings.pickup_hours || "", { k: "pickup_hours", ph: "Like: Weekdays 4 to 7 PM" })}</p>` : ""}
+        ${ed(settings.pickup_info || (E ? "" : "Pick up and return at our door."), { k: "pickup_info", tag: "p", cls: "sub", line: false, ph: "How pickup and returns work" })}
+        ${ed(a.pick_note, { p: "pick_note", tag: "p", cls: "sub small14", line: false, ph: "A small note" })}</div>
+      ${E ? `<div class="policy"><b>${ed(a.fees_title, { p: "fees_title" })}</b><ul>
+          <li>${ed(a.late_before, { p: "late_before" })}<span class="money">${esc(settings.currency || "₱")}${edNum("late_fee_per_day", late)}</span>${ed(a.late_after, { p: "late_after" })}<span class="edhint">${late ? "" : " (a fee of 0 hides this line)"}</span></li>
+          <li>${ed(settings.damage_policy || "", { k: "damage_policy", line: false, ph: "What happens if a book comes back damaged or lost" })}</li>
+          ${a.fees_extra.map((t, i) => `<li>${ed(t, { p: `fees_extra.${i}`, line: false, ph: "Something good to know" })}${tools("fees_extra", i, a.fees_extra.length)}</li>`).join("")}
+        </ul><button class="edadd" id="addFee">+ Add a line</button></div>` : feesHTML()}
+      ${mem || E ? `<div class="panel${mem ? "" : " faded"}" style="margin-top:18px">${mem ? "" : `<p class="edhint" style="margin:0 0 6px">Hidden from customers. Turn it on in Business → Members.</p>`}<h3 style="font-size:22px">${ed(settings.sub_name || "Membership", { k: "sub_name", ph: "Membership name" })}</h3><p class="sub">${E ? `<span class="money">${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price || 0))}</span>` : money(settings.sub_price || 0)} ${esc(perTxt())}</p>${E ? `<span class="btn light small">${ed(a.mem_btn, { p: "mem_btn" })}</span>` : `<a class="btn light small" href="#membership">${esc(a.mem_btn)}</a>`}</div>` : ""}
+      <div class="panel" style="margin-top:18px"><h3 style="font-size:22px">${ed(a.hello_title, { p: "hello_title" })}</h3>${ed(a.hello_text, { p: "hello_text", tag: "p", cls: "sub", line: false })}<div class="rowbtns">${E ? `<span class="btn small">${ed(a.hello_fb, { p: "hello_fb" })}</span><span class="btn light small">${ed(a.hello_req, { p: "hello_req" })}</span>` : `<button class="btn small" id="abFb">${esc(a.hello_fb)}</button><button class="btn light small" id="abReq">${esc(a.hello_req)}</button>`}</div></div>
     </aside></div>`;
-  $("abFb").onclick = feedbackModal; $("abReq").onclick = requestModal;
+  if ($("abFb")) { $("abFb").onclick = feedbackModal; $("abReq").onclick = requestModal; }
+  if ($("edPrev")) $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; renderAbout(); renderFoot(); };
+  if (abPending.size) abState("Saving…");
+  if (!E) return;
+  const root = $("aboutRoot"); wireEditable(root);
+  const focusLast = sel => { const els = root.querySelectorAll(sel); if (els.length) els[els.length - 1].focus(); };
+  $("addStep").onclick = () => { apEdit(o => o.steps = [...o.steps, { t: "", p: "" }]); focusLast(".step h3"); };
+  $("addFaq").onclick = () => { apEdit(o => o.faq = [...o.faq, { q: "", a: "" }]); focusLast(".faqed .q"); };
+  $("addFee").onclick = () => { apEdit(o => o.fees_extra = [...o.fees_extra, ""]); focusLast(".policy li .ed"); };
+  root.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
+    if (!armed(b, "Remove?")) return;
+    const [list, i] = b.dataset.rm.split(":"); apEdit(o => o[list] = o[list].filter((_, j) => j !== Number(i))); toast("Removed");
+  });
+  root.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => {
+    const [list, i, d] = b.dataset.mv.split(":").map((x, j) => j ? Number(x) : x);
+    apEdit(o => { const arr = [...o[list]]; [arr[i], arr[i + d]] = [arr[i + d], arr[i]]; o[list] = arr; });
+  });
 }
 
 /* --- Waiting lists (owner, inside On loan) --- */
@@ -1412,7 +1527,7 @@ async function route() {
   $("bizLink").classList.toggle("hidden", !isAdmin);
   $("signinLink").classList.toggle("hidden", !!me);
   $("acctLink").classList.toggle("hidden", !me || isAdmin);
-  $("footAcct").classList.toggle("hidden", isAdmin);
+  if ($("footAcct")) $("footAcct").classList.toggle("hidden", isAdmin);
   $("memLink").classList.toggle("hidden", !subOn() || isAdmin);
   $("cartLink").classList.toggle("hidden", isAdmin);
   document.body.classList.toggle("is-owner", isAdmin);
@@ -1432,7 +1547,9 @@ async function route() {
   if (page === "cart") renderCart();
   if (page === "account") renderAccount();
   if (page === "membership") renderMembership();
+  abEditing = false;
   if (page === "about") renderAbout();
+  renderFoot();
   $("fbFab").classList.toggle("hidden", isAdmin);
   if (page === "business") renderOwner(); else stopLive();
   updateInboxBadge(); showBackNotice();
@@ -2039,14 +2156,11 @@ function renderSettings() {
     <label class="check"><input type="checkbox" id="sExt" ${settings.allow_extend === false || settings.allow_extend === "false" ? "" : "checked"}> Let customers extend a rental once by ${RENTAL_DAYS} days (they pay for the extra week)</label>
     <label class="f" for="sHold">Hold a returned book for the next person on its waiting list for (hours)</label><input class="in" id="sHold" type="number" min="1" max="168" step="1" value="${esc(settings.hold_hours ?? 48)}" style="max-width:160px">
     <h3 style="font-size:22px;margin-top:26px">About &amp; FAQ page</h3>
-    <label class="f" for="sAbout">About Lib'Row</label><textarea class="in" id="sAbout" rows="4">${esc(settings.about_text || "")}</textarea>
-    <label class="f" for="sSpot">Pickup spot (shown on the About page)</label><input class="in" id="sSpot" maxlength="200" value="${esc(settings.pickup_spot || "")}" placeholder="Like: Blue gate, near the corner store">
-    <label class="f" for="sHours">Pickup hours</label><input class="in" id="sHours" maxlength="200" value="${esc(settings.pickup_hours || "")}" placeholder="Like: Weekdays 4 to 7 PM, weekends 9 AM to 5 PM">
-    <label class="f" for="sFaq">Questions and answers (start lines with Q: and A:)</label><textarea class="in" id="sFaq" rows="8">${esc(settings.faq || "")}</textarea>
+    <p class="sub">You can change everything on the About page right on the page itself. <a href="#about">Open the About page</a> and click any text.</p>
     <div class="rowbtns"><button class="btn" id="sSave">Save settings</button></div>
     <p style="color:var(--soft);font-size:14px;margin-top:14px">Signed in as ${esc(me.email)}</p></div>`;
   $("sSave").onclick = async () => {
-    const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "about_text", value: $("sAbout").value.trim() }, { key: "pickup_spot", value: $("sSpot").value.trim() }, { key: "pickup_hours", value: $("sHours").value.trim() }, { key: "faq", value: $("sFaq").value.trim() }];
+    const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }];
     const { error } = await db.from("librow_settings").upsert(rows);
     if (error) return toast(error.message);
     rows.forEach(r => settings[r.key] = r.value); toast("Settings saved"); loadSettings(); renderArrivals(); renderGrid();
