@@ -336,7 +336,7 @@
       if (password.length < 6) return fail("Your password needs at least 6 characters.");
       const btn = $("button[type=submit]", form); btn.disabled = true; btn.textContent = "One moment…";
       try {
-        const { data, error } = isUp ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+        const { data, error } = isUp ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.href.split("#")[0] } }) : await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
         if (!data.session) { m.close(); return modal(`<h2>Check your email</h2><p class="sub">We sent a link to ${esc(email)}. Open it, then come back and sign in.</p><div class="foot"><button class="btn primary" data-close>OK</button></div>`); }
         S.user = data.session.user; renderNav();
