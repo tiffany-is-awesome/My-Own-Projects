@@ -8,7 +8,7 @@
   const me = document.currentScript || document.querySelector("script[data-site][src*='widget.js']");
   const site = ((me && me.dataset.site) || "unknown").toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 30);
   const accent = (me && me.dataset.accent) || "#c2410c", side = (me && me.dataset.side) === "left" ? "left" : "right";
-  const css = `.sfb-btn{position:fixed;bottom:16px;${side}:16px;z-index:2147483000;font:600 13px/1 system-ui,sans-serif;padding:10px 14px;border-radius:99px;border:1px solid rgba(0,0,0,.15);background:#fff;color:#1c1917;box-shadow:0 4px 14px rgba(0,0,0,.12);cursor:pointer}
+  const css = `.sfb-btn{position:fixed;top:58%;${side}:0;z-index:2147483000;font:600 12px/1 system-ui,sans-serif;letter-spacing:.02em;padding:12px 7px;writing-mode:vertical-rl;${side==='right'?'transform:rotate(180deg);':''}border-radius:0 8px 8px 0;border:1px solid rgba(0,0,0,.15);border-left:0;background:#fff;color:#1c1917;box-shadow:0 2px 10px rgba(0,0,0,.12);cursor:pointer;opacity:.92}.sfb-btn:hover{opacity:1}
 .sfb-btn:hover{border-color:${accent}}@media print{.sfb-btn,.sfb-bg{display:none!important}}
 .sfb-bg{position:fixed;inset:0;z-index:2147483001;background:rgba(20,20,19,.45);display:flex;align-items:flex-end;justify-content:center;padding:12px}
 @media(min-width:600px){.sfb-bg{align-items:center}}
