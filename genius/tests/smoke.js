@@ -575,6 +575,15 @@ function filt(rows, url) {
     await p.click('#tourBtn'); await p.waitForSelector('.helper'); console.log('ui fil helper:', await p.locator('.hp-tabs').textContent());
     await p.click('[data-hp=tools]'); await p.waitForSelector('.helper [data-hptab]'); await p.click('.helper [data-hptab=design]'); await p.waitForTimeout(400); console.log('tool still opens:', await p.locator('.st-rail [data-tab=design].on').count()); console.log('fil panel:', (await p.locator('#panelBody').innerText()).includes('Mga style kit'));
     await p.screenshot({ path: '/tmp/genius-19-filipino.png' }); await p.evaluate(() => localStorage.setItem('genius.ui', 'en')); }
+  // lost-work guard: unsaved changes kept on the device come back after a crash; offline says so
+  { const sid = site().id; await p.goto(base + '#/sites'); await p.waitForTimeout(400);
+    const cur = JSON.parse(JSON.stringify(site().data)); await p.evaluate(([sid, d]) => localStorage.setItem('genius.draft.' + sid, JSON.stringify({ at: Date.now() - 1000, t: 'classic', d: Object.assign(d, { name: 'Draft Comeback' }) })), [sid, cur]);
+    await p.goto(base + '#/edit/' + sid); await p.waitForSelector('#cOk'); console.log('draft offer:', await p.locator('.modal h2').last().textContent());
+    await p.click('#cOk'); await p.waitForTimeout(1500); console.log('draft restored + saved:', site().data.name, '| draft cleared:', await p.evaluate((sid) => localStorage.getItem('genius.draft.' + sid) === null, sid));
+    await ctx.setOffline(true); await p.evaluate(() => window.dispatchEvent(new Event('offline'))); await p.fill('[data-path=name]', 'Offline Name').catch(() => {}); await p.waitForTimeout(900);
+    console.log('offline state:', await p.locator('#saveState').textContent());
+    await ctx.setOffline(false); await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(1500); console.log('back online saved:', site().data.name, '|', await p.locator('#saveState').textContent());
+    await p.fill('[data-path=name]', 'Tiffany Test'); await p.waitForTimeout(1200); }
   console.log('errors:', errs);
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });

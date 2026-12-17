@@ -129,3 +129,4 @@ Waves still to come, in order:
 | Site in more languages | Solved | Publish tab: Languages box, Translate window (optional Puter AI), readers get a switcher and see their own language first (PR 157) |
 | Genius in my language | Solved | Language picker on the top bar and in Help. PR 160: home page, start wizard, sign-in, every panel, buttons, messages and Check tips (genius/lang/*.js); step-by-step guides still English. Earlier: menus, tools, tour and helper in Filipino, Spanish, French, Portuguese, Indonesian; opens in the browser's language (PR 158) |
 | Feedback to the maker | Solved | Help → Send feedback; one private inbox for all sites at /feedback/ (PR 159, needs the site_feedback migration) |
+| Little things: lost work, phones, taps | Solved | Unsaved changes stay on the device and come back after a crash or closed tab; offline shows a clear note and saves when back; phone top bar no longer spills sideways; bigger tap targets on touch screens (PR 163) |

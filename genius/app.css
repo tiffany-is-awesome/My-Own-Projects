@@ -853,3 +853,8 @@ textarea.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .ui-lang svg{width:16px;height:16px}
 .ui-lang select{font:inherit;font-size:13px;border:1px solid rgba(0,0,0,.15);border-radius:8px;padding:4px 6px;background:transparent;color:inherit;max-width:140px}
 #topnav .ui-lang{margin-right:0}
+/* Phones: the language picker in the top bar shrinks to a globe button so nothing gets pushed off-screen */
+@media (max-width:640px){#topnav .ui-lang{position:relative;width:36px;height:36px;justify-content:center;border:1px solid rgba(0,0,0,.15);border-radius:10px;flex:0 0 auto}
+#topnav .ui-lang select{position:absolute;inset:0;width:100%;max-width:none;opacity:0;cursor:pointer}}
+/* Touch screens: bigger tap targets for small chips and text links */
+@media (pointer:coarse){.chip{min-height:38px}.icon-btn{min-width:38px;min-height:38px}.linkish{padding:8px 4px;margin:-8px -4px}.ui-lang select{min-height:36px}}
