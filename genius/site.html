@@ -98,6 +98,11 @@
     document.getElementById("siteCss").textContent = r.css;
     document.body.innerHTML = r.html + `<div class="genius-badge">${site.kind === "resume" ? `<button type="button" onclick="print()">⬇ Save PDF</button>` : ""}<a href="./">Made with ${esc(CFG.APP_NAME)} ✨</a></div>`;
     if (window.GeniusSound) window.GeniusSound.attach(document, site.data && site.data.sound, site.kind);
+    if (site.kind === "resume") {   // a saved PDF gets a tidy file name, like "Harper Sorelia Resume"
+      const t0 = document.title, nm = String((site.data && site.data.name) || "").trim();
+      addEventListener("beforeprint", () => { document.title = (nm ? nm + " " : "") + "Resume"; });
+      addEventListener("afterprint", () => { document.title = t0; });
+    }
     // Search and topics on the blog's post list
     const fb = document.querySelector(".g-find");
     if (fb) {

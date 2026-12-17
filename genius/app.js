@@ -128,11 +128,21 @@
     const t = $("#toast"); t.textContent = msg; t.classList.add("on");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 2600);
   }
+  let modalHist = false, modalClose = null, backPending = false, afterBack = null;
+  window.addEventListener("popstate", () => {
+    if (backPending) { backPending = false; const f = afterBack; afterBack = null; f && f(); return; }
+    if (modalHist) { modalHist = false; const fn = modalClose; modalClose = null; fn && fn(); }
+  });
   function modal(html, { wide = false, onClose } = {}) {
     const root = $("#modalRoot");
     const tt = $("#toast"); if (tt) tt.classList.remove("on");   // a popup never hides under an old message
     root.innerHTML = `<div class="modal-bg"><div class="modal${wide ? " wide" : ""}" role="dialog" aria-modal="true">${html}</div></div>`;
-    const close = () => { root.innerHTML = ""; document.removeEventListener("keydown", onKey); onClose && onClose(); };
+    // The phone's Back button closes the popup instead of leaving the page.
+    if (!modalHist) { modalHist = true; history.pushState({ gModal: 1 }, ""); }
+    modalClose = () => { root.innerHTML = ""; document.removeEventListener("keydown", onKey); onClose && onClose(); };
+    const close = () => { const fn = modalClose; modalClose = null; if (!fn) return; fn(); if (modalHist) { modalHist = false; backPending = true;
+      // Step back over the popup's history entry, unless a link already moved the page on.
+      setTimeout(() => { if (history.state && history.state.gModal) history.back(); else { backPending = false; const f = afterBack; afterBack = null; f && f(); } }, 0); } };
     const onKey = (e) => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
     $(".modal-bg", root).addEventListener("mousedown", (e) => { if (e.target.classList.contains("modal-bg")) close(); });
@@ -190,7 +200,11 @@
     if (parts[0] === "edit" && parts[1]) return needUser(() => viewEditor(parts[1], parts[2] === "post" ? parts[3] : null));
     return viewLanding();
   }
-  function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+  function go(hash) {
+    if (backPending) { afterBack = () => go(hash); return; }   // a popup is still stepping back in history
+    if (location.hash === hash) route(); else location.hash = hash;
+  }
+  const goHash = (h) => go(h);
   function needUser(fn) {
     if (S.user) return fn();
     viewLanding();
@@ -915,7 +929,7 @@
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
       a.download = (R.slugify(s.title) || s.kind) + ".html"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     };
-    const pb = $("#printBtn"); if (pb) pb.onclick = () => { const w = $("#pv").contentWindow; const t = R.RESUME_TEMPLATES.find((x) => x.id === s.template) || {}; if (["modern", "rail", "split", "columns", "cards"].includes(t.layout)) toast("Tip: two-column designs look great to people, but job-site robots read one column best. Applying online? Send your ATS version too (Check tab)."); w.focus(); w.print(); };
+    const pb = $("#printBtn"); if (pb) pb.onclick = () => { const w = $("#pv").contentWindow; const t = R.RESUME_TEMPLATES.find((x) => x.id === s.template) || {}; if (["modern", "rail", "split", "columns", "cards"].includes(t.layout)) toast("Tip: two-column designs look great to people, but job-site robots read one column best. Applying online? Send your ATS version too (Check tab)."); const d = w.document, t0 = d.title; d.title = fileBase(); w.focus(); w.print(); setTimeout(() => { d.title = t0; }, 1000); };
     drawPanel();
     drawPreview();
   }
@@ -3116,7 +3130,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
 
   function checkGo(go) {
     if (go.linkmap) { S.tab = "pages"; S.panelOpen = true; S.pageIdx = null; drawEditor(); return linkMap(); }
-    if (go.post) { S.tab = "posts"; location.hash = `#/edit/${S.site.id}/post/${go.post}`; return; }
+    if (go.post) { S.tab = "posts"; goHash(`#/edit/${S.site.id}/post/${go.post}`); return; }
     S.tab = go.tab; S.panelOpen = true; S.pageIdx = go.page != null ? go.page : null;
     if (go.page != null && S.site.data.pages[go.page]) S.previewView = "page:" + S.site.data.pages[go.page].slug;
     else if (go.tab !== "pages") S.previewView = "home";

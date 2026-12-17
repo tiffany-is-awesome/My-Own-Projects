@@ -1119,7 +1119,7 @@ a{color:inherit}h1,h2,h3{margin:0}
 .photo{width:120px;height:120px;border-radius:50%;object-fit:cover}
 .empty{padding:80px 40px;text-align:center;color:#888}
 @media (max-width:640px){.page{margin:0;border-radius:0}}
-@media print{body{background:#fff}.page{margin:0;box-shadow:none;max-width:none}.no-print{display:none!important}a{text-decoration:none}h2,h3,.item-head{break-after:avoid;page-break-after:avoid}.item,li,.chips{break-inside:avoid;page-break-inside:avoid}}`;
+@page{size:auto;margin:0}@media print{body{background:#fff}.page{margin:0;box-shadow:none;max-width:none;border-radius:0;padding:12mm 0;-webkit-box-decoration-break:clone;box-decoration-break:clone}.no-print{display:none!important}a{text-decoration:none}h2,h3,.item-head{break-after:avoid;page-break-after:avoid}.item,li,.chips{break-inside:avoid;page-break-inside:avoid}}`;
 
   const RESUME_CSS = {
     rail: (a) => `
@@ -1493,7 +1493,8 @@ a{color:inherit}img{max-width:100%;height:auto;border-radius:10px}
 .about .photo{width:76px;height:76px;border-radius:50%;object-fit:cover;float:left;margin:0 16px 8px 0}
 .site-foot{padding:40px 0 60px;font-size:14px;opacity:.6}
 .empty{padding:40px 0;opacity:.7}
-.btn-row{margin-top:30px}`;
+.btn-row{margin-top:30px}
+@media print{body{background:#fff!important;color:#111!important}.g-navbar,.g-nav,.g-find,.g-related,.g-sub,.g-tip,.g-wbox,.back,.btn-row,.site-foot,.g-by-more,.g-start{display:none!important}.article h1,.content h2,.content h3{break-after:avoid}.content img,.content pre,.content blockquote,.cover{break-inside:avoid}a{text-decoration:none}}`;
 
   const BLOG_CSS = {
     grid: (a) => `
@@ -1650,7 +1651,7 @@ body{background:#fbf6ee;color:#3b2f25;font-family:Lora,Georgia,serif;font-size:1
       const pins = list(d.startHere).map((id) => all.find((p) => p.id === id)).filter(Boolean).slice(0, 3);
       const start = pins.length ? `<section class="g-start"><h2>${W(pins.length === 1 ? "New here? Start with this" : "New here? Start with these")}</h2><div class="g-start-grid">${pins.map((p) =>
         `<a class="g-start-card" href="${esc(o.link("post:" + p.slug))}"><b>${esc(p.title || "Untitled")}</b><span>${esc(plainText(p.excerpt || p.body, 110))}</span><i>${W("Read →")}</i></a>`).join("")}</div></section>` : "";
-      main = `${start}${findBarHtml(d, all)}<ul class="post-list">${items}</ul><p class="g-none" hidden>${W("No posts match. Try another word.")}</p>${about}`;
+      main = `${start}${findBarHtml(d, all)}<ul class="post-list">${items}</ul>${all.length ? "" : `<p class="empty">${W("The first post is on its way. Check back soon.")}</p>`}<p class="g-none" hidden>${W("No posts match. Try another word.")}</p>${about}`;
     }
     return { title, description: plainText(description, 160),
       css: BLOG_BASE_CSS + FX_CSS + FIND_CSS + LANG_CSS + `:root{--g-acc:${a}}` + `.g-byline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.g-byline a{color:inherit;font-weight:600;text-decoration:none;border-bottom:1px solid currentColor}.g-by-ph{width:30px;height:30px;border-radius:50%;object-fit:cover;margin:0!important}.g-by-dot{opacity:.5}.g-by-more{display:inline-block;margin-top:8px;font-weight:600;color:${a};text-decoration:none}` + (o.animate === false ? "" : EFF_CSS) + `.g-start{margin:6px 0 40px}.g-start h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;color:${a}}.g-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.g-start-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgba(127,127,127,.25);border-top:3px solid ${a};border-radius:10px;text-decoration:none;color:inherit;background:rgba(255,255,255,.5)}.g-start-card b{font-size:17px;line-height:1.3}.g-start-card span{font-size:14px;opacity:.75;line-height:1.5}.g-start-card i{font-style:normal;font-weight:600;color:${a};font-size:14px;margin-top:auto}.g-start-card:hover{border-color:${a}}` + BLOG_CSS[L](a) + (t.extra ? t.extra(a) : "") + styleCss(d, "blog", a, t) + bgCss(d, "blog", a) + (o.animate === false ? "" : animCss(d, "blog", a)) + elementsCss(d, "blog", view, o.animate !== false),
