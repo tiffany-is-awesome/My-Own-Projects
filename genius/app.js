@@ -3261,6 +3261,17 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       ${commentsBox()}`;
   }
   /* ---------- comments: the blog's setting and the moderation list ---------- */
+  /** A first post goes "live" while the blog itself is still offline: offer the one missing switch. */
+  function blogOfflineNudge() {
+    const m = modal(`<h2>Post published. One more switch.</h2><p class="sub">Your blog itself isn't live yet, so readers can't see this post. Put the blog live now?</p>
+      <div class="foot"><button class="btn" data-close>Later</button><button class="btn primary" id="nudgeLive">Put my blog live</button></div>`);
+    $("#nudgeLive", m.el).onclick = async () => {
+      const s = S.site; m.close(); await flushSaves();
+      const { error } = await sb.from("genius_sites").update({ published: true }).eq("id", s.id);
+      if (error) return toast(why(error));
+      s.published = true; saveVersion("Went live", false); drawEditor(); toast("Your blog and your post are live!");
+    };
+  }
   function commentsBox() {
     const mode = S.site.data.commentMode || "open", c = S.comments;
     const postTitle = (id) => { const p = S.posts.find((x) => x.id === id); return p ? p.title || "Untitled" : "a deleted post"; };
@@ -3603,7 +3614,8 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       d.startHere = pins; siteChanged();
       toast(e.target.checked ? (p.published ? "Pinned. First-time visitors see it at the top." : "Pinned. It shows once the post is published.") : "Unpinned.");
     };
-    $("#postPub", body).onchange = async (e) => { p.published = e.target.checked; slugTouched = true; postChanged(p); await savePost.flush(); drawPanel(); toast(p.published ? "Post published." : "Post moved back to drafts."); };
+    $("#postPub", body).onchange = async (e) => { p.published = e.target.checked; slugTouched = true; postChanged(p); await savePost.flush(); drawPanel(); if (p.published && !S.site.published) return blogOfflineNudge();
+      toast(p.published ? "Post published." : "Post moved back to drafts."); };
     const cp = $("#copyPost", body); if (cp) cp.onclick = () => copy(liveUrl(s.slug, p.slug));
     $("#delPost", body).onclick = async () => {
       if (!(await confirmBox("Delete this post?", `"${p.title || "Untitled"}" will be gone for good.`))) return;
