@@ -236,8 +236,6 @@ td .tagline{margin:3px 0 0}
 .memtable td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:15px}
 .memtable tr:last-child td{border-bottom:0}.memtable td small{display:block;color:var(--soft);font-size:12.5px;margin-top:2px}
 .memtable tr.dim td{opacity:.7}.memtable td.acts{text-align:right;white-space:nowrap}.memtable td.acts .btn{margin-left:6px}
-.askbox{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin:34px 0 10px;padding:24px 28px;border:1px dashed rgba(180,143,90,.6);border-radius:18px;background:#fff}
-.askbox h3{font-size:26px;margin:2px 0 4px}.askbox .sub{margin:0}
 .bookacts{margin-top:14px}
 .heartbtn.on{color:var(--main);border-color:var(--main)}
 .stars-s{font-size:13px;color:#b48f5a;letter-spacing:1px;margin-top:2px}.stars-s small{color:var(--soft);letter-spacing:0}
@@ -610,7 +608,6 @@ footer .ed:hover,footer .ed:focus{background:rgba(255,255,255,.06)}
       </div>
       <div class="grid" id="grid"></div>
       <div class="more" id="moreWrap"></div>
-      <div class="askbox"><div><span class="hand">can't find it?</span><h3>Request a book</h3><p class="sub">Tell me what you'd like to read and I'll try to add it to the shelf.</p></div><button class="btn light" id="reqBtn">Request a book</button></div>
     </div>
   </section>
 
@@ -1037,7 +1034,6 @@ async function renderAccount() {
   const { data, error } = await db.from("librow_rentals").select("*, librow_rental_items(book_id,title,price)").eq("user_id", me.id).order("created_at", { ascending: false });
   const list = error ? [] : data;
   await loadSaved();
-  const { data: myReq } = await db.from("librow_book_requests").select("*").eq("user_id", me.id).order("created_at", { ascending: false });
   const canExt = r => settings.allow_extend !== false && settings.allow_extend !== "false" && r.status === "picked_up" && !r.extended && r.due_at && new Date(r.due_at) > new Date();
   const out = list.filter(r => r.status === "picked_up"), wait = list.filter(r => r.status === "requested"), past = list.filter(r => ["returned", "cancelled"].includes(r.status));
   const titles = r => (r.librow_rental_items || []).map(i => esc(itemLabel(i))).join(", ");
@@ -1051,7 +1047,6 @@ async function renderAccount() {
         <div class="panel loans">${out.length ? rowsHTML(out, r => dueTxt(r) + (canExt(r) ? `<button class="btn light small" data-ext="${r.id}" style="margin-left:8px">+${RENTAL_DAYS} days</button>` : r.extended ? ` <small class="sub">extended</small>` : "")) : `<p class="sub" style="margin:10px 0">Nothing borrowed right now. <a href="#books">Find a book</a></p>`}</div>
         ${(() => { const back = saved.filter(x => x.kind === "notify").map(x => books.find(b => b.id === x.book_id)).filter(Boolean); return back.length ? `<h3 class="loanhead">Waiting lists <span>${back.length}</span></h3><div class="panel loans">${back.map(b => `<div class="loan"><div class="mini">${coverHTML(b, false)}</div><div class="t"><a href="#book-${b.id}">${esc(b.title)}</a><small>${esc(b.author || "")}</small></div><div>${heldForMe(b) ? `<span class="pill available">Your turn! Held until ${esc(fmt(b.hold_until))}</span>` : canBorrow(b) ? `<span class="pill available">Back on the shelf!</span>` : `<span class="pill rented" data-wlpos="${b.id}">In line</span>`}</div></div>`).join("")}</div>` : ""; })()}
         ${(() => { const w = saved.filter(x => x.kind === "wish").map(x => books.find(b => b.id === x.book_id)).filter(Boolean); return `<h3 class="loanhead">Wishlist <span>${w.length}</span></h3>${w.length ? `<div class="strip wishstrip">${w.map(card).join("")}</div>` : `<div class="panel"><p class="sub" style="margin:0">Tap ♡ on any book to save it here.</p></div>`}`; })()}
-        ${(myReq || []).length ? `<h3 class="loanhead">Your book requests <span>${myReq.length}</span></h3><div class="panel loans">${myReq.map(x => `<div class="loan subrow"><div class="t">${esc(x.title)}<small>${x.author ? esc(x.author) + " · " : ""}${esc(fmt(x.created_at))}</small></div><span class="pill ${x.status === "new" ? "requested" : x.status === "got_it" ? "available" : "cancelled"}">${{ new: "Sent", got_it: "On its way!", no: "Couldn't get it" }[x.status]}</span></div>`).join("")}</div>` : ""}
         ${wait.length ? `<h3 class="loanhead">Ready for pickup <span>${wait.length}</span></h3><div class="panel loans">${rowsHTML(wait, r => `<span class="pill reserved">Pickup ${r.pickup_date ? esc(fmtDay(new Date(r.pickup_date + "T12:00"))) : "any day"} · code ${esc(r.code)}</span>`)}</div>` : ""}
         ${past.length ? `<h3 class="loanhead">Reading history <span>${past.length}</span></h3><div class="panel loans">${rowsHTML(past, r => `<span class="pill ${r.status}">${r.status === "returned" ? "Returned " + esc(fmt(r.returned_at)) : "Cancelled"}</span>`)}</div>` : ""}
       </div>
@@ -1161,25 +1156,6 @@ async function renderReviews(b) {
   };
   const del = $("revDel"); if (del) del.onclick = async () => { if (!armed(del, "Tap again to delete")) return; const { error } = await db.from("librow_reviews").delete().eq("id", mine.id); if (error) return toast(error.message); toast("Review deleted"); loadRatings(); renderReviews(b); };
 }
-function requestModal() {
-  if (!me) { authModal("signup", "Make a free account to request a book."); return; }
-  document.body.style.overflow = "hidden";
-  $("layer").innerHTML = `<div class="scrim"><div class="modal authbox" role="dialog" aria-modal="true" aria-label="Request a book"><button class="x" aria-label="Close">&times;</button>
-    <h2>Request a book</h2><p class="sub">I can't promise, but I'll do my best to find it.</p>
-    <form id="rqForm">
-      <label class="f" for="rqTitle">Book title</label><input class="in" id="rqTitle" required maxlength="200" value="${esc(query || "")}">
-      <label class="f" for="rqAuthor">Author (if you know)</label><input class="in" id="rqAuthor" maxlength="150">
-      <label class="f" for="rqNote">Anything else? (optional)</label><textarea class="in" id="rqNote" maxlength="500" placeholder="Which edition, who it's for..."></textarea>
-      <div class="rowbtns"><button class="btn" type="submit">Send request</button></div>
-    </form></div></div>`;
-  $("rqForm").onsubmit = async e => {
-    e.preventDefault(); const t = $("rqTitle").value.trim(); if (!t) return;
-    const { error } = await db.from("librow_book_requests").insert({ user_id: me.id, name: profile?.name || null, title: t, author: $("rqAuthor").value.trim() || null, note: $("rqNote").value.trim() || null });
-    if (error) return toast(error.message);
-    closeLayer(); toast("Request sent! You can see it in My account.");
-  };
-}
-$("reqBtn").onclick = requestModal;
 function feedbackModal() {
   document.body.style.overflow = "hidden";
   const kinds = ["Idea", "Something's not working", "Compliment", "Question", "Other"];
@@ -1209,7 +1185,7 @@ $("outLink").onclick = async e => { e.preventDefault(); try { await abFlush(); }
 function faqPairs() {
   const out = []; let cur = null;
   String(settings.faq || "").split("\n").forEach(l => { const t = l.trim(); if (/^q[:.]/i.test(t)) { cur = { q: t.slice(2).trim(), a: "" }; out.push(cur); } else if (/^a[:.]/i.test(t) && cur) cur.a += t.slice(2).trim(); else if (t && cur) cur.a += (cur.a ? " " : "") + t; });
-  return out.filter(x => x.q);
+  return out.filter(x => x.q && !/book you don.t have/i.test(x.q));
 }
 const extendOn = () => settings.allow_extend !== false && settings.allow_extend !== "false";
 const AP_DEF = () => ({
@@ -1219,7 +1195,7 @@ const AP_DEF = () => ({
   pick_title: "Pickup & returns", where_lbl: "Where:", when_lbl: "When:", pick_note: `No delivery. Books are borrowed for ${RENTAL_DAYS} days.`,
   fees_title: "Good to know", late_before: "Late returns: ", late_after: " per day per order after the due date.", fees_extra: [],
   mem_btn: "See what's included",
-  hello_title: "Say hello", hello_text: "Questions, ideas or a book you'd love to see?", hello_fb: "Send feedback", hello_req: "Request a book",
+  hello_title: "Say hello", hello_text: "Questions or ideas? I'd love to hear from you.", hello_fb: "Send feedback",
   foot_tag: "neighborhood book rentals", foot_link: "About & FAQ"
 });
 const ap = () => { const s = settings.about_page && typeof settings.about_page === "object" ? settings.about_page : {}; return { ...AP_DEF(), ...s }; };
@@ -1303,9 +1279,9 @@ function renderAbout() {
           ${a.fees_extra.map((t, i) => `<li>${ed(t, { p: `fees_extra.${i}`, line: false, ph: "Something good to know" })}${tools("fees_extra", i, a.fees_extra.length)}</li>`).join("")}
         </ul><button class="edadd" id="addFee">+ Add a line</button></div>` : feesHTML()}
       ${mem || E ? `<div class="panel${mem ? "" : " faded"}" style="margin-top:18px">${mem ? "" : `<p class="edhint" style="margin:0 0 6px">Hidden from customers. Turn it on in Business → Members.</p>`}<h3 style="font-size:22px">${ed(settings.sub_name || "Membership", { k: "sub_name", ph: "Membership name" })}</h3><p class="sub">${E ? `<span class="money">${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price || 0))}</span>` : money(settings.sub_price || 0)} ${esc(perTxt())}</p>${E ? `<span class="btn light small">${ed(a.mem_btn, { p: "mem_btn" })}</span>` : `<a class="btn light small" href="#membership">${esc(a.mem_btn)}</a>`}</div>` : ""}
-      <div class="panel" style="margin-top:18px"><h3 style="font-size:22px">${ed(a.hello_title, { p: "hello_title" })}</h3>${ed(a.hello_text, { p: "hello_text", tag: "p", cls: "sub", line: false })}<div class="rowbtns">${E ? `<span class="btn small">${ed(a.hello_fb, { p: "hello_fb" })}</span><span class="btn light small">${ed(a.hello_req, { p: "hello_req" })}</span>` : `<button class="btn small" id="abFb">${esc(a.hello_fb)}</button><button class="btn light small" id="abReq">${esc(a.hello_req)}</button>`}</div></div>
+      <div class="panel" style="margin-top:18px"><h3 style="font-size:22px">${ed(a.hello_title, { p: "hello_title" })}</h3>${ed(a.hello_text, { p: "hello_text", tag: "p", cls: "sub", line: false })}<div class="rowbtns">${E ? `<span class="btn small">${ed(a.hello_fb, { p: "hello_fb" })}</span>` : `<button class="btn small" id="abFb">${esc(a.hello_fb)}</button>`}</div></div>
     </aside></div>`;
-  if ($("abFb")) { $("abFb").onclick = feedbackModal; $("abReq").onclick = requestModal; }
+  if ($("abFb")) $("abFb").onclick = feedbackModal;
   if ($("edPrev")) $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; renderAbout(); renderFoot(); };
   if (abPending.size) abState("Saving…");
   if (!E) return;
@@ -1354,28 +1330,25 @@ async function renderWaitlists() {
 /* --- Inbox tab (owner) --- */
 let inboxTab = "feedback";
 async function inboxCount() {
-  const [a, b] = await Promise.all([db.from("librow_feedback").select("id").eq("read", false), db.from("librow_book_requests").select("id").eq("status", "new")]);
-  return (a.data || []).length + (b.data || []).length;
+  const { data } = await db.from("librow_feedback").select("id").eq("read", false);
+  return (data || []).length;
 }
 async function renderInbox() {
   const body = $("tabBody"); body.innerHTML = `<div class="panel">Loading...</div>`;
-  const [f, q, v] = await Promise.all([
+  const [f, v] = await Promise.all([
     db.from("librow_feedback").select("*").order("created_at", { ascending: false }),
-    db.from("librow_book_requests").select("*").order("created_at", { ascending: false }),
     db.from("librow_reviews").select("*").order("created_at", { ascending: false }),
   ]);
-  const fb = f.data || [], rq = q.data || [], rv = v.data || [];
-  const sub = [["feedback", "Feedback", fb.filter(x => !x.read).length], ["requests", "Book requests", rq.filter(x => x.status === "new").length], ["reviews", "Reviews", 0]];
+  const fb = f.data || [], rv = v.data || [];
+  const sub = [["feedback", "Feedback", fb.filter(x => !x.read).length], ["reviews", "Reviews", 0]];
   const title = id => books.find(b => b.id === id)?.title || "A book";
   let html = "";
   if (inboxTab === "feedback") html = fb.length ? fb.map(x => `<div class="msg${x.read ? "" : " unread"}"><div class="mhead"><span class="pill ${x.read ? "cancelled" : "requested"}">${esc(x.kind || "Message")}</span><b>${esc(x.name || "Someone")}</b><small>${esc(x.contact || "")} · ${esc(fmt(x.created_at))}</small></div><p>${esc(x.message)}</p><div class="rowbtns" style="margin:0">${x.read ? `<button class="btn light small" data-fb="unread" data-id="${x.id}">Mark unread</button>` : `<button class="btn small" data-fb="read" data-id="${x.id}">Mark as read</button>`}<button class="btn light small" data-fb="del" data-id="${x.id}">Delete</button></div></div>`).join("") : `<p class="sub">No feedback yet. Customers can send it from the round Feedback button on every page.</p>`;
-  if (inboxTab === "requests") html = rq.length ? rq.map(x => `<div class="msg${x.status === "new" ? " unread" : ""}"><div class="mhead"><span class="pill ${x.status === "new" ? "requested" : x.status === "got_it" ? "available" : "cancelled"}">${{ new: "New", got_it: "Got it", no: "Can't get it" }[x.status]}</span><b>${esc(x.title)}</b><small>${x.author ? "by " + esc(x.author) + " · " : ""}asked by ${esc(x.name || "a reader")} · ${esc(fmt(x.created_at))}</small></div>${x.note ? `<p>${esc(x.note)}</p>` : ""}<div class="rowbtns" style="margin:0"><button class="btn small" data-rq="got_it" data-id="${x.id}">Got it</button><button class="btn light small" data-rq="no" data-id="${x.id}">Can't get it</button><button class="btn light small" data-rq="del" data-id="${x.id}">Delete</button></div></div>`).join("") : `<p class="sub">No book requests yet. Customers can ask from the Books page.</p>`;
   if (inboxTab === "reviews") html = rv.length ? rv.map(x => `<div class="msg"><div class="mhead"><span class="stars">${starStr(x.rating)}</span><b>${esc(title(x.book_id))}</b><small>${esc(x.name || "A reader")} · ${esc(fmt(x.created_at))}${x.hidden ? " · hidden" : ""}</small></div>${x.body ? `<p>${esc(x.body)}</p>` : ""}<div class="rowbtns" style="margin:0"><button class="btn light small" data-rv="${x.hidden ? "show" : "hide"}" data-id="${x.id}">${x.hidden ? "Show it again" : "Hide it"}</button><button class="btn light small" data-rv="del" data-id="${x.id}">Delete</button></div></div>`).join("") : `<p class="sub">No reviews yet. Readers can review books they've borrowed.</p>`;
   body.innerHTML = `<div class="cats subtabs">${sub.map(([k, l, n]) => `<button class="chip" data-ib="${k}" aria-pressed="${k === inboxTab}">${l}${n ? ` <span class="count">${n}</span>` : ""}</button>`).join("")}</div><div class="panel inbox">${html}</div>`;
   body.querySelector(".subtabs").onclick = e => { const c = e.target.closest("[data-ib]"); if (c) { inboxTab = c.dataset.ib; renderInbox(); } };
   const run = async (b, ask, fn) => { if (ask && !armed(b, ask)) return; const { error } = await fn(); if (error) return toast(error.message); renderInbox(); updateInboxBadge(); };
   body.querySelectorAll("[data-fb]").forEach(b => b.onclick = () => { const a = b.dataset.fb, id = b.dataset.id; run(b, a === "del" ? "Tap again to delete" : "", () => a === "del" ? db.from("librow_feedback").delete().eq("id", id) : db.from("librow_feedback").update({ read: a === "read" }).eq("id", id)); });
-  body.querySelectorAll("[data-rq]").forEach(b => b.onclick = () => { const a = b.dataset.rq, id = b.dataset.id; run(b, a === "del" ? "Tap again to delete" : "", () => a === "del" ? db.from("librow_book_requests").delete().eq("id", id) : db.from("librow_book_requests").update({ status: a }).eq("id", id)); });
   body.querySelectorAll("[data-rv]").forEach(b => b.onclick = () => { const a = b.dataset.rv, id = b.dataset.id; run(b, a === "del" ? "Tap again to delete" : a === "hide" ? "Tap again to hide" : "", () => a === "del" ? db.from("librow_reviews").delete().eq("id", id) : db.from("librow_reviews").update({ hidden: a === "hide" }).eq("id", id)); loadRatings(); });
 }
 async function updateInboxBadge() {
