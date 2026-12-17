@@ -28,6 +28,7 @@ html = f'''<!DOCTYPE html>
 {js}
 }})();
 </script>
+<script src="../feedback/widget.js" data-site="koken" data-accent="#2F6B3A" defer></script>
 </body>
 </html>
 '''
