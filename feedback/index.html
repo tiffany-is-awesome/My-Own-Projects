@@ -87,13 +87,12 @@
       <div class="bar chips">${chip("site", "", "All sites", rows.length)}${sites.map((s) => chip("site", s, s, rows.filter((r) => r.site === s).length)).join("")}</div>
       <div class="bar chips">${chip("kind", "", "Any type")}${Object.keys(KIND).map((k) => chip("kind", k, KIND[k])).join("")}<span class="sp"></span>${chip("show", "open", "To do")}${chip("show", "done", "Done")}${chip("show", "all", "Everything")}</div>
       ${list.length ? list.map((r) => { const c = r.context || {}; return `<div class="note ${r.status}"><div class="meta"><span class="tag">${esc(r.site)}</span><span>${esc(KIND[r.kind] || r.kind)}</span><span>${esc(ago(r.created_at))}</span>${c.page ? `<span title="${esc(c.ua || "")}">on ${esc(c.page)}${c.w ? ` · ${c.w < 700 ? "phone" : c.w < 1100 ? "tablet" : "computer"}` : ""}</span>` : ""}${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ""}</div>
-        <p class="body">${esc(r.body)}</p><div class="act">${r.status !== "done" ? `<button data-st="${r.id}:done">Done</button>` : `<button data-st="${r.id}:seen">Not done</button>`}${r.status === "new" ? `<button data-st="${r.id}:seen">Seen</button>` : ""}<button data-del="${r.id}">Delete</button></div></div>`; }).join("")
+        <p class="body">${esc(r.body)}</p><div class="act">${r.status !== "done" ? `<button data-st="${r.id}:done">Done</button>` : `<button data-st="${r.id}:seen">Not done</button>`}${r.status === "new" ? `<button data-st="${r.id}:seen">Seen</button>` : ""}</div></div>`; }).join("")
         : `<p class="empty">${rows.length ? "Nothing here with these filters." : "No notes yet. They'll show up here."}</p>`}`;
     app.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { F[b.dataset.f] = b.dataset.v; draw(); }));
     document.getElementById("rf").onclick = load;
     document.getElementById("so").onclick = async () => { await sb.auth.signOut(); signIn(); };
     app.querySelectorAll("[data-st]").forEach((b) => (b.onclick = async () => { const [id, st] = b.dataset.st.split(":"); const { error } = await sb.from("site_feedback").update({ status: st }).eq("id", id); if (error) return alert(error.message); rows.find((r) => r.id === id).status = st; draw(); }));
-    app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => { if (!confirm("Delete this note for good?")) return; const id = b.dataset.del; const { error } = await sb.from("site_feedback").delete().eq("id", id); if (error) return alert(error.message); rows = rows.filter((r) => r.id !== id); draw(); }));
   }
   start();
 })();
