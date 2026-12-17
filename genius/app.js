@@ -839,7 +839,7 @@
         S.posts = r.data || [];
       }
       S.site._syncSnap = sharedOf(S.site); S.site._syncReady = true;
-      S.tab = S.openCheck === siteId ? "check" : data.kind === "blog" ? "posts" : "content"; S.openCheck = null; S.previewView = "home"; S.panelOpen = true;
+      S.tab = S.openCheck === siteId ? "check" : data.kind === "blog" ? "posts" : "content"; S.openCheck = null; S.previewView = "home"; S.panelOpen = S.tab !== "content";   // resumes open on the page itself: edit right there
       await loadLinkedBlog();
       histReset();
       S.peek = null; S.comments = undefined; startVersions();
@@ -878,7 +878,7 @@
           <button id="moreTools" class="rail-more" title="${S.allTools ? "Show fewer tools" : "Show all tools: sections, animations, pages, buttons"}"><span class="ri">${S.allTools ? "−" : "＋"}</span><span class="rl">${S.allTools ? "Fewer" : "More tools"}</span></button>
           <button id="togglePanel" class="rail-toggle" title="${S.panelOpen ? "Hide panel for a bigger preview" : "Show panel"}"><span class="ri">${S.panelOpen ? "⟨" : "⟩"}</span><span class="rl">${S.panelOpen ? "Hide" : "Show"}</span></button></nav>
         <div class="st-panel"><div class="panel-body" id="panelBody"></div></div>
-        <div class="st-stage ${S.device}" id="stage">${museHtml()}${S.atsView && !S.peek ? `<div class="peek-bar"><span>${ic("scan")} This is your ATS version: plain on purpose, so hiring robots can read every word.</span><button class="btn sm" id="atsExit">Back to my design</button></div>` : ""}${S.peek ? `<div class="peek-bar"><span>${ic("eye")} Looking at <b>${esc(verName(S.peek))}</b> from ${esc(ago(S.peek.created_at))}. Nothing has changed yet.</span><button class="btn sm primary" id="peekRestore">↩ Restore this</button><button class="btn sm" id="peekExit">Back to now</button></div>` : ""}<div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
+        <div class="st-stage ${S.device}" id="stage">${museHtml()}${s.kind === "resume" && !S.atsView && !S.peek && !S.panelOpen ? `<div class="ed-hint"><span>${ic("pointer")} Click any words to change them. Hover between sections for <b>+ Add text</b>.</span><button class="btn sm ghost" id="edForm">Use the form instead</button></div>` : ""}${S.atsView && !S.peek ? `<div class="peek-bar"><span>${ic("scan")} This is your ATS version: plain on purpose, so hiring robots can read every word.</span><button class="btn sm" id="atsExit">Back to my design</button></div>` : ""}${S.peek ? `<div class="peek-bar"><span>${ic("eye")} Looking at <b>${esc(verName(S.peek))}</b> from ${esc(ago(S.peek.created_at))}. Nothing has changed yet.</span><button class="btn sm primary" id="peekRestore">↩ Restore this</button><button class="btn sm" id="peekExit">Back to now</button></div>` : ""}<div class="frame-wrap"><iframe id="pv" title="Live preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
       </div>
       <div class="mobile-switch"><button class="btn primary" id="showPrev">${ic("eye")} Preview</button></div>
     </div>`;
@@ -893,6 +893,7 @@
       drawEditor();
     });
     $("#togglePanel").onclick = () => { S.panelOpen = !S.panelOpen; drawEditor(); };
+    const edf = $("#edForm"); if (edf) edf.onclick = () => { S.tab = "content"; S.panelOpen = true; drawEditor(); };
     $("#moreTools").onclick = () => {
       const all = !S.allTools; localStorage.setItem("genius.allTools", all ? "1" : "0");
       if (!all && !["templates", "content", "posts", "design", "graphics", "element", "check", "publish", "history"].includes(S.tab)) { S.tab = s.kind === "blog" ? "posts" : "content"; S.pageIdx = null; }
@@ -2648,7 +2649,7 @@
   /* ---------- tap-to-edit and drag, right on the preview ---------- */
   const getPath = (obj, path) => path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
   const BULLET_RE = /^\s*(?:[-–—•*·▪●◦‣➢>]|\d{1,2}[.)])\s+|^\s*[•▪●◦‣➢]\s*/;
-  const MULTI = /^(summary|about)$|\.(description|details)$/;      // fields where Shift+Enter adds a line break
+  const MULTI = /^(summary|about)$|\.(description|details)$|^custom\.\d+\.body$/;      // fields where Shift+Enter adds a line break
   const ED_CSS = `[data-gp]{cursor:text;border-radius:3px;transition:box-shadow .15s ease,background-color .15s ease}
 [data-gp]:hover{box-shadow:0 0 0 1.5px rgba(196,65,12,.45)}
 [data-gp][contenteditable]{box-shadow:0 0 0 2px #c4410c;background:rgba(255,255,255,.7);outline:none;cursor:text}
@@ -2660,7 +2661,10 @@
 @media (hover:none){.g-ed-h{opacity:.55}}
 .g-ed-drag{z-index:10;transition:none!important;box-shadow:0 14px 34px rgba(20,20,19,.16);background:inherit;border-radius:6px;cursor:grabbing}
 html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:none!important}
-@media print{.g-ed-h{display:none}[data-gp]:hover{box-shadow:none}}`;
+.g-ed-add{grid-column:1/-1;display:flex;align-items:center;justify-content:center;width:100%;height:22px;margin:-6px 0 4px;padding:0;border:0;background:transparent;cursor:pointer;opacity:0;transition:opacity .15s ease;font:600 12px Inter,system-ui,sans-serif;color:#c4410c}
+.g-ed-add span{padding:3px 10px;border:1.5px dashed rgba(196,65,12,.55);border-radius:99px;background:#fff}
+.g-ed-add:hover,.g-ed-add:focus-visible,section[data-gsec]:hover+.g-ed-add{opacity:1}@media (hover:none){.g-ed-add{opacity:.7}}
+@media print{.g-ed-h,.g-ed-add{display:none}[data-gp]:hover{box-shadow:none}}`;
   const GRIP = `<svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg>`;
 
   function wireInlineEdit(f) {
@@ -2672,8 +2676,17 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
       const h = doc.createElement("button"); h.type = "button"; h.className = "g-ed-h"; h.title = "Drag to move"; h.setAttribute("aria-label", "Drag to move"); h.innerHTML = GRIP;
       el.appendChild(h);
     });
+    if (S.site.kind === "resume" && !S.atsView) doc.querySelectorAll("section[data-gsec]").forEach((sec) => {
+      if (sec.nextElementSibling && sec.nextElementSibling.classList.contains("g-ed-add")) return;
+      const b = doc.createElement("button"); b.type = "button"; b.className = "g-ed-add"; b.dataset.after = sec.dataset.gsec;
+      b.innerHTML = "<span>+ Add text here</span>"; sec.after(b);
+    });
     if (doc._gEd) return finishFocus(doc);
     doc._gEd = true;
+    doc.addEventListener("click", (e) => {
+      const b = e.target.closest(".g-ed-add"); if (!b || S.tab === "element") return;
+      e.preventDefault(); e.stopPropagation(); addTextAfter(b.dataset.after);
+    }, true);
     doc.addEventListener("click", (e) => {
       if (S.tab === "element") return;
       const el = e.target.closest("[data-gp]"); if (!el) return;
@@ -2684,10 +2697,19 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     doc.addEventListener("pointerdown", (e) => { const h = S.tab !== "element" && e.target.closest(".g-ed-h"); if (h) startDrag(f, doc, h.parentElement, e); });
     finishFocus(doc);
   }
+  /** A new text block right where the writer clicked "+ Add text here". The heading is ready to type over. */
+  function addTextAfter(key) {
+    const d = S.site.data, id = Math.random().toString(36).slice(2, 8);
+    d.custom = d.custom || []; d.custom.push({ id, title: "New section", body: "Write anything here." });
+    const o = R.resumeOrder(d), at = o.indexOf(key); o.splice(at < 0 ? o.length : at + 1, 0, "c:" + id); d.order = o.filter((k, i) => o.indexOf(k) === i);
+    S.focusAfter = { path: `custom.${d.custom.length - 1}.title`, all: true };
+    siteChanged(); if (S.panelOpen && S.tab === "content") redrawKeepOpen(); else drawPreview();
+    toast("New text added. Type a heading, then click the words below it.");
+  }
   function finishFocus(doc) {
     const fa = S.focusAfter; S.focusAfter = null; if (!fa) return;
     const el = doc.querySelector(`[data-gp="${fa.path}"]${fa.line != null ? `[data-gl="${fa.line}"]` : ""}`);
-    if (el) startEdit(doc, el, fa.at);
+    if (el) { startEdit(doc, el, fa.at); if (fa.all) { const r = doc.createRange(); r.selectNodeContents(el); const sl = doc.getSelection(); sl.removeAllRanges(); sl.addRange(r); } }
   }
   /** Where in the element's text the tap landed, so the caret goes there (not to the start). */
   function caretAt(doc, el, x, y) {
@@ -2724,6 +2746,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     const before = rawOf(el);
     S.inlineEdit = true;
     el.textContent = before;                                    // edit the words themselves, not the styled version
+    const tt = el.style.textTransform; el.style.textTransform = "none";   // UPPERCASE headings would otherwise save as typed in capitals
     el.contentEditable = "plaintext-only"; if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
     el.spellcheck = true; el.focus({ preventScroll: true }); setCaret(doc, el, at);
     let done = false;
@@ -2731,7 +2754,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     const finish = (redraw = true) => {
       if (done) return; done = true;
       el.removeEventListener("input", onInput); el.removeEventListener("keydown", onKey); el.removeEventListener("blur", onBlur);
-      el.removeAttribute("contenteditable"); S.inlineEdit = false;
+      el.removeAttribute("contenteditable"); el.style.textTransform = tt; S.inlineEdit = false;
       const line = el.dataset.gl;
       if (line != null) {     // a bullet left empty goes away instead of lingering as a blank dot
         const d = S.site.data, lines = String(getPath(d, el.dataset.gp) || "").split("\n");
