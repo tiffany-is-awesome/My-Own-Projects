@@ -132,3 +132,4 @@ Waves still to come, in order:
 | Little things: lost work, phones, taps | Solved | Unsaved changes stay on the device and come back after a crash or closed tab; offline shows a clear note and saves when back; phone top bar no longer spills sideways; bigger tap targets on touch screens (PR 163) |
 | Little things: PDF, Back button, empty blog | Solved | Resume PDF keeps a clean margin on every page and saves as "Name-Resume"; printed blog posts skip menus and boxes; phone Back closes a popup instead of leaving; a live blog with no posts says the first one is coming (PR 164) |
 | First post on an offline blog | Solved | Publishing a post while the blog is still offline asks "Put my blog live?" with one button (PR 165) |
+| Photo framing, promotions | Solved | "Center my face": tap your face once and every round or square photo crop centers on it. Back-to-back roles at the same company group under it as a promotion, automatically (PR 166) |

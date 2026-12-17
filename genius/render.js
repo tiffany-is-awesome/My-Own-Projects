@@ -414,6 +414,7 @@ ${buttonCss(st, a)}
     if (shape && shape.css) ph += shape.css + ";";
     if (frame && frame.css) ph += frame.css(a) + ";";
     if (PHOTO_SIZES[st.photoSize]) ph += `width:${PHOTO_SIZES[st.photoSize]}px;height:${PHOTO_SIZES[st.photoSize]}px;`;
+    if (Array.isArray(st.photoFocus) && st.photoFocus.length === 2) { const [fx, fy] = st.photoFocus.map((n) => Math.min(100, Math.max(0, +n || 0))); ph += `object-position:${fx}% ${fy}%;`; }
     if (ph) c += `.photo{${ph.replace(/;/g, "!important;")}}`;
     return c;
   }
@@ -1069,13 +1070,15 @@ ${st.btnShape === "circle" ? ".g-btn .g-lbl{position:absolute;width:1px;height:1
     };
     const idx = (arr, keep) => list(arr).map((x, i) => [x || {}, i]).filter(([x]) => keep(x));
     const item = (path) => ed ? ` data-gi="${path}"` : "";
-    const experience = idx(d.experience, (x) => has(x.role) || has(x.company)).map(([x, i]) => `
-      <div class="item"${item("experience." + i)}>
-        <div class="item-head"><h3><span${g(`experience.${i}.role`)}>${esc(x.role)}</span>${has(x.company) ? `<span class="at"> · <span${g(`experience.${i}.company`)}>${esc(x.company)}</span></span>` : ""}</h3>
+    // Back-to-back roles at the same company read as a promotion: the company shows once, the next roles tuck under it.
+    const expList = idx(d.experience, (x) => has(x.role) || has(x.company)), sameCo = (a, b) => a && b && has(a.company) && String(a.company).trim().toLowerCase() === String(b.company || "").trim().toLowerCase();
+    const experience = expList.map(([x, i], n) => { const promo = n > 0 && sameCo(expList[n - 1][0], x); return `
+      <div class="item${promo ? " g-promo" : ""}"${item("experience." + i)}>
+        <div class="item-head"><h3><span${g(`experience.${i}.role`)}>${esc(x.role)}</span>${has(x.company) && !promo ? `<span class="at"> · <span${g(`experience.${i}.company`)}>${esc(x.company)}</span></span>` : ""}</h3>
           <div class="when">${dates(x.start, x.end, "experience." + i)}</div></div>
         ${has(x.location) ? `<div class="where"${g(`experience.${i}.location`)}>${esc(x.location)}</div>` : ""}
         ${bullets(x.bullets, `experience.${i}.bullets`)}
-      </div>`).join("");
+      </div>`; }).join("");
     const education = idx(d.education, (x) => has(x.school) || has(x.degree)).map(([x, i]) => `
       <div class="item"${item("education." + i)}>
         <div class="item-head"><h3><span${g(`education.${i}.${has(x.degree) ? "degree" : "school"}`)}>${esc(x.degree || x.school)}</span>${has(x.degree) && has(x.school) ? `<span class="at"> · <span${g(`education.${i}.school`)}>${esc(x.school)}</span></span>` : ""}</h3>
@@ -1113,6 +1116,7 @@ a{color:inherit}h1,h2,h3{margin:0}
 .when{color:#6b6b6b;font-size:13.5px;white-space:nowrap;text-decoration:none}
 .where{color:#6b6b6b;font-size:13.5px;margin-top:1px}
 .item ul{margin:6px 0 0;padding-left:18px}.item li{margin:3px 0}
+.item.g-promo{margin-top:-8px;padding-left:14px;border-left:2px solid rgba(127,127,127,.28)}
 .details{margin:4px 0 0;color:#3a3a3a}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{padding:4px 10px;border-radius:99px;font-size:13px;background:#f1f1f1}
 .ico{display:inline-block;width:1.2em;opacity:.7}

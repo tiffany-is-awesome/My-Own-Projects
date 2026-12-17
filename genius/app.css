@@ -858,3 +858,7 @@ textarea.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 #topnav .ui-lang select{position:absolute;inset:0;width:100%;max-width:none;opacity:0;cursor:pointer}}
 /* Touch screens: bigger tap targets for small chips and text links */
 @media (pointer:coarse){.chip{min-height:38px}.icon-btn{min-width:38px;min-height:38px}.linkish{padding:8px 4px;margin:-8px -4px}.ui-lang select{min-height:36px}}
+
+.pf-wrap{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}.pf-full{position:relative;display:inline-block;cursor:crosshair;line-height:0}
+.pf-full img{border-radius:8px;display:block;max-width:none}.pf-dot{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 0 2px var(--brand,#c2410c);pointer-events:none}
+.pf-out{display:flex;flex-direction:column;gap:10px;align-items:center}.pf-out .ph-prev{width:96px;height:96px}.pf-out .pf-s{border-radius:14px}
