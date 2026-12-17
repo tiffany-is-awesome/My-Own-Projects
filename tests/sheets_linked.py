@@ -28,6 +28,7 @@ with sync_playwright() as p:
     def typ(k, text): sel(k); pg.keyboard.press('F2'); pg.keyboard.type(text); pg.keyboard.press('Enter'); pg.wait_for_timeout(20)
     def link(src, at, **o):
         sel(at); js("() => UI.shLinkForm()"); pg.wait_for_timeout(40); fill('src', src)
+        if js("() => !!document.getElementById('fm_where')"): fill('where', 'here')
         for k, v in o.items(): fill(k, v)
         return submit()
     toasts = lambda: js("() => document.getElementById('toasts').innerText")
@@ -45,7 +46,7 @@ with sync_playwright() as p:
     counts = lambda: js("() => [Store.state.transactions.length, Biz.col('bizSales').length, Biz.col('bizExpenses').length, Biz.col('bizItems').length].join(',')")
     c0 = counts()
     js("() => { Nav.go('sheets'); const s = Sheets.create({ name: 'December spending', ws: 'personal' }); UI.shOpen(s.id); }"); pg.wait_for_timeout(80)
-    check('personal sheet offers personal records only', {'src': js("() => SheetLinks.allowed(UI.shSheet()).join(',')")}, src='transactions,accounts,budgets,pockets,bills,investments,assets')
+    check('personal sheet offers personal records only', {'src': js("() => SheetLinks.allowed(UI.shSheet()).join(',')")}, src='transactions,bycat,accounts,budgets,pockets,bills,investments,assets')
     e = link('transactions', 'A1', period='month')
     check('insert a linked table', {'e': e, 'h': cell('A1'), 'f1': cell('F1'), 'desc': cell('B2'), 'amt': cell('F2'), 'inc': cell('F4'), 'rows': js("() => [...UI.shOverlay(UI.shTab()).keys()].filter(k => k.startsWith('A')).length"), 'cls': js("() => document.querySelector('#shGrid td[data-c=\"0\"][data-r=\"1\"]').classList.contains('sh-l')")}, e='', h='Date', f1='Amount', desc='Groceries', amt='-₱250.00', inc='₱5,000.00', rows=4, cls=True)
     typ('H1', '=SUM(F2:F20)'); typ('H2', '=SUMIF(C2:C20,"Food",F2:F20)')

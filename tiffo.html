@@ -229,13 +229,7 @@
         <p id="glanceEmpty" class="text-sm text-stone-500 dark:text-stone-400">Start by telling Tiffo what you spent or earned (the Tell Tiffo button). Tiffo will tell you what it means here.</p>
       </section>
 
-      <section data-tool="recview" data-tool-name="🗂️ All your records" data-tool-nocollapse class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <div class="flex items-center gap-3">
-            <span class="h-9 w-9 rounded-xl grid place-items-center text-lg bg-gradient-to-br from-emerald-400 via-sky-500 to-fuchsia-500 text-white" aria-hidden="true">🗂️</span>
-            <div><h2 class="font-bold text-lg leading-tight">All your records</h2><p class="text-xs text-stone-500 dark:text-stone-400">Everything you’ve recorded, organized. Tap a group to open it.</p></div>
-          </div>
-        </div>
+      <section data-tool="recview" data-tool-name="🗂️ Records" data-tool-nocollapse class="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm p-4 sm:p-5">
         <div id="recViewRoot"></div>
       </section>
       <section data-tool="summary" data-tool-name="📅 Monthly summary" data-tool-nocollapse class="grid grid-cols-3 gap-3">
@@ -6064,6 +6058,9 @@ const SheetsUI = {
   },
   shOpen(id) {
     const s = Sheets.get(id); if (!s) return toast('That sheet no longer exists.');
+    { const before = JSON.stringify(s.tabs.map((t) => [t.links, t.colW, t.freezeR])), moved = SheetLinks.tidy(s);
+      if (JSON.stringify(s.tabs.map((t) => [t.links, t.colW, t.freezeR])) !== before) Sheets.save(s);
+      if (moved.length) setTimeout(() => toast(`✨ Tidied: the Tiffo table${moved.length > 1 ? 's' : ''} moved to ${moved.map((n) => `“${n}”`).join(', ')}, ${moved.length > 1 ? 'each on its own tab' : 'its own tab'}, so nothing overlaps.`, { duration: 7000 }), 300); }
     this.sh = { id, sel: { c: 0, r: 0, c2: 0, r2: 0 }, edit: null }; if (!this.shVersions(id).length && Object.keys(s.tabs[0]?.cells || {}).length) { this.shSnapshot(s, true, 'Opened'); Store.save(); }
     if (Nav.page !== 'sheets') Nav.go('sheets'); else this.renderSheets();
     this.shOfferDraft(s);
@@ -6077,7 +6074,7 @@ const SheetsUI = {
     root.innerHTML = `<div class="flex flex-wrap items-center gap-2"><button type="button" data-sh-back class="rounded-lg px-2 py-1 text-sm font-semibold hover:bg-stone-100 dark:hover:bg-stone-800">← Sheets</button>
         <button type="button" data-sh-details class="min-w-0 text-left font-bold text-lg truncate max-w-[60vw]">${escapeHTML(s.name)}</button><span class="text-[11px] rounded-full px-2 py-0.5 bg-stone-100 dark:bg-stone-800">${escapeHTML(Sheets.wsName(s.ws))}</span>
         <span id="shStatus" role="status" class="ml-auto text-xs text-stone-500">Saved on this device</span>
-        ${sel('shFileMenu', 'File', [['link', 'Show Tiffo records here…'], ['csvtab', 'Import a CSV or Excel file as new tabs'], ['xlsx', 'Download as Excel (.xlsx)'], ['csv', 'Download this tab as CSV'], ['history', 'Version history'], ['print', 'Print or save as PDF'], ['dup', 'Duplicate this sheet'], ['help', 'Supported formulas']])}</div>
+        ${sel('shFileMenu', 'File', [['link', 'Add Tiffo records (fills itself)…'], ['csvtab', 'Import a CSV or Excel file as new tabs'], ['xlsx', 'Download as Excel (.xlsx)'], ['csv', 'Download this tab as CSV'], ['history', 'Version history'], ['print', 'Print or save as PDF'], ['dup', 'Duplicate this sheet'], ['help', 'Supported formulas']])}</div>
       <div class="mt-2 flex gap-0.5 overflow-x-auto pb-1 items-center border-y border-stone-100 dark:border-stone-800 py-1" role="toolbar" aria-label="Formatting">
         ${btn('data-sh-cmd="undo"', '↶', 'Undo (Ctrl+Z)')}${btn('data-sh-cmd="redo"', '↷', 'Redo (Ctrl+Y)')}<span class="w-px h-5 bg-stone-200 dark:bg-stone-700 mx-1"></span>
         ${btn('data-sh-cmd="b"', '<b>B</b>', 'Bold (Ctrl+B)')}${btn('data-sh-cmd="i"', '<i>I</i>', 'Italic (Ctrl+I)')}${btn('data-sh-cmd="u"', '<u>U</u>', 'Underline (Ctrl+U)')}
@@ -6561,6 +6558,12 @@ const SheetLinks = {
           .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0))
           .map((t) => ({ id: t.id, vals: [SheetLinks.D(t.date), t.description || '', t.category || '', KINDS[Money.kind(t)]?.label || '', Accounts.get(Accounts.idOf(t))?.name || '', round2((KINDS[Money.kind(t)]?.dir || 0) < 0 ? -t.amount : t.amount), ...(l.orig ? [t.fx ? ((KINDS[Money.kind(t)]?.dir || 0) < 0 ? -t.fx.amount : t.fx.amount) : null, t.fx?.code || ''] : [])] })); },
       open(id) { if (!Store.state.transactions.some((t) => t.id === id)) return toast('That record no longer exists.'); Nav.go('activity'); UI.editEntry(id); } },
+    bycat: { label: 'Spending by category (sorts itself)', scope: 'personal', dated: true, cols: [['Category'], ['Spent', 'currency'], ['Budget', 'currency'], ['Left', 'currency'], ['Entries', 'number0']],
+      rows(l) { const by = {}, mon = Budgets.month(); for (const t of Store.state.transactions) { const v = Money.spend(t); if (!v || !SheetLinks.inRange(l, t.date)) continue; const c = t.category || 'Other'; (by[c] ||= { s: 0, n: 0 }); by[c].s += v; by[c].n++; }
+        for (const b of Store.state.budgets || []) by[b.category] ||= { s: 0, n: 0 };
+        const bud = (c) => { const b = (Store.state.budgets || []).find((x) => x.category === c); return b ? Budgets.stats(b, mon).limit : null; };
+        return Object.keys(by).sort((a, b) => by[b].s - by[a].s).map((c) => { const lim = bud(c); return { id: c, vals: [c, round2(by[c].s), lim, lim != null ? round2(lim - by[c].s) : null, by[c].n] }; }); },
+      open() { Nav.go('plan'); } },
     accounts: { label: 'Accounts, cards and loans', scope: 'personal', cols: [['Account'], ['Type'], ['Balance in its currency', 'number'], ['Currency'], ['In record currency', 'currency'], ['Money I have or owe']],
       rows() { return Accounts.list().map((a) => ({ id: a.id, vals: [a.name, (ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.other).label || a.type, Accounts.balance(a), Accounts.cur(a), Accounts.owes(a) ? Accounts.balance(a) : Accounts.home(a), Accounts.owes(a) ? 'Owe' : a.notMine ? 'Not mine' : 'Have'] })); },
       open(id) { const a = Accounts.get(id); if (!a) return toast('That account no longer exists.'); Nav.go('accounts'); UI.accountForm(a); } },
@@ -6592,6 +6595,38 @@ const SheetLinks = {
       rows(l, biz) { const sales = Biz.of('bizSales', biz); return Biz.of('bizCustomers', biz).map((c) => ({ id: c.id, vals: [c.name, c.phone || '', round2(sales.filter((s) => s.customerId === c.id).reduce((a, s) => a + Biz.dueOn(s), 0))] })); },
       open(id, biz) { SheetLinks.goBiz(biz, 'customers', () => { const x = Biz.find('bizCustomers', id); if (x) UI.bizCustomerForm?.(x); }); } },
   },
+  /** Column widths that fit a table's headings and values (px), so it reads neatly without dragging columns. */
+  fitWidths(sheet, tab, l) { const cols = this.colsOf(l), w = cols.map(([h]) => h.length);
+    let rows = []; try { rows = this.allowed(sheet).includes(l.src) ? this.SOURCES[l.src].rows(l, sheet.ws) : []; } catch (e) {}
+    for (const r of rows.slice(0, 300)) r.vals.forEach((v, j) => { const f = cols[j]?.[1], n = v == null ? 0 : f === 'date' ? 12 : f === 'currency' ? fmt(v).length : String(v).length; if (n > w[j]) w[j] = n; });
+    const out = {}; w.forEach((n, j) => { out[l.c + j] = Math.max(80, Math.min(280, Math.round(n * 8 + 28))); }); return out; },
+  /** Keep linked tables neat by themselves: a table squeezed under typed cells moves to its own tab at A1;
+   *  every linked table gets its heading row frozen (when it starts at the top) and columns wide enough to read. Returns what moved. */
+  tidy(sheet) {
+    const moved = [];
+    for (const tab of [...sheet.tabs]) {
+      for (const l of [...(tab.links || [])]) {
+        const w = this.colsOf(l).length, typed = (c, r) => (tab.cells[SheetFx.key(c, r)]?.v ?? '') !== '';
+        let crowded = false;   // typed cells right above the table's headings, or right beside its first rows
+        for (let j = 0; j < w && !crowded; j++) if (l.r > 0 && typed(l.c + j, l.r - 1)) crowded = true;
+        for (let r = l.r; r < l.r + 3 && !crowded; r++) if ((l.c > 0 && typed(l.c - 1, r)) || typed(l.c + w, r)) crowded = true;
+        if (crowded) {
+          const name0 = (this.SOURCES[l.src]?.label || 'Tiffo records').replace(/\s*\(.*\)$/, '').slice(0, 30); let name = name0, n = 2;
+          while (sheet.tabs.some((t) => t.name.toLowerCase() === name.toLowerCase())) name = `${name0} ${n++}`;
+          const nt = Sheets.blankTab(name); tab.links = tab.links.filter((x) => x !== l); Object.assign(l, { c: 0, r: 0 }); nt.links = [l]; sheet.tabs.push(nt); moved.push(name);
+          this.neaten(sheet, nt, l);
+        } else this.neaten(sheet, tab, l);
+      }
+    }
+    return moved;
+  },
+  /** Frozen heading row at the top; columns grow to fit (never shrink a column you widened). */
+  neaten(sheet, tab, l) {
+    if (l.r === 0 && !tab.freezeR) tab.freezeR = 1;
+    const fit = this.fitWidths(sheet, tab, l), cw = (tab.colW ||= {});
+    for (const [c, px] of Object.entries(fit)) if (!(cw[c] >= px)) cw[c] = px;
+    const w = this.colsOf(l).length; if (l.c + w >= tab.cols) tab.cols = Math.min(SheetFx.MAX_COLS, l.c + w + 2);
+  },
   colsOf(l) { const src = this.SOURCES[l.src]; return src ? [...src.cols, ...(l.orig && src.extra ? src.extra : [])] : []; },
   goBiz(biz, tab, then) { if (!Biz.get(biz)) return toast('That business no longer exists.'); Biz.setCurrent(biz); UI.bizTab = tab; Nav.go('business'); UI.renderBiz(); then?.(); },
   /** Which sources a sheet may use. */
@@ -6605,9 +6640,9 @@ const SheetLinks = {
   build(sheet, tab, l) {
     const src = this.SOURCES[l.src], out = new Map(); if (!src) return out;
     const ok = this.allowed(sheet).includes(l.src), rows = ok ? src.rows(l, sheet.ws) : [];
-    const fmtOf = (f) => (f === 'number0' ? { n: 'number', d: 0 } : f ? { n: f } : undefined);
+    const fmtOf = (f) => (f === 'number0' ? { n: 'number', d: 0 } : f === 'date' ? { n: 'date', align: 'left' } : f ? { n: f } : undefined);
     const cols = this.colsOf(l);
-    cols.forEach(([h], j) => out.set(SheetFx.key(l.c + j, l.r), { v: h, fmt: { b: true, bg: '#e0f2fe' }, link: { t: l.id, head: true } }));
+    cols.forEach(([h, f], j) => out.set(SheetFx.key(l.c + j, l.r), { v: h, fmt: { b: true, bg: '#0f766e', color: '#ffffff', align: f && f !== 'date' ? 'right' : 'left' }, link: { t: l.id, head: true } }));
     if (!ok) { out.set(SheetFx.key(l.c, l.r + 1), { v: 'This sheet can’t show that data here.', link: { t: l.id } }); return out; }
     rows.forEach((row, i) => row.vals.forEach((v, j) => out.set(SheetFx.key(l.c + j, l.r + 1 + i), { v: v === '' ? null : v, fmt: fmtOf(cols[j]?.[1]), link: { t: l.id, id: row.id } })));
     if (!rows.length) out.set(SheetFx.key(l.c, l.r + 1), { v: 'Nothing yet', fmt: { i: true, color: '#78716c' }, link: { t: l.id } });
@@ -6650,8 +6685,10 @@ const SheetLinksUI = {
     const s = this.shSheet(), tab = this.shTab(), ok = SheetLinks.allowed(s);
     if (!ok.length) return toast(Sheets.staff() ? 'Your role can’t show Tiffo records in a sheet.' : 'This sheet’s business no longer exists.');
     const at = l ? { c: l.c, r: l.r } : { c: Math.min(this.sh.sel.c, this.sh.sel.c2), r: Math.min(this.sh.sel.r, this.sh.sel.r2) };
-    this.form({ title: l ? 'Linked Tiffo data' : 'Show Tiffo records here', sub: `A read-only table at ${SheetFx.key(at.c, at.r)} that updates when your records change. Editing the sheet never changes a record.`, fields: [
-      { id: 'src', label: 'Show', type: 'select', value: l?.src || ok[0], options: ok.map((k) => [k, SheetLinks.SOURCES[k].label]) },
+    const busy = Object.values(tab.cells || {}).some((c) => (c?.v ?? '') !== '') || (tab.links || []).length > 0;
+    this.form({ title: l ? 'Linked Tiffo data' : 'Add Tiffo records', sub: 'A neat, read-only table that fills itself from your records and keeps itself up to date. Editing the sheet never changes a record.', fields: [
+      { id: 'src', label: 'Show', type: 'select', value: l?.src || (ok.includes('bycat') ? 'bycat' : ok[0]), options: ok.map((k) => [k, SheetLinks.SOURCES[k].label]) },
+      ...(l ? [] : [{ id: 'where', label: 'Where', type: 'select', value: busy ? 'tab' : 'here', options: [['tab', 'On its own new tab (neatest)'], ['here', busy ? `Here, starting at ${SheetFx.key(at.c, at.r)}` : 'On this tab']] }]),
       { id: 'period', label: 'Dates (for transactions, sales and expenses)', type: 'select', value: l?.period || 'month', options: SheetLinks.PERIODS },
       { id: 'from', label: 'From', type: 'date', value: l?.from || '', advanced: true }, { id: 'to', label: 'To', type: 'date', value: l?.to || '', advanced: true },
       { id: 'kind', label: 'Only', type: 'select', value: l?.kind || '', options: [['', 'Everything'], ['spend', 'Spending (transactions)'], ['earn', 'Income (transactions)'], ['unpaid', 'Unpaid (sales)']], advanced: true },
@@ -6661,13 +6698,21 @@ const SheetLinksUI = {
       onSave: (v) => {
         if (!ok.includes(v.src)) return 'Pick something to show.';
         if (v.period === 'custom' && v.from && v.to && v.from > v.to) return '“From” is after “To”.';
-        const def = { id: l?.id || uid(), src: v.src, c: at.c, r: at.r, ...((l ? l.orig : Store.state.transactions.some((t) => t.fx)) ? { orig: true } : {}), period: v.period, from: v.from || '', to: v.to || '', kind: v.kind || '', cat: String(v.cat || '').trim().slice(0, 40) };
+        let tab = this.shTab(), at2 = at;
+        if (!l && v.where === 'tab') {   // a fresh tab named after what it shows, table at A1
+          const name0 = SheetLinks.SOURCES[v.src].label.replace(/\s*\(.*\)$/, '').slice(0, 30); let name = name0, n = 2; while (s.tabs.some((t) => t.name.toLowerCase() === name.toLowerCase())) name = `${name0} ${n++}`;
+          const nt = Sheets.blankTab(name); this.shDo(() => { s.tabs.push(nt); s.active = s.tabs.length - 1; }, { all: true }); this._shBookFor = null; tab = nt; at2 = { c: 0, r: 0 };
+        } else if (!l && !busy) at2 = { c: 0, r: 0 };   // an empty tab: start at the top-left
+        const def = { id: l?.id || uid(), src: v.src, c: at2.c, r: at2.r, ...((l ? l.orig : Store.state.transactions.some((t) => t.fx)) ? { orig: true } : {}), period: v.period, from: v.from || '', to: v.to || '', kind: v.kind || '', cat: String(v.cat || '').trim().slice(0, 40) };
         const cells = SheetLinks.build(s, tab, def), others = new Map(); for (const x of tab.links || []) if (x.id !== def.id) for (const [k] of SheetLinks.build(s, tab, x)) others.set(k, 1);
         const typed = [...cells.keys()].filter((k) => (tab.cells[k]?.v ?? '') !== ''), clash = [...cells.keys()].some((k) => others.has(k));
         if (clash) return 'That would overlap another linked table. Pick an empty spot.';
         if (typed.length) return `There are typed cells in the way (${typed.slice(0, 3).join(', ')}${typed.length > 3 ? '…' : ''}). Pick an empty spot, or move them first.`;
-        this.shDo(() => { tab.links = [...(tab.links || []).filter((x) => x.id !== def.id), def]; const w = SheetLinks.colsOf(def).length; if (def.c + w >= tab.cols) tab.cols = Math.min(SheetFx.MAX_COLS, def.c + w + 2); });
-        this._shOv = null; this.shDirty(); this.shDrawGrid(); this.shSyncBar();
+        this.shDo(() => { tab.links = [...(tab.links || []).filter((x) => x.id !== def.id), def]; const w = SheetLinks.colsOf(def).length; if (def.c + w >= tab.cols) tab.cols = Math.min(SheetFx.MAX_COLS, def.c + w + 2);
+          if (!l) { Object.assign((tab.colW ||= {}), SheetLinks.fitWidths(s, tab, def)); if (def.r === 0 && def.c === 0) tab.freezeR = 1; } });
+        this._shOv = null; this.sh.sel = { c: def.c, r: def.r, c2: def.c, r2: def.r }; this.shDirty(); this.shDrawTabs?.(); this.shDrawGrid(); this.shSyncBar();
+        { const mv = SheetLinks.tidy(s); if (mv.length) { s.active = s.tabs.length - 1; this._shBookFor = null; this._shOv = null; this.sh.sel = { c: 0, r: 0, c2: 0, r2: 0 }; Sheets.save(s); this.shDrawTabs?.(); this.shDrawGrid(); this.shSyncBar(); } }
+        if (!l) toast(`✓ Added ${SheetLinks.SOURCES[def.src].label.replace(/\s*\(.*\)$/, '').toLowerCase()}${v.where === 'tab' ? ' on its own tab' : ''}. It updates itself.`);
       } });
   },
   shOpenLink() {
@@ -6803,7 +6848,8 @@ const SheetTemplates = {
   },
   money: { n: 'currency' },
   LIST: [
-    { id: 'budget', group: 'Personal', label: 'Monthly budget', scope: 'personal', build() { const cats = ['Food', 'Transport', 'Bills', 'Load and internet', 'Fun']; const S = SheetTemplates; return [S.tab('Budget', [['Category', 'Budget', 'Spent (from Tiffo)', 'Left'], ...cats.map((c, i) => [c, '', `=TIFFO("spent",A${i + 2})`, `=B${i + 2}-C${i + 2}`]), ['Total', `=SUM(B2:B${cats.length + 1})`, `=SUM(C2:C${cats.length + 1})`, `=SUM(D2:D${cats.length + 1})`]], { w: { A: 160, B: 110, C: 150, D: 110 }, fmt: { B: S.money, C: S.money, D: S.money }, bold: [0, cats.length + 1] })]; } },
+    { id: 'budget', group: 'Personal', label: 'Monthly budget', scope: 'personal', build() { const t = Sheets.blankTab('This month'); t.links = [{ id: uid(), src: 'bycat', c: 0, r: 0, period: 'month', from: '', to: '', kind: '', cat: '' }]; t.freezeR = 1; t.colW = { 0: 170, 1: 120, 2: 120, 3: 120, 4: 90 };
+      t.cells[SheetFx.key(6, 0)] = { v: 'Categories fill themselves from what you record. Set budgets in Tiffo, e.g. tell Tiffo “Budget ₱5,000 for food”.', fmt: { i: true, color: '#78716c' } }; return [t]; } },
     { id: 'annual', group: 'Personal', label: 'Annual budget', scope: 'personal', build() { const S = SheetTemplates, y = new Date().getFullYear(), m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return [S.tab(`Budget ${y}`, [['Month', 'Budget', 'Spent (from Tiffo)', 'Earned (from Tiffo)', 'Left'], ...m.map((x, i) => [x, '', `=TIFFO("spent","","${y}-${String(i + 1).padStart(2, '0')}")`, `=TIFFO("earned","","${y}-${String(i + 1).padStart(2, '0')}")`, `=B${i + 2}-C${i + 2}`]), ['Total', '=SUM(B2:B13)', '=SUM(C2:C13)', '=SUM(D2:D13)', '=SUM(E2:E13)']], { w: { A: 90, B: 110, C: 150, D: 160, E: 110 }, fmt: { B: S.money, C: S.money, D: S.money, E: S.money }, bold: [0, 13] })]; } },
     { id: 'household', group: 'Personal', label: 'Household expense tracker', scope: 'personal', build() { const S = SheetTemplates; return [S.tab('Expenses', [[], [], [], [], [], [], [], [], ['', '', '', '', '', '', '', 'Category', 'Spent this month'], ...['Food', 'Transport', 'Bills', 'Household'].map((c, i) => ['', '', '', '', '', '', '', c, `=TIFFO("spent",H${i + 10})`])], { w: { B: 160, H: 130, I: 130 }, fmt: { I: S.money }, bold: [8], freeze: 1, links: [{ src: 'transactions', c: 0, r: 0, kind: 'spend' }] })]; } },
     { id: 'savings', group: 'Personal', label: 'Savings planner', scope: 'personal', build() { const S = SheetTemplates; return [S.tab('Savings', [['Goal', 'Target', 'Saved so far', 'Save each month', 'Months to go'], ['Emergency fund', '30000', '5000', '2500', '=IF(D2>0,ROUNDUP(MAX(B2-C2,0)/D2,0),"")'], ['', '', '', '', '=IF(D3>0,ROUNDUP(MAX(B3-C3,0)/D3,0),"")'], ['', '', '', '', '=IF(D4>0,ROUNDUP(MAX(B4-C4,0)/D4,0),"")']], { w: { A: 160, B: 110, C: 120, D: 130, E: 110 }, fmt: { B: S.money, C: S.money, D: S.money } })]; } },
@@ -9354,7 +9400,8 @@ const Layout = {
     const st = this.state();
     for (const el of this.tools()) {
       const id = el.dataset.tool;
-      const hidden = this.solo ? id !== this.solo : (st.hidden.includes(id) || Nav.pageOf(el) !== Nav.page);
+      const extra = Nav.pageOf(el) === 'records' && id !== 'recview' && !Store.state.settings?.recDetail;   // Records stays simple until "More detail"
+      const hidden = this.solo ? id !== this.solo : (st.hidden.includes(id) || Nav.pageOf(el) !== Nav.page || extra);
       el.classList.toggle('hidden', hidden);
       el.classList.toggle('tool-collapsed', !this.solo && st.collapsed.includes(id));
       const c = el.querySelector(':scope > .tool-bar [data-act="collapse"]');
@@ -10637,10 +10684,13 @@ const UI = {
     const root = $('#morelinksRoot'); if (!root) return;
     root.innerHTML = `<h3 class="font-semibold">Everything else</h3><div class="mt-2 grid grid-cols-2 gap-2 text-sm">
       ${[['sheets', '▦ Sheets'], ['words', '📖 Words Tiffo uses'], ['own', '🏦 What I own'], ['household', '👪 Household']].map(([k, l]) => `<button type="button" data-today-go="${k}" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">${l}</button>`).join('')}
-      <button type="button" data-more-search class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">🔎 Search everything</button></div>
+      <button type="button" data-more-search class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">🔎 Search everything</button>
+      <button type="button" data-feedback class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">💬 Send feedback</button></div>
       <p class="mt-2 text-xs text-stone-500">Below: settings, backup & restore, choosing what you see, and the tour. Your records, documents and yearly totals are in 🗂️ Records.</p>`;
   },
   bindToday() {
+    $('#morelinksRoot')?.addEventListener('click', (e) => { if (!e.target.closest('[data-feedback]')) return;
+      if (window.SiteFeedback?.open) window.SiteFeedback.open(); else toast('Feedback isn’t available right now. Check your connection and try again.'); });
     document.addEventListener('click', (e) => {
       const g = e.target.closest('[data-today-go]'); if (g && g.dataset.todayGo === 'words') return this.form({ title: 'Words Tiffo uses', sub: 'Tiffo shows the everyday words first. Tap ⓘ next to a figure to see its technical name and meaning.', fields: [{ id: 'w', type: 'note', html: Gloss.page() }], save: 'Close', onSave: () => {} }); if (g) { Nav.go(g.dataset.todayGo); if (g.dataset.todayGo === 'tell') setTimeout(() => $('#tellInput')?.focus(), 50); return; }
       if (e.target.closest('[data-biz-tell]')) { try { if (!Biz.staff()) LS.setItem('tiffo.tell.ws', Biz.current().id); } catch (x) {} Nav.go('tell'); return setTimeout(() => $('#tellInput')?.focus(), 50); }
@@ -12744,97 +12794,184 @@ const UI = {
   },
 
   /* ---------- records ---------- */
-  /* ---------- Records page: everything recorded, organized, with charts ---------- */
+  /* ---------- Records page: simple by default — three numbers, two charts, one table. "More detail" shows the rest. ---------- */
   _recCharts: [],
+  rec: { period: 'month', tab: 'money', biz: null, sub: 'sales', q: '', sort: null, limit: 100 },
+  recRange() { const p = this.rec.period, t = new Date(), y = t.getFullYear(), m = t.getMonth(), iso = (d) => toISODate(d);
+    return p === 'month' ? [iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0))] : p === 'year' ? [`${y}-01-01`, `${y}-12-31`] : ['0000-01-01', '9999-12-31']; },
+  recTabs() {
+    const T = [['money', '💸 Money in & out'], ['accounts', '🏦 Accounts & cards'], ['bills', '🔁 Bills'], ['budgets', '🎯 Budgets'], ['people', '👥 Family & friends'], ['own', '📈 What I own']].map(([k, l]) => ({ k, l, biz: null }));
+    for (const b of typeof Biz !== 'undefined' ? Biz.list() : []) T.push({ k: 'biz', l: '💼 ' + b.name, biz: b.id });
+    return T;
+  },
+  recData() {
+    const R = this.rec, [from, to] = this.recRange(), per = { period: R.period === 'month' ? 'month' : R.period === 'year' ? 'year' : 'all', from: '', to: '', kind: '', cat: '' };
+    const S = SheetLinks.SOURCES, src = (k, biz = null) => { const l = { ...per, src: k }; let rows = []; try { rows = S[k].rows(l, biz); } catch (e) {} return { cols: SheetLinks.colsOf(l), rows, dated: !!S[k].dated, open: (id) => S[k].open(id, biz) }; };
+    if (R.tab === 'money') { const d = src('transactions'); d.cols = d.cols.filter(([h]) => h !== 'Type'); const ti = SheetLinks.colsOf({ src: 'transactions' }).findIndex(([h]) => h === 'Type'); d.rows = d.rows.map((r) => ({ ...r, vals: r.vals.filter((v, j) => j !== ti) })); return d; }
+    if (R.tab === 'accounts') return src('accounts');
+    if (R.tab === 'bills') return src('bills');
+    if (R.tab === 'budgets') return src('budgets');
+    if (R.tab === 'people') return { cols: [['Person'], ['Owes you', 'currency'], ['You owe', 'currency']], dated: false,
+      rows: Loans.people().map((p) => ({ id: p.key, vals: [p.name, (p.theyOwe || 0) + (p.backToYou || 0), (p.youOwe || 0) + (p.backToThem || 0)] })), open: (id) => { Nav.go('accounts'); UI.personView(id); } };
+    if (R.tab === 'own') { const a = src('investments'), b = src('assets');
+      return { cols: [['Name'], ['Kind'], ['Value now', 'currency']], dated: false, rows: [...a.rows.map((r) => ({ id: 'i:' + r.id, vals: [r.vals[0], 'Investment', r.vals[2]] })), ...b.rows.map((r) => ({ id: 'a:' + r.id, vals: [r.vals[0], 'Thing I own', r.vals[1]] }))], open: () => Nav.go('own') }; }
+    if (R.tab === 'biz') return src(R.sub, R.biz);
+    return { cols: [], rows: [], dated: false, open: () => {} };
+  },
+  recCell(v, f) {
+    if (v == null || v === '') return '';
+    if (f === 'date' && typeof v === 'number') { const d = SheetFx.fromSerial(v); return prettyDate(`${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`); }
+    if (f === 'currency') return fmt(v);
+    if (f === 'number0') return Math.round(v).toLocaleString();
+    if (f === 'number') return (+v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+    return escapeHTML(String(v));
+  },
   renderRecView() {
     const root = $('#recViewRoot'); if (!root) return;
-    const st = Store.state, tx = st.transactions || [], today = toISODate(new Date()), year = today.slice(0, 4);
-    const months = []; { const d = new Date(); for (let k = 11; k >= 0; k--) { const m = new Date(d.getFullYear(), d.getMonth() - k, 1); months.push(toISODate(m).slice(0, 7)); } }
-    const inY = tx.filter((t) => t.date?.startsWith(year)), yIn = round2(inY.reduce((x, t) => x + Money.earn(t), 0)), yOut = round2(inY.reduce((x, t) => x + Money.spend(t), 0));
-    const bills = Bills.active ? Bills.active() : Bills.list(), notes = Notes.list().filter((n) => !n.archived), sheets = Sheets.visible ? Sheets.visible() : Sheets.list();
-    const owes = Accounts.oweList(), cashAccs = Accounts.cashList(), lt = Loans.totals(), nw = NetWorth.at(today);
-    const docs = st.documents || [], buds = st.budgets || [], bizs = typeof Biz !== 'undefined' ? Biz.list() : [];
-    const tile = (go, icon, title, big, sub, color) => `<button type="button" data-rec-go="${go}" class="text-left rounded-xl p-3 text-white bg-gradient-to-br ${color} shadow-sm hover:brightness-110 transition">
-        <div class="text-xs font-semibold opacity-90"><span aria-hidden="true">${icon}</span> ${escapeHTML(title)}</div><div class="text-xl font-extrabold tabular leading-tight mt-0.5">${big}</div><div class="text-[11px] opacity-90">${sub}</div></button>`;
-    const group = (icon, title, count, rows, go, empty) => `<details class="rounded-xl border border-stone-200 dark:border-stone-800 p-3" ${count ? '' : ''}>
-        <summary class="cursor-pointer flex items-center justify-between gap-2 font-semibold text-sm"><span><span aria-hidden="true">${icon}</span> ${escapeHTML(title)}</span><span class="text-xs rounded-full px-2 py-0.5 bg-stone-100 dark:bg-stone-800 tabular">${count}</span></summary>
-        ${rows.length ? `<ul class="mt-2 divide-y divide-stone-100 dark:divide-stone-800 text-sm">${rows.map(([a, b]) => `<li class="flex justify-between gap-3 py-1.5"><span class="min-w-0 truncate">${a}</span><span class="tabular shrink-0">${b}</span></li>`).join('')}</ul>` : `<p class="mt-2 text-xs text-stone-500">${empty}</p>`}
-        <button type="button" data-rec-go="${go}" class="mt-2 text-xs font-semibold underline">Open</button></details>`;
-    const recent = [...tx].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 8);
+    const R = this.rec, [from, to] = this.recRange(), tx = (Store.state.transactions || []).filter((t) => t.date >= from && t.date <= to);
+    const came = round2(tx.reduce((x, t) => x + Money.earn(t), 0)), went = round2(tx.reduce((x, t) => x + Money.spend(t), 0)), left = round2(came - went);
+    const PER = [['month', 'This month'], ['year', 'This year'], ['all', 'Everything']], detail = !!Store.state.settings?.recDetail;
+    const all = Store.state.transactions || [], m6 = []; { const d = new Date(); for (let k = 5; k >= 0; k--) m6.push(toISODate(new Date(d.getFullYear(), d.getMonth() - k, 1)).slice(0, 7)); }
+    const per = (f) => m6.map((m) => all.filter((t) => t.date?.startsWith(m)).reduce((x, t) => x + f(t), 0));
+    const spark = (vals) => { const mx = Math.max(...vals.map(Math.abs), 1), w = 80, h = 22, pts = vals.map((v, i) => `${(i / (vals.length - 1)) * w},${h - 2 - (Math.max(0, v) / mx) * (h - 4)}`).join(' ');
+      return `<svg viewBox="0 0 ${w} ${h}" class="w-20 h-6 mt-1 opacity-90" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
+    const big = (icon, label, v, cls, sub, sp) => `<div class="rounded-xl p-3 ${cls} shadow-sm"><div class="flex items-center justify-between gap-1"><span class="text-xs font-semibold opacity-90">${label}</span><span class="h-7 w-7 rounded-full bg-white/20 grid place-items-center text-sm" aria-hidden="true">${icon}</span></div><div class="text-2xl font-extrabold tabular leading-tight">${v}</div>${sub ? `<div class="text-[11px] opacity-80">${sub}</div>` : ''}${sp ? spark(sp) : ''}</div>`;
     root.innerHTML = `
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        ${tile('activity', '💸', `Entries in ${year}`, String(inY.length), `${fmt0(yIn)} in · ${fmt0(yOut)} out`, 'from-emerald-500 to-teal-600')}
-        ${tile('accounts', '🏦', 'Money available', fmt0(Accounts.total()), `${cashAccs.length} account${cashAccs.length === 1 ? '' : 's'}`, 'from-sky-600 to-indigo-600')}
-        ${tile('own', '📊', 'What I own minus owe', fmt0(nw.net), `own ${fmt0(nw.own)} · owe ${fmt0(nw.owe)}`, 'from-violet-600 to-fuchsia-600')}
-        ${tile('plan', '🔁', 'Bills & subscriptions', String(bills.length), bills.length ? `about ${fmt0(Bills.monthlyTotal())} a month` : 'none yet', 'from-amber-400 to-orange-600')}
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="font-bold text-lg">Records</h2>
+        <div class="inline-flex rounded-xl bg-stone-100 dark:bg-stone-800 p-1 text-sm font-semibold" role="group" aria-label="Which dates">${PER.map(([k, l]) => `<button type="button" data-rec-per="${k}" aria-pressed="${R.period === k}" class="rounded-lg px-3 py-1.5 ${R.period === k ? 'bg-white dark:bg-stone-950 shadow-sm' : 'text-stone-500'}">${l}</button>`).join('')}</div>
       </div>
-      <div class="mt-4 grid gap-4 lg:grid-cols-2">
-        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">Money in and out, last 12 months</figcaption><div class="h-56 mt-2"><canvas id="recChartFlow" aria-label="Money in and out by month" role="img"></canvas></div></figure>
-        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">Spending by category, ${year}</figcaption><div class="h-56 mt-2"><canvas id="recChartCats" aria-label="Spending by category this year" role="img"></canvas></div><p id="recCatsEmpty" class="hidden text-xs text-stone-500">No spending recorded this year yet.</p></figure>
-        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">Where your money is now</figcaption><div class="h-56 mt-2"><canvas id="recChartWhere" aria-label="Money in each account" role="img"></canvas></div></figure>
-        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">What I own minus what I owe, by month</figcaption><div class="h-56 mt-2"><canvas id="recChartNW" aria-label="Net worth by month" role="img"></canvas></div></figure>
-        ${bizs.length ? `<figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3 lg:col-span-2"><figcaption class="text-sm font-bold">Business sales and costs, last 12 months</figcaption><div class="h-56 mt-2"><canvas id="recChartBiz" aria-label="Business sales and costs by month" role="img"></canvas></div></figure>` : ''}
+      <div class="mt-3 grid grid-cols-3 gap-2 text-white">
+        ${big('↗', 'Came in', fmt0(came), 'bg-gradient-to-br from-emerald-500 to-teal-600', '', per((t) => Money.earn(t)))}
+        ${big('↘', 'Went out', fmt0(went), 'bg-gradient-to-br from-amber-400 to-orange-600', '', per((t) => Money.spend(t)))}
+        ${big('=', 'Left over', (left < 0 ? '−' : '') + fmt0(Math.abs(left)), left < 0 ? 'bg-gradient-to-br from-rose-500 to-rose-700' : 'bg-gradient-to-br from-sky-600 to-indigo-600', `${fmt0(Accounts.total())} available now`, per((t) => Money.earn(t) - Money.spend(t)))}
       </div>
-      <h3 class="mt-5 mb-2 text-sm font-bold">Everything, by kind</h3>
-      <div class="grid gap-2 sm:grid-cols-2">
-        ${group('💸', 'Money entries', tx.length, recent.map((t) => [`${escapeHTML(prettyDate(t.date))} · ${escapeHTML(t.description || t.category || '')}`, `<span class="${Money.cash(t) > 0 ? 'text-emerald-600 dark:text-emerald-400' : Money.cash(t) < 0 ? 'text-rose-600 dark:text-rose-400' : ''}">${Money.cash(t) > 0 ? '+' : Money.cash(t) < 0 ? '−' : ''}${fmt(t.amount)}</span>`]), 'activity', 'Nothing recorded yet. Tell Tiffo what you spent or earned.')}
-        ${group('🏦', 'Accounts', cashAccs.length, cashAccs.map((a) => [`${Accounts.icon(a)} ${escapeHTML(a.name)}`, Accounts.foreign(a) ? `${fmtIn(Accounts.balance(a), Accounts.cur(a))}` : fmt(Accounts.balance(a))]), 'accounts', 'Just your cash so far.')}
-        ${group('💳', 'Cards & loans', owes.length, owes.map((a) => [`${Accounts.icon(a)} ${escapeHTML(a.name)}`, `owe ${fmt(Accounts.owedHome(a))}`]), 'accounts', 'No cards or loans added.')}
-        ${group('🔁', 'Bills & subscriptions', bills.length, [...bills].sort((a, b) => (a.nextDue || '').localeCompare(b.nextDue || '')).map((b) => [`${escapeHTML(b.name)} · next ${escapeHTML(prettyDate(b.nextDue || today))}`, b.amount ? `${b.variable ? '≈ ' : ''}${fmt(b.amount)}` : '—']), 'plan', 'No bills added.')}
-        ${group('🎯', 'Budgets', buds.length, buds.map((b) => [escapeHTML(b.category || b.name || 'Budget'), b.amount ? fmt(b.amount) : '']), 'plan', 'No budgets yet.')}
-        ${group('👥', 'Family & friends', Loans.people().length, Loans.people().map((p) => [escapeHTML(p.name), p.theyOwe ? `owes you ${fmt(p.theyOwe)}` : p.youOwe ? `you owe ${fmt(p.youOwe)}` : 'settled']), 'accounts', 'No money lent or borrowed.')}
-        ${group('📈', 'Investments & things I own', Invest.list().length + Assets.list().length, [...Invest.list().map((h) => [`📈 ${escapeHTML(h.name || h.symbol || 'Investment')}`, '']), ...Assets.list().map((a) => [`🏠 ${escapeHTML(a.name || 'Asset')}`, fmt(Assets.valueAt(a, today))])], 'own', 'No investments or assets added.')}
-        ${group('📝', 'Notes', notes.length, notes.slice(-6).reverse().map((n) => [escapeHTML((n.title || n.text || '').slice(0, 60)), escapeHTML(prettyDate((n.updatedAt ? toISODate(new Date(n.updatedAt)) : n.date) || today))]), 'tell', 'No notes yet.')}
-        ${group('▦', 'Sheets', sheets.length, sheets.map((x) => [escapeHTML(x.name || 'Sheet'), '']), 'sheets', 'No sheets yet.')}
-        ${group('📄', 'Documents', docs.length, docs.slice(-6).reverse().map((d) => [escapeHTML(d.name || d.title || d.result?.title || 'Document'), escapeHTML(prettyDate(d.date || today))]), 'docs', 'No saved documents.')}
-        ${bizs.map((b) => { const r = Biz.report(b.id, year + '-01-01', today); return group('💼', b.name, Biz.of('bizSales', b.id).length,
-          [['Sales this year', fmt(r.netSales)], ['Costs this year', fmt(round2(r.cogs + r.expenses))], ['Profit this year', fmt(r.netProfit)], ['Customers', String(Biz.of('bizCustomers', b.id).length)], ['Products & services', String(Biz.of('bizItems', b.id).length)]], 'biz:' + b.id, ''); }).join('')}
+      <div class="mt-3 grid gap-3 sm:grid-cols-2">
+        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">In and out, by month</figcaption><div class="h-48 mt-1"><canvas id="recChartFlow" role="img" aria-label="Money in and out by month"></canvas></div></figure>
+        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">Where it went</figcaption><div class="h-48 mt-1"><canvas id="recChartCats" role="img" aria-label="Spending by category"></canvas></div></figure>
+        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">Where your money is</figcaption>${this.recBarsAccounts()}</figure>
+        <figure class="rounded-xl border border-stone-200 dark:border-stone-800 p-3"><figcaption class="text-sm font-bold">${(Store.state.budgets || []).length ? 'Budgets this month' : 'Biggest spending'}</figcaption>${(Store.state.budgets || []).length ? this.recBarsBudgets() : this.recBarsTop(tx)}</figure>
+      </div>
+      <div id="recTable" class="mt-4"></div>
+      <div class="mt-4 border-t border-stone-100 dark:border-stone-800 pt-3 text-center">
+        <button type="button" data-rec-detail class="text-sm font-semibold text-teal-700 dark:text-teal-300 underline">${detail ? 'Hide the extra detail' : 'More detail: monthly summary, profit, spending, documents and yearly totals'}</button>
       </div>`;
-    this.drawRecCharts(months, bizs);
+    this.renderRecTable();
+    this.drawRecCharts();
   },
-  drawRecCharts(months, bizs) {
+  recPal() { return [1, 2, 3, 4, 5, 6, 7, 8].map((i) => Charts.css('--s' + i)); },
+  recBar(label, value, max, color, right, sub = '') {
+    const w = max > 0 ? Math.max(2, Math.round((Math.abs(value) / max) * 100)) : 0;
+    return `<li class="py-1"><div class="flex justify-between gap-2 text-sm"><span class="min-w-0 truncate">${label}</span><span class="tabular font-semibold shrink-0">${right}</span></div>
+      <div class="mt-1 h-2.5 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden"><div class="h-full rounded-full" style="width:${w}%;background:${color}"></div></div>${sub ? `<div class="text-[11px] text-stone-500 mt-0.5">${sub}</div>` : ''}</li>`;
+  },
+  recBarsAccounts() {
+    const pal = this.recPal(), a = Accounts.cashList().map((x) => ({ x, v: Accounts.home(x) ?? 0 })).filter((r) => r.v > 0).sort((p, q) => q.v - p.v).slice(0, 6);
+    if (!a.length) return '<p class="mt-6 text-center text-sm text-stone-500">No money in your accounts yet.</p>';
+    const mx = a[0].v; return `<ul class="mt-2">${a.map((r, i) => this.recBar(`${Accounts.icon(r.x)} ${escapeHTML(r.x.name)}`, r.v, mx, pal[i % 8], fmt0(r.v))).join('')}</ul>`;
+  },
+  recBarsTop(tx) {
+    const pal = this.recPal(), c = {}; for (const t of tx) if (Money.spend(t)) c[t.category || 'Other'] = (c[t.category || 'Other'] || 0) + Money.spend(t);
+    const k = Object.keys(c).filter((x) => c[x] > 0).sort((a, b) => c[b] - c[a]).slice(0, 5);
+    if (!k.length) return '<p class="mt-6 text-center text-sm text-stone-500">No spending in these dates.</p>';
+    return `<ul class="mt-2">${k.map((x, i) => this.recBar(`${CATEGORIES[x]?.icon || '•'} ${escapeHTML(x)}`, c[x], c[k[0]], pal[i], fmt0(c[x]))).join('')}</ul>`;
+  },
+  recBarsBudgets() {
+    const mon = Budgets.month(), rows = (Store.state.budgets || []).map((b) => ({ b, s: Budgets.stats(b, mon) })).sort((p, q) => q.s.pct - p.s.pct).slice(0, 6);
+    return `<ul class="mt-2">${rows.map(({ b, s }) => { const pct = Math.round(s.pct * 100), col = s.pct >= 1 ? Charts.css('--neg') : s.pct >= 0.8 ? Charts.css('--s4') : Charts.css('--pos');
+      return this.recBar(`${CATEGORIES[b.category]?.icon || '🎯'} ${escapeHTML(b.category)}`, Math.min(s.spent, s.limit || s.spent), s.limit || s.spent || 1, col, `${pct}%`, `${fmt0(s.spent)} of ${fmt0(s.limit)}${s.left < 0 ? ` · ${fmt0(-s.left)} over` : ` · ${fmt0(s.left)} left`}`); }).join('')}</ul>`;
+  },
+  renderRecTable() {
+    const box = $('#recTable'); if (!box) return;
+    const R = this.rec, tabs = this.recTabs();
+    if (!tabs.some((t) => t.k === R.tab && (t.k !== 'biz' || t.biz === R.biz))) { R.tab = 'money'; R.biz = null; }
+    const { cols, rows: all, dated } = this.recData(), q = R.q.trim().toLowerCase();
+    let rows = q ? all.filter((r) => r.vals.some((v, j) => String(cols[j]?.[1] === 'date' ? this.recCell(v, 'date') : v ?? '').toLowerCase().includes(q))) : all.slice();
+    if (R.sort && R.sort.i < cols.length) { const { i, dir } = R.sort; rows.sort((a, b) => { const x = a.vals[i], y = b.vals[i]; if (x == null || x === '') return 1; if (y == null || y === '') return -1; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * dir; }); }
+    else if (dated) rows.reverse();
+    const shown = rows.slice(0, R.limit), num = (f) => f === 'currency' || f === 'number' || f === 'number0';
+    const sums = cols.map(([, f], j) => num(f) ? round2(rows.reduce((x, r) => x + (+r.vals[j] || 0), 0)) : null), amt = R.tab === 'money' ? cols.findIndex(([h]) => h === 'Amount') : -1;
+    const catCol = cols.findIndex(([h]) => h === 'Category'), pal = this.recPal(), catColor = (c) => { let h = 0; for (const ch of String(c)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return pal[h % 8]; };
+    const firstMoney = cols.findIndex(([, f]) => f === 'currency'), barCol = amt >= 0 ? amt : firstMoney, barMax = barCol >= 0 ? Math.max(1, ...shown.map((r) => Math.abs(+r.vals[barCol] || 0))) : 1;
+    const cellHTML = (v, j) => { const f = cols[j]?.[1];
+      if (j === catCol && v) return `<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style="background:${catColor(v)}22;color:${catColor(v)}">${CATEGORIES[v]?.icon || '●'} ${escapeHTML(String(v))}</span>`;
+      if (j === barCol && typeof v === 'number') { const w = Math.round((Math.abs(v) / barMax) * 100), col = j === amt ? (v < 0 ? Charts.css('--neg') : Charts.css('--pos')) : pal[0];
+        return `<span class="relative inline-block min-w-[6rem]"><span class="absolute inset-y-0 right-0 rounded" style="width:${w}%;background:${col}26"></span><span class="relative px-1">${this.recCell(v, f)}</span></span>`; }
+      return this.recCell(v, f); };
+    const CH = ['bg-emerald-600', 'bg-sky-600', 'bg-amber-600', 'bg-orange-500', 'bg-fuchsia-600', 'bg-violet-600', 'bg-teal-700', 'bg-rose-600'];
+    let ci = 0; const chip = (on, attrs, label) => { const c = CH[ci++ % CH.length]; return `<button type="button" ${attrs} aria-pressed="${on}" class="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${on ? `${c} text-white shadow-sm` : 'bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700'}">${escapeHTML(label)}</button>`; };
+    box.innerHTML = `
+      <div class="flex gap-1.5 overflow-x-auto pb-1 scroll-thin" aria-label="What to list">${tabs.map((t) => chip(t.k === R.tab && (t.k !== 'biz' || t.biz === R.biz), `data-rec-tab="${t.k}" data-rec-biz="${t.biz || ''}"`, t.l)).join('')}</div>
+      ${R.tab === 'biz' ? `<div class="flex gap-1.5 mt-1.5">${[['sales', 'Sales'], ['expenses', 'Expenses'], ['products', 'Products'], ['customers', 'Customers']].map(([k, l]) => `<button type="button" data-rec-sub="${k}" class="rounded-lg px-2.5 py-1 text-xs font-semibold border ${R.sub === k ? 'border-teal-600 text-teal-700 dark:text-teal-300' : 'border-stone-200 dark:border-stone-700 text-stone-500'}">${l}</button>`).join('')}</div>` : ''}
+      <div class="mt-2"><label class="sr-only" for="rsSearch">Search</label><input id="rsSearch" type="search" value="${escapeHTML(R.q)}" placeholder="Search…" class="w-full rounded-lg border border-stone-200 dark:border-stone-700 bg-transparent px-3 py-2 text-sm" /></div>
+      <div class="mt-2 overflow-x-auto rounded-xl border border-stone-200 dark:border-stone-800 max-h-[480px] overflow-y-auto scroll-thin">
+        <table class="w-full text-sm">
+          <thead class="sticky top-0 z-[1]"><tr>${cols.map(([h, f], j) => `<th scope="col" class="bg-stone-50 dark:bg-stone-800 px-3 py-2 font-semibold text-stone-600 dark:text-stone-300 whitespace-nowrap ${num(f) ? 'text-right' : 'text-left'}"><button type="button" data-rs-sort="${j}">${escapeHTML(h)}${R.sort?.i === j ? (R.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
+          <tbody>${shown.length ? shown.map((r) => `<tr data-rs-row="${escapeHTML(String(r.id))}" tabindex="0" class="cursor-pointer border-t border-stone-100 dark:border-stone-800 hover:bg-teal-50 dark:hover:bg-teal-950/40">${r.vals.map((v, j) => { const f = cols[j]?.[1], m = j === amt && typeof v === 'number';
+              return `<td class="px-3 py-2 whitespace-nowrap max-w-[14rem] truncate ${num(f) ? 'text-right tabular' : ''} ${m ? (v < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400') : ''}">${cellHTML(v, j)}</td>`; }).join('')}</tr>`).join('')
+            : `<tr><td colspan="${cols.length || 1}" class="px-3 py-8 text-center text-stone-500">${q ? 'Nothing matches that search.' : 'Nothing here yet.'}</td></tr>`}</tbody>
+          ${rows.length && sums.some((x) => x != null) ? `<tfoot><tr class="border-t-2 border-stone-200 dark:border-stone-700">${sums.map((x, j) => `<td class="px-3 py-2 font-bold whitespace-nowrap ${x != null ? 'text-right tabular' : ''}">${j === 0 && x == null ? `Total · ${rows.length}` : x != null ? this.recCell(x, cols[j][1]) : ''}</td>`).join('')}</tr></tfoot>` : ''}
+        </table>
+      </div>
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500 dark:text-stone-400">
+        <span>Tap a row to open it.${rows.length > shown.length ? ` Showing ${shown.length} of ${rows.length}. <button type="button" data-rs-more class="underline font-semibold">Show more</button>` : ''}</span>
+        <span class="flex gap-3"><button type="button" data-rs-csv class="underline font-semibold">⬇ Download</button>${R.tab !== 'people' && R.tab !== 'own' ? `<button type="button" data-rs-sheet class="underline font-semibold">▦ Open in Sheets</button>` : ''}</span>
+      </div>`;
+  },
+  drawRecCharts() {
     for (const c of this._recCharts) { try { c.destroy(); } catch (e) {} } this._recCharts = [];
     if (!window.Chart || Nav.page !== 'records' || !$('#recChartFlow')) return;
     Charts.baseFont();
-    const css = (n) => Charts.css(n), pal = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => css('--s' + i)), grid = css('--grid');
-    const tx = Store.state.transactions || [], label = (ym) => new Date(ym + '-01T00:00:00').toLocaleDateString([], { month: 'short' });
-    const mk = (id, cfg, empty) => { const cv = $('#' + id); if (!cv) return;
-      // Nothing to show: a short sentence instead of an empty grid of ₱0 lines.
-      const has = cfg.data.datasets.some((d) => d.data.some((v) => Math.abs(+v || 0) > 0.004));
+    const css = (n) => Charts.css(n), pal = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => css('--s' + i)), grid = css('--grid'), tx = Store.state.transactions || [];
+    const mk = (id, cfg, empty) => { const cv = $('#' + id); if (!cv) return; const has = cfg.data.datasets.some((d) => d.data.some((v) => Math.abs(+v || 0) > 0.004));
       if (!has) { cv.parentElement.innerHTML = `<p class="h-full grid place-items-center text-center text-sm text-stone-500 dark:text-stone-400 px-4">${empty}</p>`; return; }
       try { this._recCharts.push(new Chart(cv, cfg)); } catch (e) {} };
-    const money = { callbacks: { label: (c) => `${c.dataset.label ? c.dataset.label + ': ' : ''}${fmt(c.parsed.y ?? c.parsed)}` } };
-    const axes = { y: { beginAtZero: true, grid: { color: grid }, ticks: { callback: (v) => fmt0(v) } }, x: { grid: { display: false } } };
-    const base = { responsive: true, maintainAspectRatio: false, plugins: { tooltip: money } };
-    // 1. in and out by month
-    const inM = months.map((m) => round2(tx.filter((t) => t.date?.startsWith(m)).reduce((x, t) => x + Money.earn(t), 0)));
-    const outM = months.map((m) => round2(tx.filter((t) => t.date?.startsWith(m)).reduce((x, t) => x + Money.spend(t), 0)));
-    mk('recChartFlow', { type: 'bar', data: { labels: months.map(label), datasets: [{ label: 'Came in', data: inM, backgroundColor: css('--pos'), borderRadius: 4 }, { label: 'Went out', data: outM, backgroundColor: css('--spend'), borderRadius: 4 }] }, options: { ...base, scales: axes } }, 'Nothing came in or went out in the last 12 months yet. Tell Tiffo what you spent or earned.');
-    // 2. spending by category this year
-    const year = toISODate(new Date()).slice(0, 4), cats = {};
-    for (const t of tx) if (t.date?.startsWith(year) && Money.spend(t)) cats[t.category || 'Other'] = (cats[t.category || 'Other'] || 0) + Money.spend(t);
+    const months = []; { const d = new Date(), n = this.rec.period === 'month' ? 6 : 12; for (let k = n - 1; k >= 0; k--) months.push(toISODate(new Date(d.getFullYear(), d.getMonth() - k, 1)).slice(0, 7)); }
+    const sumBy = (m, f) => round2(tx.filter((t) => t.date?.startsWith(m)).reduce((x, t) => x + f(t), 0));
+    mk('recChartFlow', { type: 'bar', data: { labels: months.map((m) => new Date(m + '-01T00:00:00').toLocaleDateString([], { month: 'short' })),
+      datasets: [{ label: 'Came in', data: months.map((m) => sumBy(m, (t) => Money.earn(t))), backgroundColor: css('--pos'), borderRadius: 4 }, { label: 'Went out', data: months.map((m) => sumBy(m, (t) => Money.spend(t))), backgroundColor: css('--spend'), borderRadius: 4 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmt(c.parsed.y)}` } } }, scales: { y: { beginAtZero: true, grid: { color: grid }, ticks: { callback: (v) => fmt0(v), maxTicksLimit: 5 } }, x: { grid: { display: false } } } } },
+      'Nothing came in or went out yet.');
+    const [from, to] = this.recRange(), cats = {};
+    for (const t of tx) if (t.date >= from && t.date <= to && Money.spend(t)) cats[t.category || 'Other'] = (cats[t.category || 'Other'] || 0) + Money.spend(t);
     let ck = Object.keys(cats).filter((k) => cats[k] > 0).sort((a, b) => cats[b] - cats[a]);
-    if (ck.length > 8) { const rest = ck.slice(7).reduce((x, k) => x + cats[k], 0); ck = [...ck.slice(0, 7), 'Everything else']; cats['Everything else'] = rest; }
-    $('#recCatsEmpty')?.classList.toggle('hidden', ck.length > 0);
-    if (ck.length) mk('recChartCats', { type: 'doughnut', data: { labels: ck, datasets: [{ data: ck.map((k) => round2(cats[k])), backgroundColor: ck.map((k, i) => k === 'Everything else' ? css('--other') : pal[i % 8]), borderColor: css('--surface'), borderWidth: 2 }] },
-      options: { ...base, cutout: '58%', plugins: { legend: { position: 'right', labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: (c) => `${c.label}: ${fmt(c.parsed)}` } } } } }, '');
-    // 3. where the money is
-    const accs = Accounts.cashList().map((a) => ({ n: a.name, v: Accounts.home(a) ?? 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
-    mk('recChartWhere', { type: 'bar', data: { labels: accs.map((x) => x.n), datasets: [{ label: 'Balance', data: accs.map((x) => round2(x.v)), backgroundColor: accs.map((x, i) => pal[i % 8]), borderRadius: 6 }] },
-      options: { ...base, indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => fmt(c.parsed.x) } } }, scales: { x: { beginAtZero: true, grid: { color: grid }, ticks: { callback: (v) => fmt0(v) } }, y: { grid: { display: false } } } } }, 'No money in your accounts right now.');
-    // 4. net worth by month (only months Tiffo has records for)
-    const nw = NetWorth.series(12);
-    mk('recChartNW', { type: 'line', data: { labels: nw.map((x) => x.label), datasets: [{ label: 'Own minus owe', data: nw.map((x) => x.net), borderColor: css('--line'), backgroundColor: css('--line') + '33', fill: true, tension: 0.3, pointRadius: 3 }] },
-      options: { ...base, plugins: { legend: { display: false }, tooltip: money }, scales: { ...axes, y: { grid: { color: grid }, ticks: { callback: (v) => fmt0(v) } } } } }, 'Add your accounts, cards and what you own to see this grow month by month.');
-    // 5. business sales and costs
-    if (bizs.length && $('#recChartBiz')) {
-      const sets = []; bizs.slice(0, 3).forEach((b, i) => {
-        const rs = months.map((m) => { const [y, mo] = m.split('-').map(Number), end = toISODate(new Date(y, mo, 0)); return Biz.report(b.id, m + '-01', end); });
-        sets.push({ label: `${b.name}: sales`, data: rs.map((r) => r.netSales), backgroundColor: pal[(i * 2) % 8], borderRadius: 4 });
-        sets.push({ label: `${b.name}: costs`, data: rs.map((r) => round2(r.cogs + r.expenses)), backgroundColor: pal[(i * 2 + 1) % 8], borderRadius: 4 });
-      });
-      mk('recChartBiz', { type: 'bar', data: { labels: months.map(label), datasets: sets }, options: { ...base, scales: axes } }, 'No business sales or costs in the last 12 months yet.');
-    }
+    if (ck.length > 6) { cats['Everything else'] = ck.slice(5).reduce((x, k) => x + cats[k], 0); ck = [...ck.slice(0, 5), 'Everything else']; }
+    mk('recChartCats', { type: 'doughnut', data: { labels: ck, datasets: [{ data: ck.map((k) => round2(cats[k])), backgroundColor: ck.map((k, i) => k === 'Everything else' ? css('--other') : pal[i]), borderColor: css('--surface'), borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'right', labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: (c) => `${c.label}: ${fmt(c.parsed)}` } } } } }, 'No spending in these dates.');
+  },
+  bindRecView() {
+    const root = $('#recViewRoot'); if (!root) return;
+    const R = this.rec, open = (id) => this.recData().open(id);
+    root.addEventListener('click', (e) => {
+      const p = e.target.closest('[data-rec-per]'); if (p) { R.period = p.dataset.recPer; R.limit = 100; return this.renderRecView(); }
+      if (e.target.closest('[data-rec-detail]')) { const st = (Store.state.settings ||= {}); st.recDetail = !st.recDetail; Store.save(); Layout.apply(); this.renderRecView(); if (st.recDetail) setTimeout(() => $('[data-tool="summary"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); return; }
+      const t = e.target.closest('[data-rec-tab]'); if (t) { R.tab = t.dataset.recTab; R.biz = t.dataset.recBiz || null; R.sort = null; R.q = ''; R.limit = 100; return this.renderRecTable(); }
+      const sb = e.target.closest('[data-rec-sub]'); if (sb) { R.sub = sb.dataset.recSub; R.sort = null; return this.renderRecTable(); }
+      const so = e.target.closest('[data-rs-sort]'); if (so) { const i = +so.dataset.rsSort; R.sort = R.sort?.i === i ? (R.sort.dir > 0 ? { i, dir: -1 } : null) : { i, dir: 1 }; return this.renderRecTable(); }
+      if (e.target.closest('[data-rs-more]')) { R.limit += 100; return this.renderRecTable(); }
+      if (e.target.closest('[data-rs-csv]')) return this.recCSV();
+      if (e.target.closest('[data-rs-sheet]')) return this.recToSheet();
+      const row = e.target.closest('[data-rs-row]'); if (row) open(row.dataset.rsRow);
+    });
+    root.addEventListener('keydown', (e) => { const row = e.target.closest('[data-rs-row]'); if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(row.dataset.rsRow); } });
+    root.addEventListener('input', (e) => { if (e.target.id !== 'rsSearch') return; R.q = e.target.value; R.limit = 100; const pos = e.target.selectionStart; this.renderRecTable(); const n = $('#rsSearch'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} });
+  },
+  recCSV() {
+    const { cols, rows } = this.recData(), R = this.rec, tab = this.recTabs().find((t) => t.k === R.tab && (t.k !== 'biz' || t.biz === R.biz));
+    const cell = (v, f) => { if (v == null) return ''; if (f === 'date' && typeof v === 'number') { const d = SheetFx.fromSerial(v); v = `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`; } const t = String(v); const inj = /^[=+\-@]/.test(t) && typeof v !== 'number'; return /[",\n]/.test(t) || inj ? `"${(inj ? "'" : '') + t.replace(/"/g, '""')}"` : t; };
+    const csv = [cols.map(([h]) => cell(h)).join(','), ...rows.map((r) => r.vals.map((v, j) => cell(v, cols[j]?.[1])).join(','))].join('\n');
+    const name = ((tab?.l || R.tab) + (R.tab === 'biz' ? '-' + R.sub : '')).replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })); a.download = `tiffo-${name}-${toISODate(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove(); toast('⬇ Downloaded.'); }
+    catch (e) { toast('Couldn’t download here. Open the app in its own browser tab and try again.'); }
+  },
+  recToSheet() {
+    const R = this.rec, key = { money: 'transactions', accounts: 'accounts', bills: 'bills', budgets: 'budgets', biz: R.sub }[R.tab], src = SheetLinks.SOURCES[key]; if (!src) return;
+    const per = R.period === 'all' ? 'all' : R.period;
+    const t = Sheets.blankTab(src.label), l = { id: uid(), src: key, c: 0, r: 0, period: src.dated ? per : 'all', from: '', to: '', kind: '', cat: '', ...(key === 'transactions' && Store.state.transactions.some((x) => x.fx) ? { orig: true } : {}) };
+    t.links = [l]; t.freezeR = 1; t.cols = Math.max(t.cols, SheetLinks.colsOf(l).length + 2);
+    const sh = Sheets.create({ name: src.label, ws: R.tab === 'biz' ? R.biz : 'personal', tabs: [t] });
+    t.colW = SheetLinks.fitWidths(sh, t, l); Sheets.save(sh);
+    Nav.go('sheets'); this.shOpen?.(sh.id); toast('▦ Made a sheet with a live table of these records. Add your own notes and formulas around it.');
   },
   renderRecords() {
     const sel = $('#recYear'), years = Records.years();
@@ -14448,10 +14585,7 @@ const UI = {
     });
     $('#polList').addEventListener('click', (e) => { const li = e.target.closest('[data-pol]'); const p = li && Policies.get(li.dataset.pol); if (p) this.policyView(p); });
     $('#recYear').addEventListener('change', () => this.renderRecords());
-    $('#recViewRoot').addEventListener('click', (e) => { const b = e.target.closest('[data-rec-go]'); if (!b) return; const g = b.dataset.recGo;
-      if (g === 'docs') return $('[data-tool="records"]').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      if (g.startsWith('biz:')) { Biz.setCurrent(g.slice(4)); this.bizTab = 'reports'; Nav.go('business'); return this.renderBiz(); }
-      Nav.go(g); });
+    this.bindRecView();
     $('#recDocKind').addEventListener('change', () => this.renderRecords());
     $('#recCsvBtn').addEventListener('click', () => {
       const y = $('#recYear').value, csv = Records.csv(y);
@@ -14738,6 +14872,6 @@ const UI = {
 Object.assign(UI, SheetsUI, SheetLinksUI, SheetsAdvUI);
 document.addEventListener('DOMContentLoaded', () => UI.init());
 </script>
-<script src="feedback/widget.js" data-site="tiffo" defer></script>
+<script src="feedback/widget.js" data-site="tiffo" data-button="off" defer></script>
 </body>
 </html>
