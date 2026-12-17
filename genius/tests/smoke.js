@@ -145,6 +145,9 @@ function filt(rows, url) {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVQI12P8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
   await p.setInputFiles('[data-photo=photo]', { name: 'me.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(900);
   console.log('photo saved as data url:', /^data:image\/jpeg/.test(site().data.photo || ''), '| photo in preview:', await pv().locator('img.photo').count());
+  await p.click('[data-photo-frame]'); await p.waitForSelector('.pf-full img'); await p.waitForFunction(() => document.querySelector('.pf-full img').complete); await p.waitForTimeout(300); { const bb = await p.locator('.pf-full img').boundingBox(); await p.mouse.click(bb.x + bb.width * .25, bb.y + bb.height * .75); }
+  await p.waitForTimeout(700); await p.click('.modal [data-close]'); await p.waitForTimeout(500);
+  console.log('photo focus:', JSON.stringify((site().data.style || {}).photoFocus), '| in preview css:', /object-position:2\d% 7\d%/.test(await pv().locator('style').allTextContents().then(a => a.join(''))));
   // templates panel
   await p.click('[data-tab=templates]'); await p.click('.st-panel [data-occ="Freelance & gigs"]'); await p.click('.st-panel .tpl[data-tpl=spotlight]'); await p.waitForTimeout(800);
   console.log('switched template:', site().template);

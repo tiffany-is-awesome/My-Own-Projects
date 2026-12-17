@@ -1020,9 +1020,9 @@
     if (type === "photo") {
       const img = R.safeImg(value);
       return `<div class="field"><span class="flabel">${esc(label)}</span><div class="photo-field">
-        <div class="ph-prev">${img ? `<img src="${esc(img)}" alt="">` : ic("user", "lg")}</div>
+        <div class="ph-prev">${img ? `<img src="${esc(img)}" alt="" style="object-position:${phFocus(S.site && S.site.data)}">` : ic("user", "lg")}</div>
         <div class="ph-act"><label class="btn sm">${ic("upload")} Upload photo<input type="file" accept="image/*" data-photo="${esc(path)}" hidden></label>
-          ${img ? `<button class="btn sm ghost" data-photo-clear="${esc(path)}">Remove</button>` : ""}
+          ${img ? `<button class="btn sm" data-photo-frame="${esc(path)}">${ic("target")} Center my face</button><button class="btn sm ghost" data-photo-clear="${esc(path)}">Remove</button>` : ""}
           <input class="input sm" data-path="${esc(path)}" placeholder="…or paste a photo link" value="${/^data:/.test(String(value || "")) ? "" : v}"></div></div>
         <small class="muted">Shape and frame are in Design.</small></div>`;
     }
@@ -3262,6 +3262,28 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
   }
   /* ---------- comments: the blog's setting and the moderation list ---------- */
   /** A first post goes "live" while the blog itself is still offline: offer the one missing switch. */
+  /** Where the face is, as "x% y%" (set by tapping the photo in "Center my face"). */
+  function phFocus(d) { const f = d && d.style && d.style.photoFocus; return Array.isArray(f) ? `${f[0]}% ${f[1]}%` : "50% 50%"; }
+  /** One tap on the face: every round or square photo crop centers on that spot. */
+  function photoFramer(src) {
+    const img = R.safeImg(src); if (!img) return;
+    const m = modal(`<h2>Center my face</h2><p class="sub">Tap the middle of your face. Round and square photo spots will center there.</p>
+      <div class="pf-wrap"><div class="pf-full"><img src="${esc(img)}" alt="Your photo"><i class="pf-dot"></i></div>
+        <div class="pf-out"><div class="ph-prev pf-c"><img src="${esc(img)}" alt=""></div><div class="ph-prev pf-s"><img src="${esc(img)}" alt=""></div><small class="muted">How it looks</small></div></div>
+      <div class="foot"><button class="btn ghost" id="pfReset">Reset</button><button class="btn primary" data-close>Done</button></div>`, { onClose: () => redrawKeepOpen() });
+    const d = S.site.data, full = $(".pf-full", m.el), dot = $(".pf-dot", m.el);
+    const show = () => { const p = phFocus(d), f = (d.style && d.style.photoFocus) || [50, 50];
+      dot.style.left = f[0] + "%"; dot.style.top = f[1] + "%"; $$(".pf-out img", m.el).forEach((x) => (x.style.objectPosition = p)); };
+    full.onclick = (e) => { const im = $("img", full).getBoundingClientRect();
+      const x = Math.round(Math.min(100, Math.max(0, (e.clientX - im.left) / im.width * 100))), y = Math.round(Math.min(100, Math.max(0, (e.clientY - im.top) / im.height * 100)));
+      d.style = d.style || {}; d.style.photoFocus = [x, y]; show(); siteChanged(); };
+    $("#pfReset", m.el).onclick = () => { if (d.style) d.style.photoFocus = undefined; show(); siteChanged(); };
+    // Any size photo shows at a comfortable size (fits a 300px box), so the tap lands where it looks.
+    const fit = () => { const im = $("img", full), k = Math.min(300 / (im.naturalWidth || 1), 300 / (im.naturalHeight || 1), window.innerWidth * .7 / (im.naturalWidth || 1));
+      im.style.width = Math.round(im.naturalWidth * k) + "px"; im.style.height = Math.round(im.naturalHeight * k) + "px"; };
+    const im0 = $("img", full); im0.complete ? fit() : (im0.onload = fit);
+    show();
+  }
   function blogOfflineNudge() {
     const m = modal(`<h2>Post published. One more switch.</h2><p class="sub">Your blog itself isn't live yet, so readers can't see this post. Put the blog live now?</p>
       <div class="foot"><button class="btn" data-close>Later</button><button class="btn primary" id="nudgeLive">Put my blog live</button></div>`);
@@ -3387,6 +3409,7 @@ html.g-ed-dragging,html.g-ed-dragging *{cursor:grabbing!important;user-select:no
     const syp = $("#syncPick", body); if (syp) syp.onclick = syncPicker;
     const gdo = $("#gdOpen", body); if (gdo) gdo.onclick = () => guideModal(false);
     const gdt = $("#gdThink", body); if (gdt) gdt.onclick = () => guideModal(true);
+    on("[data-photo-frame]", "click", (el) => photoFramer(getPath(d, el.dataset.photoFrame)));
     on("[data-photo-clear]", "click", (el) => { setPath(d, el.dataset.photoClear, ""); siteChanged(); redrawKeepOpen(); });
     on("[data-add]", "click", (el) => { const k = el.dataset.add; if (!Array.isArray(d[k])) d[k] = []; d[k].push({}); siteChanged(); redrawKeepOpen(); });
     on("[data-dupe]", "click", (el) => { const [k, n] = el.dataset.dupe.split(":"); d[k].splice(+n + 1, 0, JSON.parse(JSON.stringify(d[k][+n] || {}))); siteChanged(); redrawKeepOpen(); toast("Copied. Edit the new one below."); });
