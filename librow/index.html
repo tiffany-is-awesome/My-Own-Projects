@@ -557,6 +557,7 @@ footer .ed:hover,footer .ed:focus{background:rgba(255,255,255,.06)}
       <a href="#business" data-nav="business" class="hidden" id="bizLink">Business</a>
       <a href="#account" data-nav="account" id="acctLink" class="hidden">My account</a>
       <a href="#signin" id="signinLink" class="signin-link">Sign in</a>
+      <a href="#home" id="outLink" class="signin-link hidden">Sign out</a>
     </nav>
   </div>
 </header>
@@ -1203,6 +1204,7 @@ function feedbackModal() {
   };
 }
 $("fbFab").onclick = feedbackModal;
+$("outLink").onclick = async e => { e.preventDefault(); try { await abFlush(); } catch (x) {} await db.auth.signOut(); toast("Signed out. See you soon!"); };
 /* ====== About page: owner edits it right on the page, changes save on their own ====== */
 function faqPairs() {
   const out = []; let cur = null;
@@ -1525,6 +1527,7 @@ let adminChecked = false;
 async function route() {
   if (!adminChecked) { await checkAdmin(); adminChecked = true; }
   $("bizLink").classList.toggle("hidden", !isAdmin);
+  $("outLink").classList.toggle("hidden", !isAdmin);
   $("signinLink").classList.toggle("hidden", !!me);
   $("acctLink").classList.toggle("hidden", !me || isAdmin);
   if ($("footAcct")) $("footAcct").classList.toggle("hidden", isAdmin);
