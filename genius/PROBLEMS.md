@@ -127,5 +127,5 @@ Waves still to come, in order:
 | Next steps, decisions, explanations, getting unstuck | Solved | Help button: What next? (from the guide and Check), What goes here? (page structure with reasons), What does this do? (every tool explained), I am stuck (searchable answers), plus the tour (PR 155) |
 | Search, topics, scheduling, renamed links | Solved | Blog search box + topic chips for readers, Publish later, old page/post links redirect after a rename (PR 156) |
 | Site in more languages | Solved | Publish tab: Languages box, Translate window (optional Puter AI), readers get a switcher and see their own language first (PR 157) |
-| Genius in my language | Solved | Language picker on the top bar and in Help: menus, tools, tour and helper in Filipino, Spanish, French, Portuguese, Indonesian; opens in the browser's language (PR 158) |
+| Genius in my language | Solved | Language picker on the top bar and in Help. PR 160: home page, start wizard, sign-in, every panel, buttons, messages and Check tips (genius/lang/*.js); step-by-step guides still English. Earlier: menus, tools, tour and helper in Filipino, Spanish, French, Portuguese, Indonesian; opens in the browser's language (PR 158) |
 | Feedback to the maker | Solved | Help → Send feedback; one private inbox for all sites at /feedback/ (PR 159, needs the site_feedback migration) |

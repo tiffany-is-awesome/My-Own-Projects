@@ -115,17 +115,26 @@
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     let n; while ((n = tw.nextNode())) { if (n.nodeType === 3) swapNode(n); else swapAttrs(n); }
   }
+  // The full word list for a language lives in lang/<code>.js and is added here when it arrives.
+  let packed = !map;
+  function pack(m) { if (!map) return; Object.keys(m || {}).forEach((k) => { if (!map.has(k)) map.set(k, m[k]); }); packed = true; start(); }
+  if (map) {
+    const sc = document.createElement("script");
+    sc.src = (document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/i18n\.js.*$/, "") : "") + "lang/" + lang + ".js";
+    sc.onerror = () => { packed = true; start(); };
+    document.head.appendChild(sc);
+  }
   let obs;
   function start() {
     document.documentElement.lang = lang;
-    if (!map || obs) return;
+    if (!map || obs || !packed || !document.body) return;
     walk(document.body);
     obs = new MutationObserver((ms) => ms.forEach((m) => { if (m.type === "characterData") swapNode(m.target); else m.addedNodes.forEach(walk); }));
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
   window.GeniusUI = {
-    LANGS, get lang() { return lang; },
+    LANGS, pack, get lang() { return lang; },
     t: (en) => (map && map.get(en)) || en,
     set(c) { if (IDX[c] == null) return; try { localStorage.setItem("genius.ui", c); } catch (e) { } location.reload(); },
   };
