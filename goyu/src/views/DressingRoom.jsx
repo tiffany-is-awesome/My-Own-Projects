@@ -4,7 +4,7 @@ import { useStore } from '../store.jsx';
 import Stage from '../components/Stage.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import SaveModal from '../components/SaveModal.jsx';
-import { Meter, ScoreBadge, Verdict, useToast } from '../components/common.jsx';
+import { Meter, ScoreBadge, Verdict, useToast, useFeedback } from '../components/common.jsx';
 import { critique, isDress } from '../ai/critic.js';
 import { critiqueWithClaude } from '../ai/stylist.js';
 import { useClaudeStatus } from '../ai/claude.js';
@@ -16,6 +16,7 @@ import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function DressingRoom({ go, embedded = false }) {
+  const feedback = useFeedback();
   const { state, dispatch, resolve, pool, profile } = useStore();
   const child = profile.kind === 'child';
   const toast = useToast();
@@ -221,7 +222,7 @@ export default function DressingRoom({ go, embedded = false }) {
             <button className="btn ghost" onClick={() => go('#/create')}>Create an Outfit</button>
           </div>
 
-          <details className="score-details">
+          {feedback && <details className="score-details">
             <summary><span className="more-title">Scores &amp; details</span>{complete && <span className="tiny more-sum">Score {result.overall}/100 · weather, formality and {result.pillars.length} checks</span>}</summary>
             <div className="score-details-head"><ScoreBadge score={result.overall} /></div>
             <div className="rows">
@@ -256,7 +257,7 @@ export default function DressingRoom({ go, embedded = false }) {
           </div>
 
           <p className="tiny" style={{ marginTop: 12 }}>The AI stylist's critique is grounded in Goyu’s measured facts (warmth, water resistance, formality), so it can add taste and nuance but not contradict the weather math. The alternatives and live score come from the rules engine. AI requests go to Google Gemini through Puter, only after you sign in with the Gemini button at the top (free, no key).</p>
-          </details>
+          </details>}
         </div>
       </div>
       {saving && <SaveModal defaultName={draft.name} onClose={() => setSaving(false)} onDone={(t) => { setSaving(false); toast(`Saved to “${t}”`); }} />}
