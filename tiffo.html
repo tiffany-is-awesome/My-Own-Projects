@@ -10684,10 +10684,13 @@ const UI = {
     const root = $('#morelinksRoot'); if (!root) return;
     root.innerHTML = `<h3 class="font-semibold">Everything else</h3><div class="mt-2 grid grid-cols-2 gap-2 text-sm">
       ${[['sheets', '▦ Sheets'], ['words', '📖 Words Tiffo uses'], ['own', '🏦 What I own'], ['household', '👪 Household']].map(([k, l]) => `<button type="button" data-today-go="${k}" class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">${l}</button>`).join('')}
-      <button type="button" data-more-search class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">🔎 Search everything</button></div>
+      <button type="button" data-more-search class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">🔎 Search everything</button>
+      <button type="button" data-feedback class="text-left rounded-xl border border-stone-200 dark:border-stone-800 p-2.5 font-semibold">💬 Send feedback</button></div>
       <p class="mt-2 text-xs text-stone-500">Below: settings, backup & restore, choosing what you see, and the tour. Your records, documents and yearly totals are in 🗂️ Records.</p>`;
   },
   bindToday() {
+    $('#morelinksRoot')?.addEventListener('click', (e) => { if (!e.target.closest('[data-feedback]')) return;
+      if (window.SiteFeedback?.open) window.SiteFeedback.open(); else toast('Feedback isn’t available right now. Check your connection and try again.'); });
     document.addEventListener('click', (e) => {
       const g = e.target.closest('[data-today-go]'); if (g && g.dataset.todayGo === 'words') return this.form({ title: 'Words Tiffo uses', sub: 'Tiffo shows the everyday words first. Tap ⓘ next to a figure to see its technical name and meaning.', fields: [{ id: 'w', type: 'note', html: Gloss.page() }], save: 'Close', onSave: () => {} }); if (g) { Nav.go(g.dataset.todayGo); if (g.dataset.todayGo === 'tell') setTimeout(() => $('#tellInput')?.focus(), 50); return; }
       if (e.target.closest('[data-biz-tell]')) { try { if (!Biz.staff()) LS.setItem('tiffo.tell.ws', Biz.current().id); } catch (x) {} Nav.go('tell'); return setTimeout(() => $('#tellInput')?.focus(), 50); }
@@ -14869,6 +14872,6 @@ const UI = {
 Object.assign(UI, SheetsUI, SheetLinksUI, SheetsAdvUI);
 document.addEventListener('DOMContentLoaded', () => UI.init());
 </script>
-<script src="feedback/widget.js" data-site="tiffo" defer></script>
+<script src="feedback/widget.js" data-site="tiffo" data-button="off" defer></script>
 </body>
 </html>

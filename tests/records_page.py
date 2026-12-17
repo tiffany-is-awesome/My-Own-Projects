@@ -99,6 +99,10 @@ with sync_playwright() as p:
     check('crowded table moves itself to its own tab at A1, typed cells kept', t, tabs=['Sheet1', 'Transactions'], first=0, at=[0, 0], frozen=1, typed=4, toast=True)
     al = js("() => { const s = Sheets.get(window.__old), c = SheetLinks.build(s, s.tabs[1], s.tabs[1].links[0]); return [c.get('A1').fmt.align, c.get('F1').fmt.align, c.get('A2')?.fmt?.align]; }")
     check('headings line up with their columns', {'al': al}, al=['left', 'right', 'left'])
+    # 5. Feedback lives in Settings, no floating button
+    check('no floating Feedback button; one in Settings', {'float': js("() => !!document.querySelector('.sfb-btn')"), 'tag': js("() => document.querySelector('script[src*=\"feedback/widget.js\"]')?.dataset.button"), 'btn': js("() => { Nav.go('settings'); return !!document.querySelector('#morelinksRoot [data-feedback]'); }")}, float=False, tag='off', btn=True)
+    js("() => { window.SiteFeedback = { open: () => { window.__fb = 1; } }; document.querySelector('#morelinksRoot [data-feedback]').click(); }")
+    check('Send feedback opens the feedback box', {'o': js("() => window.__fb")}, o=1)
     # 4. Removed features are gone, saved documents still open
     check('translator and Scam Check removed', {'tr': js("() => !!document.querySelector('[data-tool=\"translator\"],[data-tool=\"scam\"]')"), 'eng': js("() => typeof ScamCheck")}, tr=False, eng='undefined')
     js("() => { Nav.go('records'); UI.renderRecords(); }"); pg.wait_for_timeout(60)
