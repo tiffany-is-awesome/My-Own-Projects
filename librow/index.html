@@ -537,6 +537,8 @@ footer .ed:hover,footer .ed:focus{background:rgba(255,255,255,.06)}
 .editing .step{padding-right:48px}
 .panel.faded{opacity:.75}
 .small14{font-size:14px}
+.edsel{font:inherit;font-size:16px;color:var(--soft);border:1px solid rgba(180,143,90,.7);border-radius:6px;padding:2px 6px;background:#fff}
+.memprice .edn{width:110px;font-size:30px}
 /* payments editor, charts, customers */
 .paylist{display:grid;gap:12px}
 .payrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -1218,7 +1220,7 @@ const AP_DEF = () => ({
   faq_title: "Questions", faq: faqPairs(),
   pick_title: "Pickup & returns", where_lbl: "Where:", when_lbl: "When:", pick_note: `No delivery. Books are borrowed for ${RENTAL_DAYS} days.`,
   fees_title: "Good to know", late_before: "Late returns: ", late_after: " per day per order after the due date.", fees_extra: [],
-  mem_btn: "See what's included",
+  mem_btn: "See what's included", mem_tag: "for regular readers",
   hello_title: "Say hello", hello_text: "Questions or ideas? I'd love to hear from you.", hello_fb: "Send feedback",
   priv_title: "Your privacy",
   priv_text: "When you make an account, I keep your name, phone number and email, plus what you borrow and pay. I use them only to run Lib'Row: confirming pickups, reminding you about due dates and keeping simple records. I never sell or share them. Passwords go through a secure sign-in service, so nobody can see them, not even me. Under the Data Privacy Act of 2012 you can ask me anytime to see, correct or delete your information. Just send me a message.",
@@ -1258,6 +1260,7 @@ function wireEditable(root) {
     el.addEventListener("paste", e => { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text/plain")); });
     el.addEventListener("keydown", e => { if (e.key === "Enter" && el.dataset.line) { e.preventDefault(); el.blur(); } });
     el.addEventListener("input", () => {
+      if (el.dataset.cond != null) return;
       const v = el.innerText.replace(/\u00a0/g, " ").replace(/\n+$/, "");
       if (el.dataset.p) { apSet(el.dataset.p, v); abQueue("about_page"); } else { settings[el.dataset.k] = v.trim(); abQueue(el.dataset.k); }
       if (el.dataset.k === "pickup_info") { const f = $("pickupFoot"); if (f && f !== el) f.textContent = v; }
@@ -1304,7 +1307,7 @@ function renderAbout() {
           <li>${ed(settings.damage_policy || "", { k: "damage_policy", line: false, ph: "What happens if a book comes back damaged or lost" })}</li>
           ${a.fees_extra.map((t, i) => `<li>${ed(t, { p: `fees_extra.${i}`, line: false, ph: "Something good to know" })}${tools("fees_extra", i, a.fees_extra.length)}</li>`).join("")}
         </ul><button class="edadd" id="addFee">+ Add a line</button></div>` : feesHTML()}
-      ${mem || E ? `<div class="panel${mem ? "" : " faded"}" style="margin-top:18px">${mem ? "" : `<p class="edhint" style="margin:0 0 6px">Hidden from customers. Turn it on in Business → Members.</p>`}<h3 style="font-size:22px">${ed(settings.sub_name || "Membership", { k: "sub_name", ph: "Membership name" })}</h3><p class="sub">${E ? `<span class="money">${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price || 0))}</span>` : money(settings.sub_price || 0)} ${esc(perTxt())}</p>${E ? `<span class="btn light small">${ed(a.mem_btn, { p: "mem_btn" })}</span>` : `<a class="btn light small" href="#membership">${esc(a.mem_btn)}</a>`}</div>` : ""}
+      ${mem || E ? `<div class="panel${mem ? "" : " faded"}" style="margin-top:18px">${mem ? "" : `<p class="edhint" style="margin:0 0 6px">Hidden from customers. Turn it on in Business → Members.</p>`}<h3 style="font-size:22px">${ed(settings.sub_name || "Membership", { k: "sub_name", ph: "Membership name" })}</h3><p class="sub">${E ? `<span class="money">${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price || 0))}</span>` : money(settings.sub_price || 0)} ${esc(perTxt())}</p>${E ? `<span class="btn light small">${ed(a.mem_btn, { p: "mem_btn" })}</span> <a class="edhint" href="#membership" style="margin-left:8px">Edit the membership page →</a>` : `<a class="btn light small" href="#membership">${esc(a.mem_btn)}</a>`}</div>` : ""}
       <div class="panel" style="margin-top:18px"><h3 style="font-size:22px">${ed(a.hello_title, { p: "hello_title" })}</h3>${ed(a.hello_text, { p: "hello_text", tag: "p", cls: "sub", line: false })}<div class="rowbtns">${E ? `<span class="btn small">${ed(a.hello_fb, { p: "hello_fb" })}</span>` : `<button class="btn small" id="abFb">${esc(a.hello_fb)}</button>`}</div></div>
       <div class="panel privacy" style="margin-top:18px"><h3 style="font-size:20px">${ed(a.priv_title, { p: "priv_title" })}</h3>${ed(a.priv_text, { p: "priv_text", tag: "p", cls: "sub", line: false, ph: "What you collect and why" })}</div>
     </aside></div>`;
@@ -1397,12 +1400,14 @@ async function loadMySub() {
   mySub = (data || []).find(x => ["requested", "active"].includes(x.status)) || null;
 }
 function subCardHTML() {
-  const lines = subLines();
+  const E = abEditing, a = ap();
+  const lines = E ? String(settings.sub_conditions || "").split("\n") : subLines();
+  const per = E ? `<select class="edsel" data-k="sub_period" aria-label="How often they pay">${Object.keys(PERIODS).map(k => `<option value="${k}" ${(settings.sub_period || "month") === k ? "selected" : ""}>per ${PERIODS[k][0]}</option>`).join("")}</select>` : esc(perTxt());
   return `<div class="memcard">
-    <span class="hand">for regular readers</span>
-    <h2>${esc(settings.sub_name || "Membership")}</h2>
-    <div class="memprice">${money(settings.sub_price || 0)} <small>${esc(perTxt())}</small></div>
-    ${lines.length ? `<ul class="memlist">${lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+    ${ed(a.mem_tag, { p: "mem_tag", cls: "hand", ph: "Small heading" })}
+    <h2>${ed(settings.sub_name || "Membership", { k: "sub_name", ph: "Membership name" })}</h2>
+    <div class="memprice">${E ? `${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price || 0))}` : money(settings.sub_price || 0)} <small>${per}</small></div>
+    ${lines.length || E ? `<ul class="memlist">${lines.map((l, i) => `<li>${E ? `<span class="ed" contenteditable="${CE}" data-cond="${i}" data-line="1" data-ph="What members get">${esc(l)}</span><span class="edtools" style="position:static;display:inline-flex;margin-left:8px;vertical-align:middle"><button class="edi" data-crm="${i}" title="Remove" aria-label="Remove">×</button></span>` : esc(l)}</li>`).join("")}</ul>${E ? `<button class="edadd" id="addCond">+ Add a line</button>` : ""}` : ""}
   </div>`;
 }
 function renderHomeMember() {
@@ -1411,6 +1416,8 @@ function renderHomeMember() {
 }
 function renderMembership() {
   const root = $("memberRoot");
+  abEditing = isAdmin && !abPreview;
+  if (isAdmin) return renderMembershipOwner(root);
   if (!subOn()) { root.innerHTML = `<div class="empty"><h2>Memberships aren't open right now</h2><p>Check back soon!</p><a class="btn" href="#books">Browse books</a></div>`; return; }
   let action;
   if (isAdmin) action = `<p class="sub">This is what your customers see. Change the price and conditions in <a href="#business" id="toMembers">Business → Members</a>.</p>`;
@@ -1436,6 +1443,23 @@ function renderMembership() {
     if (error) return toast(error.message);
     await loadMySub(); toast("Request cancelled"); renderMembership();
   });
+}
+function renderMembershipOwner(root) {
+  const E = abEditing;
+  root.innerHTML = `${E ? `<div class="edbar"><span><b>Editing mode.</b> Click any text to change it. Your changes save on their own.</span><label class="check" style="margin:0"><input type="checkbox" id="memOn" ${subOn() ? "checked" : ""}> Show it to customers</label><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
+    : `<div class="edbar"><span>This is what your customers see.</span><button class="btn small" id="edPrev">Back to editing</button></div>`}
+    <div class="mempage">${subCardHTML()}<div class="memside">${E && !subOn() ? `<p class="sub"><b>Hidden right now.</b> Customers can't see or join it until you tick "Show it to customers".</p>` : ""}${E ? `<p class="sub">Members and payments are in <a href="#business" id="toMembers">Business → Members</a>.</p>` : `<div class="rowbtns"><span class="btn">Join for ${money(settings.sub_price || 0)}</span></div>`}${feesHTML()}</div></div>`;
+  $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; renderMembership(); renderFoot(); };
+  if ($("toMembers")) $("toMembers").onclick = () => { ownerTab = "members"; };
+  if (abPending.size) abState("Saving…");
+  if (!E) return;
+  wireEditable(root);
+  const condSave = () => { settings.sub_conditions = [...root.querySelectorAll("[data-cond]")].map(x => x.innerText.replace(/\u00a0/g, " ").trim()).join("\n"); abQueue("sub_conditions"); };
+  root.querySelectorAll("[data-cond]").forEach(el => el.addEventListener("input", condSave));
+  root.querySelectorAll(".edsel").forEach(el => el.onchange = () => { settings[el.dataset.k] = el.value; abQueue(el.dataset.k, true); });
+  $("memOn").onchange = e => { settings.sub_enabled = e.target.checked; abQueue("sub_enabled", true); renderMembership(); renderHomeMember(); };
+  $("addCond").onclick = () => { settings.sub_conditions = String(settings.sub_conditions || "").replace(/\n+$/, "") + "\n"; abQueue("sub_conditions", true); renderMembership(); const l = root.querySelectorAll("[data-cond]"); l[l.length - 1].focus(); };
+  root.querySelectorAll("[data-crm]").forEach(b => b.onclick = () => { if (!armed(b, "Remove?")) return; const arr = String(settings.sub_conditions || "").split("\n"); arr.splice(Number(b.dataset.crm), 1); settings.sub_conditions = arr.join("\n"); abQueue("sub_conditions", true); renderMembership(); });
 }
 function memAccountHTML() {
   if (!subOn() && !mySub) return "";
@@ -1483,6 +1507,7 @@ async function renderMembers() {
     ${payList.length ? `<h3 class="loanhead">Membership payments <span>${money(payList.reduce((s, p) => s + Number(p.amount || 0), 0))}</span></h3><div class="panel memtable"><table><thead><tr><th>Date</th><th>Member</th><th>What</th><th>Covers until</th><th style="text-align:right">Amount</th></tr></thead><tbody>${payList.slice(0, 50).map(p => `<tr><td>${esc(fmtDay(new Date(p.paid_at)))}</td><td><b>${esc(p.customer_name || "Member")}</b></td><td>${p.kind === "start" ? "New membership" : "Renewal"}</td><td>${p.period_end ? esc(fmtDay(new Date(p.period_end))) : "—"}</td><td style="text-align:right"><b>${money(p.amount)}</b></td></tr>`).join("")}</tbody></table></div>` : ""}
     <form class="panel" id="planForm" style="max-width:640px;margin-top:22px">
       <h3 style="font-size:24px">Your plan</h3>
+      <p class="sub">Or <a href="#membership">edit the membership page itself</a>, right where customers see it.</p>
       <label class="check"><input type="checkbox" id="spOn" ${subOn() ? "checked" : ""}> Show the membership on the website</label>
       <label class="f" for="spName">Name</label><input class="in" id="spName" maxlength="60" value="${esc(settings.sub_name || "")}">
       <div class="row2">
