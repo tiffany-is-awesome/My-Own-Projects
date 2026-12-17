@@ -725,6 +725,7 @@
   }
   async function doSaveSite() {
     if (!S.site || !S._dirtySite) return;
+    if (navigator.onLine === false) return setSave("error: you're offline. Your changes stay on this device until you're back");
     const s = S.site; S._dirtySite = false; setSave("saving");
     s.title = ((s.kind === "resume" ? s.data.docName || s.data.name : s.data.blogName) || "").slice(0, 120);
     if (s.data.applications && s.data.applications.length) s.data.hasApps = 1; else delete s.data.hasApps;
@@ -736,10 +737,12 @@
     }
     const { error } = await sb.from("genius_sites").update({ data: pub, template: s.template, title: s.title }).eq("id", s.id);
     if (error) { S._dirtySite = true; setSave("error: " + why(error)); setTimeout(() => saveSite(), 5000); return; }
+    if (!S._dirtySite) dropDraft(s.id);
     if (s.data.syncGroup) pushShared(s).catch(() => {});
     setSave("saved");
   }
   async function doSavePost() {
+    if (navigator.onLine === false) return setSave("error: you're offline. Your changes stay on this device until you're back");
     const ids = [...pendingPostIds]; pendingPostIds = new Set();
     for (const id of ids) {
       const p = S.posts.find((x) => x.id === id); if (!p) continue;
@@ -751,19 +754,42 @@
         else { pendingPostIds.add(id); setSave("error: " + why(error)); setTimeout(() => savePost(), 5000); }
         return;
       }
-      markSlugErr(false);
+      markSlugErr(false); if (!pendingPostIds.has(id)) dropDraft("p" + id);
       p.published_at = data.published_at; delete p._when;
     }
     setSave("saved");
   }
   function markSlugErr(on) { const e = $("#postSlugErr"); if (e) e.hidden = !on; }
+  // A copy of unsaved work stays on this device until the cloud has it, so a dead battery, closed tab or lost signal loses nothing.
+  const draftKey = (id) => "genius.draft." + id;
+  function keepDraft() { if (!S.site) return; try { localStorage.setItem(draftKey(S.site.id), JSON.stringify({ at: Date.now(), t: S.site.template, d: S.site.data })); } catch (e) {} }
+  function dropDraft(id) { try { localStorage.removeItem(draftKey(id)); } catch (e) {} }
+  async function offerDraft(site) {
+    const posts = [];
+    for (const p of S.posts || []) { let x = null; try { x = JSON.parse(localStorage.getItem(draftKey("p" + p.id)) || "null"); } catch (e) {}
+      if (x && x.at >= (S._openedAt || 0)) continue;
+      if (x && x.at > Date.parse(p.updated_at || 0) && (x.body !== p.body || x.title !== p.title)) posts.push([p, x]); else if (x) dropDraft("p" + p.id); }
+    if (posts.length && await confirmBox("Bring back unsaved post changes?", `${posts.length === 1 ? "A post" : posts.length + " posts"} had changes on this device that never reached the cloud: ${posts.map(([p]) => "“" + (p.title || "Untitled") + "”").join(", ")}.`, "Bring them back")) {
+      posts.forEach(([p, x]) => { p.title = x.title; p.body = x.body; p.excerpt = x.excerpt; postChanged(p); }); drawEditor(); toast("Your post changes are back.");
+    } else posts.forEach(([p]) => dropDraft("p" + p.id));
+    let dr = null; try { dr = JSON.parse(localStorage.getItem(draftKey(site.id)) || "null"); } catch (e) {}
+    if (!dr || !dr.d || dr.at >= (S._openedAt || 0)) return;   // only work left from before this visit
+    if (dr.at <= Date.parse(site.updated_at || 0)) return dropDraft(site.id);
+    const when = new Date(dr.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    if (await confirmBox("Bring back your unsaved changes?", `You made changes on this device (${when}) that never reached the cloud. Want them back?`, "Bring them back")) {
+      if (S.site !== site) return;
+      site.template = dr.t || site.template; site.data = dr.d; siteChanged(); drawEditor(); toast("Your changes are back.");
+    } else dropDraft(site.id);
+  }
+  window.addEventListener("offline", () => { if (S.site) setSave("error: you're offline. Your changes stay on this device until you're back"); });
+  window.addEventListener("online", () => { if (S.site && (S._dirtySite || pendingPostIds.size)) { toast("Back online. Saving your changes."); flushSaves(); } else if (S.site) setSave("saved"); });
   function siteChanged(opts) {
-    S._dirtySite = true; setSave("saving"); saveSite(); refreshPreview();
+    S._dirtySite = true; keepDraft(); setSave(navigator.onLine === false ? "error: you're offline. Your changes stay on this device until you're back" : "saving"); saveSite(); refreshPreview();
     if (opts && opts.fromHistory) return;
     if (opts === "type") commitHistory();          // typing: one undo step per pause
     else commitHistory.flush();                    // clicks: one undo step each
   }
-  function postChanged(p) { pendingPostIds.add(p.id); setSave("saving"); savePost(); refreshPreview(); }
+  function postChanged(p) { try { localStorage.setItem(draftKey("p" + p.id), JSON.stringify({ at: Date.now(), title: p.title, body: p.body, excerpt: p.excerpt })); } catch (e) {} pendingPostIds.add(p.id); setSave("saving"); savePost(); refreshPreview(); }
 
   /* ---------- undo / redo ---------- */
   const snap = () => JSON.stringify({ t: S.site.template, d: S.site.data });
@@ -785,7 +811,7 @@
   async function viewEditor(siteId, postId) {
     if (!S.site || S.site.id !== siteId) {
       await flushSaves();
-      $("#app").innerHTML = `<div class="loading">Opening your workspace…</div>`;
+      $("#app").innerHTML = `<div class="loading">Opening your workspace…</div>`; S._openedAt = Date.now(); S._draftChecked = null;
       const { data, error } = await sb.from("genius_sites").select(SITE_COLS).eq("id", siteId).maybeSingle();
       if (error || !data) { $("#app").innerHTML = `<div class="page"><div class="empty-state"><div class="big">${ic("search")}</div><h2>We couldn't find that one</h2><p class="muted">${esc(error ? why(error) : "It may have been deleted.")}</p><div class="cta"><a class="btn primary" href="#/sites">Back to my projects</a></div></div></div>`; return; }
       S.site = data; S.site.data = S.site.data || {}; S._dirtySite = false; S.posts = []; S.pageIdx = null;
@@ -809,6 +835,7 @@
     else if (S.site.kind === "blog" && S.tab === "posts") S.previewView = "home";
     document.body.classList.add("editing");
     drawEditor();
+    if (!S._draftChecked || S._draftChecked !== S.site.id) { S._draftChecked = S.site.id; offerDraft(S.site); }
   }
 
   function drawEditor() {
