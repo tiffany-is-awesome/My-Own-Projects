@@ -1109,7 +1109,7 @@ document.addEventListener("click", e => {
     case "photo-remove": S.ui.photoDraft = { remove: true }; refreshPhotoField(); break;
     case "rescue-toggle": S.ui.rescueOpen = !S.ui.rescueOpen; renderRescue(); afterRescuePaint(); if (S.ui.rescueOpen) requestAnimationFrame(() => $("#rescueWrap").scrollIntoView({ block: "start", behavior: "smooth" })); break;
     case "detail-back": S.ui.detailOpen = false; markDetailOpen(); requestAnimationFrame(() => { const f = document.querySelector(`.pick[data-id="${S.ui.currentId}"]`); (f || $("#cookMain")).scrollIntoView({ block: "center" }); }); break;
-    case "tour": Tour.open(0); break;
+    case "tour": if (!$("#authModal").hidden) closeAuth(); Tour.open(0); break;
     case "tour-next": Tour.move(1); break;
     case "tour-back": Tour.move(-1); break;
     case "tour-skip": Tour.close(); break;
@@ -1125,6 +1125,16 @@ document.addEventListener("click", e => {
     case "rserv": { const r = getRecipe(S.ui.currentId); const cur = match(r).servings; const n = Math.max(1, Math.min(12, cur + +t.dataset.d)); const test = E.matchRecipe(r, S.pantry, S.staples, opts({ servings: n }));
       if (!test.ok) { toast(`You don't have enough for ${n} servings.`); break; } S.ui.servingsOverride[r.id] = n; renderDetail(); break; }
     case "prefs": openPrefs(); break;
+    case "settings": openModal(`<h2 id="authTitle">Settings</h2>
+      <div class="settings-list">
+        <button class="btn" data-act="prefs">${icon("leaf")}Diet & equipment</button>
+        <button class="btn" data-act="tour">${icon("info")}How to use Koken</button>
+        <button class="btn" data-act="send-feedback">${icon("chat")}Send feedback</button>
+      </div>
+      <div class="form-actions"><button class="linkbtn" data-act="auth-close">Close</button></div>`, "[data-act=prefs]"); break;
+    case "send-feedback": closeAuth();
+      if (window.SiteFeedback && typeof SiteFeedback.open === "function") SiteFeedback.open();
+      else toast("The feedback form couldn't load. Check your connection and try again."); break;
     case "pick": S.ui.detailOpen = true; S.ui.currentId = t.dataset.id; document.querySelectorAll(".pick[data-act=pick]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === S.ui.currentId))); renderDetail();
       if (window.innerWidth < 860) $("#detail").scrollIntoView({ behavior: "smooth", block: "start" }); break;
     case "cooked": openCooked(); break;

@@ -926,3 +926,8 @@ svg.mi-swing{transform-origin:50% 10%;animation:miSwing .6s cubic-bezier(.33,0,.
 .shop label{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .shop label input{width:28px;height:28px;flex:0 0 auto}
 #authBox .form-actions .btn{white-space:normal;text-align:left;max-width:100%}
+
+/* Settings: a small gear in the top bar; feedback lives inside it instead of a tab on the page edge */
+.settings-btn{color:var(--ink);min-width:44px;min-height:44px}
+.settings-list{display:grid;gap:10px;margin:14px 0}
+.settings-list .btn{justify-content:flex-start;width:100%}
