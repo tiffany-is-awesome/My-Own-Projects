@@ -38,13 +38,21 @@ with sync_playwright() as p:
     if pg.get_by_role('button', name='Add the demo closet').count(): pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(500)
     pg.goto(URL + '#/create/go'); pg.wait_for_selector('.outfit-card', timeout=20000); pg.wait_for_timeout(500)
     card = pg.locator('.outfit-card').first
-    ok('outfit card: verdict shown, no score number up front', card.locator('.verdict').first.is_visible() and card.locator('.outfit-card-head .score-ring').count() == 0)
-    ok('outfit card: reasons and scores are folded', card.locator('details.score-details').count() == 1 and not card.locator('p.why').is_visible())
+    ok('feedback off by default: verdict only, no reasons or score numbers', card.locator('.verdict').first.is_visible() and pg.locator('details.score-details, .score-ring').count() == 0)
+    pg.goto(URL + '#/settings'); pg.wait_for_timeout(500)
+    pg.get_by_label('Show reasons and detailed scores under outfits').check(); pg.wait_for_timeout(300)
+    ok('Settings switch is saved', pg.evaluate("localStorage.getItem('goyu.showFeedback')") == 'on')
+    pg.goto(URL + '#/create/go'); pg.wait_for_selector('.outfit-card', timeout=20000); pg.wait_for_timeout(500)
+    card = pg.locator('.outfit-card').first
+    ok('switched on: reasons and scores appear, folded under the verdict', card.locator('details.score-details').count() == 1 and not card.locator('p.why').is_visible())
     card.locator('details.score-details > summary').click(); pg.wait_for_timeout(200)
     ok('…and open with a tap', card.locator('p.why').is_visible() and card.locator('.mini-bar').count() >= 4)
     ok('quick button not shown on Create (it has its own buttons)', pg.locator('.quick-btn').count() == 0)
     card.get_by_role('button', name='Open in builder').click(); pg.wait_for_timeout(800)
     ok('builder: verdict first, detailed scores folded', pg.get_by_role('heading', name='Verdict').is_visible() and not pg.locator('.pillar').first.is_visible())
+    pg.goto(URL + '#/settings'); pg.wait_for_timeout(400); pg.get_by_label('Show reasons and detailed scores under outfits').uncheck(); pg.wait_for_timeout(200)
+    pg.goto(URL + '#/builder'); pg.wait_for_timeout(700)
+    ok('switched off again: builder shows the verdict without the scores section', pg.get_by_role('heading', name='Verdict').is_visible() and pg.locator('details.score-details').count() == 0)
 
     # 3. the quick menu jumps straight to the page
     pg.locator('.quick-btn').click(); pg.get_by_role('menuitem', name='Plan a day').click(); pg.wait_for_timeout(500)

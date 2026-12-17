@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { useAuth, supabase, cloudTable, syncControl } from '../auth.jsx';
-import { ConfirmButton, useToast, useUndoableDelete } from '../components/common.jsx';
+import { ConfirmButton, useToast, useUndoableDelete, useFeedback, setFeedbackOn } from '../components/common.jsx';
 import TipJar, { tipsOn } from '../components/TipJar.jsx';
 import { startTour } from '../components/Tour.jsx';
 import { useAutoDemo, setAutoDemo } from '../components/AutoDemoPhotos.jsx';
@@ -83,6 +83,7 @@ export function DemoCloset() {
 }
 
 export default function Settings({ go }) {
+  const feedback = useFeedback();
   const { state, dispatch, hasDemo, deviceSave } = useStore();
   const autoDemo = useAutoDemo();
   const { user, signOut } = useAuth() || {};
@@ -134,6 +135,15 @@ export default function Settings({ go }) {
         <label className="check-row" style={{ marginTop: 12 }}>
           <input type="checkbox" checked={autoDemo.pref} onChange={(e) => setAutoDemo(e.target.checked)} />
           <span className="small">Make realistic photos for the demo pieces automatically when signed in to AI (uses your Puter account's free allowance; made once, then kept)</span>
+        </label>
+      </section>
+
+      <section className="settings-sec">
+        <h2 className="h2">Outfit feedback</h2>
+        <p className="small">Every outfit shows its verdict (like "Good outfit" and the main reason). The reasons, score numbers and detailed scores behind it are hidden unless you switch them on.</p>
+        <label className="check-row" style={{ marginTop: 12 }}>
+          <input type="checkbox" checked={feedback} onChange={(e) => { setFeedbackOn(e.target.checked); toast(e.target.checked ? 'Reasons and scores will show under outfits' : 'Reasons and scores hidden'); }} />
+          <span className="small">Show reasons and detailed scores under outfits</span>
         </label>
       </section>
 

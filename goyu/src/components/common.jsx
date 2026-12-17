@@ -107,7 +107,27 @@ export function ConfirmButton({ label, confirmLabel = 'Click again to confirm', 
 }
 
 /** Score that counts up when it first appears (instantly if the user prefers reduced motion). */
-export function ScoreBadge({ score }) {
+// ── Detailed outfit feedback (reasons, score numbers, per-check scores): hidden unless switched on in Settings.
+// The verdict always shows. Stored in this browser only.
+const FEEDBACK_KEY = 'goyu.showFeedback';
+const feedbackListeners = new Set();
+export function feedbackOn() { try { return localStorage.getItem(FEEDBACK_KEY) === 'on'; } catch { return false; } }
+export function setFeedbackOn(on) {
+  try { localStorage.setItem(FEEDBACK_KEY, on ? 'on' : 'off'); } catch { /* storage unavailable */ }
+  feedbackListeners.forEach((f) => f());
+}
+export function useFeedback() {
+  const [on, setOn] = useState(feedbackOn);
+  useEffect(() => { const f = () => setOn(feedbackOn()); feedbackListeners.add(f); return () => feedbackListeners.delete(f); }, []);
+  return on;
+}
+
+/** The score ring; shown only when detailed feedback is switched on. */
+export function ScoreBadge(props) {
+  return useFeedback() ? <ScoreRing {...props} /> : null;
+}
+
+function ScoreRing({ score }) {
   const [shown, setShown] = useState(score);
   const first = useRef(true);
   useEffect(() => {
@@ -148,7 +168,8 @@ export function Verdict({ critique, compact = false }) {
 
 /** The reasoning and detailed scores, folded under the verdict so the most important feedback comes first. */
 export function WhyDetails({ why, critique, children, title = 'Why & scores' }) {
-  if (!critique && !why) return null;
+  const on = useFeedback();
+  if (!on || (!critique && !why)) return null;
   return (
     <details className="score-details">
       <summary><span className="more-title">{title}</span>{critique && <span className="tiny more-sum">Score {critique.overall}/100</span>}</summary>

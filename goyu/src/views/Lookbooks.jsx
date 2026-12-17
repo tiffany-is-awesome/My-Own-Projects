@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useStore } from '../store.jsx';
-import { ConfirmButton, Modal, OutfitThumb, ScoreBadge, useToast, useUndoableDelete } from '../components/common.jsx';
+import { ConfirmButton, Modal, OutfitThumb, ScoreBadge, useToast, useUndoableDelete, useFeedback } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { SLOTS, slotOf } from '../data/closet.js';
 
@@ -104,6 +104,7 @@ export function LookbookList({ go, embedded = false }) {
 
 export function LookbookDetail({ id, go }) {
   const undoDelete = useUndoableDelete();
+  const feedback = useFeedback();
   const { state, dispatch, resolve, get, scoreOf } = useStore();
   const toast = useToast();
   const [sharing, setSharing] = useState(false);
@@ -146,7 +147,7 @@ export function LookbookDetail({ id, go }) {
         <div className="stat"><span className="label">Looks</span><b>{outfits.length}</b></div>
         <div className="stat"><span className="label">Unique pieces</span><b>{v.unique}</b></div>
         <div className="stat"><span className="label">Versatility score</span><b>{v.pct}%</b><span className="tiny">{v.slots} slots filled by {v.unique} pieces</span></div>
-        <div className="stat"><span className="label">Avg. critique</span><b>{outfits.length ? Math.round(outfits.reduce((s, o) => s + scoreOf(o), 0) / outfits.length) : '—'}</b></div>
+        {feedback && <div className="stat"><span className="label">Avg. critique</span><b>{outfits.length ? Math.round(outfits.reduce((s, o) => s + scoreOf(o), 0) / outfits.length) : '—'}</b></div>}
       </div>
 
       {outfits.length === 0 ? (

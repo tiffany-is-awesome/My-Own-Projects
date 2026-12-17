@@ -16,6 +16,11 @@
 
 
 
+
+## 2026-12-17 — Detailed feedback hidden by default (Settings switch)
+- Outfits now show only their verdict (e.g. "Good outfit" and the main reason). The reasons, score numbers and detailed per-check scores are hidden everywhere (outfit cards, Home, Rediscover, Family, Calendar, the builder's "Scores & details", Compare, saved outfits, lookbooks and their average score) unless you switch on **Settings → Outfit feedback → Show reasons and detailed scores under outfits**. When on, they appear folded under the verdict as before. The setting is kept in this browser.
+- A short "Less certain" note still shows on outfits that use pieces whose details haven't been checked, since it's about how far to trust the verdict.
+
 ## 2026-12-15 — Easier everyday use
 - **Details filled in automatically.** Every clothing type now has typical values (fabric, weight, warmth, formality, rain-readiness, sleeve, style, fit, pattern), and seasons and occasions follow from how warm and dressy a piece is (`src/data/autofill.js`). Photos read without AI get these instead of blank placeholders (still marked "not checked", since they're assumptions); Gemini's reading wins where it gives one, and the type only fills what it left empty (often occasions). A name is made from color + type. Changing the type refreshes everything still filled in automatically; anything you set by hand is kept.
 - **Optional really means optional.** Adding a piece asks only for category, type and main color; the name is optional and filled in. Everything else sits under "More details · optional" with a one-line summary. Nothing is required to add a piece (adding by hand used to need a name). Checking "not checked" guesses is described as optional. Editing an existing piece opens with the details showing.
