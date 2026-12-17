@@ -1,0 +1,21 @@
+# Lib'Row
+
+Neighborhood book rentals: borrow a book for a week, pick it up and return it at the door.
+
+**Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/librow/
+
+The whole app is one file, `index.html`. Books, rentals, members and settings live in Supabase (tables starting with `librow_`). Book covers are stored in the `librow-covers` bucket. Puter reads book photos to fill in the details.
+
+## For customers
+Home, Books, Membership, About & FAQ, Cart and My account. Customers make an account to reserve books, pay at pickup, keep a wishlist, join waiting lists, extend a rental once, leave reviews, request books and send feedback.
+
+## For the owner
+Sign in with the owner account and a **Business** page appears: On loan, Rentals, Members, Inbox, Add books (Puter), Bookshelf, Spreadsheet, Sales and Settings.
+
+## One-time Supabase setting
+Authentication → URL Configuration → **Redirect URLs**: add
+`https://tiffany-is-awesome.github.io/My-Own-Projects/librow/**`
+so the "confirm your email" and sign-in links come back to Lib'Row.
+
+## Logo
+Put the image in this folder (for example `logo.png`) and set `LOGO_URL = "logo.png"` near the top of the script.
