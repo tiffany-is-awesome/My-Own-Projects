@@ -563,6 +563,14 @@ footer .ed:hover,footer .ed:focus{background:rgba(255,255,255,.06)}
 .hbars{display:grid;gap:9px}.hb{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) 32px;gap:10px;align-items:center;font-size:14px}
 .hb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb i{display:block;height:14px}.hb em{display:block;height:100%;background:var(--main);border-radius:0 4px 4px 0;opacity:.85}.hb b{text-align:right;font-weight:600}
 .privacy p{font-size:14px;line-height:1.6}
+.todo{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin:0 0 22px;box-shadow:var(--soft-shadow)}
+.todohead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}.todohead h2{font-size:24px;margin:0}.todohead .sub{margin:0;font-size:14px}
+.todolist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:12px}
+.todoit{position:relative;text-align:left;border:1px solid var(--line);background:#faf8f6;border-radius:12px;padding:12px 34px 12px 14px;cursor:pointer;font:inherit;color:var(--ink)}
+.todoit:hover{border-color:var(--gold);background:#fff}.todoit b{display:block;font-weight:700;font-size:15px}.todoit small{display:block;color:var(--soft);font-size:13px;margin-top:2px}
+.todoit span{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--gold)}
+.todoit.warn{border-color:rgba(110,47,58,.35);background:#fbf3f3}.todoit.warn b{color:var(--main)}
+.autodone{margin:12px 0 0;font-size:13.5px;color:#5d7a58}
 </style>
 </head>
 <body>
@@ -1579,8 +1587,8 @@ async function route() {
   if (page === "about") renderAbout();
   renderFoot();
   $("fbFab").classList.toggle("hidden", isAdmin);
-  if (page === "business") renderOwner(); else stopLive();
-  updateInboxBadge(); showBackNotice();
+  if (page === "business") { renderOwner(); startBizLive(); } else { stopLive(); stopBizLive(); }
+  updateInboxBadge(); showBackNotice(); loadMyRentals().then(showReminder);
   const key = page + (bookId || "");
   if (route.lastKey !== key) scrollTo(0, 0);
   route.prev = route.last; route.last = page; route.lastKey = key;
@@ -1603,6 +1611,7 @@ function renderOwner() {
   root.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
       <div><h1>Business</h1><p style="margin:4px 0 0;color:var(--soft)">Only you can see this page.</p></div><div class="rowbtns" style="margin:0"><button class="btn light small" id="soBtn">Sign out</button></div></div>
     <div class="stats" id="today" style="margin-top:18px"></div>
+    <div id="todo"></div>
     <div class="tabs" role="tablist">${tabs.map(t => `<button role="tab" data-t="${t[0]}" aria-selected="${ownerTab === t[0]}">${t[1]}</button>`).join("")}</div>
     <div id="tabBody"></div>`;
   $("soBtn").onclick = () => db.auth.signOut();
@@ -1638,6 +1647,7 @@ async function renderToday() {
     <button class="stat ${late ? "warn" : ""}" data-go="late"><b>${late}</b><span>Late returns</span></button>
     <button class="stat" data-go="sales"><b>${money(earned)}</b><span>Earned this week</span></button>`;
   el.onclick = e => { const b = e.target.closest("[data-go]"); if (!b) return; if (b.dataset.go === "sales") ownerTab = "sales"; else { ownerTab = "rentals"; rentFilter = b.dataset.go; } renderOwner(); };
+  renderTodo();
 }
 
 /* --- image helpers --- */
@@ -2190,6 +2200,85 @@ async function renderSales() {
   wireCharts($("tabBody"));
 }
 
+/* ====== Chores the site does on its own ====== */
+async function housekeeping() { try { await db.rpc("librow_housekeeping"); } catch (e) {} }
+/* customer reminders, shown in the banner at the top */
+let myRentals = [];
+async function loadMyRentals() {
+  myRentals = []; if (!me || isAdmin) return;
+  const { data } = await db.from("librow_rentals").select("id,code,status,due_at,pickup_date,created_at,cancel_reason,cancelled_at").eq("user_id", me.id).order("created_at", { ascending: false });
+  myRentals = data || [];
+}
+function myReminder() {
+  const day = 864e5, now = Date.now(), unclaimed = Math.max(1, Number(settings.unclaimed_days || 3));
+  const late = myRentals.find(isLate);
+  if (late) { const d = daysLate(late); return { k: "late" + late.id + d, t: `Your books from order <b>${esc(late.code)}</b> are ${d} day${d === 1 ? "" : "s"} late. Please bring them back soon${Number(settings.late_fee_per_day) > 0 ? ` (${money(settings.late_fee_per_day)} late fee per day)` : ""}.`, a: ["#account", "See my books"] }; }
+  const due = myRentals.find(r => r.status === "picked_up" && r.due_at && new Date(r.due_at) - now < 2 * day);
+  if (due) { const dd = new Date(due.due_at), today = new Date().toDateString() === dd.toDateString(); return { k: "due" + due.id, t: `Reminder: your books from order <b>${esc(due.code)}</b> are due back ${today ? "today" : "on " + esc(fmtDay(dd))}.${settings.allow_extend !== false && settings.allow_extend !== "false" ? " Need more time? You can extend once." : ""}`, a: ["#account", "See my books"] }; }
+  const wait = myRentals.find(r => r.status === "requested");
+  if (wait) { const last = new Date((wait.pickup_date ? new Date(wait.pickup_date + "T12:00") : new Date(wait.created_at)).getTime() + unclaimed * day); return { k: "wait" + wait.id, t: `Your books are waiting for you (order <b>${esc(wait.code)}</b>). Please pick them up by ${esc(fmtDay(last))}, or the reservation is cancelled so others can borrow them.`, a: ["#account", "See my order"] }; }
+  const gone = myRentals.find(r => r.status === "cancelled" && r.cancel_reason && r.cancelled_at && now - new Date(r.cancelled_at) < 3 * day);
+  if (gone) return { k: "gone" + gone.id, t: `Your reservation <b>${esc(gone.code)}</b> was cancelled because it wasn't picked up in time. The books are back on the shelf if you still want them.`, a: ["#books", "Browse books"] };
+  if (typeof mySub !== "undefined" && subActive(mySub) && mySub.ends_at && new Date(mySub.ends_at) - now < 3 * day) return { k: "mem" + mySub.id + mySub.ends_at, t: `Your membership ends on ${esc(fmtDay(new Date(mySub.ends_at)))}. Renew it when you pay at your next pickup.`, a: ["#membership", "My membership"] };
+  return null;
+}
+function showReminder() {
+  const el = $("notice"); if (!el || !el.classList.contains("hidden")) return;
+  if (!me || isAdmin) return;
+  const r = myReminder(); if (!r || sessionStorage.getItem("librow-rem-" + r.k)) return;
+  el.innerHTML = `<span>${r.t}</span><a class="btn small light" href="${r.a[0]}">${r.a[1]}</a><button class="x" aria-label="Dismiss">&times;</button>`;
+  el.classList.remove("hidden");
+  el.querySelector(".x").onclick = () => { sessionStorage.setItem("librow-rem-" + r.k, "1"); el.classList.add("hidden"); };
+  el.querySelector("a").addEventListener("click", () => { sessionStorage.setItem("librow-rem-" + r.k, "1"); el.classList.add("hidden"); });
+}
+/* owner: what needs you today */
+async function renderTodo() {
+  const el = $("todo"); if (!el) return;
+  const now = Date.now(), day = 864e5, end = new Date(); end.setHours(23, 59, 59);
+  const [{ data: sb }, { data: fb }] = await Promise.all([db.from("librow_subscriptions").select("id,customer_name,status,ends_at"), db.from("librow_feedback").select("id").eq("read", false)]);
+  const s = sb || [], names = arr => { const n = [...new Set(arr.map(r => (r.customer_name || "Someone").split(" ")[0]))]; return n.slice(0, 3).join(", ") + (n.length > 3 ? ` and ${n.length - 3} more` : ""); };
+  const waiting = rentals.filter(r => r.status === "requested"), late = rentals.filter(isLate);
+  const dueToday = rentals.filter(r => r.status === "picked_up" && !isLate(r) && new Date(r.due_at) <= end);
+  const memReq = s.filter(x => x.status === "requested"), memEnd = s.filter(x => subActive(x) && x.ends_at && new Date(x.ends_at) - now < 3 * day);
+  const auto = rentals.filter(r => r.cancel_reason && r.cancelled_at && now - new Date(r.cancelled_at) < 7 * day);
+  const endedNow = s.filter(x => x.status === "ended" && x.ends_at && now - new Date(x.ends_at) < 7 * day);
+  const items = [];
+  if (late.length) items.push(["late", "warn", `${late.length} late return${late.length === 1 ? "" : "s"}`, names(late)]);
+  if (waiting.length) items.push(["requested", "", `${waiting.length} order${waiting.length === 1 ? "" : "s"} to hand over`, names(waiting)]);
+  if (dueToday.length) items.push(["picked_up", "", `${dueToday.length} due back today`, names(dueToday)]);
+  if (memReq.length) items.push(["members", "", `${memReq.length} membership request${memReq.length === 1 ? "" : "s"}`, names(memReq) + " · tap Paid when they pay"]);
+  if (memEnd.length) items.push(["members", "", `${memEnd.length} membership${memEnd.length === 1 ? "" : "s"} ending soon`, names(memEnd)]);
+  if ((fb || []).length) items.push(["inbox", "", `${fb.length} new message${fb.length === 1 ? "" : "s"}`, "In your Inbox"]);
+  const done = [];
+  if (auto.length) done.push(`cancelled ${auto.length} reservation${auto.length === 1 ? "" : "s"} nobody picked up, and put the books back on the shelf`);
+  if (endedNow.length) done.push(`ended ${endedNow.length} membership${endedNow.length === 1 ? "" : "s"} that ran out`);
+  el.innerHTML = `<div class="todo"><div class="todohead"><h2>Needs you</h2><span class="sub">${items.length ? "" : "All caught up. Nothing needs you right now."}</span></div>
+    ${items.length ? `<div class="todolist">${items.map(([go, cls, t, sub]) => `<button class="todoit ${cls}" data-go="${go}"><b>${esc(t)}</b><small>${esc(sub)}</small><span aria-hidden="true">→</span></button>`).join("")}</div>` : ""}
+    ${done.length ? `<p class="autodone">✓ This week the site ${done.join(", and ")}.</p>` : ""}</div>`;
+  el.onclick = e => { const b = e.target.closest("[data-go]"); if (!b) return; const g = b.dataset.go; if (["members", "inbox"].includes(g)) ownerTab = g; else { ownerTab = "rentals"; rentFilter = g; } renderOwner(); };
+}
+/* owner: keep every Business tab up to date by itself */
+let bizCh = null, bizTimer = null, bizTick = null;
+function stopBizLive() { if (bizCh) { db.removeChannel(bizCh); bizCh = null; } clearInterval(bizTick); bizTick = null; }
+function bizRefresh() {
+  clearTimeout(bizTimer);
+  bizTimer = setTimeout(() => {
+    if (route.last !== "business" || !isAdmin) return;
+    const a = document.activeElement, busy = a && a.closest && a.closest("#tabBody") && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
+    if (busy || document.querySelector("#tabBody [data-armed], #layer .scrim")) return bizRefresh();
+    renderToday(); updateInboxBadge();
+    const fn = { loans: renderLoans, rentals: renderRentals, members: renderMembers, customers: renderCustomers, inbox: renderInbox, sales: renderSales, books: renderShelf }[ownerTab];
+    if (fn) { const y = scrollY; Promise.resolve(fn()).then(() => scrollTo(0, y)); }
+  }, 900);
+}
+function startBizLive() {
+  if (bizCh) return;
+  bizCh = db.channel("librow-biz");
+  ["librow_rentals", "librow_books", "librow_subscriptions", "librow_feedback", "librow_sub_payments", "librow_profiles"].forEach(t => bizCh.on("postgres_changes", { event: "*", schema: "public", table: t }, bizRefresh));
+  bizCh.subscribe();
+  bizTick = setInterval(async () => { await housekeeping(); bizRefresh(); }, 5 * 60 * 1000);
+}
+
 /* ====== Payment options (owner edits them in Business > Settings) ====== */
 const PAY_DEF = [{ id: "cash", name: "Cash at pickup", note: "Pay when you pick up", state: "on" }, { id: "gcash", name: "GCash", note: "", state: "soon" }, { id: "maya", name: "Maya", note: "", state: "soon" }, { id: "card", name: "Credit or debit card", note: "", state: "soon" }, { id: "bank", name: "Bank transfer", note: "", state: "soon" }];
 const payModes = () => Array.isArray(settings.pay_modes) && settings.pay_modes.length ? settings.pay_modes : PAY_DEF;
@@ -2326,6 +2415,7 @@ function renderSettings() {
     <label class="f" for="sNew">Show books in "New on the row" for this many weeks</label><input class="in" id="sNew" type="number" min="1" max="26" step="1" value="${esc(settings.new_weeks || 4)}">
     <label class="f" for="sPick">Pickup info shown to customers</label><textarea class="in" id="sPick">${esc(settings.pickup_info)}</textarea>
     <label class="check"><input type="checkbox" id="sExt" ${settings.allow_extend === false || settings.allow_extend === "false" ? "" : "checked"}> Let customers extend a rental once by ${RENTAL_DAYS} days (they pay for the extra week)</label>
+    <label class="f" for="sUnc">Cancel a reservation by itself if nobody picks it up within (days)</label><input class="in" id="sUnc" type="number" min="1" max="30" step="1" value="${esc(settings.unclaimed_days ?? 3)}" style="max-width:160px">
     <label class="f" for="sHold">Hold a returned book for the next person on its waiting list for (hours)</label><input class="in" id="sHold" type="number" min="1" max="168" step="1" value="${esc(settings.hold_hours ?? 48)}" style="max-width:160px">
     <h3 style="font-size:22px;margin-top:26px">About &amp; FAQ page</h3>
     <p class="sub">You can change everything on the About page right on the page itself. <a href="#about">Open the About page</a> and click any text.</p>
@@ -2333,7 +2423,7 @@ function renderSettings() {
     <p style="color:var(--soft);font-size:14px;margin-top:14px">Signed in as ${esc(me.email)}</p></div>`;
   wirePayEditor();
   $("sSave").onclick = async () => {
-    const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }];
+    const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "unclaimed_days", value: Math.max(1, Math.floor(Number($("sUnc").value || 3))) }];
     const { error } = await db.from("librow_settings").upsert(rows);
     if (error) return toast(error.message);
     rows.forEach(r => settings[r.key] = r.value); toast("Settings saved"); loadSettings(); renderArrivals(); renderGrid();
@@ -2342,7 +2432,7 @@ function renderSettings() {
 
 /* ====== start ====== */
 saveBag();
-loadSettings().then(() => { loadBooks(); route(); });
+housekeeping().then(loadSettings).then(() => { loadBooks(); route(); });
 }
 </script>
 </body>
