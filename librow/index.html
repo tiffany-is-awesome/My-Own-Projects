@@ -1,0 +1,2037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lib'Row · Borrow a book for a week</title>
+<meta name="description" content="Lib'Row is a neighborhood book rental shelf. Browse, search, and rent books for a week, then pick them up nearby.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#faf4ea; --paper:#fffdf8; --ink:#3a2e28; --soft:#7a6a5f; --line:#e6d9c6;
+  --main:#c4593f; --main-dark:#a8462f; --sage:#6f8a63; --mustard:#e2a93b; --rose:#c4593f; --blue:#4d6a8a;
+  --shadow:0 1px 0 rgba(58,46,40,.06),0 10px 24px -12px rgba(58,46,40,.35);
+  --r:16px; --hand:"Caveat",cursive;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:90px}
+body{margin:0;color:var(--ink);font:16px/1.6 "Nunito",system-ui,sans-serif;overflow-x:clip;
+  background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .15 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+h1,h2,h3{font-family:"Fraunces",Georgia,serif;font-weight:700;line-height:1.1;margin:0;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--main-dark)}
+:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.hidden{display:none!important}
+.hand{font-family:var(--hand);font-weight:700;color:var(--main);font-size:1.35em;line-height:1}
+.sub{color:var(--soft);margin:4px 0 14px}
+.spacer{flex:1}
+.linkbtn{border:0;background:none;padding:0;color:var(--main-dark);text-decoration:underline;text-decoration-style:wavy;text-underline-offset:3px;font-weight:700}
+
+/* header */
+header.top{position:sticky;top:0;z-index:20;background:rgba(250,244,234,.94);backdrop-filter:blur(6px);border-bottom:2px dashed var(--line)}
+header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;min-height:70px}
+.logo{display:flex;align-items:center;gap:10px;font-family:"Fraunces",serif;font-weight:800;font-size:27px;text-decoration:none;color:var(--ink)}
+.logo img{height:42px;width:auto}
+.logo .mark{width:38px;height:38px;border-radius:50% 46% 52% 44%;background:var(--main);display:grid;place-items:center;color:#fff;font-size:20px;transform:rotate(-6deg);box-shadow:2px 2px 0 var(--ink)}
+.nav{display:flex;gap:2px;margin-left:auto;overflow-x:auto}
+.nav a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;text-decoration:none;color:var(--soft);font-weight:800;white-space:nowrap}
+.nav a:hover{color:var(--ink)}
+.nav a.signin-link{border:2px solid var(--ink);color:var(--ink);margin-left:6px;min-height:40px}
+.nav a[aria-current=page]{color:var(--ink);background:#f1e3cc}
+.count{background:var(--main);color:#fff;border-radius:999px;min-width:20px;height:20px;font-size:12px;display:inline-grid;place-items:center;padding:0 6px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 22px;border-radius:999px;border:2px solid var(--ink);font-weight:800;background:var(--main);color:#fff;text-decoration:none;box-shadow:3px 3px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.light{background:var(--paper);color:var(--ink)}
+.btn.sun{background:var(--mustard);color:var(--ink)}
+.btn.danger{background:#b3402a}
+.btn.small{min-height:38px;padding:0 14px;font-size:14px;box-shadow:2px 2px 0 var(--ink)}
+.btn[disabled]{opacity:.55;cursor:not-allowed;transform:none}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--paper);border-radius:999px;padding:0 16px;min-height:40px;font-weight:700;color:var(--ink);text-decoration:none}
+.chip span{color:var(--soft);font-weight:600;font-size:13px}
+.chip:hover{border-color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chip.small{min-height:32px;padding:0 12px;font-size:13px}
+.cats{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.cats.big .chip{min-height:46px;font-size:15px}
+.cats.big .chip:nth-child(4n+1){transform:rotate(-1deg)}.cats.big .chip:nth-child(4n+3){transform:rotate(1deg)}
+
+/* home */
+.hero{padding:54px 0 40px;position:relative}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:36px;align-items:center}
+.hero h1{font-size:clamp(38px,6vw,64px);font-weight:800;letter-spacing:-.02em}
+.hero h1 em{font-style:normal;color:var(--main);position:relative;white-space:nowrap}
+.hero h1 em::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12'%3E%3Cpath d='M2 8 Q50 1 100 7 T198 5' fill='none' stroke='%23e2a93b' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+.hero p{font-size:19px;color:var(--soft);max-width:30em;margin:18px 0 24px}
+.search{display:flex;background:var(--paper);border-radius:999px;padding:6px;border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);max-width:560px}
+.search.slim{max-width:none;margin:16px 0 0;box-shadow:3px 3px 0 var(--ink)}
+.search input{flex:1;border:0;background:transparent;padding:0 16px;font-size:17px;min-height:46px;outline:none}
+.search .btn{box-shadow:none}
+.heroart{position:relative;height:330px}
+.heroart .stack{position:absolute;inset:auto 0 0 0;display:flex;align-items:flex-end;justify-content:center;gap:5px;height:100%;padding-bottom:22px}
+.heroart .stack i{display:block;width:34px;border:2px solid var(--ink);border-radius:5px 5px 2px 2px;position:relative}
+.heroart .stack i::before,.heroart .stack i::after{content:"";position:absolute;left:5px;right:5px;height:2px;background:rgba(58,46,40,.5)}
+.heroart .stack i::before{top:14%}.heroart .stack i::after{bottom:14%}
+.heroart .stack i.lean{transform:rotate(9deg);transform-origin:bottom left;margin-left:8px}
+.heroart .shelf{position:absolute;left:4%;right:4%;bottom:10px;height:14px;background:#a8794f;border:2px solid var(--ink);border-radius:4px}
+.heroart .note{position:absolute;top:6px;right:4%;background:#fff6cf;border:2px solid var(--ink);padding:12px 16px 10px;transform:rotate(4deg);box-shadow:3px 3px 0 var(--ink);font-family:var(--hand);font-size:25px;line-height:1.05;max-width:190px}
+.heroart .note::before{content:"";position:absolute;top:-12px;left:50%;width:64px;height:20px;margin-left:-32px;background:rgba(111,138,99,.55);transform:rotate(-4deg)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin:10px 0}
+.steps>div{background:var(--paper);border:2px dashed var(--line);border-radius:var(--r);padding:18px 20px}
+.steps b{font-family:var(--hand);font-size:34px;color:var(--main);line-height:1}
+.steps h3{font-size:19px;margin:2px 0 4px}
+.steps p{margin:0;color:var(--soft);font-size:15px}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:48px}
+.sec-head h2,.page h1{font-size:clamp(28px,3.8vw,40px)}
+.sec-head .hand{display:block;font-size:24px;margin-bottom:2px}
+.page{padding:30px 20px 60px}
+.crumb{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--soft);text-decoration:none;margin-bottom:14px;min-height:40px}
+.crumb:hover{color:var(--ink)}
+
+/* book cards */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 10px}
+.tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin:6px 0 16px}
+.result-note{color:var(--soft);font-size:15px;margin:0}
+.toggle{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--soft);font-weight:700}
+.toggle input{width:20px;height:20px;accent-color:var(--main)}
+.sortsel{min-height:40px;border:1.5px solid var(--line);border-radius:999px;padding:0 14px;background:var(--paper);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:34px 22px;padding-bottom:20px}
+.bk{display:flex;flex-direction:column;gap:6px}
+.book{background:none;border:0;padding:0;text-align:left;display:flex;flex-direction:column;gap:6px;color:inherit}
+.cover{aspect-ratio:2/3;border-radius:4px 10px 10px 4px;overflow:hidden;position:relative;box-shadow:var(--shadow),inset 4px 0 0 rgba(0,0,0,.12);background:#d9ccb8;transition:transform .2s}
+.bk:nth-child(3n+1) .cover{transform:rotate(-.8deg)}.bk:nth-child(3n+2) .cover{transform:rotate(.6deg)}
+.book:hover .cover{transform:translateY(-5px) rotate(-1.5deg)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover .gen{position:absolute;inset:0;padding:50px 14px 14px 18px;display:flex;flex-direction:column;justify-content:space-between;color:#fff8ec}
+.cover .gen::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:rgba(0,0,0,.16)}
+.cover .gen::after{content:"";position:absolute;left:18px;right:14px;top:40px;border-top:2px solid rgba(255,248,236,.5)}
+.cover .gen strong{font-family:"Fraunces",serif;font-size:19px;line-height:1.12}
+.cover .gen small{font-size:13px;opacity:.9}
+.badge{position:absolute;top:10px;left:10px;font-family:var(--hand);font-size:20px;line-height:1;padding:4px 10px 3px;border-radius:3px;background:var(--mustard);color:var(--ink);transform:rotate(-5deg);box-shadow:1px 1px 0 rgba(0,0,0,.25)}
+.badge.new{background:var(--mustard)}
+.ribbon{position:absolute;top:16px;right:-38px;width:150px;transform:rotate(45deg);background:var(--main);color:#fff;text-align:center;font-weight:900;font-size:12px;letter-spacing:.06em;padding:5px 0;border-top:2px dashed rgba(255,255,255,.55);border-bottom:2px dashed rgba(255,255,255,.55);box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.ribbon.hidden-r{background:#6d625a}
+.cover.borrowed img,.cover.borrowed .gen{filter:saturate(.55) brightness(.92)}
+.book h3{font-family:"Nunito",sans-serif;font-size:16px;font-weight:800;line-height:1.25;margin-top:4px}
+.book .by{color:var(--soft);font-size:14px;margin-top:-4px}
+.bkfoot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.price{font-weight:800;color:var(--main-dark)}
+.price small{font-weight:600;color:var(--soft);font-size:.8em;margin-left:2px}
+.qa{border:2px solid var(--ink);background:var(--paper);border-radius:999px;min-height:34px;padding:0 14px;font-weight:800;font-size:14px;box-shadow:2px 2px 0 var(--ink)}
+.qa:hover{background:var(--mustard)}
+.qa.in{background:var(--sage);color:#fff}
+.out{color:var(--main-dark);font-weight:800;font-size:13px}
+.skel .cover{animation:pulse 1.2s infinite alternate}
+@keyframes pulse{to{opacity:.5}}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,184px);gap:22px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 6px 22px}
+.strip>*{scroll-snap-align:start}
+.more{text-align:center;margin:10px 0 50px}
+.empty{text-align:center;color:var(--soft);padding:50px 20px}
+.empty h2{color:var(--ink);font-size:28px;margin-bottom:8px}
+
+/* book page */
+.bookpage{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:44px;align-items:start}
+.bookpage .cover{max-width:320px;transform:rotate(-1.5deg)}
+.bookpage .tape{position:relative}
+.bookpage .tape::before{content:"";position:absolute;z-index:2;top:-12px;left:50%;width:90px;height:26px;margin-left:-45px;background:rgba(226,169,59,.55);transform:rotate(-3deg)}
+.bookpage h1{font-size:clamp(32px,4.5vw,50px)}
+.bookpage .byline{font-size:18px;margin:8px 0 16px}
+.bookpage .bigprice{font-size:26px;font-weight:900;color:var(--main-dark)}
+.card{background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:18px 20px;box-shadow:4px 4px 0 var(--ink);margin:18px 0}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:15px;margin:14px 0}
+.meta dt{color:var(--soft)}.meta dd{margin:0;font-weight:700}
+.sum{white-space:pre-line;font-size:17px}
+.borrowedbox{background:#fbe7df;border:2px dashed var(--main);border-radius:var(--r);padding:16px 18px;margin:18px 0}
+.borrowedbox b{font-family:var(--hand);font-size:26px;color:var(--main-dark);display:block}
+
+/* footer */
+footer{background:var(--ink);color:#e9dccb;padding:34px 0;font-size:14px;margin-top:30px;border-top:6px solid var(--main)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center}
+footer .hand{color:var(--mustard)}
+footer a{color:#fff}
+
+/* modal (owner dialogs) */
+.scrim{position:fixed;inset:0;background:rgba(40,30,25,.5);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:var(--paper);border:2px solid var(--ink);border-radius:20px;max-width:820px;width:100%;max-height:92vh;overflow:auto;position:relative;box-shadow:6px 6px 0 var(--ink)}
+.modal .x{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:#f1e3cc;font-size:22px;z-index:2}
+
+/* cart + forms */
+.cartgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;margin-top:18px;align-items:start}
+.panel{background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:20px;margin-bottom:18px;box-shadow:4px 4px 0 var(--ink)}
+.cartgrid .panel{margin:0}
+.line{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:2px dashed var(--line)}
+.line .mini{width:46px;flex:none}
+.line .mini .cover{border-radius:3px 6px 6px 3px;transform:none}
+.line .mini .gen{padding:6px 4px}.line .mini .gen::after{display:none}.line .mini .gen strong{font-size:8px}.line .mini .gen small{display:none}
+.line .t{flex:1;font-weight:800;font-size:15px;line-height:1.3}
+.line .t small{display:block;color:var(--soft);font-weight:600}
+.rm{border:0;background:none;color:var(--soft);min-height:44px;padding:0 6px;text-decoration:underline}
+.total{display:flex;justify-content:space-between;font-weight:900;font-size:19px}
+label.f,.f{display:block;font-weight:800;font-size:14px;margin:14px 0 5px}
+.in{width:100%;min-height:46px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;background:#fff}
+textarea.in{min-height:84px;resize:vertical}
+.in:focus{border-color:var(--ink);outline:none}
+.quickdays{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pay{border:0;padding:0;margin:6px 0 0}
+.payopt{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:2px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:8px;background:#fff;cursor:pointer;font-weight:700}
+.payopt input{width:18px;height:18px;accent-color:var(--main)}
+.payopt small{color:var(--soft);font-weight:600}
+.payopt:has(input:checked){border-color:var(--ink);background:#fff8e8}
+.payopt.off{opacity:.6;cursor:not-allowed}
+.payopt.off small{font-family:var(--hand);font-size:18px;color:var(--main)}
+.remember{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:14px;color:var(--soft)}
+.remember input{width:18px;height:18px;accent-color:var(--main)}
+.err{color:#b3402a;font-size:14px;margin-top:8px;font-weight:700}
+.done{text-align:center;padding:30px 20px}
+.done .check{width:64px;height:64px;border-radius:50%;background:var(--sage);color:#fff;display:grid;place-items:center;font-size:32px;margin:0 auto 10px;border:2px solid var(--ink)}
+.done .code{font-family:"Fraunces",serif;font-weight:800;font-size:46px;letter-spacing:.1em;color:var(--main);margin:6px 0;border:2px dashed var(--main);display:inline-block;padding:2px 18px;border-radius:12px;transform:rotate(-1deg)}
+.track{list-style:none;padding:0;display:flex;gap:6px;margin:14px 0}
+.track li{flex:1;text-align:center;padding:8px 4px;border-radius:999px;background:#f1e3cc;color:var(--soft);font-weight:800;font-size:14px}
+.track li.on{background:var(--sage);color:#fff}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:999px;z-index:99;font-weight:700;box-shadow:3px 3px 0 var(--main);display:flex;gap:14px;align-items:center;max-width:calc(100% - 32px)}
+.toast a{color:var(--mustard);font-weight:900}
+
+/* owner */
+.tabs{display:flex;gap:4px;overflow-x:auto;margin:20px 0;border-bottom:2px dashed var(--line)}
+.tabs button{border:0;background:none;min-height:46px;padding:0 16px;font-weight:800;color:var(--soft);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--main-dark);border-color:var(--main)}
+.signin{max-width:420px;margin:40px auto}
+.drop{border:2.5px dashed var(--main);border-radius:18px;padding:30px 20px;text-align:center;background:var(--paper);display:block;cursor:pointer}
+.drop h3{font-size:26px;color:var(--main-dark)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.memteaser{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between;margin:44px 0 0;padding:28px 30px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 10px 30px -22px rgba(60,30,30,.35)}
+.memteaser h2{margin:2px 0 4px}.memteaser .sub{margin:0}
+.mempage{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:10px}
+@media (max-width:760px){.mempage{grid-template-columns:1fr}}
+.memcard{border:1px solid var(--gold,#b48f5a);border-radius:20px;padding:34px 32px;background:#fff;box-shadow:0 0 0 6px #fff,0 0 0 7px rgba(180,143,90,.35),0 18px 40px -28px rgba(60,30,30,.45)}
+.memcard h2{font-size:38px;margin:4px 0 6px}
+.memprice{font-family:'Manrope',sans-serif;font-size:34px;font-weight:700;color:var(--main);font-variant-numeric:lining-nums}
+.memprice small{font-size:16px;font-weight:500;color:var(--soft)}
+.memlist{margin:20px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.memlist li{padding-left:26px;position:relative;line-height:1.5}
+.memlist li:before{content:"✓";position:absolute;left:0;color:var(--main);font-weight:700}
+.memside .policy{margin-top:20px}
+.memmini{padding:18px 20px}
+body.is-owner .bkfoot .qa{display:none}
+.ownerbox{border-style:dashed}
+.stat.bigstat{position:relative}
+.stat .lifetime{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.stat .lifetime small{font-size:12.5px;color:var(--soft)}.stat .lifetime b{font-size:16px!important;font-family:'Manrope',sans-serif}
+.heldme{background:#eef4e8;border:1px solid #cfe0c2;color:#3f5a33;border-radius:14px;padding:12px 16px;margin-bottom:12px;font-size:15px}
+#wlInfo{align-self:center}
+.memtable{padding:6px 18px;overflow-x:auto}.memtable table{width:100%;border-collapse:collapse;min-width:640px}
+.memtable th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:12px 10px 10px;border-bottom:1px solid var(--line)}
+.memtable td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:15px}
+.memtable tr:last-child td{border-bottom:0}.memtable td small{display:block;color:var(--soft);font-size:12.5px;margin-top:2px}
+.memtable tr.dim td{opacity:.7}.memtable td.acts{text-align:right;white-space:nowrap}.memtable td.acts .btn{margin-left:6px}
+.askbox{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin:34px 0 10px;padding:24px 28px;border:1px dashed rgba(180,143,90,.6);border-radius:18px;background:#fff}
+.askbox h3{font-size:26px;margin:2px 0 4px}.askbox .sub{margin:0}
+.bookacts{margin-top:14px}
+.heartbtn.on{color:var(--main);border-color:var(--main)}
+.stars-s{font-size:13px;color:#b48f5a;letter-spacing:1px;margin-top:2px}.stars-s small{color:var(--soft);letter-spacing:0}
+.revbox{margin-top:30px}.revbox h2 .avg{font-family:'Manrope',sans-serif;font-size:16px;color:#b48f5a;font-weight:600;margin-left:10px;letter-spacing:1px}
+.revgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:12px}
+@media (max-width:760px){.revgrid{grid-template-columns:1fr}}
+.rev{padding:14px 0;border-bottom:1px solid var(--line)}.rev p{margin:6px 0 0;line-height:1.6}.rev small{color:var(--soft)}
+.stars{color:#b48f5a;letter-spacing:2px;font-size:15px}
+.starpick{display:flex;gap:4px;margin:10px 0 4px}.starpick button{font-size:30px;line-height:1;background:none;border:0;color:#d9cdb9;cursor:pointer;padding:2px}.starpick button.on{color:#b48f5a}
+.notice{position:relative;z-index:21;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;padding:10px 44px 10px 16px;background:#f6efe3;border-bottom:1px solid rgba(180,143,90,.45);font-size:15px}
+.notice .x{position:absolute;right:12px;background:none;border:0;font-size:22px;cursor:pointer;color:var(--soft)}
+.fbfab{position:fixed;right:18px;bottom:18px;z-index:40;display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:999px;border:0;background:var(--main);color:#fff;font:600 14px 'Manrope',sans-serif;cursor:pointer;box-shadow:0 12px 30px -10px rgba(110,47,58,.6)}
+.fbfab:hover{filter:brightness(1.08)}
+@media (max-width:600px){.fbfab span{display:none}.fbfab{padding:13px}}
+.footlinks{display:flex;gap:16px}
+.aboutgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:34px;align-items:start}
+@media (max-width:800px){.aboutgrid{grid-template-columns:1fr}}
+.aboutgrid .lead{font-size:19px;line-height:1.7;margin:10px 0 0}
+.aboutgrid aside .policy{margin-top:18px}
+.faq details{border-bottom:1px solid var(--line);padding:14px 0}.faq summary{cursor:pointer;font-weight:600}.faq p{margin:8px 0 0;color:var(--soft);line-height:1.6}
+.subtabs{margin:0 0 14px}.subtabs .count,.tabs .count,.nav .count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--main);color:#fff;font-size:12px;font-weight:700;margin-left:4px}
+.inbox .msg{padding:14px 0;border-bottom:1px solid var(--line)}.inbox .msg:last-child{border-bottom:0}
+.inbox .msg.unread{background:linear-gradient(90deg,rgba(110,47,58,.05),transparent);margin:0 -16px;padding:14px 16px}
+.mhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.mhead small{color:var(--soft)}
+.inbox .msg p{margin:8px 0 10px;line-height:1.6;white-space:pre-wrap}
+.loan.subrow{grid-template-columns:minmax(0,1fr) auto}.loan.subrow .rowbtns{flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:600px){.loan.subrow{grid-template-columns:1fr}.loan.subrow .rowbtns{justify-content:flex-start}}
+label.check{display:flex;gap:10px;align-items:center;margin:14px 0 4px;font-weight:600;cursor:pointer}
+.guide{margin-top:16px;padding:16px 20px}.guide summary{cursor:pointer;list-style-position:inside}.guide textarea{min-height:140px}
+.drafts{display:grid;gap:16px;margin-top:18px}
+.draft{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;border:2px solid var(--line);border-radius:14px;padding:14px;background:var(--paper)}
+.draft img{width:120px;border-radius:6px;aspect-ratio:2/3;object-fit:cover}
+.draft .row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px}
+.st{font-size:14px;font-weight:800}
+.st.wait{color:var(--soft)}.st.work{color:var(--blue)}.st.ok{color:var(--sage)}.st.bad{color:#b3402a}
+.rowbtns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
+.stat{background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:14px 18px;box-shadow:3px 3px 0 var(--ink);text-align:left}
+button.stat{cursor:pointer;font:inherit;color:inherit}
+.stat b{display:block;font-family:"Fraunces",serif;font-size:34px;line-height:1.1;color:var(--main-dark)}
+.stat span{font-size:14px;color:var(--soft);font-weight:700}
+.stat.warn b{color:#b3402a}
+.bars .r{display:grid;grid-template-columns:90px minmax(0,1fr) 80px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.bars .r i{display:block;height:18px;background:var(--main);border-radius:4px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--soft);font-weight:800}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;background:#eee}
+.pill.available,.pill.returned{background:#e1ead9;color:#46603a}
+.pill.reserved,.pill.requested{background:#fbeccb;color:#7a5600}
+.pill.rented,.pill.picked_up{background:#dfe7f0;color:#33506f}
+.pill.hidden,.pill.cancelled{background:#eee;color:#666}
+.pill.late{background:#fbe0d8;color:#a8462f}
+.tthumb{width:36px;height:54px;border-radius:3px;object-fit:cover;background:#d9ccb8;display:block}
+.order{border:2px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background:var(--paper)}
+.order .h{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.order .h strong{font-family:"Fraunces",serif;font-size:20px}
+.order ul{margin:8px 0;padding-left:20px}
+.catpick .chip.small{min-height:36px}
+.sheet{border-collapse:separate;border-spacing:0;font-size:14px;min-width:1200px;background:#fff}
+.sheet th{position:sticky;top:0;background:#f6eddf;z-index:1;cursor:pointer;white-space:nowrap;border-bottom:2px solid var(--line)}
+.sheet td{padding:0;border-right:1px solid var(--line)}
+.sheet td.ro{padding:6px 8px;color:var(--soft);white-space:nowrap}
+.sheet td:has(select){min-width:140px}
+.sheet input,.sheet select{width:100%;border:0;background:transparent;padding:8px;min-height:38px;font-size:14px}
+.sheet input:focus,.sheet select:focus{background:#fff8e0;outline:2px solid var(--mustard)}
+.sheet tr.flash td{animation:flash 1.2s}
+@keyframes flash{from{background:#fff1b8}to{background:transparent}}
+.sheetwrap{max-height:70vh;overflow:auto;border:2px solid var(--line);border-radius:10px}
+.livedot{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--sage);font-weight:800}
+.livedot::before{content:"";width:8px;height:8px;border-radius:50%;background:#6fae5d}
+
+@media(max-width:800px){
+  .hero .wrap,.bookpage,.cartgrid{grid-template-columns:1fr}
+  .heroart{height:270px;margin-top:10px}
+  .heroart .note{font-size:19px;max-width:140px;top:-8px;right:0;padding:8px 12px}
+  .fan>div{width:96px!important}
+  .hero{min-height:0;padding:28px 0 70px}
+  .bookpage .cover{max-width:230px;margin:0 auto}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:26px 14px}
+  .draft{grid-template-columns:80px minmax(0,1fr)}
+  .draft img{width:80px}
+  header.top .wrap{min-height:60px}
+  .logo{font-size:23px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.hero{min-height:calc(100vh - 72px);min-height:calc(100svh - 72px);display:flex;flex-direction:column;justify-content:center;padding:40px 0 70px}
+.hero .wrap{width:100%}
+.biglogo{display:flex;align-items:center;gap:14px;font-family:"Fraunces",serif;font-weight:800;font-size:clamp(44px,7vw,78px);letter-spacing:-.02em;margin-bottom:18px}
+.biglogo .mark{width:1.7em;height:1.7em;line-height:1;border-radius:50% 46% 52% 44%;background:var(--main);display:grid;place-items:center;color:#fff;font-size:.6em;transform:rotate(-6deg);box-shadow:3px 3px 0 var(--ink)}
+.biglogo img{height:1.3em;width:auto}
+.hero h1{font-size:clamp(28px,3.6vw,42px);font-weight:600;color:var(--ink)}
+.heroart{height:min(420px,60vh)}
+.fan{position:absolute;inset:0 0 24px 0;display:flex;align-items:flex-end;justify-content:center}
+.fan .cover{width:clamp(110px,13vw,170px);position:absolute;bottom:0}
+.scrollcue{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);text-decoration:none;color:var(--soft);font-weight:800;display:flex;flex-direction:column;align-items:center;gap:2px}
+.scrollcue span{font-size:22px;animation:bob 1.8s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(6px)}}
+.page>.hand{display:block;font-size:26px;margin-bottom:-2px}
+/* ===== Theme: elegant & cozy ===== */
+:root{
+  --bg:#f7f3ed; --paper:#fffdf9; --ink:#24211e; --soft:#7a726b; --line:#e8e1d6;
+  --main:#6e2f3a; --main-dark:#5a2430; --gold:#b48f5a; --sage:#8a9a85; --mustard:#b48f5a; --rose:#6e2f3a; --blue:#5b6b7a;
+  --shadow:0 1px 2px rgba(36,33,30,.05),0 18px 40px -22px rgba(36,33,30,.45);
+  --soft-shadow:0 1px 2px rgba(36,33,30,.04),0 10px 30px -18px rgba(36,33,30,.25);
+  --r:14px; --hand:"Cormorant Garamond",Georgia,serif;
+}
+body{font-family:"Manrope",system-ui,sans-serif;background:var(--bg);font-size:16px}
+h1,h2,h3,.logo,.biglogo,.stat b,.order .h strong,.done .code,.cover .gen strong,.loanhead{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;letter-spacing:0}
+h1{font-weight:500}
+.page h1,.sec-head h2{font-size:clamp(34px,4.4vw,48px);font-weight:500}
+.book h3{font-family:"Manrope",sans-serif;font-weight:600;font-size:15px}
+.hand{font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:500;color:var(--gold);font-size:1.3em;line-height:1.1}
+.sec-head .hand,.page>.hand{font-size:22px}
+a{color:var(--main)}
+header.top{background:rgba(247,243,237,.92);border-bottom:1px solid var(--line);box-shadow:none}
+.logo{font-size:28px;font-weight:600}
+.logo .mark,.biglogo .mark{border-radius:50%;background:var(--main);box-shadow:none;transform:none;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:600;border:1px solid var(--gold);outline:3px solid var(--bg);outline-offset:-5px}
+.nav a{font-weight:500;font-size:15px;color:var(--soft)}
+.nav a:hover{background:none;color:var(--ink)}
+.nav a[aria-current=page]{background:none;color:var(--ink);box-shadow:inset 0 -2px 0 var(--main);border-radius:0}
+.nav a.signin-link{border:1px solid var(--ink);background:none;color:var(--ink);border-radius:999px;margin-left:10px}
+.nav a.signin-link:hover{background:var(--ink);color:#fff}
+.count{background:var(--main)}
+.btn,.btn.small{border:0;border-radius:999px;box-shadow:none;font-weight:600;letter-spacing:.01em;background:var(--main)}
+.btn:hover{transform:none;box-shadow:none;background:var(--main-dark)}
+.btn:active{transform:translateY(1px)}
+.btn.light{background:transparent;color:var(--ink);border:1px solid #cfc6b9;box-shadow:none}
+.btn.light:hover{background:var(--paper);border-color:var(--ink)}
+.btn.sun{background:var(--gold);color:#fff}
+.btn.danger{background:#8c2f2f}
+.chip{border:1px solid var(--line);background:var(--paper);box-shadow:none;font-weight:500;color:var(--ink)}
+.chip:hover{border-color:var(--ink);background:var(--paper)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.cats.big .chip{transform:none!important}
+.search,.search.slim{border:1px solid var(--line);box-shadow:var(--soft-shadow);background:var(--paper)}
+.sortsel{border:1px solid var(--line);box-shadow:none;font-weight:500}
+.toggle{font-weight:500}
+.panel,.card,.stat,.order,.draft,.steps>div{border:1px solid var(--line);box-shadow:var(--soft-shadow);border-radius:var(--r);background:var(--paper)}
+.panel::before,.card::before{display:none}
+.cartgrid .panel,.card{padding-left:22px}
+.modal{border:0;box-shadow:0 30px 80px rgba(0,0,0,.25)}
+.stat b{color:var(--ink);font-size:38px}
+.stat.warn b{color:var(--main)}
+.steps>div{text-align:left;padding:22px 24px}
+.steps b{font-family:"Cormorant Garamond",serif;font-style:italic;color:var(--gold);font-size:30px}
+.steps h3{font-size:22px}
+.in{border:1px solid #ddd5c9;border-radius:10px;background:#fff}
+.in:focus{border-color:var(--ink)}
+.payopt{border:1px solid var(--line);border-radius:10px;font-weight:500}
+.payopt:has(input:checked){border-color:var(--ink);background:#fbf7f1}
+.payopt.off small{font-family:"Manrope",sans-serif;font-size:12px;color:var(--gold);letter-spacing:.04em}
+.payopt input,.remember input,.toggle input{accent-color:var(--main)}
+.line{border-bottom:1px solid var(--line)}
+.qa{border:1px solid #cfc6b9;box-shadow:none;background:transparent;font-weight:600}
+.qa:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+.qa.in{background:var(--sage);border-color:var(--sage);color:#fff}
+.price,.bigprice{color:var(--ink)}
+.bigprice{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:34px}
+.linkbtn{color:var(--main);text-decoration-style:solid;text-decoration-thickness:1px}
+.toast{box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.toast a{color:#e6c995}
+.track li.on{background:var(--main)}
+.done .check{border:0;background:var(--main)}
+.done .code{border:1px solid var(--gold);color:var(--main);transform:none;font-size:48px}
+.borrowedbox{background:#f3ece6;border:0;border-left:3px solid var(--main);border-radius:10px}
+.borrowedbox b{font-family:"Cormorant Garamond",serif;font-size:26px;color:var(--main);font-weight:600}
+.drop{border:1.5px dashed #cdbfa9;background:var(--paper)}
+.drop h3{color:var(--ink);font-size:28px}
+.tabs{border-bottom:1px solid var(--line)}
+.tabs button{font-weight:600}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--main)}
+footer{background:#24211e;border-top:0;color:#d8cfc3}
+footer .hand{color:#d9bd8c;font-size:22px}
+/* covers */
+.cover{border-radius:3px 8px 8px 3px;box-shadow:var(--shadow),inset 3px 0 0 rgba(0,0,0,.12)}
+.bk:nth-child(3n+1) .cover,.bk:nth-child(3n+2) .cover{transform:none}
+.book:hover .cover{transform:translateY(-5px)}
+.cover .gen{padding:58px 18px 18px 22px;text-align:center;align-items:center}
+.cover .gen::after{left:14px;right:10px;top:12px;bottom:12px;border:1px solid rgba(232,207,160,.55);outline:1px solid rgba(232,207,160,.3);outline-offset:-5px}
+.cover .gen strong{font-size:22px;font-weight:600;line-height:1.08}
+.cover .gen small{font-size:12px;letter-spacing:.04em}
+.badge,.badge.new{top:10px;left:10px;width:auto;height:auto;padding:4px 10px;border-radius:999px;background:var(--paper);color:var(--ink);font-family:"Manrope",sans-serif;font-size:11px;font-weight:700;letter-spacing:.06em;transform:none;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.ribbon{background:var(--main);border-top:1px solid rgba(232,207,160,.8);border-bottom:1px solid rgba(232,207,160,.8);font-family:"Manrope",sans-serif;font-size:11px;letter-spacing:.12em;font-weight:700}
+.ribbon.hidden-r{background:#6f6a64}
+.out{color:var(--main);font-weight:600}
+/* hero */
+.hero{background:radial-gradient(55% 65% at 75% 55%,#efe5d8 0,transparent 70%)}
+.hero h1{font-size:clamp(30px,3.6vw,44px);font-weight:500;font-style:italic;color:var(--soft)}
+.hero h1 em{color:var(--main);font-style:italic}
+.hero h1 em::after{display:none}
+.biglogo{font-weight:600;font-size:clamp(56px,8vw,96px);letter-spacing:-.01em}
+.biglogo .mark{font-size:.5em}
+.heroart .note{display:none}
+.fan::after{content:"";position:absolute;left:10%;right:10%;bottom:-12px;height:30px;border-radius:50%;background:radial-gradient(closest-side,rgba(36,33,30,.2),transparent)}
+.scrollcue{font-weight:500;letter-spacing:.04em}
+/* on loan */
+.loanhead{font-size:26px;margin:22px 0 10px;display:flex;align-items:center;gap:10px}
+.loanhead span{font-family:"Manrope",sans-serif;font-size:13px;font-weight:700;background:var(--ink);color:#fff;border-radius:999px;padding:2px 10px}
+.loans{padding:6px 18px}
+.loan{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.loan:last-child{border-bottom:0}
+.loan .mini .cover{border-radius:2px 5px 5px 2px}.loan .mini .gen{padding:4px}.loan .mini .gen::after,.loan .mini .gen small{display:none}.loan .mini .gen strong{font-size:7px}
+.loan .t{font-weight:600}.loan .t small{display:block;color:var(--soft);font-weight:400;font-size:13px}
+@media(max-width:700px){.loan{grid-template-columns:40px minmax(0,1fr)}.loan>div:nth-child(3),.loan>div:nth-child(4){grid-column:2}.loan .rowbtns{justify-content:flex-start!important}}
+.bookpage .tape::before{display:none}
+.bookpage .cover{transform:none}
+.stat b,.done .code,.bigprice{font-variant-numeric:lining-nums}
+.stat b{font-family:"Manrope",sans-serif;font-weight:600;font-size:32px}
+/* plain white */
+:root{--bg:#fff;--paper:#fff;--line:#ebe7e2}
+body{background:#fff}
+header.top{background:rgba(255,255,255,.95)}
+.hero{background:none}
+.payopt:has(input:checked){background:#fff}
+.sheet th{background:#faf8f6}
+.authbox{max-width:460px;padding:26px 28px 28px}
+.authtabs{display:flex;gap:4px;background:#f4f1ec;border-radius:999px;padding:4px;margin:0 40px 18px 0}
+.authtabs button{flex:1;border:0;background:none;min-height:40px;border-radius:999px;font-weight:600;color:var(--soft)}
+.authtabs button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:var(--soft-shadow)}
+.authbox h2{font-size:32px}
+.acctgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;margin-top:6px}
+@media(max-width:800px){.acctgrid{grid-template-columns:1fr}}
+.pill{white-space:nowrap}
+.tabs button{flex:none}
+.btn.confirming{background:#b3402a!important;color:#fff!important;border-color:#b3402a!important}
+.policy{background:#faf8f6;border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:14px;font-size:14px;color:var(--soft)}
+.policy b{color:var(--ink)}.policy ul{margin:6px 0 0;padding-left:18px}
+.feeform{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.feeform .in{min-height:38px;padding:6px 10px;width:auto}
+
+/* ---- refinement pass ---- */
+html{background:#fff}
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
+main{flex:1 0 auto}
+html,body{overflow-x:clip}
+.hero{overflow-x:clip}
+input[type=checkbox],input[type=radio]{accent-color:var(--main)}
+label.check input{width:18px;height:18px;flex:none}
+.order .h strong,.done .code,.code{font-family:'Manrope',sans-serif!important;font-weight:700;letter-spacing:.06em}
+.fbfab{width:52px;height:52px;padding:0!important;justify-content:center;border-radius:50%;right:20px;bottom:20px}
+footer{padding-bottom:84px}
+.stars-s{letter-spacing:0;font-weight:600}
+.revbox h2 .avg{letter-spacing:0}
+.nav a{flex:none}
+@media (max-width:720px){
+  header.top .wrap{gap:0;min-height:0;padding-top:10px}
+  .nav{width:100%;margin:4px -6px 0;padding:0 0 2px;scrollbar-width:none;gap:0}
+  .nav::-webkit-scrollbar{display:none}
+  .nav a{padding:0 11px;font-size:14.5px;min-height:42px}
+  header.top .wrap{position:relative}
+  .nav a.signin-link,#acctLink{position:absolute;top:14px;right:16px;min-height:34px;padding:0 14px;margin:0}
+  #acctLink{border:1px solid var(--line);border-radius:999px;box-shadow:none!important}
+  #acctLink[aria-current=page]{border-color:var(--main);color:var(--main)}
+  .nav a{padding:0 9px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stat{padding:14px 14px!important}
+  .stat b{font-size:26px!important}
+  .stat span{font-size:12.5px;line-height:1.35}
+  .memtable{padding:4px 14px}
+  .memtable table,.memtable thead,.memtable tbody,.memtable tr,.memtable td{display:block;min-width:0}
+  .memtable table{min-width:0!important}
+  .memtable thead{display:none}
+  .memtable tr{padding:12px 0;border-bottom:1px solid var(--line)}
+  .memtable tr:last-child{border-bottom:0}
+  .memtable td{border:0!important;padding:2px 0!important;text-align:left!important}
+  .memtable td.acts{padding-top:8px!important}.memtable td.acts .btn{margin:0 6px 0 0}
+  .memtable td small{display:inline;margin-left:6px}
+  .memtable td[data-label]::before{content:attr(data-label) ": ";color:var(--soft);font-size:13px}
+  .toast{max-width:calc(100vw - 90px)}
+  .fbfab{width:48px;height:48px;right:14px;bottom:14px}
+  .page h1{font-size:38px}
+}
+</style>
+</head>
+<body>
+
+<div id="notice" class="notice hidden" role="status"></div>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#home"><span class="mark" id="logoMark">L</span><span>Lib'Row</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="#home" data-nav="home">Home</a>
+      <a href="#books" data-nav="books">Books</a>
+      
+      <a href="#membership" data-nav="membership" id="memLink">Membership</a>
+      <a href="#about" data-nav="about">About</a>
+      <a href="#cart" data-nav="cart" id="cartLink">Cart <span class="count hidden" id="bagCount">0</span></a>
+      <a href="#business" data-nav="business" class="hidden" id="bizLink">Business</a>
+      <a href="#account" data-nav="account" id="acctLink" class="hidden">My account</a>
+      <a href="#signin" id="signinLink" class="signin-link">Sign in</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section data-page="home">
+    <div class="hero">
+      <div class="wrap">
+        <div>
+          <div class="biglogo"><span class="mark" id="heroMark">L</span><span>Lib'Row</span></div>
+          <h1>Good books, <em>borrowed</em> for a week.</h1>
+          <p class="sub" style="font-size:17px;margin:18px 0 0;letter-spacing:.02em">A small lending shelf in our neighborhood.</p>
+        </div>
+        <div class="heroart" id="heroArt" aria-hidden="true"></div>
+      </div>
+      <a class="scrollcue" href="#arrivalsAnchor" id="scrollCue">New arrivals <span>↓</span></a>
+    </div>
+    <div class="wrap" id="arrivalsAnchor">
+      <div id="arrivals">
+        <div class="sec-head"><div><span class="hand">just arrived</span><h2>New arrivals</h2></div><div class="rowbtns" style="margin:0"><button class="btn light small" id="arrPrev" aria-label="Previous">&larr;</button><button class="btn light small" id="arrNext" aria-label="Next">&rarr;</button></div></div>
+        <p class="sub" id="arrSub"></p>
+        <div class="strip" id="arrStrip"></div>
+      </div>
+      <div class="sec-head"><div><span class="hand">how it works</span><h2>Borrowing is easy</h2></div></div>
+      <div class="steps" style="margin-top:16px">
+        <div><b>1.</b><h3>Pick your books</h3><p>Browse the shelf and add a few to your cart.</p></div>
+        <div><b>2.</b><h3>Pick them up</h3><p>Grab them at our door on the day you choose.</p></div>
+        <div><b>3.</b><h3>Bring them back</h3><p>Return them within 7 days. That's it!</p></div>
+      </div>
+      <div id="homeMember"></div>
+      <p class="more" style="margin:34px 0 60px"><a class="btn" href="#books">Browse all books</a></p>
+    </div>
+  </section>
+
+  <section data-page="books" class="hidden">
+    <div class="wrap page">
+      <span class="hand">the whole shelf</span>
+      <h1>Books</h1>
+      <form class="search slim" id="searchForm" role="search">
+        <input id="q" type="search" placeholder="Search by title, author, illustrator or category" aria-label="Search books" autocomplete="off">
+        <button class="btn" type="submit">Search</button>
+      </form>
+      <div class="bar" id="genreBar"></div>
+      <div class="tools">
+        <p class="result-note" id="resultNote"></p>
+        <div class="rowbtns" style="margin:0;gap:14px">
+          <label class="toggle"><input type="checkbox" id="availOnly"> Available now</label>
+          <label class="toggle" for="sortSel">Sort <select class="sortsel" id="sortSel"><option value="best">Best match</option><option value="new">Newest</option><option value="title">Title A to Z</option><option value="author">Author</option><option value="price">Price</option></select></label>
+        </div>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="more" id="moreWrap"></div>
+      <div class="askbox"><div><span class="hand">can't find it?</span><h3>Request a book</h3><p class="sub">Tell me what you'd like to read and I'll try to add it to the shelf.</p></div><button class="btn light" id="reqBtn">Request a book</button></div>
+    </div>
+  </section>
+
+  <section data-page="book" class="hidden">
+    <div class="wrap page" id="bookRoot"></div>
+  </section>
+
+  <section data-page="membership" class="hidden">
+    <div class="wrap page" id="memberRoot"></div>
+  </section>
+
+  <section data-page="about" class="hidden">
+    <div class="wrap page" id="aboutRoot"></div>
+  </section>
+
+  <section data-page="cart" class="hidden">
+    <div class="wrap page" id="cartRoot"></div>
+  </section>
+
+  <section data-page="account" class="hidden">
+    <div class="wrap page" id="accountRoot"></div>
+  </section>
+
+  <section data-page="business" class="hidden">
+    <div class="wrap page owner" id="ownerRoot"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span><span class="hand">Lib'Row</span> · neighborhood book rentals</span>
+    <span id="pickupFoot"></span>
+    <span class="footlinks"><a href="#about">About &amp; FAQ</a> <a href="#account" id="footAcct">My account</a></span>
+  </div>
+</footer>
+<button class="fbfab" id="fbFab" aria-label="Send feedback" title="Send feedback"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-4.5 3.6A.6.6 0 0 1 3.5 21V18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 6.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Zm5 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Zm5 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Z"/></svg></button>
+
+<div id="layer"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+{
+/* ====== Settings ====== */
+const SUPABASE_URL = "https://hvhbygkgvxdpvwvclyns.supabase.co";
+const SUPABASE_KEY = "sb_publishable_t8Zf_XjZPrRZB9piISZOhQ_FXdNja7h"; // publishable key: safe to ship in a web page
+const LOGO_URL = ""; // put your logo file name here, for example "logo.png", once you have it
+const RENTAL_DAYS = 7;
+const BUCKET = "librow-covers";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => (settings.currency || "₱") + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const COLORS = ["#6e2f3a","#3f4f46","#2f3e55","#8a6a45","#5a4458","#4b5b5e","#7a4a3a","#3d3a4f","#55603f","#6b5a4c"];
+const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+
+let books = [], settings = { default_price: 1.5, pickup_info: "", new_weeks: 4, currency: "₱", late_fee_per_day: 5, damage_policy: "", price_guide: "", allow_extend: true, hold_hours: 48, about_text: "", pickup_spot: "", pickup_hours: "", faq: "", sub_enabled: true, sub_name: "Lib'Row Membership", sub_price: 150, sub_period: "month", sub_conditions: "", sub_free_rentals: true, sub_max_books: 3 };
+/* two-tap safety: the first tap asks "Sure?", the second does it */
+function armed(btn, ask) {
+  if (btn.dataset.armed) return true;
+  const label = btn.innerHTML; btn.dataset.armed = "1"; btn.classList.add("confirming"); btn.innerHTML = ask || "Tap again to confirm";
+  btn._t = setTimeout(() => { delete btn.dataset.armed; btn.classList.remove("confirming"); btn.innerHTML = label; }, 4000);
+  return false;
+}
+const daysLate = r => r && r.due_at && r.status === "picked_up" ? Math.max(0, Math.floor((Date.now() - new Date(r.due_at)) / 864e5)) : 0;
+const lateFee = r => daysLate(r) * Number(settings.late_fee_per_day || 0);
+const feesHTML = () => `<div class="policy"><b>Good to know</b><ul>${Number(settings.late_fee_per_day) > 0 ? `<li>Late returns: ${money(settings.late_fee_per_day)} per day per order after the due date.</li>` : ""}<li>${esc(settings.damage_policy || "Damage fees may apply if a book comes back damaged or lost.")}</li></ul></div>`;
+const isNew = b => b.created_at && (Date.now() - new Date(b.created_at)) < Number(settings.new_weeks || 4) * 7 * 864e5;
+let bag = [];
+try { bag = JSON.parse(localStorage.getItem("librow-bag") || "[]"); } catch (e) {}
+const CATS = ["Kids","Picture book","Middle grade","Young adult","Adult","Fantasy","Sci-fi","Adventure","Mystery","Thriller","Horror","Romance","Humor","Historical","Classics","Christian","Animals","Friendship & family","Graphic novel","Poetry","Nonfiction","Biography","Science & nature"];
+const catsOf = b => Array.isArray(b.categories) ? b.categories : [];
+let genre = "All", onlyAvail = false, query = "";
+
+function toast(msg, action) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status");
+  t.innerHTML = `<span>${esc(msg)}</span>${action ? `<a href="${action[1]}">${esc(action[0])}</a>` : ""}`;
+  document.body.appendChild(t); setTimeout(() => t.remove(), action ? 4000 : 2600);
+}
+function saveBag() { try { localStorage.setItem("librow-bag", JSON.stringify(bag)); } catch (e) {} $("bagCount").textContent = bag.length; $("bagCount").classList.toggle("hidden", !bag.length); }
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+function addToBag(id) {
+  if (bag.includes(id)) return toast("Already in your cart", ["View cart", "#cart"]);
+  if (bag.length >= 10) return toast("You can rent up to 10 books at a time");
+  bag.push(id); saveBag(); toast("Added to your cart", ["View cart", "#cart"]); refreshAddButtons();
+}
+function refreshAddButtons() { document.querySelectorAll("[data-add]").forEach(b => { const inB = bag.includes(b.dataset.add); b.textContent = inB ? "In cart ✓" : "Add"; b.classList.toggle("in", inB); }); }
+
+if (LOGO_URL) { $("logoMark").outerHTML = `<img src="${esc(LOGO_URL)}" alt="">`; $("heroMark").outerHTML = `<img src="${esc(LOGO_URL)}" alt="">`; }
+
+function coverHTML(b, badge = true) {
+  const st = b.status;
+  const badgeHTML = !badge || st === "available" ? "" : st === "hidden" ? `<span class="ribbon hidden-r">HIDDEN</span>` : `<span class="ribbon">BORROWED</span>`;
+  const inner = b.cover_url
+    ? `<img src="${esc(b.cover_url)}" alt="" loading="lazy">`
+    : `<div class="gen" style="background:${COLORS[hash(b.title) % COLORS.length]}"><strong>${esc(b.title)}</strong><small>${esc(b.author || "")}</small></div>`;
+  const newHTML = badge && isNew(b) && st !== "hidden" ? `<span class="badge new">New</span>` : "";
+  return `<div class="cover${badge && (st === "reserved" || st === "rented") ? " borrowed" : ""}">${inner}${newHTML}${badgeHTML}</div>`;
+}
+
+/* ====== Shop ====== */
+async function loadSettings() {
+  const { data } = await db.from("librow_settings").select("key,value");
+  (data || []).forEach(r => settings[r.key] = r.value);
+  renderHomeMember(); if ($("memLink")) $("memLink").classList.toggle("hidden", !subOn() || isAdmin);
+  $("pickupFoot").textContent = settings.pickup_info || "";
+}
+let loaded = false;
+async function loadBooks() {
+  const { data, error } = await db.from("librow_books").select("*").order("title");
+  if (error) { $("grid").innerHTML = `<div class="empty" style="grid-column:1/-1"><h2>Couldn't load the shelf</h2><p>Check your connection and refresh the page.</p></div>`; return; }
+  books = data || []; loaded = true;
+  bag = bag.filter(id => books.some(b => b.id === id && canBorrow(b))); saveBag();
+  renderGenres(); renderGrid(); renderArrivals(); renderHeroArt(); loadRatings(); showBackNotice();
+  if (route.last === "cart") renderCart();
+  if (route.last === "book") renderBookPage(location.hash.slice(6));
+}
+function renderHeroArt() {
+  const vis = books.filter(b => b.status !== "hidden");
+  const pick = [...vis].sort((a, b) => (b.cover_url ? 1 : 0) - (a.cover_url ? 1 : 0) || new Date(b.created_at) - new Date(a.created_at)).slice(0, 5);
+  const pos = [[-24, -11, 1], [-12, -5, 3], [0, 1, 5], [12, 6, 4], [24, 12, 2]];
+  const off = pick.length === 3 ? 1 : pick.length === 4 ? 0 : 0;
+  const fan = pick.length >= 3 ? `<div class="fan">${pick.map((b, i) => { const [x, r, z] = pos[i + off]; return `<div style="position:absolute;bottom:${Math.abs(x) < 10 ? 18 : Math.abs(x) < 20 ? 8 : 0}px;left:calc(50% + ${x}%);transform:translateX(-50%) rotate(${r}deg);z-index:${z};width:clamp(110px,13vw,170px)">${coverHTML(b, false)}</div>`; }).join("")}</div>` :
+    `<div class="stack">${["#c4593f", "#6f8a63", "#e2a93b", "#4d6a8a", "#8a5a6e", "#b5833a", "#5c7d7a"].map((c, i) => `<i class="${i === 6 ? "lean" : ""}" style="height:${62 + (i * 29) % 34}%;background:${c};width:${30 + (i * 7) % 16}px"></i>`).join("")}</div><div class="shelf"></div>`;
+  $("heroArt").innerHTML = fan + `<div class="note"><b>LIBRARY CARD</b>borrow a story,<br>bring it back in 7 days ♥</div>`;
+}
+$("scrollCue").onclick = e => { e.preventDefault(); $("arrivalsAnchor").scrollIntoView({ behavior: "smooth" }); };
+function renderGenres() {
+  const used = new Set(books.filter(b => b.status !== "hidden").flatMap(catsOf));
+  const gs = ["All", ...CATS.filter(c => used.has(c)), ...[...used].filter(c => !CATS.includes(c)).sort()];
+  $("genreBar").innerHTML = gs.map(g => `<button class="chip" data-g="${esc(g)}" aria-pressed="${g === genre}">${esc(g)}</button>`).join("");
+}
+function matches(b) {
+  if (b.status === "hidden") return false;
+  if (onlyAvail && b.status !== "available") return false;
+  if (genre !== "All" && !catsOf(b).includes(genre)) return false;
+  if (!query) return true;
+  const hay = norm([b.title, b.author, b.illustrator, catsOf(b).join(" "), b.age_group, b.summary].join(" "));
+  return norm(query).split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+}
+function score(b) {
+  if (!query) return 0;
+  const q = norm(query), t = norm(b.title), a = norm(b.author);
+  return (t === q ? 100 : 0) + (t.startsWith(q) ? 40 : 0) + (t.includes(q) ? 20 : 0) + (a.includes(q) ? 10 : 0);
+}
+let sortBy = "best", shown = 48;
+const SORTS = {
+  best: (x, y) => score(y) - score(x) || (x.status === "available" ? 0 : 1) - (y.status === "available" ? 0 : 1) || x.title.localeCompare(y.title),
+  new: (x, y) => new Date(y.created_at) - new Date(x.created_at),
+  title: (x, y) => x.title.localeCompare(y.title),
+  author: (x, y) => String(x.author || "~").split(" ").pop().localeCompare(String(y.author || "~").split(" ").pop()),
+  price: (x, y) => x.price - y.price || x.title.localeCompare(y.title),
+};
+function renderGrid(keepCount) {
+  if (!keepCount) shown = 48;
+  if (!loaded) { $("grid").innerHTML = Array.from({ length: 8 }, () => `<div class="book skel"><div class="cover"></div><h3>&nbsp;</h3><div class="by">&nbsp;</div></div>`).join(""); return; }
+  const list = books.filter(matches).sort(SORTS[sortBy]);
+  const filt = [query && `"${query}"`, genre !== "All" && genre, onlyAvail && "available now"].filter(Boolean);
+  $("resultNote").innerHTML = `${list.length} book${list.length === 1 ? "" : "s"}${filt.length ? " · " + esc(filt.join(", ")) + ` <button class="linkbtn" id="clearF">Clear</button>` : ""}`;
+  const cf = $("clearF"); if (cf) cf.onclick = () => { query = ""; $("q").value = ""; genre = "All"; onlyAvail = false; $("availOnly").checked = false; renderGenres(); renderGrid(); };
+  if (!books.length) { $("grid").innerHTML = `<div class="empty" style="grid-column:1/-1"><h2>The shelf is being stocked</h2><p>New books are arriving soon. Check back in a bit!</p></div>`; $("moreWrap").innerHTML = ""; return; }
+  if (!list.length) { $("grid").innerHTML = `<div class="empty" style="grid-column:1/-1"><h2>No books found</h2><p>Try a different word, or clear the filters.</p></div>`; $("moreWrap").innerHTML = ""; return; }
+  $("grid").innerHTML = list.slice(0, shown).map(card).join("");
+  $("moreWrap").innerHTML = list.length > shown ? `<button class="btn light" id="moreBtn">Show more (${list.length - shown} left)</button>` : "";
+  const mb = $("moreBtn"); if (mb) mb.onclick = () => { shown += 48; renderGrid(true); };
+}
+const card = b => `
+    <div class="bk">
+      <button class="book" data-id="${b.id}" aria-label="${esc(b.title)}">
+        ${coverHTML(b)}
+        <h3>${esc(b.title)}</h3>
+        <div class="by">${esc(b.author || "Unknown author")}</div>${ratings[b.id] ? `<div class="stars-s" aria-label="Rated ${ratings[b.id].avg.toFixed(1)} out of 5">★ ${ratings[b.id].avg.toFixed(1)} <small>(${ratings[b.id].n})</small></div>` : ""}
+      </button>
+      <div class="bkfoot"><span class="price">${money(b.price)}<small>/week</small></span>${canBorrow(b) ? `<button class="qa${bag.includes(b.id) ? " in" : ""}" data-add="${b.id}">${bag.includes(b.id) ? "In cart ✓" : heldForMe(b) ? "Held for you" : "Add"}</button>` : `<span class="out">${b.status === "available" ? "On hold" : "Borrowed"}</span>`}</div>
+    </div>`;
+function renderArrivals() {
+  const list = books.filter(b => b.status !== "hidden" && isNew(b)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  $("arrSub").textContent = list.length ? `Fresh on the shelf in the last ${settings.new_weeks || 4} weeks.` : "New books are on their way. Check back soon!";
+  $("arrStrip").innerHTML = list.map(card).join("");
+  $("arrPrev").parentElement.classList.toggle("hidden", list.length < 5);
+}
+function onCardClick(e) {
+  const a = e.target.closest("[data-add]"); if (a) { addToBag(a.dataset.add); return; }
+  const b = e.target.closest(".book[data-id]"); if (b) openBook(b.dataset.id);
+}
+["arrStrip", "grid"].forEach(id => $(id).addEventListener("click", onCardClick));
+$("arrPrev").onclick = () => $("arrStrip").scrollBy({ left: -$("arrStrip").clientWidth * .8, behavior: "smooth" });
+$("arrNext").onclick = () => $("arrStrip").scrollBy({ left: $("arrStrip").clientWidth * .8, behavior: "smooth" });
+$("genreBar").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; genre = c.dataset.g; renderGenres(); renderGrid(); });
+$("availOnly").addEventListener("change", e => { onlyAvail = e.target.checked; renderGrid(); });
+$("sortSel").addEventListener("change", e => { sortBy = e.target.value; renderGrid(); });
+$("searchForm").addEventListener("submit", e => { e.preventDefault(); query = $("q").value.trim(); renderGrid(); $("q").blur(); });
+let qTimer; $("q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(() => { query = $("q").value.trim(); renderGrid(); }, 120); });
+document.addEventListener("keydown", e => { if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); location.hash = "#books"; setTimeout(() => $("q").focus(), 50); } });
+
+function closeLayer() { $("layer").innerHTML = ""; document.body.style.overflow = ""; }
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeLayer(); });
+$("layer").addEventListener("click", e => { if (e.target.classList.contains("scrim") || e.target.closest(".x")) closeLayer(); });
+
+function openBook(id) { location.hash = "#book-" + id; }
+function renderBookPage(id) {
+  const b = books.find(x => x.id === id);
+  if (!b) { $("bookRoot").innerHTML = loaded ? `<div class="empty"><h2>We couldn't find that book</h2><p>It may have left the shelf.</p><a class="btn" href="#books">Browse books</a></div>` : `<p class="sub">Loading...</p>`; return; }
+  const inBag = bag.includes(b.id);
+  const rows = [["Author", b.author], ["Illustrator", b.illustrator], ["Ages", b.age_group]].filter(r => r[1]);
+  const cs = catsOf(b);
+  const similar = books.filter(x => x.id !== b.id && x.status === "available" && (catsOf(x).some(c => cs.includes(c)) || (b.author && x.author === b.author)))
+    .sort((x, y) => (y.author === b.author) - (x.author === b.author) || catsOf(y).filter(c => cs.includes(c)).length - catsOf(x).filter(c => cs.includes(c)).length).slice(0, 4);
+  const ret = new Date(); ret.setDate(ret.getDate() + RENTAL_DAYS);
+  const root = $("bookRoot");
+  root.innerHTML = `<a class="crumb" href="#books" id="backLink">← Back to books</a>
+    <div class="bookpage">
+      <div class="tape">${coverHTML(b)}</div>
+      <div>
+        ${isNew(b) ? `<span class="hand">new on the shelf!</span>` : ""}
+        <h1>${esc(b.title)}</h1>
+        ${b.author ? `<p class="byline">by <button class="linkbtn" id="byAuthor">${esc(b.author)}</button></p>` : ""}
+        ${cs.length ? `<div class="cats">${cs.map(c => `<button class="chip small" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}
+        <dl class="meta">${rows.filter(r => r[0] !== "Author").map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl>
+        <p class="sum">${esc(b.summary || "No summary yet.")}</p>
+        ${isAdmin ? `<div class="card ownerbox"><div class="bigprice">${money(b.price)} <small class="sub" style="font-size:15px;font-weight:700">for ${RENTAL_DAYS} days</small></div>
+               <p class="sub" style="font-size:15px;margin:4px 0 12px">Status: <b>${{ available: "On the shelf", reserved: "Reserved", rented: "Lent out", hidden: "Hidden" }[b.status] || esc(b.status)}</b>. Only you see this box.</p>
+               <div class="rowbtns"><button class="btn" id="ownEdit">Edit this book</button><a class="btn light" href="#business" id="ownLoans">See what's on loan</a></div></div>`
+        : b.status === "available" && heldForOther(b)
+          ? `<div class="borrowedbox"><b>On hold for the next reader</b>Someone on the waiting list gets first dibs until ${esc(fmtDay(new Date(b.hold_until)))}. Join the waiting list and you'll be next in line.</div>`
+        : b.status === "available"
+          ? `${heldForMe(b) ? `<div class="heldme">🎉 It's your turn! This book is held for you until <b>${esc(fmtDay(new Date(b.hold_until)))}</b>.</div>` : ""}<div class="card"><div class="bigprice">${money(b.price)} <small class="sub" style="font-size:15px;font-weight:700">for ${RENTAL_DAYS} days</small></div>
+               <p class="sub" style="font-size:15px;margin:4px 0 12px">Pick it up today, bring it back by ${ret.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}.</p>
+               ${feesHTML()}<div class="rowbtns" style="margin-top:14px"><button class="btn" id="addBtn">${inBag ? "In your cart ✓" : "Add to cart"}</button>${inBag ? `<a class="btn light" href="#cart">Go to cart</a>` : ""}</div></div>`
+          : `<div class="borrowedbox"><b>Being borrowed right now</b>Someone is reading this one. It'll be back on the shelf within a week or so.</div>`}
+        <div class="rowbtns bookacts${isAdmin ? " hidden" : ""}">
+          ${!canBorrow(b) ? `<button class="btn ${hasSaved(b.id, "notify") ? "light" : ""} small" id="notifyBtn">${hasSaved(b.id, "notify") ? "Leave the waiting list" : "🔔 Join the waiting list"}</button><span class="sub" id="wlInfo" style="font-size:14px"></span>` : ""}
+          <button class="btn light small heartbtn${hasSaved(b.id, "wish") ? " on" : ""}" id="wishBtn" aria-pressed="${hasSaved(b.id, "wish")}">${hasSaved(b.id, "wish") ? "♥ On your wishlist" : "♡ Add to wishlist"}</button>
+        </div>
+      </div>
+    </div>
+    <div id="revBox" class="revbox"></div>
+    ${similar.length ? `<div class="sec-head"><div><span class="hand">if you like this one</span><h2>You might also like</h2></div></div><div class="strip similar">${similar.map(card).join("")}</div>` : ""}`;
+  root.querySelectorAll("[data-cat]").forEach(c => c.onclick = () => { genre = c.dataset.cat; query = ""; $("q").value = ""; renderGenres(); renderGrid(); location.hash = "#books"; });
+  const ba = $("byAuthor"); if (ba) ba.onclick = () => { query = b.author; $("q").value = b.author; genre = "All"; renderGenres(); renderGrid(); location.hash = "#books"; };
+  const sim = root.querySelector(".similar"); if (sim) sim.addEventListener("click", onCardClick);
+  const add = $("addBtn");
+  if (add) add.onclick = () => { addToBag(b.id); renderBookPage(b.id); };
+  const oe = $("ownEdit"); if (oe) oe.onclick = () => editBook(b);
+  const ol = $("ownLoans"); if (ol) ol.onclick = () => { ownerTab = "loans"; };
+  const nb = $("notifyBtn"); if (nb) nb.onclick = () => { if (hasSaved(b.id, "notify") && !armed(nb, "Tap again to leave")) return; toggleSaved(b.id, "notify", () => renderBookPage(b.id)); };
+  if ($("wlInfo") && me) db.rpc("librow_waitlist_position", { p_book: b.id }).then(({ data }) => { const x = Array.isArray(data) ? data[0] : data; const el = $("wlInfo"); if (!x || !el) return; el.textContent = x.pos ? `You're #${x.pos} in line${x.total > 1 ? ` of ${x.total}` : ""}. We'll hold it for you when it's your turn.` : x.total ? `${x.total} ${x.total === 1 ? "person is" : "people are"} waiting.` : "Nobody's waiting yet. You'd be first!"; });
+  $("wishBtn").onclick = () => toggleSaved(b.id, "wish", () => renderBookPage(b.id));
+  renderReviews(b);
+}
+
+const PAY = [["cash", "Cash at pickup", true], ["gcash", "GCash", false], ["maya", "Maya", false], ["card", "Credit or debit card", false], ["bank", "Bank transfer", false]];
+const fmtDay = d => d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+function renderCart(doneCode) {
+  const items = bag.map(id => books.find(b => b.id === id)).filter(Boolean);
+  const total = items.reduce((s, b) => s + Number(b.price), 0);
+  const today = new Date(); const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const max = new Date(); max.setDate(max.getDate() + 30);
+  const root = $("cartRoot");
+  const saved = store.get("librow-me", {});
+  if (doneCode) {
+    const o = store.get("librow-last", {});
+    root.innerHTML = `<div class="done panel" style="max-width:560px;margin:20px auto">
+      <div class="check">✓</div><h1>Reserved!</h1><p>Your pickup code is</p><div class="code">${esc(doneCode)}</div>
+      ${o.books ? `<p><b>${esc(o.books.join(", "))}</b></p>` : ""}
+      ${o.pickup ? `<p>Pickup: <b>${esc(fmtDay(new Date(o.pickup + "T12:00")))}</b> · Return by <b>${esc(fmtDay(new Date(new Date(o.pickup + "T12:00").getTime() + RENTAL_DAYS * 864e5)))}</b></p>` : ""}
+      <p>Show this code when you pick up. We'll message ${esc(o.contact || "you")} to confirm.</p>
+      ${settings.pickup_info ? `<p class="sub" style="font-size:14px">${esc(settings.pickup_info)}</p>` : ""}
+      <div class="rowbtns" style="justify-content:center"><a class="btn" href="#books">Keep browsing</a><a class="btn light" href="#account">See it in My account</a></div></div>`;
+    return;
+  }
+  if (!items.length) {
+    root.innerHTML = `<h1>Cart</h1><div class="empty"><h2>Your cart is empty</h2><p>Find something good to read.</p><a class="btn" href="#books">Browse books</a></div>`;
+    return;
+  }
+  if (!me) {
+    root.innerHTML = `<h1>Cart <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>
+      <div class="cartgrid">
+        <div class="panel">${items.map(b => `<div class="line"><div class="mini">${coverHTML(b, false)}</div><div class="t">${esc(b.title)}<small>${esc(b.author || "")}</small></div><b>${money(b.price)}</b><button class="rm" data-rm="${b.id}">Remove</button></div>`).join("")}
+          <div class="total" style="margin:14px 0 0"><span>Total for ${RENTAL_DAYS} days</span><span>${money(total)}</span></div></div>
+        <div class="panel"><h2 style="font-size:28px">Almost there!</h2><p class="sub">Sign in or make a free account to reserve these books. Your cart will wait for you.</p>
+          <div class="rowbtns"><button class="btn" id="cUp">Create account</button><button class="btn light" id="cIn">Sign in</button></div></div>
+      </div>`;
+    root.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { bag = bag.filter(x => x !== b.dataset.rm); saveBag(); renderCart(); });
+    $("cUp").onclick = () => authModal("signup", "Make a free account to reserve your books. Your cart will wait for you.");
+    $("cIn").onclick = () => authModal("signin");
+    return;
+  }
+  const pay = saved.payment && PAY.find(p => p[0] === saved.payment && p[2]) ? saved.payment : "cash";
+  const memFree = isMember() && settings.sub_free_rentals !== false && settings.sub_free_rentals !== "false";
+  root.innerHTML = `<h1>Cart <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>
+    <div class="cartgrid">
+      <div class="panel">
+        ${items.map(b => `<div class="line"><div class="mini">${coverHTML(b, false)}</div><div class="t">${esc(b.title)}<small>${esc(b.author || "")}</small></div><b>${money(b.price)}</b><button class="rm" data-rm="${b.id}" aria-label="Remove ${esc(b.title)}">Remove</button></div>`).join("")}
+        <div class="total" style="margin:14px 0 4px"><span>Total for ${RENTAL_DAYS} days</span><span>${memFree ? `<s style="color:var(--soft);font-weight:400;margin-right:8px">${money(total)}</s>${money(0)}` : money(total)}</span></div>
+        ${memFree ? `<p class="sub" style="font-size:14px;margin:0 0 6px">Free with your membership${Number(settings.sub_max_books) > 0 ? ` (up to ${Number(settings.sub_max_books)} books at a time)` : ""}.</p>` : isAdmin || !subOn() ? "" : `<p class="sub" style="font-size:14px;margin:0 0 6px">Borrow often? <a href="#membership">See the membership</a>.</p>`}
+        <p class="sub" style="font-size:14px;margin:0" id="returnBy"></p>
+        <p style="margin:14px 0 0"><a href="#books">+ Add more books</a></p>
+      </div>
+      <form class="panel" id="orderForm" novalidate>
+        <h2 style="font-size:22px">Your details</h2>
+        <p class="sub" style="font-size:14px;margin:4px 0 0">Reserving as ${esc(profile?.name || me.email)}.</p>
+        <label class="f" for="oName">Your name</label><input class="in" id="oName" required maxlength="100" autocomplete="name" value="${esc(profile?.name || saved.name || "")}">
+        <label class="f" for="oContact">Phone or email</label><input class="in" id="oContact" required maxlength="150" autocomplete="tel" inputmode="email" value="${esc(profile?.phone || saved.contact || me.email || "")}" placeholder="So we can confirm your pickup">
+        <label class="f" for="oDate">Pickup day</label><input class="in" id="oDate" type="date" min="${iso(today)}" max="${iso(max)}" value="${iso(today)}">
+        <div class="quickdays" id="quickDays">${[0, 1, 2].map(n => { const d = new Date(); d.setDate(d.getDate() + n); return `<button type="button" class="chip small" data-day="${iso(d)}">${n === 0 ? "Today" : n === 1 ? "Tomorrow" : esc(d.toLocaleDateString(undefined, { weekday: "long" }))}</button>`; }).join("")}</div>
+        <label class="f" for="oNotes">Notes (optional)</label><textarea class="in" id="oNotes" maxlength="500" placeholder="Best time to pick up, questions..."></textarea>
+        <fieldset class="pay"><legend class="f">Payment method</legend>
+          ${PAY.map(([v, l, on]) => `<label class="payopt${on ? "" : " off"}"><input type="radio" name="pay" value="${v}" ${on ? "" : "disabled"} ${v === pay ? "checked" : ""}><span>${esc(l)}</span>${on ? `<small>Pay when you pick up</small>` : `<small>Coming soon</small>`}</label>`).join("")}
+        </fieldset>
+        ${feesHTML()}
+        <div class="err" id="oErr" role="alert"></div>
+        <button class="btn" style="width:100%;margin-top:14px" id="placeBtn" type="submit">Reserve ${items.length} book${items.length === 1 ? "" : "s"} · ${money(total)}</button>
+        <p class="sub" style="font-size:13px;text-align:center;margin:8px 0 0">Nothing is charged now. By reserving, you agree to bring the books back on time and in good shape.</p>
+      </form>
+    </div>`;
+  const syncDays = () => {
+    const v = $("oDate").value; document.querySelectorAll("[data-day]").forEach(c => c.setAttribute("aria-pressed", c.dataset.day === v));
+    const d = v ? new Date(v + "T12:00") : new Date(); $("returnBy").textContent = `Pick up ${fmtDay(d)}, bring back by ${fmtDay(new Date(d.getTime() + RENTAL_DAYS * 864e5))}.`;
+  };
+  $("quickDays").onclick = e => { const c = e.target.closest("[data-day]"); if (c) { $("oDate").value = c.dataset.day; syncDays(); } };
+  $("oDate").onchange = syncDays; syncDays();
+  root.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { bag = bag.filter(x => x !== b.dataset.rm); saveBag(); renderCart(); });
+  $("orderForm").onsubmit = async e => {
+    e.preventDefault();
+    const err = $("oErr"); err.textContent = "";
+    for (const [id, msg] of [["oName", "Please enter your name."], ["oContact", "Please enter a phone number or email so we can confirm."]]) {
+      if (!$(id).value.trim()) { err.textContent = msg; $(id).focus(); return; }
+    }
+    const place = $("placeBtn"); place.disabled = true; place.textContent = "Reserving...";
+    const payment = (document.querySelector('input[name="pay"]:checked') || {}).value || "cash";
+    const args = { p_name: $("oName").value, p_contact: $("oContact").value, p_pickup: $("oDate").value || null, p_notes: $("oNotes").value, p_book_ids: bag, p_payment: payment };
+    const { data, error } = await db.rpc("librow_place_order", args);
+    if (error) { err.textContent = /rented by someone/.test(error.message) ? error.message + ". We've updated your cart." : (error.message || "Something went wrong. Please try again."); place.disabled = false; place.textContent = "Try again"; loadBooks(); return; }
+    store.set("librow-me", { payment });
+    const orders = store.get("librow-orders", []); orders.unshift({ code: data, contact: args.p_contact.trim(), at: Date.now() }); store.set("librow-orders", orders.slice(0, 10));
+    store.set("librow-last", { books: items.map(b => b.title), pickup: args.p_pickup, contact: args.p_contact.trim() });
+    bag = []; saveBag(); await loadBooks(); renderCart(data); scrollTo(0, 0);
+  };
+}
+
+/* ====== Accounts (customers and owner use the same sign-in) ====== */
+function authModal(mode = "signin", note = "") {
+  document.body.style.overflow = "hidden";
+  const su = mode === "signup";
+  $("layer").innerHTML = `<div class="scrim"><div class="modal authbox" role="dialog" aria-modal="true" aria-label="${su ? "Create an account" : "Sign in"}"><button class="x" aria-label="Close">&times;</button>
+    <div class="authtabs"><button data-mode="signin" aria-pressed="${!su}">Sign in</button><button data-mode="signup" aria-pressed="${su}">Create account</button></div>
+    <h2>${su ? "Join Lib'Row" : "Welcome back"}</h2>
+    <p class="sub">${note ? esc(note) : su ? "Make a free account to borrow books and keep track of what you're reading." : "Sign in to borrow books and see your account."}</p>
+    <form id="auForm">
+      ${su ? `<label class="f" for="auName">Your name</label><input class="in" id="auName" required maxlength="100" autocomplete="name">
+      <label class="f" for="auPhone">Phone number</label><input class="in" id="auPhone" type="tel" maxlength="40" autocomplete="tel" placeholder="So we can message you about pickups">` : ""}
+      <label class="f" for="auEmail">Email</label><input class="in" id="auEmail" type="email" required autocomplete="${su ? "email" : "username"}">
+      <label class="f" for="auPass">Password</label><input class="in" id="auPass" type="password" required minlength="6" autocomplete="${su ? "new-password" : "current-password"}" placeholder="${su ? "At least 6 characters" : ""}">
+      <div class="err" id="auErr" role="alert"></div>
+      <button class="btn" type="submit" style="width:100%;margin-top:16px">${su ? "Create my account" : "Sign in"}</button>
+      ${su ? "" : `<p style="text-align:center;margin:12px 0 0"><button type="button" class="linkbtn" id="auLink">Forgot your password? Email me a sign-in link</button></p>`}
+    </form></div></div>`;
+  $("layer").querySelectorAll("[data-mode]").forEach(b => b.onclick = () => authModal(b.dataset.mode));
+  const err = $("auErr");
+  $("auForm").onsubmit = async e => {
+    e.preventDefault(); err.style.color = ""; err.textContent = "";
+    const email = $("auEmail").value.trim(), password = $("auPass").value;
+    const btn = $("auForm").querySelector("button[type=submit]"); btn.disabled = true;
+    if (su) {
+      const name = $("auName").value.trim(), phone = $("auPhone").value.trim();
+      if (!name) { err.textContent = "Please enter your name."; btn.disabled = false; return; }
+      const { data, error } = await db.auth.signUp({ email, password, options: { data: { name, phone }, emailRedirectTo: location.origin + location.pathname + "#account" } });
+      btn.disabled = false;
+      if (error) { err.textContent = error.message; return; }
+      if (!data.session) { err.style.color = "var(--sage)"; err.textContent = "Almost there! Check your email and tap the link to confirm your account."; }
+    } else {
+      const { error } = await db.auth.signInWithPassword({ email, password });
+      btn.disabled = false;
+      if (error) err.textContent = /invalid/i.test(error.message) ? "That email and password don't match. Try again?" : error.message;
+    }
+  };
+  const lk = $("auLink");
+  if (lk) lk.onclick = async () => {
+    if (!$("auEmail").reportValidity()) return;
+    const { error } = await db.auth.signInWithOtp({ email: $("auEmail").value.trim(), options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname + "#account" } });
+    err.style.color = error ? "" : "var(--sage)";
+    err.textContent = error ? error.message : "Check your inbox for a sign-in link.";
+  };
+  setTimeout(() => (su ? $("auName") : $("auEmail")).focus(), 30);
+}
+
+async function loadProfile() {
+  profile = null;
+  if (!me) return;
+  const { data } = await db.from("librow_profiles").select("*").eq("user_id", me.id).maybeSingle();
+  profile = data;
+  if (!profile) {
+    const m = me.user_metadata || {};
+    const row = { user_id: me.id, name: (m.name || String(me.email || "Reader").split("@")[0]).slice(0, 100), phone: m.phone || null };
+    const { error } = await db.from("librow_profiles").insert(row);
+    if (!error) profile = row;
+  }
+}
+
+async function renderAccount() {
+  const root = $("accountRoot");
+  if (!me) { root.innerHTML = `<div class="empty"><h2>Sign in to see your account</h2><div class="rowbtns" style="justify-content:center"><button class="btn" id="acIn">Sign in</button><button class="btn light" id="acUp">Create account</button></div></div>`; $("acIn").onclick = () => authModal("signin"); $("acUp").onclick = () => authModal("signup"); return; }
+  root.innerHTML = `<p class="sub">Loading your account...</p>`;
+  await loadMySub();
+  const { data, error } = await db.from("librow_rentals").select("*, librow_rental_items(book_id,title,price)").eq("user_id", me.id).order("created_at", { ascending: false });
+  const list = error ? [] : data;
+  await loadSaved();
+  const { data: myReq } = await db.from("librow_book_requests").select("*").eq("user_id", me.id).order("created_at", { ascending: false });
+  const canExt = r => settings.allow_extend !== false && settings.allow_extend !== "false" && r.status === "picked_up" && !r.extended && r.due_at && new Date(r.due_at) > new Date();
+  const out = list.filter(r => r.status === "picked_up"), wait = list.filter(r => r.status === "requested"), past = list.filter(r => ["returned", "cancelled"].includes(r.status));
+  const titles = r => (r.librow_rental_items || []).map(i => esc(i.title)).join(", ");
+  const coverFor = r => { const i = (r.librow_rental_items || [])[0]; const b = i && books.find(x => x.id === i.book_id); return b ? coverHTML(b, false) : `<div class="cover"></div>`; };
+  const dueTxt = r => { const d = Math.ceil((new Date(r.due_at) - Date.now()) / 864e5); return d < 0 ? `<span class="pill late">${-d} day${d === -1 ? "" : "s"} late${lateFee(r) ? " · late fee " + money(lateFee(r)) : ""}</span>` : `<span class="pill rented">${d === 0 ? "Due today" : d === 1 ? "Due tomorrow" : "Due " + esc(fmtDay(new Date(r.due_at)))}</span>`; };
+  const rowsHTML = (arr, extra) => arr.map(r => `<div class="loan"><div class="mini">${coverFor(r)}</div><div class="t">${titles(r)}<small>Order ${esc(r.code)} · ${r.member ? "Member" : money(r.total)}</small></div><div>${extra(r)}</div></div>`).join("");
+  root.innerHTML = `<span class="hand">your reading corner</span><h1>Hi, ${esc(profile?.name || "reader")}!</h1>
+    <div class="acctgrid">
+      <div>
+        <h3 class="loanhead">Borrowed now <span>${out.length}</span></h3>
+        <div class="panel loans">${out.length ? rowsHTML(out, r => dueTxt(r) + (canExt(r) ? `<button class="btn light small" data-ext="${r.id}" style="margin-left:8px">+${RENTAL_DAYS} days</button>` : r.extended ? ` <small class="sub">extended</small>` : "")) : `<p class="sub" style="margin:10px 0">Nothing borrowed right now. <a href="#books">Find a book</a></p>`}</div>
+        ${(() => { const back = saved.filter(x => x.kind === "notify").map(x => books.find(b => b.id === x.book_id)).filter(Boolean); return back.length ? `<h3 class="loanhead">Waiting lists <span>${back.length}</span></h3><div class="panel loans">${back.map(b => `<div class="loan"><div class="mini">${coverHTML(b, false)}</div><div class="t"><a href="#book-${b.id}">${esc(b.title)}</a><small>${esc(b.author || "")}</small></div><div>${heldForMe(b) ? `<span class="pill available">Your turn! Held until ${esc(fmt(b.hold_until))}</span>` : canBorrow(b) ? `<span class="pill available">Back on the shelf!</span>` : `<span class="pill rented" data-wlpos="${b.id}">In line</span>`}</div></div>`).join("")}</div>` : ""; })()}
+        ${(() => { const w = saved.filter(x => x.kind === "wish").map(x => books.find(b => b.id === x.book_id)).filter(Boolean); return `<h3 class="loanhead">Wishlist <span>${w.length}</span></h3>${w.length ? `<div class="strip wishstrip">${w.map(card).join("")}</div>` : `<div class="panel"><p class="sub" style="margin:0">Tap ♡ on any book to save it here.</p></div>`}`; })()}
+        ${(myReq || []).length ? `<h3 class="loanhead">Your book requests <span>${myReq.length}</span></h3><div class="panel loans">${myReq.map(x => `<div class="loan subrow"><div class="t">${esc(x.title)}<small>${x.author ? esc(x.author) + " · " : ""}${esc(fmt(x.created_at))}</small></div><span class="pill ${x.status === "new" ? "requested" : x.status === "got_it" ? "available" : "cancelled"}">${{ new: "Sent", got_it: "On its way!", no: "Couldn't get it" }[x.status]}</span></div>`).join("")}</div>` : ""}
+        ${wait.length ? `<h3 class="loanhead">Ready for pickup <span>${wait.length}</span></h3><div class="panel loans">${rowsHTML(wait, r => `<span class="pill reserved">Pickup ${r.pickup_date ? esc(fmtDay(new Date(r.pickup_date + "T12:00"))) : "any day"} · code ${esc(r.code)}</span>`)}</div>` : ""}
+        ${past.length ? `<h3 class="loanhead">Reading history <span>${past.length}</span></h3><div class="panel loans">${rowsHTML(past, r => `<span class="pill ${r.status}">${r.status === "returned" ? "Returned " + esc(fmt(r.returned_at)) : "Cancelled"}</span>`)}</div>` : ""}
+      </div>
+      <div style="align-self:start;display:grid;gap:18px">${memAccountHTML()}
+      <form class="panel" id="profForm">
+        <h3 style="font-size:24px">Your details</h3>
+        <label class="f" for="pName">Name</label><input class="in" id="pName" maxlength="100" value="${esc(profile?.name || "")}">
+        <label class="f" for="pPhone">Phone number</label><input class="in" id="pPhone" type="tel" maxlength="40" value="${esc(profile?.phone || "")}">
+        <label class="f">Email</label><p style="margin:0">${esc(me.email || "")}</p>
+        <div class="rowbtns"><button class="btn small" type="submit">Save</button><button class="btn light small" type="button" id="acOut">Sign out</button></div>
+      </form></div>
+    </div>`;
+  $("profForm").onsubmit = async e => {
+    e.preventDefault();
+    const row = { name: $("pName").value.trim() || profile?.name || "Reader", phone: $("pPhone").value.trim() || null };
+    const { error } = await db.from("librow_profiles").update(row).eq("user_id", me.id);
+    if (error) return toast(error.message);
+    profile = { ...profile, ...row }; toast("Saved"); renderAccount();
+  };
+  $("acOut").onclick = () => db.auth.signOut();
+  const ws = root.querySelector(".wishstrip"); if (ws) ws.addEventListener("click", onCardClick);
+  root.querySelectorAll("[data-wlpos]").forEach(async el => { const { data } = await db.rpc("librow_waitlist_position", { p_book: el.dataset.wlpos }); const x = Array.isArray(data) ? data[0] : data; if (x && x.pos) el.textContent = `#${x.pos} in line`; });
+  root.querySelectorAll("[data-ext]").forEach(b => b.onclick = async () => {
+    const r = list.find(x => x.id === b.dataset.ext); const extra = r.member ? 0 : (r.librow_rental_items || []).reduce((s, i) => s + Number(i.price || 0), 0);
+    if (!armed(b, `Confirm${extra ? " · " + money(extra) : ""}`)) return;
+    b.disabled = true;
+    const { data: due, error } = await db.rpc("librow_extend_rental", { p_id: r.id });
+    if (error) { toast(error.message); b.disabled = false; return; }
+    toast(`Extended! Bring it back by ${fmtDay(new Date(due))}.`); renderAccount();
+  });
+}
+
+/* ====== Wishlist, notify me, reviews, requests, feedback, about ====== */
+let saved = [], myBorrowed = new Set(), ratings = {};
+const holdLive = b => b && b.hold_for && b.hold_until && new Date(b.hold_until) > new Date();
+const heldForMe = b => holdLive(b) && me && b.hold_for === me.id;
+const heldForOther = b => holdLive(b) && !(me && b.hold_for === me.id);
+const canBorrow = b => b.status === "available" && !heldForOther(b);
+const hasSaved = (id, kind) => saved.some(x => x.book_id === id && x.kind === kind);
+async function loadSaved() {
+  saved = []; myBorrowed = new Set(); if (!me) return;
+  const [a, b] = await Promise.all([
+    db.from("librow_saved").select("book_id,kind").eq("user_id", me.id),
+    db.from("librow_rentals").select("status, librow_rental_items(book_id)").eq("user_id", me.id),
+  ]);
+  saved = a.data || [];
+  (b.data || []).filter(r => ["picked_up", "returned"].includes(r.status)).forEach(r => (r.librow_rental_items || []).forEach(i => i.book_id && myBorrowed.add(i.book_id)));
+}
+async function toggleSaved(bookId, kind, after) {
+  if (!me) { authModal("signup", kind === "wish" ? "Make a free account to keep a wishlist." : "Make a free account to join the waiting list for this book."); return; }
+  const on = hasSaved(bookId, kind);
+  const { error } = on ? await db.from("librow_saved").delete().eq("user_id", me.id).eq("book_id", bookId).eq("kind", kind)
+    : await db.from("librow_saved").insert({ user_id: me.id, book_id: bookId, kind });
+  if (error) return toast(error.message);
+  saved = on ? saved.filter(x => !(x.book_id === bookId && x.kind === kind)) : [...saved, { book_id: bookId, kind }];
+  toast(on ? (kind === "wish" ? "Removed from your wishlist" : "You left the waiting list") : (kind === "wish" ? "Added to your wishlist ♥" : "You're on the waiting list!"));
+  if (after) after();
+}
+function showBackNotice() {
+  const el = $("notice"); if (!el) return;
+  if (!me || isAdmin || !loaded) { el.classList.add("hidden"); return; }
+  const back = [...books.filter(heldForMe), ...saved.filter(x => x.kind === "notify").map(x => books.find(b => b.id === x.book_id && b.status === "available" && !heldForOther(b) && !heldForMe(b)))].filter(Boolean);
+  const key = "librow-seen-" + back.map(b => b.id).join(",");
+  if (!back.length || sessionStorage.getItem(key)) { el.classList.add("hidden"); return; }
+  el.innerHTML = heldForMe(back[0]) ? `<span>🎉 It's your turn! <b>${esc(back[0].title)}</b> is held for you until ${esc(fmtDay(new Date(back[0].hold_until)))}.</span><a class="btn small" href="#book-${back[0].id}">Reserve it</a><button class="x" aria-label="Dismiss">&times;</button>` : `<span>🔔 Good news! <b>${esc(back[0].title)}</b>${back.length > 1 ? ` and ${back.length - 1} more` : ""} ${back.length > 1 ? "are" : "is"} back on the shelf.</span><a class="btn small" href="#book-${back[0].id}">Take a look</a><button class="x" aria-label="Dismiss">&times;</button>`;
+  el.classList.remove("hidden");
+  el.querySelector(".x").onclick = () => { sessionStorage.setItem(key, "1"); el.classList.add("hidden"); };
+}
+const starStr = v => "★★★★★".slice(0, Math.round(v)) + "☆☆☆☆☆".slice(0, 5 - Math.round(v));
+async function loadRatings() {
+  const { data } = await db.from("librow_reviews").select("book_id,rating");
+  const m = {}; (data || []).forEach(x => { const o = m[x.book_id] || (m[x.book_id] = { sum: 0, n: 0 }); o.sum += x.rating; o.n++; });
+  Object.values(m).forEach(o => o.avg = o.sum / o.n);
+  const changed = JSON.stringify(m) !== JSON.stringify(ratings); ratings = m;
+  if (changed) { renderGrid(true); renderArrivals(); }
+}
+async function renderReviews(b) {
+  const box = $("revBox"); if (!box) return;
+  const { data } = await db.from("librow_reviews").select("*").eq("book_id", b.id).order("created_at", { ascending: false });
+  if (!$("revBox") || route.last !== "book") return;
+  const list = (data || []).filter(x => !x.hidden || (me && x.user_id === me.id));
+  const mine = me && list.find(x => x.user_id === me.id);
+  const others = list.filter(x => x !== mine);
+  const avg = list.length ? list.reduce((s, x) => s + x.rating, 0) / list.length : 0;
+  const canWrite = me && !isAdmin && myBorrowed.has(b.id);
+  const form = x => `<form class="panel revform" id="revForm"><h3 style="font-size:22px">${x ? "Edit your review" : "What did you think?"}</h3>
+      <div class="starpick" role="radiogroup" aria-label="Your rating">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" aria-label="${n} star${n > 1 ? "s" : ""}" class="${x && x.rating >= n ? "on" : ""}">★</button>`).join("")}</div>
+      <label class="f" for="revText">A few words (optional)</label><textarea class="in" id="revText" maxlength="600" placeholder="What did you like? Who would enjoy it?">${esc(x?.body || "")}</textarea>
+      <div class="rowbtns"><button class="btn small" type="submit">${x ? "Save review" : "Post review"}</button>${x ? `<button class="btn light small" type="button" id="revDel">Delete</button>` : ""}</div></form>`;
+  const one = x => `<div class="rev"><div class="stars">${starStr(x.rating)}</div><b>${esc(x.name || "A reader")}</b><small> · ${esc(fmt(x.created_at))}${x.hidden ? " · hidden by Lib'Row" : ""}</small>${x.body ? `<p>${esc(x.body)}</p>` : ""}</div>`;
+  box.innerHTML = `<div class="sec-head"><div><span class="hand">from our readers</span><h2>Reviews ${list.length ? `<span class="avg">★ ${avg.toFixed(1)} · ${list.length} review${list.length === 1 ? "" : "s"}</span>` : ""}</h2></div></div>
+    <div class="revgrid">
+      <div>${others.length || mine ? [mine, ...others].filter(Boolean).map(one).join("") : `<p class="sub">No reviews yet.${canWrite ? " Be the first!" : ""}</p>`}</div>
+      <div>${canWrite ? form(mine) : !me ? `<p class="sub" style="font-size:14px">Borrowed this one? <button class="linkbtn" id="revIn">Sign in</button> to leave a review.</p>` : isAdmin ? "" : `<p class="sub" style="font-size:14px">You can review this book after you borrow it.</p>`}</div>
+    </div>`;
+  const ri = $("revIn"); if (ri) ri.onclick = () => authModal("signin");
+  const f = $("revForm"); if (!f) return;
+  let stars = mine?.rating || 0;
+  f.querySelectorAll("[data-star]").forEach(s => s.onclick = () => { stars = +s.dataset.star; f.querySelectorAll("[data-star]").forEach(t => t.classList.toggle("on", +t.dataset.star <= stars)); });
+  f.onsubmit = async e => {
+    e.preventDefault();
+    if (!stars) return toast("Tap the stars to rate it first");
+    const row = { rating: stars, body: $("revText").value.trim() || null, name: (profile?.name || "A reader").split(" ")[0] };
+    const { error } = mine ? await db.from("librow_reviews").update(row).eq("id", mine.id) : await db.from("librow_reviews").insert({ ...row, user_id: me.id, book_id: b.id });
+    if (error) return toast(error.message);
+    toast("Thanks for your review!"); loadRatings(); renderReviews(b);
+  };
+  const del = $("revDel"); if (del) del.onclick = async () => { if (!armed(del, "Tap again to delete")) return; const { error } = await db.from("librow_reviews").delete().eq("id", mine.id); if (error) return toast(error.message); toast("Review deleted"); loadRatings(); renderReviews(b); };
+}
+function requestModal() {
+  if (!me) { authModal("signup", "Make a free account to request a book."); return; }
+  document.body.style.overflow = "hidden";
+  $("layer").innerHTML = `<div class="scrim"><div class="modal authbox" role="dialog" aria-modal="true" aria-label="Request a book"><button class="x" aria-label="Close">&times;</button>
+    <h2>Request a book</h2><p class="sub">I can't promise, but I'll do my best to find it.</p>
+    <form id="rqForm">
+      <label class="f" for="rqTitle">Book title</label><input class="in" id="rqTitle" required maxlength="200" value="${esc(query || "")}">
+      <label class="f" for="rqAuthor">Author (if you know)</label><input class="in" id="rqAuthor" maxlength="150">
+      <label class="f" for="rqNote">Anything else? (optional)</label><textarea class="in" id="rqNote" maxlength="500" placeholder="Which edition, who it's for..."></textarea>
+      <div class="rowbtns"><button class="btn" type="submit">Send request</button></div>
+    </form></div></div>`;
+  $("rqForm").onsubmit = async e => {
+    e.preventDefault(); const t = $("rqTitle").value.trim(); if (!t) return;
+    const { error } = await db.from("librow_book_requests").insert({ user_id: me.id, name: profile?.name || null, title: t, author: $("rqAuthor").value.trim() || null, note: $("rqNote").value.trim() || null });
+    if (error) return toast(error.message);
+    closeLayer(); toast("Request sent! You can see it in My account.");
+  };
+}
+$("reqBtn").onclick = requestModal;
+function feedbackModal() {
+  document.body.style.overflow = "hidden";
+  const kinds = ["Idea", "Something's not working", "Compliment", "Question", "Other"];
+  $("layer").innerHTML = `<div class="scrim"><div class="modal authbox" role="dialog" aria-modal="true" aria-label="Send feedback"><button class="x" aria-label="Close">&times;</button>
+    <h2>Send feedback</h2><p class="sub">Tell me what you love, what's broken, or what you'd like to see. It goes straight to my inbox.</p>
+    <form id="fbForm">
+      <div class="cats" id="fbKinds" style="margin-top:12px">${kinds.map((k, i) => `<button type="button" class="chip small" data-k="${esc(k)}" aria-pressed="${i === 0}">${esc(k)}</button>`).join("")}</div>
+      <label class="f" for="fbMsg">Your message</label><textarea class="in" id="fbMsg" required maxlength="2000" rows="5"></textarea>
+      ${me ? "" : `<label class="f" for="fbName">Your name (optional)</label><input class="in" id="fbName" maxlength="100">
+      <label class="f" for="fbContact">Phone or email, if you'd like a reply (optional)</label><input class="in" id="fbContact" maxlength="150">`}
+      <div class="rowbtns"><button class="btn" type="submit">Send</button></div>
+    </form></div></div>`;
+  let kind = kinds[0];
+  $("fbKinds").onclick = e => { const c = e.target.closest("[data-k]"); if (!c) return; kind = c.dataset.k; $("fbKinds").querySelectorAll("[data-k]").forEach(x => x.setAttribute("aria-pressed", x === c)); };
+  $("fbForm").onsubmit = async e => {
+    e.preventDefault(); const msg = $("fbMsg").value.trim(); if (!msg) return;
+    const row = { kind, message: msg, page: location.hash || "#home", name: me ? (profile?.name || null) : ($("fbName").value.trim() || null), contact: me ? (profile?.phone || me.email) : ($("fbContact").value.trim() || null) };
+    if (me) row.user_id = me.id;
+    const { error } = await db.from("librow_feedback").insert(row);
+    if (error) return toast(error.message);
+    closeLayer(); toast("Thank you! Your message was sent.");
+  };
+}
+$("fbFab").onclick = feedbackModal;
+function faqPairs() {
+  const out = []; let cur = null;
+  String(settings.faq || "").split("\n").forEach(l => { const t = l.trim(); if (/^q[:.]/i.test(t)) { cur = { q: t.slice(2).trim(), a: "" }; out.push(cur); } else if (/^a[:.]/i.test(t) && cur) cur.a += t.slice(2).trim(); else if (t && cur) cur.a += (cur.a ? " " : "") + t; });
+  return out.filter(x => x.q);
+}
+function renderAbout() {
+  const faq = faqPairs();
+  $("aboutRoot").innerHTML = `<div class="aboutgrid">
+    <div>
+      <span class="hand">about us</span><h1>About Lib'Row</h1>
+      <p class="lead">${esc(settings.about_text || "A little lending shelf in our neighborhood.")}</p>
+      <div class="steps" style="margin-top:22px">
+        <div><b>1.</b><h3>Pick your books</h3><p>Add a few to your cart and reserve them.</p></div>
+        <div><b>2.</b><h3>Pick them up</h3><p>Come to our door on the day you chose. Pay when you pick up.</p></div>
+        <div><b>3.</b><h3>Bring them back</h3><p>Return them within ${RENTAL_DAYS} days${settings.allow_extend !== false && settings.allow_extend !== "false" ? ", or extend once from My account" : ""}.</p></div>
+      </div>
+      ${faq.length ? `<h2 style="margin-top:36px">Questions</h2><div class="faq">${faq.map(x => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`).join("")}</div>` : ""}
+    </div>
+    <aside>
+      <div class="panel"><h3 style="font-size:24px">Pickup &amp; returns</h3>
+        ${settings.pickup_spot ? `<p><b>Where:</b> ${esc(settings.pickup_spot)}</p>` : ""}
+        ${settings.pickup_hours ? `<p><b>When:</b> ${esc(settings.pickup_hours)}</p>` : ""}
+        <p class="sub">${esc(settings.pickup_info || "Pick up and return at our door.")}</p>
+        <p class="sub" style="font-size:14px">No delivery. Books are borrowed for ${RENTAL_DAYS} days.</p></div>
+      ${feesHTML()}
+      ${subOn() ? `<div class="panel" style="margin-top:18px"><h3 style="font-size:22px">${esc(settings.sub_name || "Membership")}</h3><p class="sub">${money(settings.sub_price || 0)} ${esc(perTxt())}</p><a class="btn light small" href="#membership">See what's included</a></div>` : ""}
+      <div class="panel" style="margin-top:18px"><h3 style="font-size:22px">Say hello</h3><p class="sub">Questions, ideas or a book you'd love to see?</p><div class="rowbtns"><button class="btn small" id="abFb">Send feedback</button><button class="btn light small" id="abReq">Request a book</button></div></div>
+    </aside></div>`;
+  $("abFb").onclick = feedbackModal; $("abReq").onclick = requestModal;
+}
+
+/* --- Waiting lists (owner, inside On loan) --- */
+async function renderWaitlists() {
+  const box = $("wlBox"); if (!box) return;
+  const [{ data: w }, { data: bk }] = await Promise.all([db.from("librow_saved").select("*").eq("kind", "notify").order("created_at"), db.from("librow_books").select("*")]);
+  const rows = w || [], all = bk || [];
+  const ids = [...new Set([...rows.map(x => x.user_id), ...all.filter(holdLive).map(b => b.hold_for)])];
+  const { data: profs } = ids.length ? await db.from("librow_profiles").select("user_id,name,phone").in("user_id", ids) : { data: [] };
+  const who = id => (profs || []).find(p => p.user_id === id) || {};
+  const byBook = {}; rows.forEach(x => (byBook[x.book_id] ||= []).push(x));
+  const list = all.filter(b => byBook[b.id] || holdLive(b)).sort((a, b) => holdLive(b) - holdLive(a) || (byBook[b.id]?.length || 0) - (byBook[a.id]?.length || 0));
+  if (!$("wlBox")) return;
+  box.innerHTML = list.length ? `<h3 class="loanhead">Waiting lists <span>${list.length}</span></h3><div class="panel loans">${list.map(b => {
+    const q = byBook[b.id] || [];
+    return `<div class="loan subrow"><div class="t">${esc(b.title)}<small>${q.length ? q.map((x, i) => `${i + 1}. ${esc(who(x.user_id).name || "Reader")}${who(x.user_id).phone ? " (" + esc(who(x.user_id).phone) + ")" : ""}`).join(" · ") : "Nobody else in line"}</small>
+      ${holdLive(b) ? `<small style="color:var(--main)"><b>Held for ${esc(who(b.hold_for).name || "the next reader")} until ${esc(fmtDay(new Date(b.hold_until)))}</b></small>` : ""}</div>
+      <div class="rowbtns" style="margin:0">${holdLive(b) ? `${q.some(x => x.user_id !== b.hold_for) ? `<button class="btn light small" data-pass="${b.id}">Pass to next</button>` : ""}<button class="btn light small" data-release="${b.id}">Release hold</button>` : `<span class="pill rented">${q.length} waiting</span>`}</div></div>`;
+  }).join("")}</div><p class="sub" style="font-size:14px">When a book comes back, it's held for the first person in line for ${Number(settings.hold_hours || 48)} hours. They get a message on the site when they sign in.</p>` : "";
+  box.querySelectorAll("[data-release]").forEach(btn => btn.onclick = async () => { if (!armed(btn, "Tap again to release")) return; const { error } = await db.from("librow_books").update({ hold_for: null, hold_until: null }).eq("id", btn.dataset.release); if (error) return toast(error.message); toast("Hold released. Anyone can borrow it now."); loadBooks(); renderWaitlists(); });
+  box.querySelectorAll("[data-pass]").forEach(btn => btn.onclick = async () => {
+    if (!armed(btn, "Tap again to pass it on")) return;
+    const b = all.find(x => x.id === btn.dataset.pass), q = byBook[b.id] || [];
+    const i = q.findIndex(x => x.user_id === b.hold_for), nxt = q[i + 1] || q.find(x => x.user_id !== b.hold_for);
+    const { error } = await db.from("librow_books").update({ hold_for: nxt.user_id, hold_until: new Date(Date.now() + Number(settings.hold_hours || 48) * 36e5).toISOString() }).eq("id", b.id);
+    if (error) return toast(error.message); toast(`Now held for ${who(nxt.user_id).name || "the next reader"}`); loadBooks(); renderWaitlists();
+  });
+}
+
+/* --- Inbox tab (owner) --- */
+let inboxTab = "feedback";
+async function inboxCount() {
+  const [a, b] = await Promise.all([db.from("librow_feedback").select("id").eq("read", false), db.from("librow_book_requests").select("id").eq("status", "new")]);
+  return (a.data || []).length + (b.data || []).length;
+}
+async function renderInbox() {
+  const body = $("tabBody"); body.innerHTML = `<div class="panel">Loading...</div>`;
+  const [f, q, v] = await Promise.all([
+    db.from("librow_feedback").select("*").order("created_at", { ascending: false }),
+    db.from("librow_book_requests").select("*").order("created_at", { ascending: false }),
+    db.from("librow_reviews").select("*").order("created_at", { ascending: false }),
+  ]);
+  const fb = f.data || [], rq = q.data || [], rv = v.data || [];
+  const sub = [["feedback", "Feedback", fb.filter(x => !x.read).length], ["requests", "Book requests", rq.filter(x => x.status === "new").length], ["reviews", "Reviews", 0]];
+  const title = id => books.find(b => b.id === id)?.title || "A book";
+  let html = "";
+  if (inboxTab === "feedback") html = fb.length ? fb.map(x => `<div class="msg${x.read ? "" : " unread"}"><div class="mhead"><span class="pill ${x.read ? "cancelled" : "requested"}">${esc(x.kind || "Message")}</span><b>${esc(x.name || "Someone")}</b><small>${esc(x.contact || "")} · ${esc(fmt(x.created_at))}</small></div><p>${esc(x.message)}</p><div class="rowbtns" style="margin:0">${x.read ? `<button class="btn light small" data-fb="unread" data-id="${x.id}">Mark unread</button>` : `<button class="btn small" data-fb="read" data-id="${x.id}">Mark as read</button>`}<button class="btn light small" data-fb="del" data-id="${x.id}">Delete</button></div></div>`).join("") : `<p class="sub">No feedback yet. Customers can send it from the round Feedback button on every page.</p>`;
+  if (inboxTab === "requests") html = rq.length ? rq.map(x => `<div class="msg${x.status === "new" ? " unread" : ""}"><div class="mhead"><span class="pill ${x.status === "new" ? "requested" : x.status === "got_it" ? "available" : "cancelled"}">${{ new: "New", got_it: "Got it", no: "Can't get it" }[x.status]}</span><b>${esc(x.title)}</b><small>${x.author ? "by " + esc(x.author) + " · " : ""}asked by ${esc(x.name || "a reader")} · ${esc(fmt(x.created_at))}</small></div>${x.note ? `<p>${esc(x.note)}</p>` : ""}<div class="rowbtns" style="margin:0"><button class="btn small" data-rq="got_it" data-id="${x.id}">Got it</button><button class="btn light small" data-rq="no" data-id="${x.id}">Can't get it</button><button class="btn light small" data-rq="del" data-id="${x.id}">Delete</button></div></div>`).join("") : `<p class="sub">No book requests yet. Customers can ask from the Books page.</p>`;
+  if (inboxTab === "reviews") html = rv.length ? rv.map(x => `<div class="msg"><div class="mhead"><span class="stars">${starStr(x.rating)}</span><b>${esc(title(x.book_id))}</b><small>${esc(x.name || "A reader")} · ${esc(fmt(x.created_at))}${x.hidden ? " · hidden" : ""}</small></div>${x.body ? `<p>${esc(x.body)}</p>` : ""}<div class="rowbtns" style="margin:0"><button class="btn light small" data-rv="${x.hidden ? "show" : "hide"}" data-id="${x.id}">${x.hidden ? "Show it again" : "Hide it"}</button><button class="btn light small" data-rv="del" data-id="${x.id}">Delete</button></div></div>`).join("") : `<p class="sub">No reviews yet. Readers can review books they've borrowed.</p>`;
+  body.innerHTML = `<div class="cats subtabs">${sub.map(([k, l, n]) => `<button class="chip" data-ib="${k}" aria-pressed="${k === inboxTab}">${l}${n ? ` <span class="count">${n}</span>` : ""}</button>`).join("")}</div><div class="panel inbox">${html}</div>`;
+  body.querySelector(".subtabs").onclick = e => { const c = e.target.closest("[data-ib]"); if (c) { inboxTab = c.dataset.ib; renderInbox(); } };
+  const run = async (b, ask, fn) => { if (ask && !armed(b, ask)) return; const { error } = await fn(); if (error) return toast(error.message); renderInbox(); updateInboxBadge(); };
+  body.querySelectorAll("[data-fb]").forEach(b => b.onclick = () => { const a = b.dataset.fb, id = b.dataset.id; run(b, a === "del" ? "Tap again to delete" : "", () => a === "del" ? db.from("librow_feedback").delete().eq("id", id) : db.from("librow_feedback").update({ read: a === "read" }).eq("id", id)); });
+  body.querySelectorAll("[data-rq]").forEach(b => b.onclick = () => { const a = b.dataset.rq, id = b.dataset.id; run(b, a === "del" ? "Tap again to delete" : "", () => a === "del" ? db.from("librow_book_requests").delete().eq("id", id) : db.from("librow_book_requests").update({ status: a }).eq("id", id)); });
+  body.querySelectorAll("[data-rv]").forEach(b => b.onclick = () => { const a = b.dataset.rv, id = b.dataset.id; run(b, a === "del" ? "Tap again to delete" : a === "hide" ? "Tap again to hide" : "", () => a === "del" ? db.from("librow_reviews").delete().eq("id", id) : db.from("librow_reviews").update({ hidden: a === "hide" }).eq("id", id)); loadRatings(); });
+}
+async function updateInboxBadge() {
+  if (!isAdmin) return; const n = await inboxCount();
+  const t = document.querySelector('[data-t="inbox"]'); if (t) t.innerHTML = `Inbox${n ? ` <span class="count">${n}</span>` : ""}`;
+  const bl = $("bizLink"); if (bl) bl.innerHTML = `Business${n ? ` <span class="count">${n}</span>` : ""}`;
+}
+
+/* ====== Membership (subscription) ====== */
+const subOn = () => settings.sub_enabled !== false && settings.sub_enabled !== "false";
+const PERIODS = { week: ["week", 7], month: ["month", 30], "3 months": ["3 months", 91], year: ["year", 365] };
+const perTxt = () => `per ${(PERIODS[settings.sub_period] || PERIODS.month)[0]}`;
+const subLines = () => String(settings.sub_conditions || "").split("\n").map(x => x.trim()).filter(Boolean);
+const subActive = s => s && s.status === "active" && (!s.ends_at || new Date(s.ends_at) > new Date());
+const isMember = () => subActive(mySub);
+async function loadMySub() {
+  mySub = null; if (!me) return;
+  const { data } = await db.from("librow_subscriptions").select("*").eq("user_id", me.id).order("created_at", { ascending: false });
+  mySub = (data || []).find(x => ["requested", "active"].includes(x.status)) || null;
+}
+function subCardHTML() {
+  const lines = subLines();
+  return `<div class="memcard">
+    <span class="hand">for regular readers</span>
+    <h2>${esc(settings.sub_name || "Membership")}</h2>
+    <div class="memprice">${money(settings.sub_price || 0)} <small>${esc(perTxt())}</small></div>
+    ${lines.length ? `<ul class="memlist">${lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+  </div>`;
+}
+function renderHomeMember() {
+  const el = $("homeMember"); if (!el) return;
+  el.innerHTML = subOn() ? `<div class="memteaser"><div><span class="hand">read more, pay less</span><h2>${esc(settings.sub_name || "Membership")}</h2><p class="sub">${money(settings.sub_price || 0)} ${esc(perTxt())}${subLines()[0] ? " · " + esc(subLines()[0]) : ""}</p></div><a class="btn light" href="#membership">See the membership</a></div>` : "";
+}
+function renderMembership() {
+  const root = $("memberRoot");
+  if (!subOn()) { root.innerHTML = `<div class="empty"><h2>Memberships aren't open right now</h2><p>Check back soon!</p><a class="btn" href="#books">Browse books</a></div>`; return; }
+  let action;
+  if (isAdmin) action = `<p class="sub">This is what your customers see. Change the price and conditions in <a href="#business" id="toMembers">Business → Members</a>.</p>`;
+  else if (!me) action = `<div class="rowbtns"><button class="btn" id="mJoinUp">Create an account to join</button><button class="btn light" id="mJoinIn">Sign in</button></div>`;
+  else if (isMember()) action = `<p><span class="pill available">You're a member${mySub.ends_at ? " until " + esc(fmtDay(new Date(mySub.ends_at))) : ""}</span></p><div class="rowbtns"><a class="btn" href="#books">Pick your books</a></div>`;
+  else if (mySub && mySub.status === "requested") action = `<p><span class="pill requested">Request sent. Pay at pickup and I'll switch it on.</span></p><div class="rowbtns"><button class="btn light small" id="mCancel">Cancel my request</button></div>`;
+  else action = `<div class="rowbtns"><button class="btn" id="mJoin">Join for ${money(settings.sub_price || 0)}</button></div><p class="sub" style="font-size:14px">No payment online yet. You pay at pickup, then your membership starts.</p>`;
+  root.innerHTML = `<div class="mempage">${subCardHTML()}<div class="memside">${action}${feesHTML()}</div></div>`;
+  const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on("toMembers", () => { ownerTab = "members"; });
+  on("mJoinUp", () => authModal("signup", "Make a free account, then join the membership."));
+  on("mJoinIn", () => authModal("signin"));
+  on("mJoin", async e => {
+    const b = e.currentTarget; if (!armed(b, `Confirm: join for ${money(settings.sub_price || 0)} ${perTxt()}`)) return;
+    b.disabled = true;
+    const { error } = await db.rpc("librow_subscribe");
+    if (error) { toast(error.message); b.disabled = false; return; }
+    await loadMySub(); toast("Request sent! Pay at pickup and your membership starts."); renderMembership();
+  });
+  on("mCancel", async e => {
+    const b = e.currentTarget; if (!armed(b, "Tap again to cancel")) return;
+    const { error } = await db.rpc("librow_cancel_my_subscription");
+    if (error) return toast(error.message);
+    await loadMySub(); toast("Request cancelled"); renderMembership();
+  });
+}
+function memAccountHTML() {
+  if (!subOn() && !mySub) return "";
+  if (isMember()) return `<div class="panel memmini"><b>${esc(settings.sub_name || "Membership")}</b><p class="sub" style="margin:4px 0 0">Active${mySub.ends_at ? " until " + esc(fmtDay(new Date(mySub.ends_at))) : ""}. <a href="#membership">Details</a></p></div>`;
+  if (mySub && mySub.status === "requested") return `<div class="panel memmini"><b>${esc(settings.sub_name || "Membership")}</b><p class="sub" style="margin:4px 0 0">Waiting for payment at pickup. <a href="#membership">Details</a></p></div>`;
+  return `<div class="panel memmini"><b>${esc(settings.sub_name || "Membership")}</b><p class="sub" style="margin:4px 0 0">${money(settings.sub_price || 0)} ${esc(perTxt())}. <a href="#membership">See what's included</a></p></div>`;
+}
+
+/* --- Members tab (owner) --- */
+function memberTable(act, over, past) {
+  const all = [...over, ...act.sort((a, b) => new Date(a.ends_at || 8.64e15) - new Date(b.ends_at || 8.64e15)), ...past];
+  if (!all.length) return "";
+  const left = x => { if (!x.ends_at) return "No end date"; const d = Math.ceil((new Date(x.ends_at) - Date.now()) / 864e5); return d < 0 ? `Expired ${-d} day${d === -1 ? "" : "s"} ago` : d === 0 ? "Expires today" : `${d} day${d === 1 ? "" : "s"} left`; };
+  const st = x => subActive(x) ? (Math.ceil((new Date(x.ends_at) - Date.now()) / 864e5) <= 5 ? `<span class="pill reserved">Expiring soon</span>` : `<span class="pill available">Active</span>`) : x.status === "active" ? `<span class="pill late">Expired</span>` : `<span class="pill cancelled">${x.status === "ended" ? "Ended" : "Cancelled"}</span>`;
+  return `<h3 class="loanhead">Members <span>${act.length} active</span></h3>
+    <div class="panel memtable"><table>
+      <thead><tr><th>Member</th><th>Contact</th><th>Status</th><th>Started</th><th>Expires</th><th></th></tr></thead>
+      <tbody>${all.map(x => `<tr class="${subActive(x) ? "" : "dim"}">
+        <td><b>${esc(x.customer_name || "Customer")}</b></td>
+        <td>${esc(x.customer_contact || "")}</td>
+        <td>${st(x)}</td>
+        <td data-label="Started">${x.starts_at ? esc(fmtDay(new Date(x.starts_at))) : "—"}</td>
+        <td data-label="Expires"><b>${x.ends_at ? esc(fmtDay(new Date(x.ends_at))) : "—"}</b><small>${["active"].includes(x.status) ? esc(left(x)) : ""}</small></td>
+        <td class="acts">${x.status === "active" ? `<button class="btn ${subActive(x) ? "light" : ""} small" data-sa="renew" data-id="${x.id}">Paid, renew</button><button class="btn light small" data-sa="end" data-id="${x.id}">End</button>` : ""}</td>
+      </tr>`).join("")}</tbody></table></div>`;
+}
+let subs = [];
+async function renderMembers() {
+  const body = $("tabBody");
+  const [{ data, error }, { data: pays }] = await Promise.all([db.from("librow_subscriptions").select("*").order("created_at", { ascending: false }), db.from("librow_sub_payments").select("*").order("paid_at", { ascending: false })]);
+  subs = error ? [] : data || [];
+  const payList = pays || [];
+  const act = subs.filter(subActive), req = subs.filter(x => x.status === "requested");
+  const over = subs.filter(x => x.status === "active" && !subActive(x));
+  const past = subs.filter(x => ["cancelled", "ended"].includes(x.status));
+  const row = (x, btns, pill) => `<div class="loan subrow"><div class="t">${esc(x.customer_name || "Customer")}<small>${esc(x.customer_contact || "")} · joined ${esc(fmt(x.created_at))}${x.price != null ? " · " + money(x.price) : ""}</small></div><div class="rowbtns" style="margin:0">${pill}${btns}</div></div>`;
+  const grp = (t, arr, f) => arr.length ? `<h3 class="loanhead">${t} <span>${arr.length}</span></h3><div class="panel loans">${arr.map(f).join("")}</div>` : "";
+  body.innerHTML = `<div class="stats" style="margin:0 0 18px">
+      <div class="stat"><b>${act.length}</b><span>Active members</span></div>
+      <div class="stat"><b>${req.length}</b><span>Waiting to pay</span></div>
+      <div class="stat"><b>${money(act.reduce((s, x) => s + Number(x.price || 0), 0))}</b><span>From members ${esc(perTxt())}</span></div></div>
+    ${!subs.length ? `<p class="sub">No members yet. When a customer joins, they show up here.</p>` : ""}
+    ${grp("Waiting to pay", req, x => row(x, `<button class="btn small" data-sa="activate" data-id="${x.id}">Paid, start it</button><button class="btn light small" data-sa="decline" data-id="${x.id}">Decline</button>`, ""))}
+    ${memberTable(act, over, past)}
+    ${payList.length ? `<h3 class="loanhead">Membership payments <span>${money(payList.reduce((s, p) => s + Number(p.amount || 0), 0))}</span></h3><div class="panel memtable"><table><thead><tr><th>Date</th><th>Member</th><th>What</th><th>Covers until</th><th style="text-align:right">Amount</th></tr></thead><tbody>${payList.slice(0, 50).map(p => `<tr><td>${esc(fmtDay(new Date(p.paid_at)))}</td><td><b>${esc(p.customer_name || "Member")}</b></td><td>${p.kind === "start" ? "New membership" : "Renewal"}</td><td>${p.period_end ? esc(fmtDay(new Date(p.period_end))) : "—"}</td><td style="text-align:right"><b>${money(p.amount)}</b></td></tr>`).join("")}</tbody></table></div>` : ""}
+    <form class="panel" id="planForm" style="max-width:640px;margin-top:22px">
+      <h3 style="font-size:24px">Your plan</h3>
+      <label class="check"><input type="checkbox" id="spOn" ${subOn() ? "checked" : ""}> Show the membership on the website</label>
+      <label class="f" for="spName">Name</label><input class="in" id="spName" maxlength="60" value="${esc(settings.sub_name || "")}">
+      <div class="row2">
+        <div><label class="f" for="spPrice">Price (${esc(settings.currency || "₱")})</label><input class="in" id="spPrice" type="number" min="0" step="1" value="${esc(settings.sub_price ?? 0)}"></div>
+        <div><label class="f" for="spPer">Every</label><select class="in" id="spPer">${Object.keys(PERIODS).map(k => `<option value="${k}" ${k === (settings.sub_period || "month") ? "selected" : ""}>${k}</option>`).join("")}</select></div>
+      </div>
+      <label class="check"><input type="checkbox" id="spFree" ${settings.sub_free_rentals === false || settings.sub_free_rentals === "false" ? "" : "checked"}> Members borrow books for free</label>
+      <label class="f" for="spMax">Books a member can have at once (0 = no limit)</label><input class="in" id="spMax" type="number" min="0" max="20" step="1" value="${esc(settings.sub_max_books ?? 3)}" style="max-width:160px">
+      <label class="f" for="spCond">Conditions shown to customers (one per line)</label><textarea class="in" id="spCond" rows="6">${esc(settings.sub_conditions || "")}</textarea>
+      <div class="rowbtns"><button class="btn" type="submit">Save plan</button></div>
+      <p class="sub" style="font-size:14px">New prices apply to new members. People who already joined keep the price they joined at.</p>
+    </form>`;
+  $("planForm").onsubmit = async e => {
+    e.preventDefault();
+    const rows = [["sub_enabled", $("spOn").checked], ["sub_name", $("spName").value.trim() || "Membership"], ["sub_price", Math.max(0, Number($("spPrice").value || 0))], ["sub_period", $("spPer").value], ["sub_free_rentals", $("spFree").checked], ["sub_max_books", Math.max(0, Math.floor(Number($("spMax").value || 0)))], ["sub_conditions", $("spCond").value.trim()]].map(([key, value]) => ({ key, value }));
+    const { error } = await db.from("librow_settings").upsert(rows);
+    if (error) return toast(error.message);
+    rows.forEach(x => settings[x.key] = x.value); toast("Plan saved"); renderHomeMember(); route();
+  };
+  body.querySelectorAll("[data-sa]").forEach(b => b.onclick = async () => {
+    const x = subs.find(y => y.id === b.dataset.id); if (!x) return;
+    const a = b.dataset.sa, days = (PERIODS[settings.sub_period] || PERIODS.month)[1];
+    if (!armed(b, { activate: "Confirm: paid, start", renew: "Confirm: paid, renew", end: "Confirm: end it", decline: "Confirm: decline" }[a])) return;
+    const now = new Date(); let upd;
+    if (a === "activate") upd = { status: "active", starts_at: now.toISOString(), ends_at: new Date(now.getTime() + days * 864e5).toISOString() };
+    if (a === "renew") { const from = subActive(x) ? new Date(x.ends_at) : now; upd = { status: "active", ends_at: new Date(from.getTime() + days * 864e5).toISOString() }; }
+    if (a === "end") upd = { status: "ended", ends_at: now.toISOString() };
+    if (a === "decline") upd = { status: "cancelled" };
+    const { error } = await db.from("librow_subscriptions").update(upd).eq("id", x.id);
+    if (error) return toast(error.message);
+    if (a === "activate" || a === "renew") await db.from("librow_sub_payments").insert({ subscription_id: x.id, customer_name: x.customer_name, amount: Number(x.price ?? settings.sub_price ?? 0), kind: a === "activate" ? "start" : "renew", period_end: upd.ends_at });
+    toast({ activate: "Membership started", renew: "Membership renewed", end: "Membership ended", decline: "Request declined" }[a]); renderMembers();
+  });
+}
+
+/* ====== Owner area ====== */
+let mySub = null;
+let me = null, profile = null, isAdmin = false, ownerTab = "loans", drafts = [], adminBooks = [], rentals = [];
+
+const PAGES = ["home", "books", "book", "membership", "about", "cart", "account", "business"];
+let adminChecked = false;
+async function route() {
+  if (!adminChecked) { await checkAdmin(); adminChecked = true; }
+  $("bizLink").classList.toggle("hidden", !isAdmin);
+  $("signinLink").classList.toggle("hidden", !!me);
+  $("acctLink").classList.toggle("hidden", !me || isAdmin);
+  $("footAcct").classList.toggle("hidden", isAdmin);
+  $("memLink").classList.toggle("hidden", !subOn() || isAdmin);
+  $("cartLink").classList.toggle("hidden", isAdmin);
+  document.body.classList.toggle("is-owner", isAdmin);
+  let page = location.hash.slice(1) || "home", bookId = null;
+  if (page.startsWith("book-")) { bookId = page.slice(5); page = "book"; }
+  if (page === "owner" || page === "signin") {
+    if (isAdmin && page === "owner") { location.replace("#business"); return; }
+    if (me) { location.replace(isAdmin ? "#business" : "#account"); return; }
+    history.replaceState(null, "", route.last && route.last !== "book" ? "#" + route.last : location.pathname); authModal("signin"); page = route.last || "home";
+  }
+  if ((page === "account" || page === "cart") && isAdmin) { location.replace("#business"); return; }
+  if (!PAGES.includes(page) || (page === "business" && !isAdmin)) page = "home";
+  document.querySelectorAll("[data-page]").forEach(s => s.classList.toggle("hidden", s.dataset.page !== page));
+  const navKey = page === "book" ? "books" : page;
+  document.querySelectorAll("[data-nav]").forEach(a => a.dataset.nav === navKey ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  if (page === "book") renderBookPage(bookId);
+  if (page === "cart") renderCart();
+  if (page === "account") renderAccount();
+  if (page === "membership") renderMembership();
+  if (page === "about") renderAbout();
+  $("fbFab").classList.toggle("hidden", isAdmin);
+  if (page === "business") renderOwner(); else stopLive();
+  updateInboxBadge(); showBackNotice();
+  const key = page + (bookId || "");
+  if (route.lastKey !== key) scrollTo(0, 0);
+  route.prev = route.last; route.last = page; route.lastKey = key;
+  document.title = page === "book" ? (books.find(b => b.id === bookId)?.title || "Book") + " · Lib'Row" : "Lib'Row · Borrow a book for a week";
+}
+addEventListener("hashchange", route);
+
+async function checkAdmin() {
+  const { data: { session } } = await db.auth.getSession();
+  me = session?.user || null;
+  if (!me) { isAdmin = false; profile = null; mySub = null; saved = []; myBorrowed = new Set(); return; }
+  const [{ data }] = await Promise.all([db.rpc("librow_is_admin"), loadProfile(), loadMySub(), loadSaved()]);
+  isAdmin = !!data;
+}
+db.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") setTimeout(async () => { const fromModal = !!document.querySelector(".authbox"); closeLayer(); adminChecked = false; await checkAdmin(); adminChecked = true; if (ev === "SIGNED_IN" && isAdmin && /#(owner|signin)?$/.test(location.hash || "#")) location.hash = "#business"; else if (ev === "SIGNED_OUT" && /#(business|account)/.test(location.hash)) location.hash = "#home"; await route(); loadBooks(); if (ev === "SIGNED_IN" && fromModal) toast(`Signed in. Hi, ${profile?.name || "there"}!`); }, 0); });
+
+function renderOwner() {
+  const root = $("ownerRoot");
+  const tabs = [["loans", "On loan"], ["rentals", "Rentals"], ["members", "Members"], ["inbox", "Inbox"], ["scan", "Add books"], ["books", "Bookshelf"], ["sheet", "Spreadsheet"], ["sales", "Sales"], ["settings", "Settings"]];
+  root.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
+      <div><h1>Business</h1><p style="margin:4px 0 0;color:var(--soft)">Only you can see this page.</p></div><div class="rowbtns" style="margin:0"><button class="btn light small" id="soBtn">Sign out</button></div></div>
+    <div class="stats" id="today" style="margin-top:18px"></div>
+    <div class="tabs" role="tablist">${tabs.map(t => `<button role="tab" data-t="${t[0]}" aria-selected="${ownerTab === t[0]}">${t[1]}</button>`).join("")}</div>
+    <div id="tabBody"></div>`;
+  $("soBtn").onclick = () => db.auth.signOut();
+  const tb = root.querySelector(".tabs");
+  if (renderOwner._sl) tb.scrollLeft = renderOwner._sl;
+  tb.onscroll = () => { renderOwner._sl = tb.scrollLeft; };
+  tb.onclick = e => {
+    const b = e.target.closest("[data-t]"); if (!b || b.dataset.t === ownerTab) return;
+    ownerTab = b.dataset.t;
+    tb.querySelectorAll("[data-t]").forEach(x => x.setAttribute("aria-selected", x === b));
+    b.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+    const body = $("tabBody"); body.style.minHeight = body.offsetHeight + "px"; setTimeout(() => body.style.minHeight = "", 1200);
+    if (ownerTab !== "sheet") stopLive();
+    ({ loans: renderLoans, scan: renderScan, books: renderShelf, sheet: renderSheet, rentals: renderRentals, members: renderMembers, inbox: renderInbox, sales: renderSales, settings: renderSettings })[ownerTab]();
+  };
+  if (ownerTab !== "sheet") stopLive();
+  ({ loans: renderLoans, scan: renderScan, books: renderShelf, sheet: renderSheet, rentals: renderRentals, members: renderMembers, inbox: renderInbox, sales: renderSales, settings: renderSettings })[ownerTab]();
+  renderToday();
+}
+async function renderToday() {
+  try { await fetchRentals(); } catch (e) { return; }
+  const now = new Date(), end = new Date(); end.setHours(23, 59, 59);
+  const waiting = rentals.filter(r => r.status === "requested").length;
+  const dueSoon = rentals.filter(r => r.status === "picked_up" && !isLate(r) && new Date(r.due_at) <= new Date(end.getTime() + 864e5)).length;
+  const late = rentals.filter(isLate).length;
+  const weekAgo = Date.now() - 7 * 864e5;
+  let earned = rentals.filter(r => ["picked_up", "returned"].includes(r.status) && new Date(r.picked_up_at || r.created_at) > weekAgo).reduce((s, r) => s + Number(r.total), 0);
+  const { data: sp } = await db.from("librow_sub_payments").select("amount,paid_at");
+  earned += (sp || []).filter(p => new Date(p.paid_at) > weekAgo).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const el = $("today"); if (!el) return;
+  el.innerHTML = `<button class="stat" data-go="requested"><b>${waiting}</b><span>Waiting for pickup</span></button>
+    <button class="stat" data-go="picked_up"><b>${dueSoon}</b><span>Due back today or tomorrow</span></button>
+    <button class="stat ${late ? "warn" : ""}" data-go="late"><b>${late}</b><span>Late returns</span></button>
+    <button class="stat" data-go="sales"><b>${money(earned)}</b><span>Earned this week</span></button>`;
+  el.onclick = e => { const b = e.target.closest("[data-go]"); if (!b) return; if (b.dataset.go === "sales") ownerTab = "sales"; else { ownerTab = "rentals"; rentFilter = b.dataset.go; } renderOwner(); };
+}
+
+/* --- image helpers --- */
+function shrink(file, max = 900) {
+  return new Promise((res, rej) => {
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? res(b) : rej(new Error("Couldn't read that photo")), "image/jpeg", 0.82);
+    };
+    img.onerror = () => rej(new Error("Couldn't read that photo"));
+    img.src = url;
+  });
+}
+async function uploadCover(blob) {
+  const path = `${crypto.randomUUID()}.jpg`;
+  const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  if (error) throw error;
+  return db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+/* --- Puter AI --- */
+let puterLoading = null;
+function loadPuter() {
+  if (window.puter) return Promise.resolve();
+  if (!puterLoading) puterLoading = new Promise((res, rej) => {
+    const s = document.createElement("script"); s.src = "https://js.puter.com/v2/"; s.onload = res; s.onerror = () => rej(new Error("Couldn't load Puter")); document.head.appendChild(s);
+  });
+  return puterLoading;
+}
+const PROMPT = () => `You are cataloguing books for a small book rental shop. The photo shows a book (front cover, spine, back cover, or title page).
+Identify the book and reply with ONLY a JSON object, no other text, using exactly these keys:
+{"title": string, "author": string or null, "illustrator": string or null, "categories": array of EVERY category that fits, usually 2 to 5, chosen only from ${JSON.stringify(CATS)}, "age_group": string or null (like "Ages 4-8" or "Adult"), "summary": string}
+The summary must be 2 to 4 friendly, spoiler-free sentences, written for a customer deciding whether to rent it. Use null for anything you truly cannot tell. Do not invent an illustrator if the book has none.${String(settings.price_guide || "").trim() ? `
+Also add a key "price": a number (no currency symbol) for the weekly rental price, following this price guide from the shop owner exactly. If nothing in the guide fits, use ${Number(settings.default_price) || 0}.
+PRICE GUIDE:
+${settings.price_guide}` : ""}`;
+function parseAI(resp) {
+  let c = resp?.message?.content ?? resp?.text ?? resp;
+  if (Array.isArray(c)) c = c.map(p => p.text || "").join("");
+  c = String(c);
+  const m = c.match(/\{[\s\S]*\}/); if (!m) throw new Error("Puter didn't recognize this book");
+  return JSON.parse(m[0]);
+}
+async function identify(blob) {
+  await loadPuter();
+  const file = new File([blob], "book.jpg", { type: "image/jpeg" });
+  const resp = await puter.ai.chat(PROMPT(), file);
+  return parseAI(resp);
+}
+
+/* --- Add books tab --- */
+function draftFields(d, i) {
+  const v = k => esc(d.data[k] ?? "");
+  return `<div class="row2">
+      <div><label class="f" for="d${i}title">Title</label><input class="in" id="d${i}title" data-k="title" value="${v("title")}"></div>
+      <div><label class="f" for="d${i}author">Author</label><input class="in" id="d${i}author" data-k="author" value="${v("author")}"></div>
+      <div><label class="f" for="d${i}ill">Illustrator</label><input class="in" id="d${i}ill" data-k="illustrator" value="${v("illustrator")}"></div>
+      <div><label class="f" for="d${i}age">Ages</label><input class="in" id="d${i}age" data-k="age_group" value="${v("age_group")}"></div>
+      <div><label class="f" for="d${i}price">Price per week</label><input class="in" id="d${i}price" data-k="price" type="number" min="0" step="1" value="${v("price")}"></div>
+    </div>
+    <div class="f">Categories <span style="font-weight:400;color:var(--soft)">(tap to add or remove)</span></div>
+    <div class="cats catpick">${[...new Set([...CATS, ...(d.data.categories || [])])].map(c => `<button type="button" class="chip small" data-pick="${esc(c)}" aria-pressed="${(d.data.categories || []).includes(c)}">${esc(c)}</button>`).join("")}</div>
+    <label class="f" for="d${i}sum">Summary</label><textarea class="in" id="d${i}sum" data-k="summary">${v("summary")}</textarea>`;
+}
+function renderScan() {
+  const pending = drafts.filter(d => d.state === "ready").length;
+  $("tabBody").innerHTML = `
+    <label class="drop" for="photos">
+      <h3>Snap or upload book photos</h3>
+      <p>One photo per book (the front cover works best). Pick as many as you like, and Puter fills in the title, author, illustrator, categories, a summary and (with your price guide) the price. You check it, then save.</p>
+      <span class="btn">Choose photos</span>
+      <input id="photos" type="file" accept="image/*" multiple>
+    </label>
+    <details class="guide panel" ${String(settings.price_guide || "").trim() ? "" : "open"}>
+      <summary><b>Price guide for Puter</b> <span style="color:var(--soft);font-weight:400">${String(settings.price_guide || "").trim() ? "· Puter sets prices using your guide" : "· write one and Puter will set prices too"}</span></summary>
+      <p style="color:var(--soft);font-size:14px;margin:8px 0">Write your prices in plain words, one rule per line, in ${esc(settings.currency || "₱")}. Puter follows it for every photo. You can still change any price before saving.</p>
+      <textarea class="in" id="pgText" rows="6" placeholder="Example:&#10;Picture books and board books: 15&#10;Kids chapter books and middle grade: 20&#10;Young adult and adult novels: 25&#10;Hardcovers, thick books or special editions: add 10&#10;Christian books: 20">${esc(settings.price_guide || "")}</textarea>
+      <div class="rowbtns"><button class="btn small" id="pgSave">Save price guide</button></div>
+    </details>
+    <p style="color:var(--soft);font-size:14px;margin:10px 2px">The first time, Puter may ask you to sign in or make a free Puter account in a pop-up. That's normal.</p>
+    ${drafts.length ? `<div class="rowbtns"><button class="btn" id="saveAll" ${pending ? "" : "disabled"}>Save all ready books (${pending})</button><button class="btn light" id="clearDone">Clear saved</button></div>` : ""}
+    <div class="drafts">${drafts.map((d, i) => `
+      <div class="draft" data-i="${i}">
+        <img src="${d.preview}" alt="Your photo">
+        <div>
+          <div class="st ${d.state === "saved" ? "ok" : d.state === "error" ? "bad" : d.state === "ready" ? "ok" : d.state === "reading" ? "work" : "wait"}">${
+            { queued: "Waiting in line...", reading: "Puter is reading this book...", ready: "Ready. Check the details, then save.", saved: "Saved to your shelf ✓", error: "Problem: " + esc(d.error || "") }[d.state]}</div>
+          ${d.state === "ready" || d.state === "error" ? draftFields(d, i) + `<div class="rowbtns">
+            <button class="btn small" data-act="save" ${d.data.title ? "" : ""}>Save to shelf</button>
+            <button class="btn light small" data-act="retry">Ask Puter again</button>
+            <button class="btn light small" data-act="drop">Discard</button></div>` : d.state === "saved" ? `<p style="margin:6px 0 0"><b>${esc(d.data.title)}</b> by ${esc(d.data.author || "unknown")}</p>` : ""}
+        </div>
+      </div>`).join("")}</div>`;
+  $("pgSave").onclick = async () => {
+    const v = $("pgText").value.trim();
+    const { error } = await db.from("librow_settings").upsert([{ key: "price_guide", value: v }]);
+    if (error) return toast(error.message);
+    settings.price_guide = v; toast(v ? "Price guide saved. Puter will use it." : "Price guide cleared"); renderScan();
+  };
+  $("photos").onchange = async e => {
+    const files = [...e.target.files];
+    for (const f of files) {
+      try { const blob = await shrink(f); drafts.unshift({ blob, preview: URL.createObjectURL(blob), state: "queued", data: { price: settings.default_price } }); }
+      catch (err) { toast(err.message); }
+    }
+    renderScan(); runQueue();
+  };
+  const body = $("tabBody");
+  body.querySelectorAll(".draft [data-k]").forEach(el => el.oninput = () => { const d = drafts[el.closest(".draft").dataset.i]; d.data[el.dataset.k] = el.value; });
+  body.querySelectorAll(".draft [data-act]").forEach(b => b.onclick = async () => {
+    const i = +b.closest(".draft").dataset.i, d = drafts[i];
+    if (b.dataset.act === "drop") { drafts.splice(i, 1); renderScan(); }
+    if (b.dataset.act === "retry") { d.state = "queued"; renderScan(); runQueue(); }
+    if (b.dataset.act === "save") { b.disabled = true; await saveDraft(d); renderScan(); loadBooks(); }
+  });
+  const sa = $("saveAll"); if (sa) sa.onclick = async () => { sa.disabled = true; for (const d of drafts.filter(d => d.state === "ready")) await saveDraft(d); renderScan(); loadBooks(); };
+  const cd = $("clearDone"); if (cd) cd.onclick = () => { drafts = drafts.filter(d => d.state !== "saved"); renderScan(); };
+}
+let queueRunning = false;
+async function runQueue() {
+  if (queueRunning) return; queueRunning = true;
+  try {
+    let d;
+    while ((d = drafts.find(x => x.state === "queued"))) {
+      d.state = "reading"; if (ownerTab === "scan") renderScan();
+      try {
+        const info = await identify(d.blob);
+        if (info.price != null) { const n = Number(String(info.price).replace(/[^\d.]/g, "")); if (n > 0) info.price = n; else delete info.price; }
+        d.data = { ...d.data, ...Object.fromEntries(Object.entries(info).filter(([, v]) => v != null && v !== "")) };
+        d.state = "ready"; d.error = "";
+      } catch (err) { d.state = "error"; d.error = (err && (err.message || err.error?.message)) || "Puter couldn't read this one. Type the details in yourself, or try a clearer photo."; }
+      if (ownerTab === "scan" && isAdmin && route.last === "business") renderScan();
+    }
+  } finally { queueRunning = false; }
+}
+async function saveDraft(d) {
+  const x = d.data;
+  if (!String(x.title || "").trim()) { d.state = "error"; d.error = "Add a title before saving."; return; }
+  try {
+    const cover_url = await uploadCover(d.blob);
+    const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, summary: x.summary || null, price: Number(x.price || settings.default_price), cover_url };
+    const { error } = await db.from("librow_books").insert(row);
+    if (error) throw error;
+    d.state = "saved";
+  } catch (err) { d.state = "error"; d.error = err.message; }
+}
+
+// category picker (draft cards + edit dialog): toggles a category on that book's details
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-pick]"); if (!c) return;
+  const holder = c.closest(".draft[data-i]"); const d = holder ? drafts[holder.dataset.i] : window.__editDraft; if (!d) return;
+  const cur = new Set(d.data.categories || []); cur.has(c.dataset.pick) ? cur.delete(c.dataset.pick) : cur.add(c.dataset.pick);
+  d.data.categories = [...cur]; c.setAttribute("aria-pressed", cur.has(c.dataset.pick));
+});
+
+/* --- Bookshelf tab --- */
+async function renderShelf() {
+  $("tabBody").innerHTML = `<div class="panel">Loading your shelf...</div>`;
+  const { data, error } = await db.from("librow_books").select("*").order("created_at", { ascending: false });
+  if (error) { $("tabBody").innerHTML = `<div class="panel err">${esc(error.message)}</div>`; return; }
+  adminBooks = data;
+  $("tabBody").innerHTML = `<div class="panel">
+    <div class="rowbtns" style="margin:0 0 12px"><input class="in" id="shelfQ" type="search" placeholder="Search your shelf" style="flex:1;min-width:200px"><button class="btn small" id="newBook">Add a book by hand</button></div>
+    <div class="scroll"><table><thead><tr><th></th><th>Title</th><th>Author</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody id="shelfRows"></tbody></table></div>
+    <p style="color:var(--soft);font-size:14px" id="shelfCount"></p></div>`;
+  const draw = () => {
+    const q = norm($("shelfQ").value);
+    const list = adminBooks.filter(b => !q || norm([b.title, b.author, b.illustrator, catsOf(b).join(" ")].join(" ")).includes(q));
+    $("shelfCount").textContent = `${list.length} of ${adminBooks.length} books`;
+    $("shelfRows").innerHTML = list.map(b => `<tr>
+      <td>${b.cover_url ? `<img class="tthumb" src="${esc(b.cover_url)}" alt="">` : `<span class="tthumb"></span>`}</td>
+      <td><b>${esc(b.title)}</b></td><td>${esc(b.author || "")}</td><td>${money(b.price)}</td>
+      <td><span class="pill ${b.status}">${({ available: "On the shelf", reserved: "Reserved", rented: "Lent out", hidden: "Hidden" })[b.status] || esc(b.status)}</span></td>
+      <td style="white-space:nowrap">${b.status === "available" ? `<button class="btn light small" data-lend="${b.id}">Mark as lent</button>` : ["rented", "reserved"].includes(b.status) ? `<button class="btn light small" data-back="${b.id}">Back on shelf</button>` : ""} <button class="btn light small" data-edit="${b.id}">Edit</button></td></tr>`).join("");
+  };
+  draw();
+  $("shelfQ").oninput = draw;
+  $("shelfRows").onclick = async e => {
+    const l = e.target.closest("[data-lend],[data-back]");
+    if (l) {
+      if (!armed(l, l.dataset.lend ? "Confirm lent" : "Confirm back")) return;
+      const id = l.dataset.lend || l.dataset.back, status = l.dataset.lend ? "rented" : "available";
+      l.disabled = true;
+      const { error } = await db.from("librow_books").update({ status, updated_at: new Date().toISOString() }).eq("id", id);
+      if (error) { toast(error.message); l.disabled = false; return; }
+      adminBooks.find(x => x.id === id).status = status; draw(); loadBooks();
+      toast(status === "rented" ? "Marked as lent. Customers now see it as borrowed." : "Back on the shelf");
+      return;
+    }
+    const b = e.target.closest("[data-edit]"); if (b) editBook(adminBooks.find(x => x.id === b.dataset.edit));
+  };
+  $("newBook").onclick = () => editBook({ title: "", price: settings.default_price, status: "available" });
+}
+function editBook(b) {
+  const d = { data: { ...b, categories: [...catsOf(b)] } }; window.__editDraft = d;
+  document.body.style.overflow = "hidden";
+  $("layer").innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-label="Edit book" style="padding:24px">
+    <button class="x" aria-label="Close">&times;</button>
+    <h2 style="font-size:26px">${b.id ? "Edit book" : "Add a book"}</h2>
+    <div class="draft" style="border:0;padding:0;margin-top:12px">
+      <div><div id="edCover" style="width:120px">${coverHTML(b, false)}</div>
+        <label class="btn light small" style="margin-top:8px;position:relative">New photo<input type="file" id="edPhoto" accept="image/*" style="position:absolute;opacity:0;width:1px"></label></div>
+      <div id="edForm">${draftFields(d, "e")}
+        <label class="f" for="edStatus">Status</label>
+        <select class="in" id="edStatus"><option value="available">Available</option><option value="reserved">Reserved (waiting for pickup)</option><option value="rented">Rented out</option><option value="hidden">Hidden from shop</option></select>
+        <div class="err" id="edErr"></div>
+        <div class="rowbtns"><button class="btn" id="edSave">Save</button><button class="btn light" id="edAI">Fill from photo with Puter</button>${b.id ? `<button class="btn danger" id="edDel">Delete</button>` : ""}</div>
+        <div id="edConfirm"></div>
+      </div></div></div></div>`;
+  $("edStatus").value = b.status || "available";
+  let newBlob = null;
+  $("edForm").querySelectorAll("[data-k]").forEach(el => el.oninput = () => d.data[el.dataset.k] = el.value);
+  $("edPhoto").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    newBlob = await shrink(f);
+    $("edCover").innerHTML = `<div class="cover"><img src="${URL.createObjectURL(newBlob)}" alt=""></div>`;
+  };
+  $("edAI").onclick = async () => {
+    if (!newBlob) { $("edErr").textContent = "Add a new photo first, then Puter can read it."; return; }
+    $("edErr").style.color = "var(--main)"; $("edErr").textContent = "Puter is reading...";
+    try {
+      const info = await identify(newBlob);
+      Object.entries(info).forEach(([k, v]) => { if (v != null && v !== "") d.data[k] = v; });
+      $("edForm").querySelectorAll("[data-k]").forEach(el => { el.value = d.data[el.dataset.k] ?? ""; });
+      $("edForm").querySelectorAll("[data-pick]").forEach(el => el.setAttribute("aria-pressed", (d.data.categories || []).includes(el.dataset.pick)));
+      $("edErr").textContent = "";
+    } catch (err) { $("edErr").style.color = ""; $("edErr").textContent = err.message || "Puter couldn't read that photo."; }
+  };
+  $("edSave").onclick = async () => {
+    const x = d.data;
+    if (!String(x.title || "").trim()) { $("edErr").textContent = "A title is needed."; return; }
+    $("edSave").disabled = true;
+    try {
+      const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, summary: x.summary || null, price: Number(x.price || 0), status: $("edStatus").value, updated_at: new Date().toISOString() };
+      if (newBlob) row.cover_url = await uploadCover(newBlob);
+      const { error } = b.id ? await db.from("librow_books").update(row).eq("id", b.id) : await db.from("librow_books").insert(row);
+      if (error) throw error;
+      closeLayer(); toast("Saved"); if (route.last === "business" && ownerTab === "books") renderShelf(); loadBooks();
+    } catch (err) { $("edErr").textContent = err.message; $("edSave").disabled = false; }
+  };
+  const del = $("edDel");
+  if (del) del.onclick = () => {
+    $("edConfirm").innerHTML = `<p style="margin:12px 0 6px"><b>Delete "${esc(b.title)}" for good?</b> This can't be undone. (Tip: "Hidden" keeps it but hides it from the shop.)</p>
+      <div class="rowbtns" style="margin:0"><button class="btn danger small" id="edDelYes">Yes, delete</button><button class="btn light small" id="edDelNo">Keep it</button></div>`;
+    $("edDelNo").onclick = () => $("edConfirm").innerHTML = "";
+    $("edDelYes").onclick = async () => {
+      const { error } = await db.from("librow_books").delete().eq("id", b.id);
+      if (error) { $("edErr").textContent = error.message; return; }
+      closeLayer(); toast("Deleted"); renderShelf(); loadBooks();
+    };
+  };
+}
+
+/* --- Spreadsheet tab (live, saves as you type) --- */
+let sheetKind = "books", sheetSort = { k: "created_at", dir: -1 }, sheetRows = [], liveCh = null;
+const BOOK_COLS = [["title","Title"],["author","Author"],["illustrator","Illustrator"],["categories","Categories"],["age_group","Ages"],["price","Price/week"],["status","Status"],["created_at","Added",1],["times","Times rented",1],["earned","Earned",1]];
+const RENT_COLS = [["code","Code",1],["created_at","Ordered",1],["customer_name","Customer"],["customer_contact","Contact"],["payment_method","Payment",1],["books","Books",1],["total","Total"],["status","Status"],["pickup_date","Pickup day"],["due_at","Due",1],["returned_at","Returned",1],["notes","Notes"]];
+function stopLive() { if (liveCh) { db.removeChannel(liveCh); liveCh = null; } }
+async function loadSheet() {
+  const [{ data: bk, error: e1 }, rr] = await Promise.all([db.from("librow_books").select("*"), fetchRentals().then(() => null, e => e)]);
+  if (e1 || rr) throw (e1 || rr);
+  const stats = {};
+  rentals.filter(r => ["picked_up", "returned"].includes(r.status)).forEach(r => (r.librow_rental_items || []).forEach(i => { const s = stats[i.book_id] ||= { times: 0, earned: 0 }; s.times++; s.earned += Number(i.price); }));
+  sheetRows = sheetKind === "books"
+    ? bk.map(b => ({ ...b, times: stats[b.id]?.times || 0, earned: stats[b.id]?.earned || 0 }))
+    : rentals.map(r => ({ ...r, books: (r.librow_rental_items || []).map(i => i.title).join("; ") }));
+}
+function cellText(k, v) {
+  if (v == null) return "";
+  if (Array.isArray(v)) return v.join(", ");
+  if (["created_at", "due_at", "returned_at"].includes(k)) return new Date(v).toLocaleDateString();
+  if (k === "earned") return money(v);
+  return String(v);
+}
+async function renderSheet(flashId) {
+  const cols = sheetKind === "books" ? BOOK_COLS : RENT_COLS;
+  if (!$("sheetBody")) {
+    $("tabBody").innerHTML = `<div class="panel">
+      <div class="rowbtns" style="margin:0 0 12px;align-items:center">
+        <button class="chip" data-sk="books" aria-pressed="${sheetKind === "books"}">Books</button>
+        <button class="chip" data-sk="rentals" aria-pressed="${sheetKind === "rentals"}">Rentals ledger</button>
+        <span class="livedot" id="liveDot">Live</span>
+        <span class="spacer"></span>
+        <input class="in" id="sheetQ" type="search" placeholder="Filter rows" style="max-width:220px;min-height:40px">
+        <button class="btn light small" id="sheetCsv">Download for Excel / Sheets</button>
+      </div>
+      <p style="color:var(--soft);font-size:14px;margin:0 0 10px">Click any white cell to change it. It saves by itself when you click away. Grey columns fill in automatically, and the sheet updates on its own when books are added or rented. Click a header to sort.</p>
+      <div class="sheetwrap"><table class="sheet"><thead id="sheetHead"></thead><tbody id="sheetBody"></tbody></table></div>
+      <p style="color:var(--soft);font-size:14px" id="sheetCount"></p></div>`;
+    $("tabBody").querySelectorAll("[data-sk]").forEach(c => c.onclick = () => { sheetKind = c.dataset.sk; sheetSort = { k: "created_at", dir: -1 }; $("tabBody").innerHTML = ""; renderSheet(); });
+    $("sheetQ").oninput = () => drawSheet();
+    $("sheetCsv").onclick = () => {
+      const c = sheetKind === "books" ? BOOK_COLS : RENT_COLS;
+      const q = v => `"${String(v).replace(/"/g, '""')}"`;
+      const csv = [c.map(x => q(x[1])).join(","), ...visibleRows().map(r => c.map(x => q(cellText(x[0], r[x[0]]))).join(","))].join("\r\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" }));
+      a.download = `librow-${sheetKind}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    };
+    $("sheetHead").onclick = e => { const th = e.target.closest("[data-sort]"); if (!th) return; const k = th.dataset.sort; sheetSort = { k, dir: sheetSort.k === k ? -sheetSort.dir : 1 }; drawSheet(); };
+    $("sheetBody").addEventListener("change", saveCell);
+    stopLive();
+    liveCh = db.channel("librow-sheet")
+      .on("postgres_changes", { event: "*", schema: "public", table: "librow_books" }, p => refreshSheet(p.new?.id))
+      .on("postgres_changes", { event: "*", schema: "public", table: "librow_rentals" }, p => refreshSheet(p.new?.id))
+      .subscribe(st => { const d = $("liveDot"); if (d) d.style.opacity = st === "SUBSCRIBED" ? 1 : .4; });
+  }
+  $("sheetBody").innerHTML = `<tr><td class="ro" colspan="${cols.length}">Loading...</td></tr>`;
+  try { await loadSheet(); } catch (err) { $("sheetBody").innerHTML = `<tr><td class="ro err" colspan="${cols.length}">${esc(err.message)}</td></tr>`; return; }
+  drawSheet(flashId);
+}
+let refreshTimer;
+function refreshSheet(id) {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(async () => {
+    if (!$("sheetBody") || document.activeElement?.closest?.(".sheet")) return refreshSheet(id); // don't redraw while you're typing
+    try { await loadSheet(); drawSheet(id); } catch (e) {}
+  }, 600);
+}
+function visibleRows() {
+  const q = norm($("sheetQ")?.value || "");
+  const cols = sheetKind === "books" ? BOOK_COLS : RENT_COLS;
+  const { k, dir } = sheetSort;
+  return sheetRows.filter(r => !q || norm(cols.map(c => r[c[0]]).join(" ")).includes(q))
+    .sort((a, b) => { const x = a[k] ?? "", y = b[k] ?? ""; return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * dir; });
+}
+function drawSheet(flashId) {
+  const cols = sheetKind === "books" ? BOOK_COLS : RENT_COLS;
+  const opts = sheetKind === "books" ? { status: ["available", "reserved", "rented", "hidden"] } : { status: ["requested", "picked_up", "returned", "cancelled"] };
+  $("sheetHead").innerHTML = `<tr>${cols.map(c => `<th data-sort="${c[0]}">${esc(c[1])}${sheetSort.k === c[0] ? (sheetSort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
+  const rows = visibleRows();
+  $("sheetBody").innerHTML = rows.map(r => `<tr data-id="${r.id}" class="${r.id === flashId ? "flash" : ""}">${cols.map(([k, , ro]) => {
+    if (ro) return `<td class="ro">${esc(cellText(k, r[k]))}</td>`;
+    if (opts[k]) return `<td><select data-k="${k}" aria-label="${k}">${opts[k].map(o => `<option ${String(r[k] ?? "") === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></td>`;
+    const type = ["price", "total"].includes(k) ? `type="number" step="0.25" min="0"` : k === "pickup_date" ? `type="date"` : "";
+    return `<td${k === "categories" ? ' style="min-width:240px"' : ""}><input data-k="${k}" ${type} value="${esc(Array.isArray(r[k]) ? r[k].join(", ") : r[k] ?? "")}" aria-label="${k}"></td>`;
+  }).join("")}</tr>`).join("");
+  $("sheetCount").textContent = `${rows.length} row${rows.length === 1 ? "" : "s"}`;
+}
+async function saveCell(e) {
+  const el = e.target, tr = el.closest("tr"), k = el.dataset.k; if (!k) return;
+  let v = el.value;
+  if (["price", "total"].includes(k)) v = Number(v || 0);
+  if (k === "title" && !String(v).trim()) { toast("A title can't be empty"); return refreshSheet(); }
+  if (k === "categories") v = String(v).split(",").map(c => c.trim()).filter(Boolean).map(c => CATS.find(x => norm(x) === norm(c)) || c);
+  else if (v === "") v = null;
+  const table = sheetKind === "books" ? "librow_books" : "librow_rentals";
+  const patch = { [k]: v }; if (sheetKind === "books") patch.updated_at = new Date().toISOString();
+  el.style.background = "#fff7cc";
+  const { error } = await db.from(table).update(patch).eq("id", tr.dataset.id);
+  el.style.background = "";
+  if (error) { toast(error.message); return; }
+  const row = sheetRows.find(r => r.id === tr.dataset.id); if (row) row[k] = v;
+  toast("Saved"); if (sheetKind === "books") loadBooks();
+}
+
+/* --- On loan tab: every book that's out, in one place --- */
+async function renderLoans() {
+  $("tabBody").innerHTML = `<div class="panel">Loading...</div>`;
+  let bk;
+  let waitN = {};
+  try { const [r1, w] = await Promise.all([db.from("librow_books").select("*").in("status", ["rented", "reserved"]), db.from("librow_saved").select("book_id").eq("kind", "notify"), fetchRentals()]); if (r1.error) throw r1.error; bk = r1.data; (w.data || []).forEach(x => waitN[x.book_id] = (waitN[x.book_id] || 0) + 1); }
+  catch (err) { $("tabBody").innerHTML = `<div class="panel err">${esc(err.message)}</div>`; return; }
+  const byBook = {};
+  rentals.filter(r => ["requested", "picked_up"].includes(r.status)).forEach(r => (r.librow_rental_items || []).forEach(i => { if (i.book_id) byBook[i.book_id] = r; }));
+  const now = Date.now();
+  const rows = bk.map(b => {
+    const r = byBook[b.id];
+    const due = r?.due_at ? new Date(r.due_at) : null;
+    const days = due ? Math.ceil((due - now) / 864e5) : null;
+    const group = b.status === "reserved" ? "pickup" : !r ? "person" : days < 0 ? "late" : "out";
+    return { b, r, due, days, group };
+  });
+  const order = { late: 0, out: 1, pickup: 2, person: 3 };
+  rows.sort((x, y) => order[x.group] - order[y.group] || (x.days ?? 99) - (y.days ?? 99) || x.b.title.localeCompare(y.b.title));
+  const when = x => x.group === "late" ? `<span class="pill late">${-x.days} day${x.days === -1 ? "" : "s"} late${lateFee(x.r) ? " · " + money(lateFee(x.r)) : ""}</span>`
+    : x.group === "out" ? `<span class="pill rented">${x.days === 0 ? "Due today" : x.days === 1 ? "Due tomorrow" : "Due " + fmt(x.due)}</span>`
+    : x.group === "pickup" ? `<span class="pill reserved">Waiting for pickup</span>` : `<span class="pill rented">Lent in person</span>`;
+  const groups = [["late", "Late"], ["out", "Out with readers"], ["pickup", "Reserved, not picked up yet"], ["person", "Lent in person"]];
+  const counts = Object.fromEntries(groups.map(g => [g[0], rows.filter(x => x.group === g[0]).length]));
+  $("tabBody").innerHTML = rows.length ? `
+    <p class="sub" style="margin-top:0">${rows.length} book${rows.length === 1 ? "" : "s"} away from the shelf right now.</p>
+    ${groups.filter(g => counts[g[0]]).map(([key, label]) => `
+      <h3 class="loanhead">${label} <span>${counts[key]}</span></h3>
+      <div class="panel loans">${rows.filter(x => x.group === key).map(x => `
+        <div class="loan">
+          <div class="mini">${coverHTML(x.b, false)}</div>
+          <div class="t">${esc(x.b.title)}<small>${x.r ? `${esc(x.r.customer_name)} · ${esc(x.r.customer_contact)} · code ${esc(x.r.code)}${x.r.extended ? " · extended" : ""}` : "No order attached"}${waitN[x.b.id] ? ` · <b style="color:var(--main)">🔔 ${waitN[x.b.id]} waiting for it</b>` : ""}</small></div>
+          <div>${when(x)}</div>
+          <div class="rowbtns" style="margin:0;justify-content:flex-end">
+            ${x.group === "pickup" ? `<button class="btn small" data-picked="${x.r ? x.r.id : ""}" data-book="${x.b.id}">Picked up</button>` : `<button class="btn small" data-ret="${x.b.id}" data-r="${x.r ? x.r.id : ""}">Returned</button>`}
+          </div>
+        </div>`).join("")}</div>`).join("")}`
+    : `<div class="empty"><h2>Every book is home</h2><p>Nothing is lent out right now.</p></div>`;
+  $("tabBody").insertAdjacentHTML("beforeend", `<div id="wlBox"></div>`); renderWaitlists();
+  $("tabBody").querySelectorAll("[data-ret]").forEach(btn => btn.onclick = async () => {
+    const rr = btn.dataset.r && rentals.find(x => x.id === btn.dataset.r), fee = lateFee(rr);
+    if (!armed(btn, fee ? `Confirm · late fee ${money(fee)}` : "Confirm returned")) return;
+    btn.disabled = true; btn.textContent = "Saving...";
+    const bookId = btn.dataset.ret, rid = btn.dataset.r, t = new Date().toISOString();
+    if (rr && fee && !rr._feeAdded) { rr._feeAdded = 1; await db.from("librow_rentals").update({ fees: Number(rr.fees || 0) + fee, fee_note: [rr.fee_note, `Late ${daysLate(rr)} day(s)`].filter(Boolean).join("; ") }).eq("id", rr.id); }
+    const { error } = await db.from("librow_books").update({ status: "available", updated_at: t }).eq("id", bookId);
+    if (error) { toast(error.message); btn.disabled = false; btn.textContent = "Returned"; return; }
+    if (rid) {
+      const r = rentals.find(x => x.id === rid);
+      const others = (r.librow_rental_items || []).map(i => i.book_id).filter(id => id && id !== bookId);
+      const stillOut = others.length ? (await db.from("librow_books").select("id").in("id", others).in("status", ["rented", "reserved"])).data || [] : [];
+      if (!stillOut.length) await db.from("librow_rentals").update({ status: "returned", returned_at: t }).eq("id", rid);
+    }
+    toast("Back on the shelf"); loadBooks(); renderLoans(); renderToday();
+  });
+  $("tabBody").querySelectorAll("[data-picked]").forEach(btn => btn.onclick = async () => {
+    if (!armed(btn, "Confirm picked up")) return;
+    btn.disabled = true;
+    const rid = btn.dataset.picked, t = new Date(), due = new Date(t.getTime() + RENTAL_DAYS * 864e5);
+    if (rid) {
+      const r = rentals.find(x => x.id === rid); const ids = (r.librow_rental_items || []).map(i => i.book_id).filter(Boolean);
+      await db.from("librow_rentals").update({ status: "picked_up", picked_up_at: t.toISOString(), due_at: due.toISOString() }).eq("id", rid);
+      await db.from("librow_books").update({ status: "rented", updated_at: t.toISOString() }).in("id", ids);
+    } else await db.from("librow_books").update({ status: "rented", updated_at: t.toISOString() }).eq("id", btn.dataset.book);
+    toast("Marked as picked up. Due back " + fmtDay(due)); loadBooks(); renderLoans(); renderToday();
+  });
+}
+
+/* --- Rentals tab --- */
+let rentFilter = "open";
+async function fetchRentals() {
+  const { data, error } = await db.from("librow_rentals").select("*, librow_rental_items(book_id,title,price)").order("created_at", { ascending: false });
+  if (error) throw error;
+  rentals = data;
+}
+const isLate = r => r.status === "picked_up" && r.due_at && new Date(r.due_at) < new Date();
+const fmt = d => d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+async function renderRentals() {
+  $("tabBody").innerHTML = `<div class="panel">Loading rentals...</div>`;
+  try { await fetchRentals(); } catch (err) { $("tabBody").innerHTML = `<div class="panel err">${esc(err.message)}</div>`; return; }
+  const filters = [["open", "To do"], ["requested", "Waiting for pickup"], ["picked_up", "Out now"], ["late", "Late"], ["all", "All"]];
+  const list = rentals.filter(r => rentFilter === "all" ? true : rentFilter === "open" ? ["requested", "picked_up"].includes(r.status) : rentFilter === "late" ? isLate(r) : r.status === rentFilter);
+  const label = r => (r.member ? `<span class="pill available">Member</span> ` : "") + (isLate(r) ? `<span class="pill late">Late (due ${fmt(r.due_at)})</span>` : `<span class="pill ${r.status}">${{ requested: "Waiting for pickup", picked_up: "Out, due " + fmt(r.due_at), returned: "Returned", cancelled: "Cancelled" }[r.status]}</span>`);
+  $("tabBody").innerHTML = `<div class="bar" style="margin-top:0">${filters.map(f => `<button class="chip" data-f="${f[0]}" aria-pressed="${rentFilter === f[0]}">${f[1]}</button>`).join("")}</div>
+    ${list.length ? list.map(r => `<div class="order">
+      <div class="h"><strong>${esc(r.code)}</strong>${label(r)}<span style="margin-left:auto;font-weight:700">${money(r.total)}</span></div>
+      <div style="font-size:15px;margin-top:6px"><b>${esc(r.customer_name)}</b> · ${esc(r.customer_contact)} · pickup ${r.pickup_date ? esc(fmt(r.pickup_date + "T12:00")) : "any day"} · ordered ${fmt(r.created_at)} · ${esc((PAY.find(p => p[0] === r.payment_method) || PAY[0])[1])}</div>
+      <ul>${(r.librow_rental_items || []).map(i => `<li>${esc(i.title)} (${money(i.price)})</li>`).join("")}</ul>
+      ${r.notes ? `<p style="margin:4px 0;color:var(--soft)">Note: ${esc(r.notes)}</p>` : ""}
+      ${Number(r.fees) ? `<p style="margin:4px 0"><span class="pill late">Fees ${money(r.fees)}</span> <span class="sub" style="font-size:13px">${esc(r.fee_note || "")}</span></p>` : ""}
+      <div class="rowbtns" style="margin-top:6px">
+        ${r.status === "requested" ? `<button class="btn small" data-a="pickup" data-id="${r.id}">Picked up & paid</button><button class="btn light small" data-a="cancel" data-id="${r.id}">Cancel</button>` : ""}
+        ${r.status === "picked_up" ? `<button class="btn small" data-a="return" data-id="${r.id}">Mark returned</button>` : ""}
+        ${["picked_up", "returned"].includes(r.status) ? `<button class="btn light small" data-fee="${r.id}">Add a fee</button>` : ""}
+        ${["requested", "picked_up"].includes(r.status) ? `<button class="btn light small" data-msg="${r.id}">Copy ${r.status === "requested" ? "pickup" : isLate(r) ? "late" : "reminder"} message</button>` : ""}
+      </div></div>`).join("") : `<div class="empty"><h2>Nothing here</h2><p>New rental requests show up here.</p></div>`}`;
+  $("tabBody").querySelector(".bar").onclick = e => { const c = e.target.closest("[data-f]"); if (c) { rentFilter = c.dataset.f; renderRentals(); } };
+  $("tabBody").querySelectorAll("[data-fee]").forEach(b => b.onclick = () => {
+    const r = rentals.find(x => x.id === b.dataset.fee);
+    if (b.nextElementSibling?.classList.contains("feeform")) return;
+    b.insertAdjacentHTML("afterend", `<form class="feeform"><input class="in" type="number" min="0" step="1" placeholder="Amount" aria-label="Fee amount" style="width:110px" required><input class="in" maxlength="120" placeholder="Reason, e.g. torn cover" aria-label="Fee reason" style="width:220px"><button class="btn small" type="submit">Save fee</button></form>`);
+    const f = b.nextElementSibling;
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const amt = Number(f.elements[0].value || 0), why = f.elements[1].value.trim() || "Damage";
+      if (!(amt > 0)) return toast("Enter an amount");
+      if (!armed(f.querySelector("button"), `Confirm ${money(amt)} fee`)) return;
+      const { error } = await db.from("librow_rentals").update({ fees: Number(r.fees || 0) + amt, fee_note: [r.fee_note, `${why} ${money(amt)}`].filter(Boolean).join("; ") }).eq("id", r.id);
+      if (error) return toast(error.message);
+      toast("Fee added"); renderRentals();
+    };
+    f.elements[0].focus();
+  });
+  $("tabBody").querySelectorAll("[data-msg]").forEach(b => b.onclick = async () => {
+    const r = rentals.find(x => x.id === b.dataset.msg); const titles = (r.librow_rental_items || []).map(i => i.title).join(", ");
+    const first = String(r.customer_name).split(" ")[0];
+    const txt = r.status === "requested"
+      ? `Hi ${first}! Your Lib'Row books (${titles}) are ready for pickup${r.pickup_date ? " on " + fmtDay(new Date(r.pickup_date + "T12:00")) : ""}. Your code is ${r.code}. Total: ${money(r.total)}. ${settings.pickup_info || ""}`.trim()
+      : isLate(r) ? `Hi ${first}! Just a friendly note from Lib'Row: ${titles} was due back on ${fmtDay(new Date(r.due_at))}.${lateFee(r) ? ` The late fee so far is ${money(lateFee(r))} (${money(settings.late_fee_per_day)} a day).` : ""} Please bring it back as soon as you can. Thank you!`
+      : `Hi ${first}! A friendly reminder from Lib'Row: ${titles} is due back on ${fmtDay(new Date(r.due_at))}. Hope you're enjoying it!`;
+    try { await navigator.clipboard.writeText(txt); toast("Message copied. Paste it into your chat or text."); }
+    catch (e) { b.insertAdjacentHTML("afterend", `<textarea class="in" readonly style="margin-top:8px">${esc(txt)}</textarea>`); }
+  });
+  $("tabBody").querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
+    const r = rentals.find(x => x.id === b.dataset.id); const ids = (r.librow_rental_items || []).map(i => i.book_id).filter(Boolean);
+    const fee = b.dataset.a === "return" ? lateFee(r) : 0;
+    if (!armed(b, { pickup: "Confirm picked up & paid", cancel: "Confirm cancel", return: fee ? `Confirm · late fee ${money(fee)}` : "Confirm returned" }[b.dataset.a])) return;
+    b.disabled = true;
+    const now = new Date(); let upd, bookStatus;
+    if (b.dataset.a === "pickup") { const due = new Date(now); due.setDate(due.getDate() + RENTAL_DAYS); upd = { status: "picked_up", picked_up_at: now.toISOString(), due_at: due.toISOString() }; bookStatus = "rented"; }
+    if (b.dataset.a === "return") { upd = { status: "returned", returned_at: now.toISOString() }; if (fee) { upd.fees = Number(r.fees || 0) + fee; upd.fee_note = [r.fee_note, `Late ${daysLate(r)} day(s)`].filter(Boolean).join("; "); } bookStatus = "available"; }
+    if (b.dataset.a === "cancel") { upd = { status: "cancelled" }; bookStatus = "available"; }
+    const { error } = await db.from("librow_rentals").update(upd).eq("id", r.id);
+    if (!error && ids.length) await db.from("librow_books").update({ status: bookStatus, updated_at: now.toISOString() }).in("id", ids);
+    if (error) toast(error.message); else toast("Updated");
+    renderRentals(); loadBooks();
+  });
+}
+
+/* --- Sales tab --- */
+async function renderSales() {
+  $("tabBody").innerHTML = `<div class="panel">Adding things up...</div>`;
+  try { await fetchRentals(); } catch (err) { $("tabBody").innerHTML = `<div class="panel err">${esc(err.message)}</div>`; return; }
+  const [{ data: bk }, { data: sp }] = await Promise.all([db.from("librow_books").select("id,status"), db.from("librow_sub_payments").select("amount,paid_at")]);
+  const memPays = sp || []; const memTotal = memPays.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const mStart = new Date(); mStart.setDate(1); mStart.setHours(0, 0, 0, 0);
+  const inMonth = d => new Date(d) >= mStart;
+  const paid = rentals.filter(r => ["picked_up", "returned"].includes(r.status));
+  const mRentals = paid.filter(r => inMonth(r.picked_up_at || r.created_at));
+  const mRent = mRentals.reduce((s, r) => s + Number(r.total), 0), mFees = mRentals.reduce((s, r) => s + Number(r.fees || 0), 0), mMem = memPays.filter(p => inMonth(p.paid_at)).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const monthName = mStart.toLocaleDateString(undefined, { month: "long" });
+  const feesTotal = rentals.reduce((s, r) => s + Number(r.fees || 0), 0);
+  const revenue = paid.reduce((s, r) => s + Number(r.total), 0) + feesTotal + memTotal;
+  const out = rentals.filter(r => r.status === "picked_up").length, late = rentals.filter(isLate).length;
+  const months = {};
+  paid.forEach(r => { const d = new Date(r.picked_up_at || r.created_at); const k = d.toLocaleDateString(undefined, { month: "short", year: "2-digit" }); months[k] = (months[k] || 0) + Number(r.total) + Number(r.fees || 0); });
+  memPays.forEach(p => { const k = new Date(p.paid_at).toLocaleDateString(undefined, { month: "short", year: "2-digit" }); months[k] = (months[k] || 0) + Number(p.amount || 0); });
+  const mk = Object.entries(months).slice(0, 12).reverse(); const mmax = Math.max(1, ...mk.map(m => m[1]));
+  const counts = {}; paid.forEach(r => (r.librow_rental_items || []).forEach(i => counts[i.title] = (counts[i.title] || 0) + 1));
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8); const tmax = Math.max(1, ...top.map(t => t[1]));
+  $("tabBody").innerHTML = `<div class="stats">
+      <div class="stat bigstat"><b>${money(mRent + mFees + mMem)}</b><span>Sales in ${esc(monthName)} · ${mRentals.length} rental${mRentals.length === 1 ? "" : "s"}${mFees ? `, ${money(mFees)} fees` : ""}${mMem ? `, ${money(mMem)} memberships` : ""}</span>
+        <div class="lifetime"><small>Lifetime sales</small><b>${money(revenue)}</b></div></div>
+      <div class="stat"><b>${(bk || []).length}</b><span>Books on your shelf (${(bk || []).filter(b => b.status === "available").length} available)</span></div>
+      <div class="stat"><b>${out}</b><span>Rentals out right now</span></div>
+      <div class="stat"><b>${late}</b><span>Late returns</span></div></div>
+    <div class="panel"><h2 style="font-size:22px;margin-bottom:10px">Earnings by month</h2>
+      ${mk.length ? `<div class="bars">${mk.map(m => `<div class="r"><span>${esc(m[0])}</span><i style="width:${m[1] / mmax * 100}%"></i><b>${money(m[1])}</b></div>`).join("")}</div>` : `<p style="color:var(--soft)">No sales yet. Your first one will show up here.</p>`}</div>
+    <div class="panel"><h2 style="font-size:22px;margin-bottom:10px">Most rented books</h2>
+      ${top.length ? `<div class="bars">${top.map(t => `<div class="r" style="grid-template-columns:minmax(0,200px) minmax(0,1fr) 40px"><span>${esc(t[0])}</span><i style="width:${t[1] / tmax * 100}%;background:var(--sun)"></i><b>${t[1]}</b></div>`).join("")}</div>` : `<p style="color:var(--soft)">Nothing rented yet.</p>`}</div>`;
+}
+
+/* --- Settings tab --- */
+function renderSettings() {
+  $("tabBody").innerHTML = `<div class="panel" style="max-width:640px">
+    <label class="f" for="sCur">Currency symbol</label><input class="in" id="sCur" maxlength="4" value="${esc(settings.currency || "₱")}" style="max-width:120px">
+    <label class="f" for="sLate">Late fee per day</label><input class="in" id="sLate" type="number" min="0" step="1" value="${esc(settings.late_fee_per_day ?? 5)}" style="max-width:160px">
+    <label class="f" for="sDmg">Damage and lost-book policy shown to customers</label><textarea class="in" id="sDmg">${esc(settings.damage_policy || "")}</textarea>
+    <label class="f" for="sPrice">Default price per week for new books</label><input class="in" id="sPrice" type="number" min="0" step="1" value="${esc(settings.default_price)}">
+    <label class="f" for="sNew">Show books in "New on the row" for this many weeks</label><input class="in" id="sNew" type="number" min="1" max="26" step="1" value="${esc(settings.new_weeks || 4)}">
+    <label class="f" for="sPick">Pickup info shown to customers</label><textarea class="in" id="sPick">${esc(settings.pickup_info)}</textarea>
+    <label class="check"><input type="checkbox" id="sExt" ${settings.allow_extend === false || settings.allow_extend === "false" ? "" : "checked"}> Let customers extend a rental once by ${RENTAL_DAYS} days (they pay for the extra week)</label>
+    <label class="f" for="sHold">Hold a returned book for the next person on its waiting list for (hours)</label><input class="in" id="sHold" type="number" min="1" max="168" step="1" value="${esc(settings.hold_hours ?? 48)}" style="max-width:160px">
+    <h3 style="font-size:22px;margin-top:26px">About &amp; FAQ page</h3>
+    <label class="f" for="sAbout">About Lib'Row</label><textarea class="in" id="sAbout" rows="4">${esc(settings.about_text || "")}</textarea>
+    <label class="f" for="sSpot">Pickup spot (shown on the About page)</label><input class="in" id="sSpot" maxlength="200" value="${esc(settings.pickup_spot || "")}" placeholder="Like: Blue gate, near the corner store">
+    <label class="f" for="sHours">Pickup hours</label><input class="in" id="sHours" maxlength="200" value="${esc(settings.pickup_hours || "")}" placeholder="Like: Weekdays 4 to 7 PM, weekends 9 AM to 5 PM">
+    <label class="f" for="sFaq">Questions and answers (start lines with Q: and A:)</label><textarea class="in" id="sFaq" rows="8">${esc(settings.faq || "")}</textarea>
+    <div class="rowbtns"><button class="btn" id="sSave">Save settings</button></div>
+    <p style="color:var(--soft);font-size:14px;margin-top:14px">Signed in as ${esc(me.email)}</p></div>`;
+  $("sSave").onclick = async () => {
+    const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "about_text", value: $("sAbout").value.trim() }, { key: "pickup_spot", value: $("sSpot").value.trim() }, { key: "pickup_hours", value: $("sHours").value.trim() }, { key: "faq", value: $("sFaq").value.trim() }];
+    const { error } = await db.from("librow_settings").upsert(rows);
+    if (error) return toast(error.message);
+    rows.forEach(r => settings[r.key] = r.value); toast("Settings saved"); loadSettings(); renderArrivals(); renderGrid();
+  };
+}
+
+/* ====== start ====== */
+saveBag();
+loadSettings().then(() => { loadBooks(); route(); });
+}
+</script>
+</body>
+</html>
