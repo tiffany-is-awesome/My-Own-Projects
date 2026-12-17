@@ -862,3 +862,7 @@ textarea.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .pf-wrap{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}.pf-full{position:relative;display:inline-block;cursor:crosshair;line-height:0}
 .pf-full img{border-radius:8px;display:block;max-width:none}.pf-dot{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 0 2px var(--brand,#c2410c);pointer-events:none}
 .pf-out{display:flex;flex-direction:column;gap:10px;align-items:center}.pf-out .ph-prev{width:96px;height:96px}.pf-out .pf-s{border-radius:14px}
+
+.ed-hint{position:absolute;z-index:5;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:6px 8px 6px 14px;background:#fff;border:1px solid var(--line);border-radius:99px;box-shadow:0 4px 16px rgba(20,20,19,.08);font-size:13px;max-width:calc(100% - 24px)}
+.ed-hint .ic{width:15px;height:15px;vertical-align:-3px;margin-right:4px;color:var(--brand,#c2410c)}
+@media (max-width:700px){.ed-hint{font-size:12px;flex-wrap:wrap;justify-content:center;border-radius:14px}}

@@ -1291,8 +1291,8 @@ a{color:inherit}h1,h2,h3{margin:0}
       blog: () => o.blog && d.blogLink && d.blogLink.latest ? p.section(ttl("blog", "From my blog"), blogCards(o, 3), "blog") : "",
       languages: () => sidebar ? "" : p.section(ttl("languages", "Languages"), p.chips(p.languages, "languages"), "languages"),
     };
-    for (const c of list(d.custom)) if (c && c.id) blocks["c:" + c.id] = () => has(c.title) || has(c.body)
-      ? `<section class="g-custom"${ed ? ` data-gsec="c:${esc(c.id)}"` : ""}><h2>${esc(c.title || "")}</h2><div class="content">${markdown(c.body)}</div></section>` : "";
+    list(d.custom).forEach((c, ci) => { if (c && c.id) blocks["c:" + c.id] = () => has(c.title) || has(c.body)
+      ? `<section class="g-custom"${ed ? ` data-gsec="c:${esc(c.id)}"` : ""}><h2${g(`custom.${ci}.title`)}>${esc(c.title || "")}</h2><div class="content"${g(`custom.${ci}.body`)}>${markdown(c.body)}</div></section>` : ""; });
     const order = resumeOrder(d);
     const hl = hidden.has("highlights") ? [] : highlightLines(d);
     const hlN = String(d.highlights || "").split("\n").map((x, n) => [x.trim(), n]).filter((x) => x[0].replace(/^\s*(?:[-*•●▪◦➢]|\d+[.)])\s*/, "")).map((x) => x[1]);

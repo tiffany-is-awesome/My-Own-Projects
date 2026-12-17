@@ -71,6 +71,10 @@ function filt(rows, url) {
   await p.waitForSelector('input[name=password]'); console.log('account asked last:', await p.locator('.modal h2').last().textContent());
   await p.fill('input[name=email]', 'test@example.com'); await p.fill('input[name=password]', 'secret123'); await p.click('button[type=submit]');
   await p.waitForSelector('#pv', { timeout: 60000 }); await p.waitForTimeout(500);
+  await p.waitForTimeout(1200); console.log('opens on the page:', await p.locator('.ed-hint').count(), '| add-text spots:', await pv().locator('.g-ed-add').count());
+  await pv().locator('.g-ed-add').first().click(); await p.waitForTimeout(1200); await p.keyboard.type('Awards'); await pv().locator('body').click({ position: { x: 5, y: 5 } }); await p.waitForTimeout(900);
+  { const c = (site().data.custom || [])[0] || {}; console.log('added text:', c.title, '|', c.body, '| order has it:', (site().data.order || []).includes('c:' + c.id)); }
+  await p.screenshot({ path: '/tmp/genius-direct-edit.png' });
   console.log('guided result:', site().template, JSON.stringify(site().data.style), '| name', site().data.name, '| simple rail tools:', await p.locator('.st-rail [data-tab]').count());
   console.log('no emoji or raw icon code in editor UI:', !/[\u{1F300}-\u{1FAFF}]|\$\{ic/u.test(await p.innerHTML('#app').then(h => h.replace(/<iframe[\s\S]*?<\/iframe>/g, ''))));
   { await p.click('#tourBtn'); await p.waitForSelector('.modal.helper'); console.log('helper next:', await p.locator('.hp-list li').count(), '|', (await p.locator('.hp-list li b').first().textContent()).slice(0, 40));
@@ -164,7 +168,7 @@ function filt(rows, url) {
   // sections
   await p.click('[data-tab=sections]'); await p.click('[data-newsec=Awards]'); await p.click('[data-eye=languages]'); await p.click('[data-order="1:-1"]'); await p.waitForTimeout(900);
   console.log('order:', site().data.order.slice(0, 3).join(','), '| hidden:', site().data.hidden, '| custom:', site().data.custom.map(c => c.title));
-  console.log('awards in preview:', await pv().locator('.g-custom h2').textContent());
+  console.log('awards in preview:', await pv().locator('.g-custom h2').allTextContents());
   // pages + buttons
   await p.click('[data-tab=pages]'); await p.click('[data-newpage=Portfolio]'); await p.fill('#pgTitle', 'My Work'); await p.waitForTimeout(300);
   console.log('page preview title:', await pv().locator('h1.g-title').textContent());
