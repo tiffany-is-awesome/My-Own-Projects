@@ -537,6 +537,30 @@ footer .ed:hover,footer .ed:focus{background:rgba(255,255,255,.06)}
 .editing .step{padding-right:48px}
 .panel.faded{opacity:.75}
 .small14{font-size:14px}
+/* payments editor, charts, customers */
+.paylist{display:grid;gap:12px}
+.payrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.payrow:last-child{border-bottom:0}.payrow .edtools{width:96px;justify-content:flex-end}.payfields{display:grid;gap:6px}.payfields .in{margin:0}.payfields .in[data-f=note]{font-size:14px}
+@media (max-width:640px){.payrow{grid-template-columns:1fr auto}.payrow .seg{grid-column:1/-1;order:3}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:#faf8f6}
+.seg button{border:0;background:none;border-radius:999px;padding:7px 12px;font:600 13px 'Manrope',sans-serif;color:var(--soft);cursor:pointer;min-height:34px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--main);box-shadow:0 1px 3px rgba(60,30,30,.15)}
+.chartgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}.chartgrid .wide{grid-column:1/-1}
+@media (max-width:800px){.chartgrid{grid-template-columns:1fr}}
+.ch2{font-size:24px;margin:0 0 2px}.chsub{font-size:13.5px;margin:0 0 10px}
+.chart{position:relative}.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.cgrid{stroke:#eee6dc;stroke-width:1}.cgrid.base{stroke:#d8cbb9}
+.cax{font:500 11.5px 'Manrope',sans-serif;fill:#8b7d71}
+.cbar{fill:var(--main);transition:opacity .15s}.chart svg:hover .cbar{opacity:.85}
+.cline{fill:none;stroke:var(--main);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.carea{fill:rgba(110,47,58,.08)}
+.cdot{fill:var(--main);stroke:#fff;stroke-width:2}
+.chair{stroke:var(--gold);stroke-width:1;stroke-dasharray:3 3;opacity:0;pointer-events:none}
+.chit{fill:transparent;cursor:default}
+.ctip{position:absolute;transform:translateX(-50%);background:#24211e;color:#fff;font:600 12.5px 'Manrope',sans-serif;padding:6px 10px;border-radius:8px;white-space:nowrap;pointer-events:none}
+.cnums{margin-top:6px;font-size:13px;color:var(--soft)}.cnums summary{cursor:pointer;width:max-content}.cnums table{border-collapse:collapse;margin-top:6px}.cnums td{padding:3px 16px 3px 0;border-bottom:1px solid var(--line)}
+.hbars{display:grid;gap:9px}.hb{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) 32px;gap:10px;align-items:center;font-size:14px}
+.hb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb i{display:block;height:14px}.hb em{display:block;height:100%;background:var(--main);border-radius:0 4px 4px 0;opacity:.85}.hb b{text-align:right;font-weight:600}
+.privacy p{font-size:14px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -877,7 +901,6 @@ function renderBookPage(id) {
   renderReviews(b);
 }
 
-const PAY = [["cash", "Cash at pickup", true], ["gcash", "GCash", false], ["maya", "Maya", false], ["card", "Credit or debit card", false], ["bank", "Bank transfer", false]];
 const fmtDay = d => d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 function renderCart(doneCode) {
   const items = bag.map(id => books.find(b => b.id === id)).filter(Boolean);
@@ -914,7 +937,8 @@ function renderCart(doneCode) {
     $("cIn").onclick = () => authModal("signin");
     return;
   }
-  const pay = saved.payment && PAY.find(p => p[0] === saved.payment && p[2]) ? saved.payment : "cash";
+  const modes = payModes().filter(m => (m.state || "on") !== "off" && m.name), onModes = modes.filter(m => (m.state || "on") === "on");
+  const pay = saved.payment && onModes.some(m => m.id === saved.payment) ? saved.payment : (onModes[0] || {}).id;
   const memFree = isMember() && settings.sub_free_rentals !== false && settings.sub_free_rentals !== "false";
   root.innerHTML = `<h1>Cart <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>
     <div class="cartgrid">
@@ -934,7 +958,7 @@ function renderCart(doneCode) {
         <div class="quickdays" id="quickDays">${[0, 1, 2].map(n => { const d = new Date(); d.setDate(d.getDate() + n); return `<button type="button" class="chip small" data-day="${iso(d)}">${n === 0 ? "Today" : n === 1 ? "Tomorrow" : esc(d.toLocaleDateString(undefined, { weekday: "long" }))}</button>`; }).join("")}</div>
         <label class="f" for="oNotes">Notes (optional)</label><textarea class="in" id="oNotes" maxlength="500" placeholder="Best time to pick up, questions..."></textarea>
         <fieldset class="pay"><legend class="f">Payment method</legend>
-          ${PAY.map(([v, l, on]) => `<label class="payopt${on ? "" : " off"}"><input type="radio" name="pay" value="${v}" ${on ? "" : "disabled"} ${v === pay ? "checked" : ""}><span>${esc(l)}</span>${on ? `<small>Pay when you pick up</small>` : `<small>Coming soon</small>`}</label>`).join("")}
+          ${modes.map(m => { const on = (m.state || "on") === "on"; return `<label class="payopt${on ? "" : " off"}"><input type="radio" name="pay" value="${esc(m.id)}" ${on ? "" : "disabled"} ${m.id === pay ? "checked" : ""}><span>${esc(m.name)}</span><small>${on ? esc(m.note || "") : "Coming soon"}</small></label>`; }).join("")}
         </fieldset>
         ${feesHTML()}
         <div class="err" id="oErr" role="alert"></div>
@@ -1196,6 +1220,8 @@ const AP_DEF = () => ({
   fees_title: "Good to know", late_before: "Late returns: ", late_after: " per day per order after the due date.", fees_extra: [],
   mem_btn: "See what's included",
   hello_title: "Say hello", hello_text: "Questions or ideas? I'd love to hear from you.", hello_fb: "Send feedback",
+  priv_title: "Your privacy",
+  priv_text: "When you make an account, I keep your name, phone number and email, plus what you borrow and pay. I use them only to run Lib'Row: confirming pickups, reminding you about due dates and keeping simple records. I never sell or share them. Passwords go through a secure sign-in service, so nobody can see them, not even me. Under the Data Privacy Act of 2012 you can ask me anytime to see, correct or delete your information. Just send me a message.",
   foot_tag: "neighborhood book rentals", foot_link: "About & FAQ"
 });
 const ap = () => { const s = settings.about_page && typeof settings.about_page === "object" ? settings.about_page : {}; return { ...AP_DEF(), ...s }; };
@@ -1280,6 +1306,7 @@ function renderAbout() {
         </ul><button class="edadd" id="addFee">+ Add a line</button></div>` : feesHTML()}
       ${mem || E ? `<div class="panel${mem ? "" : " faded"}" style="margin-top:18px">${mem ? "" : `<p class="edhint" style="margin:0 0 6px">Hidden from customers. Turn it on in Business → Members.</p>`}<h3 style="font-size:22px">${ed(settings.sub_name || "Membership", { k: "sub_name", ph: "Membership name" })}</h3><p class="sub">${E ? `<span class="money">${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price || 0))}</span>` : money(settings.sub_price || 0)} ${esc(perTxt())}</p>${E ? `<span class="btn light small">${ed(a.mem_btn, { p: "mem_btn" })}</span>` : `<a class="btn light small" href="#membership">${esc(a.mem_btn)}</a>`}</div>` : ""}
       <div class="panel" style="margin-top:18px"><h3 style="font-size:22px">${ed(a.hello_title, { p: "hello_title" })}</h3>${ed(a.hello_text, { p: "hello_text", tag: "p", cls: "sub", line: false })}<div class="rowbtns">${E ? `<span class="btn small">${ed(a.hello_fb, { p: "hello_fb" })}</span>` : `<button class="btn small" id="abFb">${esc(a.hello_fb)}</button>`}</div></div>
+      <div class="panel privacy" style="margin-top:18px"><h3 style="font-size:20px">${ed(a.priv_title, { p: "priv_title" })}</h3>${ed(a.priv_text, { p: "priv_text", tag: "p", cls: "sub", line: false, ph: "What you collect and why" })}</div>
     </aside></div>`;
   if ($("abFb")) $("abFb").onclick = feedbackModal;
   if ($("edPrev")) $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; renderAbout(); renderFoot(); };
@@ -1547,7 +1574,7 @@ db.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT
 
 function renderOwner() {
   const root = $("ownerRoot");
-  const tabs = [["loans", "On loan"], ["rentals", "Rentals"], ["members", "Members"], ["inbox", "Inbox"], ["scan", "Add books"], ["books", "Bookshelf"], ["sheet", "Spreadsheet"], ["sales", "Sales"], ["settings", "Settings"]];
+  const tabs = [["loans", "On loan"], ["rentals", "Rentals"], ["members", "Members"], ["customers", "Customers"], ["inbox", "Inbox"], ["scan", "Add books"], ["books", "Bookshelf"], ["sheet", "Spreadsheet"], ["sales", "Sales"], ["settings", "Settings"]];
   root.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
       <div><h1>Business</h1><p style="margin:4px 0 0;color:var(--soft)">Only you can see this page.</p></div><div class="rowbtns" style="margin:0"><button class="btn light small" id="soBtn">Sign out</button></div></div>
     <div class="stats" id="today" style="margin-top:18px"></div>
@@ -1564,10 +1591,10 @@ function renderOwner() {
     b.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
     const body = $("tabBody"); body.style.minHeight = body.offsetHeight + "px"; setTimeout(() => body.style.minHeight = "", 1200);
     if (ownerTab !== "sheet") stopLive();
-    ({ loans: renderLoans, scan: renderScan, books: renderShelf, sheet: renderSheet, rentals: renderRentals, members: renderMembers, inbox: renderInbox, sales: renderSales, settings: renderSettings })[ownerTab]();
+    ({ loans: renderLoans, scan: renderScan, books: renderShelf, sheet: renderSheet, rentals: renderRentals, members: renderMembers, customers: renderCustomers, inbox: renderInbox, sales: renderSales, settings: renderSettings })[ownerTab]();
   };
   if (ownerTab !== "sheet") stopLive();
-  ({ loans: renderLoans, scan: renderScan, books: renderShelf, sheet: renderSheet, rentals: renderRentals, members: renderMembers, inbox: renderInbox, sales: renderSales, settings: renderSettings })[ownerTab]();
+  ({ loans: renderLoans, scan: renderScan, books: renderShelf, sheet: renderSheet, rentals: renderRentals, members: renderMembers, customers: renderCustomers, inbox: renderInbox, sales: renderSales, settings: renderSettings })[ownerTab]();
   renderToday();
 }
 async function renderToday() {
@@ -2034,7 +2061,7 @@ async function renderRentals() {
   $("tabBody").innerHTML = `<div class="bar" style="margin-top:0">${filters.map(f => `<button class="chip" data-f="${f[0]}" aria-pressed="${rentFilter === f[0]}">${f[1]}</button>`).join("")}</div>
     ${list.length ? list.map(r => `<div class="order">
       <div class="h"><strong>${esc(r.code)}</strong>${label(r)}<span style="margin-left:auto;font-weight:700">${money(r.total)}</span></div>
-      <div style="font-size:15px;margin-top:6px"><b>${esc(r.customer_name)}</b> · ${esc(r.customer_contact)} · pickup ${r.pickup_date ? esc(fmt(r.pickup_date + "T12:00")) : "any day"} · ordered ${fmt(r.created_at)} · ${esc((PAY.find(p => p[0] === r.payment_method) || PAY[0])[1])}</div>
+      <div style="font-size:15px;margin-top:6px"><b>${esc(r.customer_name)}</b> · ${esc(r.customer_contact)} · pickup ${r.pickup_date ? esc(fmt(r.pickup_date + "T12:00")) : "any day"} · ordered ${fmt(r.created_at)} · ${esc(payName(r.payment_method))}</div>
       <ul>${(r.librow_rental_items || []).map(i => `<li>${esc(itemLabel(i))} (${money(i.price)})</li>`).join("")}</ul>
       ${r.notes ? `<p style="margin:4px 0;color:var(--soft)">Note: ${esc(r.notes)}</p>` : ""}
       ${Number(r.fees) ? `<p style="margin:4px 0"><span class="pill late">Fees ${money(r.fees)}</span> <span class="sub" style="font-size:13px">${esc(r.fee_note || "")}</span></p>` : ""}
@@ -2091,7 +2118,7 @@ async function renderRentals() {
 async function renderSales() {
   $("tabBody").innerHTML = `<div class="panel">Adding things up...</div>`;
   try { await fetchRentals(); } catch (err) { $("tabBody").innerHTML = `<div class="panel err">${esc(err.message)}</div>`; return; }
-  const [{ data: bk }, { data: sp }] = await Promise.all([db.from("librow_books").select("id,status"), db.from("librow_sub_payments").select("amount,paid_at")]);
+  const [{ data: bk }, { data: sp }, { data: subs }, cu] = await Promise.all([db.from("librow_books").select("id,status,categories"), db.from("librow_sub_payments").select("amount,paid_at"), db.from("librow_subscriptions").select("status,starts_at,created_at"), fetchCustomers().catch(() => [])]);
   const memPays = sp || []; const memTotal = memPays.reduce((s, p) => s + Number(p.amount || 0), 0);
   const mStart = new Date(); mStart.setDate(1); mStart.setHours(0, 0, 0, 0);
   const inMonth = d => new Date(d) >= mStart;
@@ -2102,27 +2129,171 @@ async function renderSales() {
   const feesTotal = rentals.reduce((s, r) => s + Number(r.fees || 0), 0);
   const revenue = paid.reduce((s, r) => s + Number(r.total), 0) + feesTotal + memTotal;
   const out = rentals.filter(r => r.status === "picked_up").length, late = rentals.filter(isLate).length;
-  const months = {};
-  paid.forEach(r => { const d = new Date(r.picked_up_at || r.created_at); const k = d.toLocaleDateString(undefined, { month: "short", year: "2-digit" }); months[k] = (months[k] || 0) + Number(r.total) + Number(r.fees || 0); });
-  memPays.forEach(p => { const k = new Date(p.paid_at).toLocaleDateString(undefined, { month: "short", year: "2-digit" }); months[k] = (months[k] || 0) + Number(p.amount || 0); });
-  const mk = Object.entries(months).slice(0, 12).reverse(); const mmax = Math.max(1, ...mk.map(m => m[1]));
-  const counts = {}; paid.forEach(r => (r.librow_rental_items || []).forEach(i => { const k = itemLabel(i); counts[k] = (counts[k] || 0) + 1; }));
-  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8); const tmax = Math.max(1, ...top.map(t => t[1]));
+  /* month series */
+  const orders = rentals.filter(r => r.status !== "cancelled");
+  const started = (subs || []).filter(s => s.starts_at);
+  const allDates = [...paid.map(r => r.picked_up_at || r.created_at), ...memPays.map(p => p.paid_at), ...orders.map(r => r.created_at), ...cu.map(c => c.joined).filter(Boolean), ...started.map(s => s.starts_at)];
+  const months = monthRange(allDates);
+  const sum = (arr, dOf, vOf) => { const m = {}; arr.forEach(x => { const k = monthKey(dOf(x)); m[k] = (m[k] || 0) + vOf(x); }); return m; };
+  const salesM = sum(paid, r => r.picked_up_at || r.created_at, r => Number(r.total) + Number(r.fees || 0)); Object.entries(sum(memPays, p => p.paid_at, p => Number(p.amount || 0))).forEach(([k, v]) => salesM[k] = (salesM[k] || 0) + v);
+  const ordM = sum(orders, r => r.created_at, () => 1);
+  const cum = (arr, dOf) => months.map(m => ({ ...m, v: arr.filter(x => monthKey(dOf(x)) <= m.key).length }));
+  const short = v => (settings.currency || "₱") + (v >= 1000 ? (v / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "k" : Math.round(v).toLocaleString());
+  const fmtMoney = (v, axis) => axis ? short(v) : money(v);
+  const fmtN = (v, axis) => axis && v % 1 ? "" : String(Math.round(v));
+  /* top books and categories */
+  const counts = {}, cats = {}, bcat = new Map((bk || []).map(b => [b.id, catsOf(b)]));
+  paid.forEach(r => (r.librow_rental_items || []).forEach(i => { const k = itemLabel(i); counts[k] = (counts[k] || 0) + 1; (bcat.get(i.book_id) || []).forEach(c => cats[c] = (cats[c] || 0) + 1); }));
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8), topC = Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const hasSales = Object.keys(salesM).length;
   $("tabBody").innerHTML = `<div class="stats">
       <div class="stat bigstat"><b>${money(mRent + mFees + mMem)}</b><span>Sales in ${esc(monthName)} · ${mRentals.length} rental${mRentals.length === 1 ? "" : "s"}${mFees ? `, ${money(mFees)} fees` : ""}${mMem ? `, ${money(mMem)} memberships` : ""}</span>
         <div class="lifetime"><small>Lifetime sales</small><b>${money(revenue)}</b></div></div>
       <div class="stat"><b>${(bk || []).length}</b><span>Books on your shelf (${(bk || []).filter(b => b.status === "available").length} available)</span></div>
       <div class="stat"><b>${out}</b><span>Rentals out right now</span></div>
       <div class="stat"><b>${late}</b><span>Late returns</span></div></div>
-    <div class="panel"><h2 style="font-size:22px;margin-bottom:10px">Earnings by month</h2>
-      ${mk.length ? `<div class="bars">${mk.map(m => `<div class="r"><span>${esc(m[0])}</span><i style="width:${m[1] / mmax * 100}%"></i><b>${money(m[1])}</b></div>`).join("")}</div>` : `<p style="color:var(--soft)">No sales yet. Your first one will show up here.</p>`}</div>
-    <div class="panel"><h2 style="font-size:22px;margin-bottom:10px">Most rented books</h2>
-      ${top.length ? `<div class="bars">${top.map(t => `<div class="r" style="grid-template-columns:minmax(0,200px) minmax(0,1fr) 40px"><span>${esc(t[0])}</span><i style="width:${t[1] / tmax * 100}%;background:var(--sun)"></i><b>${t[1]}</b></div>`).join("")}</div>` : `<p style="color:var(--soft)">Nothing rented yet.</p>`}</div>`;
+    <div class="chartgrid">
+      <div class="panel wide"><h2 class="ch2">Sales by month</h2><p class="sub chsub">Rentals, late fees and memberships, by the month they were paid.</p>
+        ${hasSales ? chartHTML(months.map(m => ({ ...m, v: salesM[m.key] || 0 })), { fmtV: fmtMoney, wide: true }) : `<p class="sub">No sales yet. Your first one will show up here.</p>`}</div>
+      <div class="panel wide"><h2 class="ch2">Orders by month</h2><p class="sub chsub">Every reservation, counted the month it was made.</p>
+        ${orders.length ? chartHTML(months.map(m => ({ ...m, v: ordM[m.key] || 0 })), { fmtV: fmtN, unit: " orders", wide: true }) : `<p class="sub">No orders yet.</p>`}</div>
+      <div class="panel"><h2 class="ch2">Most borrowed books</h2>${hbarsHTML(top, "Nothing borrowed yet.")}</div>
+      <div class="panel"><h2 class="ch2">Favorite categories</h2>${hbarsHTML(topC, "Shows up once books are borrowed.")}</div>
+      <div class="panel"><h2 class="ch2">Customers</h2><p class="sub chsub">Total accounts over time.</p>${cu.length ? chartHTML(cum(cu.filter(c => c.joined), c => c.joined), { kind: "line", fmtV: fmtN, unit: " customers" }) : `<p class="sub">No customer accounts yet.</p>`}</div>
+      <div class="panel"><h2 class="ch2">Members</h2><p class="sub chsub">Everyone who has started a membership, over time.</p>${started.length ? chartHTML(cum(started, s => s.starts_at), { kind: "line", fmtV: fmtN, unit: " members" }) : `<p class="sub">No members yet.</p>`}</div>
+    </div>`;
+  wireCharts($("tabBody"));
+}
+
+/* ====== Payment options (owner edits them in Business > Settings) ====== */
+const PAY_DEF = [{ id: "cash", name: "Cash at pickup", note: "Pay when you pick up", state: "on" }, { id: "gcash", name: "GCash", note: "", state: "soon" }, { id: "maya", name: "Maya", note: "", state: "soon" }, { id: "card", name: "Credit or debit card", note: "", state: "soon" }, { id: "bank", name: "Bank transfer", note: "", state: "soon" }];
+const payModes = () => Array.isArray(settings.pay_modes) && settings.pay_modes.length ? settings.pay_modes : PAY_DEF;
+const payName = id => (payModes().find(m => m.id === id) || PAY_DEF.find(m => m.id === id) || { name: id || "Cash at pickup" }).name;
+let payTimer = null;
+function savePayModes(list, now) {
+  settings.pay_modes = list; clearTimeout(payTimer);
+  const st = $("payState"); if (st) { st.textContent = "Saving…"; st.classList.add("busy"); }
+  payTimer = setTimeout(async () => {
+    const { error } = await db.from("librow_settings").upsert([{ key: "pay_modes", value: settings.pay_modes }]);
+    const s2 = $("payState"); if (!s2) return;
+    if (error) { s2.textContent = "Not saved: " + error.message; return; }
+    s2.textContent = "All changes saved"; s2.classList.remove("busy");
+  }, now ? 0 : 700);
+}
+function payEditorHTML() {
+  const list = payModes();
+  return `<div class="panel" style="max-width:760px" id="payBox"><div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between"><h3 style="font-size:24px;margin:0">Payment options</h3><span class="edstate" id="payState">All changes saved</span></div>
+    <p class="sub">What customers can pick at checkout. Changes save on their own.</p>
+    <div class="paylist">${list.map((m, i) => `<div class="payrow" data-i="${i}">
+      <div class="payfields"><input class="in" data-f="name" maxlength="60" value="${esc(m.name)}" placeholder="Name, like GCash" aria-label="Payment name">
+      <input class="in" data-f="note" maxlength="120" value="${esc(m.note || "")}" placeholder="Short note, like: Send to 0917 555 1234" aria-label="Note for customers"></div>
+      <div class="seg" role="group" aria-label="Show it as">${[["on", "On"], ["soon", "Coming soon"], ["off", "Hidden"]].map(([v, l]) => `<button type="button" data-st="${v}" aria-pressed="${(m.state || "on") === v}">${l}</button>`).join("")}</div>
+      <span class="edtools" style="position:static">${i > 0 ? `<button class="edi" data-pmv="${i}:-1" title="Move up" aria-label="Move up">↑</button>` : ""}${i < list.length - 1 ? `<button class="edi" data-pmv="${i}:1" title="Move down" aria-label="Move down">↓</button>` : ""}<button class="edi" data-prm="${i}" title="Remove" aria-label="Remove">×</button></span>
+    </div>`).join("")}</div>
+    <button class="edadd" id="payAdd">+ Add a payment option</button></div>`;
+}
+function wirePayEditor() {
+  const box = $("payBox"); if (!box) return;
+  const list = () => payModes().map(m => ({ ...m }));
+  const redraw = () => { box.outerHTML = payEditorHTML(); wirePayEditor(); };
+  const onCount = l => l.filter(m => (m.state || "on") === "on").length;
+  box.querySelectorAll(".payrow").forEach(row => {
+    const i = Number(row.dataset.i);
+    row.querySelectorAll("input[data-f]").forEach(inp => inp.oninput = () => { const l = list(); l[i][inp.dataset.f] = inp.value; savePayModes(l); });
+    row.querySelectorAll("[data-st]").forEach(b => b.onclick = () => {
+      const l = list(); const was = l[i].state || "on"; l[i].state = b.dataset.st;
+      if (was === "on" && b.dataset.st !== "on" && !onCount(l)) return toast("Keep at least one option turned on so customers can check out.");
+      savePayModes(l, true); redraw();
+    });
+  });
+  box.querySelectorAll("[data-prm]").forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.prm), l = list(); l.splice(i, 1);
+    if (!onCount(l)) return toast("Keep at least one option turned on so customers can check out.");
+    if (!armed(b, "Remove?")) return; savePayModes(l, true); redraw(); toast("Removed");
+  });
+  box.querySelectorAll("[data-pmv]").forEach(b => b.onclick = () => { const [i, d] = b.dataset.pmv.split(":").map(Number), l = list(); [l[i], l[i + d]] = [l[i + d], l[i]]; savePayModes(l, true); redraw(); });
+  $("payAdd").onclick = () => { const l = list(); l.push({ id: "p" + Date.now().toString(36), name: "", note: "", state: "soon" }); savePayModes(l, true); redraw(); const ins = $("payBox").querySelectorAll('input[data-f="name"]'); ins[ins.length - 1].focus(); };
+}
+
+/* ====== Charts (simple SVG, one series each) ====== */
+const monthKey = d => { const x = new Date(d); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0"); };
+function monthRange(dates, min = 6) {
+  const now = new Date(); const first = dates.length ? new Date(Math.min(...dates.map(d => +new Date(d)))) : now;
+  const out = []; const c = new Date(now.getFullYear(), now.getMonth(), 1);
+  const stop = new Date(first.getFullYear(), first.getMonth(), 1);
+  while (out.length < 12 && (out.length < min || c >= stop)) { out.unshift({ key: monthKey(c), label: c.toLocaleDateString(undefined, { month: "short" }), long: c.toLocaleDateString(undefined, { month: "long", year: "numeric" }) }); c.setMonth(c.getMonth() - 1); }
+  return out;
+}
+const niceMax = v => { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); return [1, 2, 2.5, 5, 10].map(m => m * p).find(m => m >= v); };
+function chartHTML(points, { kind = "col", fmtV = v => String(v), unit = "", wide = false } = {}) {
+  const W = wide ? 1040 : 500, H = wide ? 250 : 210, L = 52, R = 12, T = 14, B = 30, pw = W - L - R, ph = H - T - B;
+  const max = niceMax(Math.max(0, ...points.map(p => p.v))); const y = v => T + ph - v / max * ph;
+  const step = pw / points.length;
+  const grid = [0, .5, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${y(max * f)}" y2="${y(max * f)}" class="cgrid${f === 0 ? " base" : ""}"/><text x="${L - 8}" y="${y(max * f) + 4}" class="cax" text-anchor="end">${esc(fmtV(max * f, true))}</text>`).join("");
+  const every = Math.ceil(points.length / 8);
+  const xl = points.map((p, i) => i % every === 0 || i === points.length - 1 ? `<text x="${L + step * i + step / 2}" y="${H - 9}" class="cax" text-anchor="middle">${esc(p.label)}</text>` : "").join("");
+  let marks = "";
+  if (kind === "col") {
+    const bw = Math.min(46, step - 2 * Math.max(2, step * .18));
+    marks = points.map((p, i) => { const x = L + step * i + (step - bw) / 2, top = y(p.v), h = T + ph - top; if (h <= 0) return ""; const r = Math.min(4, h, bw / 2);
+      return `<path class="cbar" d="M${x},${T + ph}V${top + r}Q${x},${top} ${x + r},${top}H${x + bw - r}Q${x + bw},${top} ${x + bw},${top + r}V${T + ph}Z"/>`; }).join("");
+  } else {
+    const pts = points.map((p, i) => [L + step * i + step / 2, y(p.v)]);
+    marks = `<path class="carea" d="M${pts[0][0]},${T + ph}L${pts.map(q => q.join(",")).join("L")}L${pts.at(-1)[0]},${T + ph}Z"/><path class="cline" d="M${pts.map(q => q.join(",")).join("L")}"/><circle class="cdot" r="4.5" cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}"/>`;
+  }
+  const hits = points.map((p, i) => `<rect class="chit" x="${L + step * i}" y="${T}" width="${step}" height="${ph}" data-tip="${esc(p.long || p.label)}: ${esc(fmtV(p.v))}${esc(unit)}" data-cx="${L + step * i + step / 2}" data-cy="${y(p.v)}"/>`).join("");
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(points.map(p => `${p.long || p.label} ${fmtV(p.v)}`).join(", "))}">${grid}${marks}<line class="chair" x1="0" x2="0" y1="${T}" y2="${T + ph}"/>${hits}${xl}</svg><div class="ctip" hidden></div></div>
+    <details class="cnums"><summary>See the numbers</summary><table>${points.map(p => `<tr><td>${esc(p.long || p.label)}</td><td>${esc(fmtV(p.v))}${esc(unit)}</td></tr>`).join("")}</table></details>`;
+}
+function hbarsHTML(rows, empty) {
+  if (!rows.length) return `<p class="sub" style="margin:0">${esc(empty)}</p>`;
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  return `<div class="hbars">${rows.map(r => `<div class="hb" title="${esc(r[0])}: ${r[1]}"><span>${esc(r[0])}</span><i><em style="width:${Math.max(2, r[1] / max * 100)}%"></em></i><b>${r[1]}</b></div>`).join("")}</div>`;
+}
+function wireCharts(root) {
+  root.querySelectorAll(".chart").forEach(ch => {
+    const tip = ch.querySelector(".ctip"), hair = ch.querySelector(".chair"), svg = ch.querySelector("svg");
+    const show = el => { const box = svg.getBoundingClientRect(), k = box.width / svg.viewBox.baseVal.width; tip.textContent = el.dataset.tip; tip.hidden = false;
+      const cx = Number(el.dataset.cx) * k, cy = Number(el.dataset.cy) * k; tip.style.left = Math.min(Math.max(cx, 70), box.width - 70) + "px"; tip.style.top = Math.max(0, cy - 40) + "px";
+      hair.setAttribute("x1", el.dataset.cx); hair.setAttribute("x2", el.dataset.cx); hair.style.opacity = 1; };
+    ch.querySelectorAll(".chit").forEach(el => { el.addEventListener("pointerenter", () => show(el)); el.addEventListener("click", () => show(el)); });
+    svg.addEventListener("pointerleave", () => { tip.hidden = true; hair.style.opacity = 0; });
+  });
+}
+
+/* ====== Customers tab (owner) ====== */
+let custCache = null, custQ = "";
+async function fetchCustomers() { const { data, error } = await db.rpc("librow_customers"); if (error) throw error; custCache = data || []; return custCache; }
+const ago = d => { if (!d) return "Never"; const s = (Date.now() - new Date(d)) / 1000; if (s < 3600) return "Just now"; if (s < 86400) return Math.floor(s / 3600) + "h ago"; const dd = Math.floor(s / 86400); return dd === 1 ? "Yesterday" : dd < 30 ? dd + " days ago" : fmt(d); };
+async function renderCustomers() {
+  const body = $("tabBody"); body.innerHTML = `<div class="panel">Loading...</div>`;
+  let list; try { list = await fetchCustomers(); } catch (e) { body.innerHTML = `<div class="panel err">${esc(e.message)}</div>`; return; }
+  const mStart = new Date(); mStart.setDate(1); mStart.setHours(0, 0, 0, 0);
+  const newM = list.filter(c => c.joined && new Date(c.joined) >= mStart).length, week = list.filter(c => c.last_sign_in && Date.now() - new Date(c.last_sign_in) < 7 * 864e5).length, mem = list.filter(c => c.membership === "active").length;
+  const MEM = { active: "Member", requested: "Asked to join", ended: "Was a member", cancelled: "" };
+  const draw = () => {
+    const q = norm(custQ).trim(); const rows = q ? list.filter(c => norm([c.name, c.phone, c.email].join(" ")).includes(q)) : list;
+    $("custTable").innerHTML = rows.length ? `<table><thead><tr><th>Customer</th><th>Contact</th><th>Joined</th><th>Last signed in</th><th>Orders</th><th>Books</th><th>Spent</th></tr></thead><tbody>${rows.map(c => `<tr>
+      <td><b>${esc(c.name || "No name yet")}</b>${MEM[c.membership] ? `<small>${MEM[c.membership]}</small>` : ""}</td>
+      <td>${esc(c.phone || "")}${c.email ? `<small>${esc(c.email)}</small>` : ""}</td>
+      <td>${c.joined ? esc(fmt(c.joined)) : ""}</td><td>${esc(ago(c.last_sign_in))}</td><td>${c.orders}</td><td>${c.books}</td><td>${money(c.spent)}</td></tr>`).join("")}</tbody></table>`
+      : `<p class="sub" style="padding:14px 0">${list.length ? "Nobody matches that search." : "No customer accounts yet. They show up here when someone signs up."}</p>`;
+  };
+  body.innerHTML = `<div class="stats">
+      <div class="stat"><b>${list.length}</b><span>Customer accounts</span></div>
+      <div class="stat"><b>${newM}</b><span>Joined this month</span></div>
+      <div class="stat"><b>${week}</b><span>Signed in this week</span></div>
+      <div class="stat"><b>${mem}</b><span>Active members</span></div></div>
+    <div class="panel"><input class="in" id="custSearch" type="search" placeholder="Search by name, phone or email" value="${esc(custQ)}" style="max-width:360px;margin:0 0 6px">
+      <div class="memtable" id="custTable" style="padding:0"></div>
+      <p class="sub" style="font-size:13px;margin:14px 0 0">Only you can see this list. Passwords are never shown to anyone, not even you. "Last signed in" counts any sign-in with that account.</p></div>`;
+  $("custSearch").oninput = e => { custQ = e.target.value; draw(); };
+  draw();
 }
 
 /* --- Settings tab --- */
 function renderSettings() {
-  $("tabBody").innerHTML = `<div class="panel" style="max-width:640px">
+  $("tabBody").innerHTML = payEditorHTML() + `<div class="panel" style="max-width:640px"><h3 style="font-size:24px;margin:0 0 6px">Shop settings</h3>
     <label class="f" for="sCur">Currency symbol</label><input class="in" id="sCur" maxlength="4" value="${esc(settings.currency || "₱")}" style="max-width:120px">
     <label class="f" for="sLate">Late fee per day</label><input class="in" id="sLate" type="number" min="0" step="1" value="${esc(settings.late_fee_per_day ?? 5)}" style="max-width:160px">
     <label class="f" for="sDmg">Damage and lost-book policy shown to customers</label><textarea class="in" id="sDmg">${esc(settings.damage_policy || "")}</textarea>
@@ -2135,6 +2306,7 @@ function renderSettings() {
     <p class="sub">You can change everything on the About page right on the page itself. <a href="#about">Open the About page</a> and click any text.</p>
     <div class="rowbtns"><button class="btn" id="sSave">Save settings</button></div>
     <p style="color:var(--soft);font-size:14px;margin-top:14px">Signed in as ${esc(me.email)}</p></div>`;
+  wirePayEditor();
   $("sSave").onclick = async () => {
     const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }];
     const { error } = await db.from("librow_settings").upsert(rows);
