@@ -378,6 +378,7 @@ function filt(rows, url) {
   await p.waitForSelector('.post-row'); await p.click('#newPost'); await p.waitForSelector('#pTitle');
   await p.fill('#pTitle', 'Hello World'); await p.fill('#pBody', '## Hi\n\n**bold** <script>alert(1)</script>');
   await p.click('#postPub'); await p.waitForTimeout(1200);
+  console.log('offline blog nudge:', await p.locator('#nudgeLive').count()); await p.click('.modal [data-close]'); await p.waitForTimeout(300);
   console.log('blog preview post:', await pv().locator('.article h1').textContent(), '| script tags:', await pv().locator('script').count());
   await p.click('#postPin'); await p.waitForTimeout(1000); await p.click('#backPosts'); await p.waitForTimeout(400);
   console.log('start here pinned:', JSON.stringify(db.genius_sites.find(x => x.kind === 'blog').data.startHere || []).length > 2, '| start-here cards:', await pv().locator('.g-start-card').count());
