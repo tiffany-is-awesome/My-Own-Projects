@@ -573,7 +573,7 @@ function filt(rows, url) {
     await p.goto(base + '#/edit/' + site().id); await p.waitForSelector('.st-rail'); await p.waitForTimeout(600);
     console.log('ui fil rail:', (await p.locator('.st-rail').textContent()).replace(/\s+/g, ' ').trim().slice(0, 80));
     await p.click('#tourBtn'); await p.waitForSelector('.helper'); console.log('ui fil helper:', await p.locator('.hp-tabs').textContent());
-    await p.click('[data-hp=tools]'); await p.waitForSelector('.helper [data-hptab]'); await p.click('.helper [data-hptab=design]'); await p.waitForTimeout(400); console.log('tool still opens:', await p.locator('.st-rail [data-tab=design].on').count());
+    await p.click('[data-hp=tools]'); await p.waitForSelector('.helper [data-hptab]'); await p.click('.helper [data-hptab=design]'); await p.waitForTimeout(400); console.log('tool still opens:', await p.locator('.st-rail [data-tab=design].on').count()); console.log('fil panel:', (await p.locator('#panelBody').innerText()).includes('Mga style kit'));
     await p.screenshot({ path: '/tmp/genius-19-filipino.png' }); await p.evaluate(() => localStorage.setItem('genius.ui', 'en')); }
   console.log('errors:', errs);
   await b.close();
