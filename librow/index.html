@@ -463,6 +463,11 @@ header.top{background:rgba(255,255,255,.95)}
 .authtabs button{flex:1;border:0;background:none;min-height:40px;border-radius:999px;font-weight:600;color:var(--soft)}
 .authtabs button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:var(--soft-shadow)}
 .authbox h2{font-size:32px}
+.picklist{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 12px;margin-top:8px;background:#fff}
+.picklist label{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}
+.picklist label:last-child{border-bottom:0}
+.picklist label span{flex:1}
+.picklist small{display:block;color:var(--soft);font-size:13px}
 .pwwrap{position:relative}.pwwrap .in{padding-right:52px}
 .peek{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--soft);display:grid;place-items:center;cursor:pointer;padding:0}
 .peek:hover,.peek[aria-pressed=true]{color:var(--main)}.peek:focus-visible{outline:2px solid var(--gold);outline-offset:1px}.peek svg{width:22px;height:22px}
@@ -729,7 +734,7 @@ const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u030
 const COLORS = ["#6e2f3a","#3f4f46","#2f3e55","#8a6a45","#5a4458","#4b5b5e","#7a4a3a","#3d3a4f","#55603f","#6b5a4c"];
 const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
 
-let books = [], settings = { default_price: 1.5, pickup_info: "", new_weeks: 4, currency: "₱", late_fee_per_day: 5, damage_policy: "", price_guide: "", allow_extend: true, hold_hours: 48, about_text: "", pickup_spot: "", pickup_hours: "", faq: "", sub_enabled: true, sub_name: "Lib'Row Membership", sub_price: 150, sub_period: "month", sub_conditions: "", sub_free_rentals: true, sub_max_books: 3 };
+let books = [], settings = { default_price: 1.5, pickup_info: "", new_weeks: 4, currency: "₱", late_fee_per_day: 5, damage_policy: "", price_guide: "", allow_extend: true, hold_hours: 48, about_text: "", pickup_spot: "", pickup_hours: "", faq: "", sub_enabled: true, sub_name: "Lib'Row Membership", sub_price: 150, sub_period: "month", sub_conditions: "", sub_free_rentals: true, sub_max_books: 3, late_fee_max: 0, deposit_amount: 0 };
 /* two-tap safety: the first tap asks "Sure?", the second does it */
 function armed(btn, ask) {
   if (btn.dataset.armed) return true;
@@ -738,8 +743,8 @@ function armed(btn, ask) {
   return false;
 }
 const daysLate = r => r && r.due_at && r.status === "picked_up" ? Math.max(0, Math.floor((Date.now() - new Date(r.due_at)) / 864e5)) : 0;
-const lateFee = r => daysLate(r) * Number(settings.late_fee_per_day || 0);
-const feesHTML = () => { const a = ap(); return `<div class="policy"><b>${esc(a.fees_title)}</b><ul>${Number(settings.late_fee_per_day) > 0 ? `<li>${esc(a.late_before)}${money(settings.late_fee_per_day)}${esc(a.late_after)}</li>` : ""}<li>${esc(settings.damage_policy || "Damage fees may apply if a book comes back damaged or lost.")}</li>${a.fees_extra.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`; };
+const lateFee = r => { const f = daysLate(r) * Number(settings.late_fee_per_day || 0), cap = Number(settings.late_fee_max || 0); return cap > 0 ? Math.min(f, cap) : f; };
+const feesHTML = () => { const a = ap(); return `<div class="policy"><b>${esc(a.fees_title)}</b><ul>${Number(settings.late_fee_per_day) > 0 ? `<li>${esc(a.late_before)}${money(settings.late_fee_per_day)}${esc(a.late_after)}${Number(settings.late_fee_max) > 0 ? ` (never more than ${money(settings.late_fee_max)} per order)` : ""}</li>` : ""}${Number(settings.deposit_amount) > 0 ? `<li>A refundable deposit of ${money(settings.deposit_amount)} per order, paid at pickup and given back when the books come home.</li>` : ""}<li>${esc(settings.damage_policy || "Damage fees may apply if a book comes back damaged or lost.")}</li>${a.fees_extra.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`; };
 const isNew = b => b.created_at && (Date.now() - new Date(b.created_at)) < Number(settings.new_weeks || 4) * 7 * 864e5;
 let bag = [];
 try { bag = JSON.parse(localStorage.getItem("librow-bag") || "[]"); } catch (e) {}
@@ -986,6 +991,7 @@ function renderCart(doneCode) {
         ${items.map(b => `<div class="line"><div class="mini">${coverHTML(b, false)}</div><div class="t">${esc(b.title)}<small>${esc(b.author || "")}${fmtLabel(b) ? " · " + esc(fmtLabel(b)) : ""}</small></div><b>${money(b.price)}</b><button class="rm" data-rm="${b.id}" aria-label="Remove ${esc(b.title)}">Remove</button></div>`).join("")}
         <div class="total" style="margin:14px 0 4px"><span>Total for ${RENTAL_DAYS} days</span><span>${memFree ? `<s style="color:var(--soft);font-weight:400;margin-right:8px">${money(total)}</s>${money(0)}` : money(total)}</span></div>
         ${memFree ? `<p class="sub" style="font-size:14px;margin:0 0 6px">Free with your membership${Number(settings.sub_max_books) > 0 ? ` (up to ${Number(settings.sub_max_books)} books at a time)` : ""}.</p>` : isAdmin || !subOn() ? "" : `<p class="sub" style="font-size:14px;margin:0 0 6px">Borrow often? <a href="#membership">See the membership</a>.</p>`}
+        ${Number(settings.deposit_amount) > 0 ? `<p class="sub" style="font-size:14px;margin:0 0 6px">Plus a refundable ${money(settings.deposit_amount)} deposit, paid at pickup and given back when you return the books.</p>` : ""}
         <p class="sub" style="font-size:14px;margin:0" id="returnBy"></p>
         <p style="margin:14px 0 0"><a href="#books">+ Add more books</a></p>
       </div>
@@ -1144,7 +1150,7 @@ async function renderAccount() {
   if (!me) { root.innerHTML = `<div class="empty"><h2>Sign in to see your account</h2><div class="rowbtns" style="justify-content:center"><button class="btn" id="acIn">Sign in</button><button class="btn light" id="acUp">Create account</button></div></div>`; $("acIn").onclick = () => authModal("signin"); $("acUp").onclick = () => authModal("signup"); return; }
   root.innerHTML = `<p class="sub">Loading your account...</p>`;
   await loadMySub();
-  const { data, error } = await db.from("librow_rentals").select("*, librow_rental_items(book_id,title,price)").eq("user_id", me.id).order("created_at", { ascending: false });
+  const { data, error } = await db.from("librow_rentals").select("*, librow_rental_items(book_id,title,price,lost)").eq("user_id", me.id).order("created_at", { ascending: false });
   const list = error ? [] : data;
   await loadSaved();
   const canExt = r => settings.allow_extend !== false && settings.allow_extend !== "false" && r.status === "picked_up" && !r.extended && r.due_at && new Date(r.due_at) > new Date();
@@ -1152,7 +1158,7 @@ async function renderAccount() {
   const titles = r => (r.librow_rental_items || []).map(i => esc(itemLabel(i))).join(", ");
   const coverFor = r => { const i = (r.librow_rental_items || [])[0]; const b = i && books.find(x => x.id === i.book_id); return b ? coverHTML(b, false) : `<div class="cover"></div>`; };
   const dueTxt = r => { const d = Math.ceil((new Date(r.due_at) - Date.now()) / 864e5); return d < 0 ? `<span class="pill late">${-d} day${d === -1 ? "" : "s"} late${lateFee(r) ? " · late fee " + money(lateFee(r)) : ""}</span>` : `<span class="pill rented">${d === 0 ? "Due today" : d === 1 ? "Due tomorrow" : "Due " + esc(fmtDay(new Date(r.due_at)))}</span>`; };
-  const rowsHTML = (arr, extra) => arr.map(r => `<div class="loan"><div class="mini">${coverFor(r)}</div><div class="t">${titles(r)}<small>Order ${esc(r.code)} · ${r.member ? "Member" : money(r.total)}</small></div><div>${extra(r)}</div></div>`).join("");
+  const rowsHTML = (arr, extra) => arr.map(r => `<div class="loan"><div class="mini">${coverFor(r)}</div><div class="t">${titles(r)}<small>Order ${esc(r.code)} · ${r.member ? "Member" : money(r.total)}${owes(r) ? ` · <b>${money(r.owed)} to pay</b>` : ""}${Number(r.deposit) > 0 && ["requested", "picked_up"].includes(r.status) ? ` · deposit ${money(r.deposit)}` : ""}</small></div><div>${extra(r)}</div></div>`).join("");
   root.innerHTML = `<span class="hand">your reading corner</span><h1>Hi, ${esc(profile?.name || "reader")}!</h1>
     <div class="acctgrid">
       <div>
@@ -1160,8 +1166,8 @@ async function renderAccount() {
         <div class="panel loans">${out.length ? rowsHTML(out, r => dueTxt(r) + (canExt(r) ? `<button class="btn light small" data-ext="${r.id}" style="margin-left:8px">+${RENTAL_DAYS} days</button>` : r.extended ? ` <small class="sub">extended</small>` : "")) : `<p class="sub" style="margin:10px 0">Nothing borrowed right now. <a href="#books">Find a book</a></p>`}</div>
         ${(() => { const back = saved.filter(x => x.kind === "notify").map(x => books.find(b => b.id === x.book_id)).filter(Boolean); return back.length ? `<h3 class="loanhead">Waiting lists <span>${back.length}</span></h3><div class="panel loans">${back.map(b => `<div class="loan"><div class="mini">${coverHTML(b, false)}</div><div class="t"><a href="#book-${b.id}">${esc(b.title)}</a><small>${esc(b.author || "")}</small></div><div>${heldForMe(b) ? `<span class="pill available">Your turn! Held until ${esc(fmt(b.hold_until))}</span>` : canBorrow(b) ? `<span class="pill available">Back on the shelf!</span>` : `<span class="pill rented" data-wlpos="${b.id}">In line</span>`}</div></div>`).join("")}</div>` : ""; })()}
         ${(() => { const w = saved.filter(x => x.kind === "wish").map(x => books.find(b => b.id === x.book_id)).filter(Boolean); return `<h3 class="loanhead">Wishlist <span>${w.length}</span></h3>${w.length ? `<div class="strip wishstrip">${w.map(card).join("")}</div>` : `<div class="panel"><p class="sub" style="margin:0">Tap ♡ on any book to save it here.</p></div>`}`; })()}
-        ${wait.length ? `<h3 class="loanhead">Ready for pickup <span>${wait.length}</span></h3><div class="panel loans">${rowsHTML(wait, r => `<span class="pill reserved">Pickup ${r.pickup_date ? esc(fmtDay(new Date(r.pickup_date + "T12:00"))) : "any day"} · code ${esc(r.code)}</span>`)}</div>` : ""}
-        ${past.length ? `<h3 class="loanhead">Reading history <span>${past.length}</span></h3><div class="panel loans">${rowsHTML(past, r => `<span class="pill ${r.status}">${r.status === "returned" ? "Returned " + esc(fmt(r.returned_at)) : "Cancelled"}</span>`)}</div>` : ""}
+        ${wait.length ? `<h3 class="loanhead">Ready for pickup <span>${wait.length}</span></h3><div class="panel loans">${rowsHTML(wait, r => `<span class="pill reserved">Pickup ${r.pickup_date ? esc(fmtDay(new Date(r.pickup_date + "T12:00"))) : "any day"} · code ${esc(r.code)}</span><button class="btn light small" data-cxl="${r.id}" style="margin-left:8px">Cancel</button>`)}</div>` : ""}
+        ${past.length ? `<h3 class="loanhead">Reading history <span>${past.length}</span></h3><div class="panel loans">${rowsHTML(past, r => `<span class="pill ${r.status}">${r.status === "returned" ? "Returned " + esc(fmt(r.returned_at)) : r.cancel_reason === "Cancelled by customer" ? "You cancelled" : "Cancelled"}</span>`)}</div>` : ""}
       </div>
       <div style="align-self:start;display:grid;gap:18px">${memAccountHTML()}
       <form class="panel" id="profForm">
@@ -1184,6 +1190,13 @@ async function renderAccount() {
   $("acOut").onclick = () => db.auth.signOut();
   const ws = root.querySelector(".wishstrip"); if (ws) ws.addEventListener("click", onCardClick);
   root.querySelectorAll("[data-wlpos]").forEach(async el => { const { data } = await db.rpc("librow_waitlist_position", { p_book: el.dataset.wlpos }); const x = Array.isArray(data) ? data[0] : data; if (x && x.pos) el.textContent = `#${x.pos} in line`; });
+  root.querySelectorAll("[data-cxl]").forEach(b => b.onclick = async () => {
+    if (!armed(b, "Tap again to cancel")) return;
+    b.disabled = true;
+    const { error } = await db.rpc("librow_cancel_my_order", { p_id: b.dataset.cxl });
+    if (error) { toast(error.message); b.disabled = false; return; }
+    toast("Reservation cancelled. The books are back on the shelf."); await loadBooks(); renderAccount();
+  });
   root.querySelectorAll("[data-ext]").forEach(b => b.onclick = async () => {
     const r = list.find(x => x.id === b.dataset.ext); const extra = r.member ? 0 : (r.librow_rental_items || []).reduce((s, i) => s + Number(i.price || 0), 0);
     if (!armed(b, `Confirm${extra ? " · " + money(extra) : ""}`)) return;
@@ -1435,7 +1448,7 @@ async function renderWaitlists() {
     return `<div class="loan subrow"><div class="t">${esc(bookLabel(b))}<small>${q.length ? q.map((x, i) => `${i + 1}. ${esc(who(x.user_id).name || "Reader")}${who(x.user_id).phone ? " (" + esc(who(x.user_id).phone) + ")" : ""}`).join(" · ") : "Nobody else in line"}</small>
       ${holdLive(b) ? `<small style="color:var(--main)"><b>Held for ${esc(who(b.hold_for).name || "the next reader")} until ${esc(fmtDay(new Date(b.hold_until)))}</b></small>` : ""}</div>
       <div class="rowbtns" style="margin:0">${holdLive(b) ? `${q.some(x => x.user_id !== b.hold_for) ? `<button class="btn light small" data-pass="${b.id}">Pass to next</button>` : ""}<button class="btn light small" data-release="${b.id}">Release hold</button>` : `<span class="pill rented">${q.length} waiting</span>`}</div></div>`;
-  }).join("")}</div><p class="sub" style="font-size:14px">When a book comes back, it's held for the first person in line for ${Number(settings.hold_hours || 48)} hours. They get a message on the site when they sign in.</p>` : "";
+  }).join("")}</div><p class="sub" style="font-size:14px">When a book comes back, it's held for the first person in line for ${Number(settings.hold_hours || 48)} hours, and they get an alert. If they don't reserve it in time, it passes to the next person by itself.</p>` : "";
   box.querySelectorAll("[data-release]").forEach(btn => btn.onclick = async () => { if (!armed(btn, "Tap again to release")) return; const { error } = await db.from("librow_books").update({ hold_for: null, hold_until: null }).eq("id", btn.dataset.release); if (error) return toast(error.message); toast("Hold released. Anyone can borrow it now."); loadBooks(); renderWaitlists(); });
   box.querySelectorAll("[data-pass]").forEach(btn => btn.onclick = async () => {
     if (!armed(btn, "Tap again to pass it on")) return;
@@ -1997,7 +2010,7 @@ function editBook(b) {
 /* --- Spreadsheet tab (live, saves as you type) --- */
 let sheetKind = "books", sheetSort = { k: "created_at", dir: -1 }, sheetRows = [], liveCh = null;
 const BOOK_COLS = [["title","Title"],["author","Author"],["illustrator","Illustrator"],["categories","Categories"],["age_group","Ages"],["format","Cover"],["edition","Edition"],["price","Price/week"],["status","Status"],["created_at","Added",1],["times","Times rented",1],["earned","Earned",1]];
-const RENT_COLS = [["code","Code",1],["created_at","Ordered",1],["customer_name","Customer"],["customer_contact","Contact"],["payment_method","Payment",1],["books","Books",1],["total","Total"],["status","Status"],["pickup_date","Pickup day"],["due_at","Due",1],["returned_at","Returned",1],["notes","Notes"]];
+const RENT_COLS = [["code","Code",1],["created_at","Ordered",1],["customer_name","Customer"],["customer_contact","Contact"],["payment_method","Payment",1],["books","Books",1],["total","Total"],["fees","Fees",1],["owed","Still owes",1],["status","Status",1],["pickup_date","Pickup day"],["due_at","Due",1],["returned_at","Returned",1],["notes","Notes"]];
 function stopLive() { if (liveCh) { db.removeChannel(liveCh); liveCh = null; } }
 async function loadSheet() {
   const [{ data: bk, error: e1 }, rr] = await Promise.all([db.from("librow_books").select("*"), fetchRentals().then(() => null, e => e)]);
@@ -2012,7 +2025,7 @@ function cellText(k, v) {
   if (v == null) return "";
   if (Array.isArray(v)) return v.join(", ");
   if (["created_at", "due_at", "returned_at"].includes(k)) return new Date(v).toLocaleDateString();
-  if (k === "earned") return money(v);
+  if (["earned", "fees", "owed"].includes(k)) return money(v);
   return String(v);
 }
 async function renderSheet(flashId) {
@@ -2136,11 +2149,14 @@ async function renderLoans() {
     : `<div class="empty"><h2>Every book is home</h2><p>Nothing is lent out right now.</p></div>`;
   $("tabBody").insertAdjacentHTML("beforeend", `<div id="wlBox"></div>`); renderWaitlists();
   $("tabBody").querySelectorAll("[data-ret]").forEach(btn => btn.onclick = async () => {
-    const rr = btn.dataset.r && rentals.find(x => x.id === btn.dataset.r), fee = lateFee(rr);
+    const rr = btn.dataset.r && rentals.find(x => x.id === btn.dataset.r);
+    /* the late fee belongs to the whole order: charge it once, with the last book that comes back */
+    const othersOut = rr ? (rr.librow_rental_items || []).map(i => i.book_id).filter(id => id && id !== btn.dataset.ret && bk.some(b => b.id === id)) : [];
+    const fee = othersOut.length ? 0 : lateFee(rr);
     if (!armed(btn, fee ? `Confirm · late fee ${money(fee)}` : "Confirm returned")) return;
     btn.disabled = true; btn.textContent = "Saving...";
     const bookId = btn.dataset.ret, rid = btn.dataset.r, t = new Date().toISOString();
-    if (rr && fee && !rr._feeAdded) { rr._feeAdded = 1; await db.from("librow_rentals").update({ fees: Number(rr.fees || 0) + fee, fee_note: [rr.fee_note, `Late ${daysLate(rr)} day(s)`].filter(Boolean).join("; ") }).eq("id", rr.id); }
+    if (rr && fee) { await db.from("librow_rentals").update({ fees: Number(rr.fees || 0) + fee, owed: Number(rr.owed || 0) + fee, fee_note: [rr.fee_note, `Late ${daysLate(rr)} day(s)`].filter(Boolean).join("; ") }).eq("id", rr.id); }
     const { error } = await db.from("librow_books").update({ status: "available", updated_at: t }).eq("id", bookId);
     if (error) { toast(error.message); btn.disabled = false; btn.textContent = "Returned"; return; }
     if (rid) {
@@ -2149,7 +2165,7 @@ async function renderLoans() {
       const stillOut = others.length ? (await db.from("librow_books").select("id").in("id", others).in("status", ["rented", "reserved"])).data || [] : [];
       if (!stillOut.length) await db.from("librow_rentals").update({ status: "returned", returned_at: t }).eq("id", rid);
     }
-    toast("Back on the shelf"); loadBooks(); renderLoans(); renderToday();
+    toast(fee ? `Back on the shelf. Collect the ${money(fee)} late fee, then tap Paid in Rentals.` : "Back on the shelf"); loadBooks(); renderLoans(); renderToday();
   });
   $("tabBody").querySelectorAll("[data-picked]").forEach(btn => btn.onclick = async () => {
     if (!armed(btn, "Confirm picked up")) return;
@@ -2167,72 +2183,179 @@ async function renderLoans() {
 /* --- Rentals tab --- */
 let rentFilter = "open";
 async function fetchRentals() {
-  const { data, error } = await db.from("librow_rentals").select("*, librow_rental_items(book_id,title,price)").order("created_at", { ascending: false });
+  const { data, error } = await db.from("librow_rentals").select("*, librow_rental_items(book_id,title,price,lost)").order("created_at", { ascending: false });
   if (error) throw error;
   rentals = data;
 }
 const isLate = r => r.status === "picked_up" && r.due_at && new Date(r.due_at) < new Date();
+const owes = r => !!r && r.status !== "cancelled" && Number(r.owed) > 0;
+const depOut = r => !!r && r.status === "returned" && Number(r.deposit) > 0 && !r.deposit_back;
 const fmt = d => d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 async function renderRentals() {
   $("tabBody").innerHTML = `<div class="panel">Loading rentals...</div>`;
   try { await fetchRentals(); } catch (err) { $("tabBody").innerHTML = `<div class="panel err">${esc(err.message)}</div>`; return; }
-  const filters = [["open", "To do"], ["requested", "Waiting for pickup"], ["picked_up", "Out now"], ["late", "Late"], ["all", "All"]];
-  const list = rentals.filter(r => rentFilter === "all" ? true : rentFilter === "open" ? ["requested", "picked_up"].includes(r.status) : rentFilter === "late" ? isLate(r) : r.status === rentFilter);
-  const label = r => (r.member ? `<span class="pill available">Member</span> ` : "") + (isLate(r) ? `<span class="pill late">Late (due ${fmt(r.due_at)})</span>` : `<span class="pill ${r.status}">${{ requested: "Waiting for pickup", picked_up: "Out, due " + fmt(r.due_at), returned: "Returned", cancelled: "Cancelled" }[r.status]}</span>`);
-  $("tabBody").innerHTML = `<div class="bar" style="margin-top:0">${filters.map(f => `<button class="chip" data-f="${f[0]}" aria-pressed="${rentFilter === f[0]}">${f[1]}</button>`).join("")}</div>
+  const filters = [["open", "To do"], ["requested", "Waiting for pickup"], ["picked_up", "Out now"], ["late", "Late"], ["owes", "Owes money"], ["all", "All"]];
+  const list = rentals.filter(r => rentFilter === "all" ? true : rentFilter === "open" ? ["requested", "picked_up"].includes(r.status) || owes(r) || depOut(r) : rentFilter === "late" ? isLate(r) : rentFilter === "owes" ? owes(r) || depOut(r) : r.status === rentFilter);
+  const items = r => r.librow_rental_items || [];
+  const outItems = r => items(r).filter(i => !i.lost);
+  const label = r => (r.member ? `<span class="pill available">Member</span> ` : "") + (r.walk_in ? `<span class="pill reserved">Walk-in</span> ` : "") + (isLate(r) ? `<span class="pill late">Late (due ${fmt(r.due_at)})</span>` : `<span class="pill ${r.status}">${{ requested: "Waiting for pickup", picked_up: "Out, due " + fmt(r.due_at), returned: "Returned", cancelled: r.cancel_reason === "Cancelled by customer" ? "Cancelled by customer" : "Cancelled" }[r.status]}</span>`);
+  const depTxt = r => {
+    const d = Number(r.deposit || 0); if (!d || r.status === "cancelled") return "";
+    const t = r.status === "requested" ? `Deposit ${money(d)} to collect at pickup` : r.status === "picked_up" ? `Holding a ${money(d)} deposit` : r.deposit_back ? `Deposit ${money(d)} settled` : `Give back the ${money(d)} deposit`;
+    return `<p style="margin:4px 0"><span class="pill ${depOut(r) ? "late" : "reserved"}">${esc(t)}</span></p>`;
+  };
+  $("tabBody").innerHTML = `<div class="bar" style="margin-top:0">${filters.map(f => `<button class="chip" data-f="${f[0]}" aria-pressed="${rentFilter === f[0]}">${f[1]}</button>`).join("")}<span class="spacer" style="flex:1"></span><button class="btn small" id="walkBtn">+ Walk-in rental</button></div>
     ${list.length ? list.map(r => `<div class="order">
       <div class="h"><strong>${esc(r.code)}</strong>${label(r)}<span style="margin-left:auto;font-weight:700">${money(r.total)}</span></div>
       <div style="font-size:15px;margin-top:6px"><b>${esc(r.customer_name)}</b> · ${esc(r.customer_contact)} · pickup ${r.pickup_date ? esc(fmt(r.pickup_date + "T12:00")) : "any day"} · ordered ${fmt(r.created_at)} · ${esc(payName(r.payment_method))}</div>
-      <ul>${(r.librow_rental_items || []).map(i => `<li>${esc(itemLabel(i))} (${money(i.price)})</li>`).join("")}</ul>
+      <ul>${items(r).map(i => `<li>${esc(itemLabel(i))} (${money(i.price)})${i.lost ? ` <b style="color:var(--main)">· lost</b>` : ""}</li>`).join("")}</ul>
       ${r.notes ? `<p style="margin:4px 0;color:var(--soft)">Note: ${esc(r.notes)}</p>` : ""}
       ${Number(r.fees) ? `<p style="margin:4px 0"><span class="pill late">Fees ${money(r.fees)}</span> <span class="sub" style="font-size:13px">${esc(r.fee_note || "")}</span></p>` : ""}
+      ${owes(r) ? `<p style="margin:4px 0"><span class="pill late">Still owes ${money(r.owed)}</span></p>` : ""}
+      ${Number(r.refund) ? `<p style="margin:4px 0"><span class="pill cancelled">Refunded ${money(r.refund)}</span> <span class="sub" style="font-size:13px">${esc(r.refund_note || "")}</span></p>` : ""}
+      ${depTxt(r)}
       <div class="rowbtns" style="margin-top:6px">
-        ${r.status === "requested" ? `<button class="btn small" data-a="pickup" data-id="${r.id}">Picked up & paid</button><button class="btn light small" data-a="cancel" data-id="${r.id}">Cancel</button>` : ""}
-        ${r.status === "picked_up" ? `<button class="btn small" data-a="return" data-id="${r.id}">Mark returned</button>` : ""}
-        ${["picked_up", "returned"].includes(r.status) ? `<button class="btn light small" data-fee="${r.id}">Add a fee</button>` : ""}
+        ${r.status === "requested" ? `<button class="btn small" data-a="pickup" data-id="${r.id}">Picked up & paid</button>${items(r).length > 1 ? `<button class="btn light small" data-form="some" data-id="${r.id}">Took only some</button>` : ""}<button class="btn light small" data-a="cancel" data-id="${r.id}">Cancel</button>` : ""}
+        ${r.status === "picked_up" ? `<button class="btn small" data-a="return" data-id="${r.id}">Mark returned</button><button class="btn light small" data-a="extend" data-id="${r.id}">Extend ${RENTAL_DAYS} days</button><button class="btn light small" data-form="lost" data-id="${r.id}">Book lost</button>` : ""}
+        ${owes(r) ? `<button class="btn small" data-a="paid" data-id="${r.id}">Paid ${money(r.owed)}</button>` : ""}
+        ${depOut(r) ? `<button class="btn small" data-a="depback" data-id="${r.id}">Deposit given back</button>${owes(r) ? `<button class="btn light small" data-a="depkeep" data-id="${r.id}">Keep deposit for what they owe</button>` : ""}` : ""}
+        ${["picked_up", "returned"].includes(r.status) ? `<button class="btn light small" data-form="fee" data-id="${r.id}">Add a fee</button>${Number(r.fees) ? `<button class="btn light small" data-form="editfee" data-id="${r.id}">Change or remove fees</button>` : ""}<button class="btn light small" data-form="refund" data-id="${r.id}">Record a refund</button>` : ""}
         ${["requested", "picked_up"].includes(r.status) ? `<button class="btn light small" data-msg="${r.id}">Copy ${r.status === "requested" ? "pickup" : isLate(r) ? "late" : "reminder"} message</button>` : ""}
       </div></div>`).join("") : `<div class="empty"><h2>Nothing here</h2><p>New rental requests show up here.</p></div>`}`;
+  renderTodo();
   $("tabBody").querySelector(".bar").onclick = e => { const c = e.target.closest("[data-f]"); if (c) { rentFilter = c.dataset.f; renderRentals(); } };
-  $("tabBody").querySelectorAll("[data-fee]").forEach(b => b.onclick = () => {
-    const r = rentals.find(x => x.id === b.dataset.fee);
-    if (b.nextElementSibling?.classList.contains("feeform")) return;
-    b.insertAdjacentHTML("afterend", `<form class="feeform"><input class="in" type="number" min="0" step="1" placeholder="Amount" aria-label="Fee amount" style="width:110px" required><input class="in" maxlength="120" placeholder="Reason, e.g. torn cover" aria-label="Fee reason" style="width:220px"><button class="btn small" type="submit">Save fee</button></form>`);
-    const f = b.nextElementSibling;
+  $("walkBtn").onclick = walkinModal;
+  const save = async (r, upd, msg) => { const { error } = await db.from("librow_rentals").update(upd).eq("id", r.id); if (error) { toast(error.message); return false; } if (msg) toast(msg); return true; };
+  const note = (r, t) => [r.fee_note, t].filter(Boolean).join("; ");
+  /* small forms that open under an order */
+  $("tabBody").querySelectorAll("[data-form]").forEach(b => b.onclick = () => {
+    const r = rentals.find(x => x.id === b.dataset.id), kind = b.dataset.form, box = b.closest(".rowbtns");
+    const open = box.nextElementSibling; if (open && open.classList.contains("feeform")) { const same = open.dataset.kind === kind; open.remove(); if (same) return; }
+    const amt = (ph, v = "") => `<input class="in" name="amt" type="number" min="0" step="1" placeholder="${ph}" aria-label="${ph}" value="${v}" style="width:130px" required>`;
+    const why = ph => `<input class="in" name="why" maxlength="120" placeholder="${ph}" aria-label="Reason" style="width:220px">`;
+    const pick = (arr, type) => arr.map((i, n) => `<label class="check" style="margin:0 12px 0 0"><input type="${type}" name="bk" value="${esc(i.book_id)}" ${type === "checkbox" || n === 0 ? "checked" : ""}> ${esc(itemLabel(i))}</label>`).join("");
+    const html = {
+      some: `<p class="sub" style="width:100%;margin:0">Tick the books they're taking. The rest go back on the shelf.</p>${pick(items(r), "checkbox")}<button class="btn small" type="submit">They took these</button>`,
+      lost: `${outItems(r).length > 1 ? `<p class="sub" style="width:100%;margin:0">Which book is lost?</p>${pick(outItems(r), "radio")}` : `<input type="hidden" name="bk" value="${esc((outItems(r)[0] || {}).book_id || "")}">`}${amt("Replacement fee")}<button class="btn small" type="submit">Save</button>`,
+      fee: `${amt("Amount")}${why("Reason, e.g. torn cover")}<button class="btn small" type="submit">Save fee</button>`,
+      editfee: `<p class="sub" style="width:100%;margin:0">Fees now: ${money(r.fees)}. Type the new total, or 0 to remove them.</p>${amt("New total", Number(r.fees))}${why("Reason, e.g. forgave late fee")}<button class="btn small" type="submit">Save</button>`,
+      refund: `${amt("Amount")}${why("Reason, e.g. book was damaged")}<button class="btn small" type="submit">Save refund</button>`,
+    }[kind];
+    box.insertAdjacentHTML("afterend", `<form class="feeform" data-kind="${kind}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px">${html}</form>`);
+    const f = box.nextElementSibling; const first = f.querySelector("input:not([type=hidden])"); if (first) first.focus();
     f.onsubmit = async e => {
       e.preventDefault();
-      const amt = Number(f.elements[0].value || 0), why = f.elements[1].value.trim() || "Damage";
-      if (!(amt > 0)) return toast("Enter an amount");
-      if (!armed(f.querySelector("button"), `Confirm ${money(amt)} fee`)) return;
-      const { error } = await db.from("librow_rentals").update({ fees: Number(r.fees || 0) + amt, fee_note: [r.fee_note, `${why} ${money(amt)}`].filter(Boolean).join("; ") }).eq("id", r.id);
-      if (error) return toast(error.message);
-      toast("Fee added"); renderRentals();
+      const n = f.elements.amt ? Number(f.elements.amt.value || 0) : 0, w = f.elements.why ? f.elements.why.value.trim() : "";
+      const picked = [...f.querySelectorAll('[name="bk"]')].filter(x => x.type === "hidden" || x.checked).map(x => x.value);
+      const btn = f.querySelector("button");
+      if (kind === "some") {
+        if (!picked.length) return toast("Tick at least one book, or cancel the order instead");
+        if (!armed(btn, `Confirm ${picked.length} of ${items(r).length} books`)) return;
+        const { error } = await db.rpc("librow_partial_pickup", { p_id: r.id, p_keep: picked }); if (error) return toast(error.message);
+        toast("Picked up. The other books are back on the shelf."); loadBooks(); return renderRentals();
+      }
+      if (kind === "lost") {
+        const bookId = picked[0]; if (!bookId) return;
+        if (!armed(btn, n ? `Confirm lost · ${money(n)}` : "Confirm lost, no fee")) return;
+        const title = itemLabel(items(r).find(i => i.book_id === bookId));
+        await db.from("librow_rental_items").update({ lost: true }).eq("rental_id", r.id).eq("book_id", bookId);
+        await db.from("librow_books").update({ status: "hidden", updated_at: new Date().toISOString() }).eq("id", bookId);
+        const left = outItems(r).filter(i => i.book_id !== bookId);
+        const upd = { fees: Number(r.fees || 0) + n, owed: Number(r.owed || 0) + n, fee_note: n ? note(r, `Lost: ${title} ${money(n)}`) : note(r, `Lost: ${title}`) };
+        if (!left.length) { const lf = lateFee(r); upd.status = "returned"; upd.returned_at = new Date().toISOString(); if (lf) { upd.fees += lf; upd.owed += lf; upd.fee_note += `; Late ${daysLate(r)} day(s)`; } }
+        if (await save(r, upd, left.length ? "Marked lost. It's hidden from the shop." : "Marked lost and the order is closed.")) { loadBooks(); renderRentals(); }
+        return;
+      }
+      if (kind === "fee") {
+        if (!(n > 0)) return toast("Enter an amount");
+        if (!armed(btn, `Confirm ${money(n)} fee`)) return;
+        if (await save(r, { fees: Number(r.fees || 0) + n, owed: Number(r.owed || 0) + n, fee_note: note(r, `${w || "Damage"} ${money(n)}`) }, "Fee added")) renderRentals();
+        return;
+      }
+      if (kind === "editfee") {
+        const old = Number(r.fees || 0); if (n === old) return toast("That's the same amount");
+        if (!armed(btn, n ? `Confirm fees ${money(n)}` : "Confirm remove fees")) return;
+        if (await save(r, { fees: n, owed: Math.max(0, Number(r.owed || 0) + n - old), fee_note: note(r, `${n ? "Fees changed to " + money(n) : "Fees removed"}${w ? ": " + w : ""}`) }, n ? "Fees changed" : "Fees removed")) renderRentals();
+        return;
+      }
+      if (kind === "refund") {
+        if (!(n > 0)) return toast("Enter an amount");
+        if (!armed(btn, `Confirm ${money(n)} refund`)) return;
+        if (await save(r, { refund: Number(r.refund || 0) + n, refund_note: [r.refund_note, `${money(n)}${w ? " " + w : ""}`].filter(Boolean).join("; ") }, "Refund recorded")) renderRentals();
+      }
     };
-    f.elements[0].focus();
   });
   $("tabBody").querySelectorAll("[data-msg]").forEach(b => b.onclick = async () => {
-    const r = rentals.find(x => x.id === b.dataset.msg); const titles = (r.librow_rental_items || []).map(itemLabel).join(", ");
+    const r = rentals.find(x => x.id === b.dataset.msg); const titles = outItems(r).map(itemLabel).join(", ");
     const first = String(r.customer_name).split(" ")[0];
     const txt = r.status === "requested"
-      ? `Hi ${first}! Your Lib'Row books (${titles}) are ready for pickup${r.pickup_date ? " on " + fmtDay(new Date(r.pickup_date + "T12:00")) : ""}. Your code is ${r.code}. Total: ${money(r.total)}. ${settings.pickup_info || ""}`.trim()
+      ? `Hi ${first}! Your Lib'Row books (${titles}) are ready for pickup${r.pickup_date ? " on " + fmtDay(new Date(r.pickup_date + "T12:00")) : ""}. Your code is ${r.code}. Total: ${money(r.total)}.${Number(r.deposit) ? ` Please also bring a ${money(r.deposit)} deposit, which you get back when you return the books.` : ""} ${settings.pickup_info || ""}`.trim()
       : isLate(r) ? `Hi ${first}! Just a friendly note from Lib'Row: ${titles} was due back on ${fmtDay(new Date(r.due_at))}.${lateFee(r) ? ` The late fee so far is ${money(lateFee(r))} (${money(settings.late_fee_per_day)} a day).` : ""} Please bring it back as soon as you can. Thank you!`
       : `Hi ${first}! A friendly reminder from Lib'Row: ${titles} is due back on ${fmtDay(new Date(r.due_at))}. Hope you're enjoying it!`;
     try { await navigator.clipboard.writeText(txt); toast("Message copied. Paste it into your chat or text."); }
     catch (e) { b.insertAdjacentHTML("afterend", `<textarea class="in" readonly style="margin-top:8px">${esc(txt)}</textarea>`); }
   });
   $("tabBody").querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
-    const r = rentals.find(x => x.id === b.dataset.id); const ids = (r.librow_rental_items || []).map(i => i.book_id).filter(Boolean);
-    const fee = b.dataset.a === "return" ? lateFee(r) : 0;
-    if (!armed(b, { pickup: "Confirm picked up & paid", cancel: "Confirm cancel", return: fee ? `Confirm · late fee ${money(fee)}` : "Confirm returned" }[b.dataset.a])) return;
+    const r = rentals.find(x => x.id === b.dataset.id); const ids = outItems(r).map(i => i.book_id).filter(Boolean);
+    const a = b.dataset.a, fee = a === "return" ? lateFee(r) : 0;
+    const extra = a === "extend" ? (r.member ? 0 : outItems(r).reduce((s, i) => s + Number(i.price || 0), 0)) : 0;
+    const keep = a === "depkeep" ? Math.min(Number(r.deposit || 0), Number(r.owed || 0)) : 0;
+    const ask = { pickup: Number(r.deposit) ? `Confirm paid + ${money(r.deposit)} deposit` : "Confirm picked up & paid", cancel: "Confirm cancel", return: fee ? `Confirm · late fee ${money(fee)}` : Number(r.deposit) ? `Confirm · give back ${money(r.deposit)}` : "Confirm returned", extend: extra ? `Confirm · ${money(extra)} more` : "Confirm, free", paid: `Confirm got ${money(r.owed)}`, depback: "Confirm given back", depkeep: `Confirm keep ${money(keep)}` }[a];
+    if (!armed(b, ask)) return;
     b.disabled = true;
-    const now = new Date(); let upd, bookStatus;
-    if (b.dataset.a === "pickup") { const due = new Date(now); due.setDate(due.getDate() + RENTAL_DAYS); upd = { status: "picked_up", picked_up_at: now.toISOString(), due_at: due.toISOString() }; bookStatus = "rented"; }
-    if (b.dataset.a === "return") { upd = { status: "returned", returned_at: now.toISOString() }; if (fee) { upd.fees = Number(r.fees || 0) + fee; upd.fee_note = [r.fee_note, `Late ${daysLate(r)} day(s)`].filter(Boolean).join("; "); } bookStatus = "available"; }
-    if (b.dataset.a === "cancel") { upd = { status: "cancelled" }; bookStatus = "available"; }
+    const now = new Date(); let upd, bookStatus, msg = "Updated";
+    if (a === "pickup") { const due = new Date(now); due.setDate(due.getDate() + RENTAL_DAYS); upd = { status: "picked_up", picked_up_at: now.toISOString(), due_at: due.toISOString() }; bookStatus = "rented"; msg = "Picked up. Due back " + fmtDay(due); }
+    if (a === "return") { upd = { status: "returned", returned_at: now.toISOString() }; if (fee) { upd.fees = Number(r.fees || 0) + fee; upd.owed = Number(r.owed || 0) + fee; upd.fee_note = note(r, `Late ${daysLate(r)} day(s)`); } bookStatus = "available"; msg = fee ? `Back on the shelf. Collect the ${money(fee)} late fee, then tap Paid.` : "Back on the shelf"; }
+    if (a === "cancel") { upd = { status: "cancelled", cancelled_at: now.toISOString() }; bookStatus = "available"; msg = "Cancelled. The books are back on the shelf."; }
+    if (a === "extend") { const due = new Date(new Date(r.due_at).getTime() + RENTAL_DAYS * 864e5); upd = { due_at: due.toISOString(), extended: true, total: Number(r.total || 0) + extra, owed: Number(r.owed || 0) + extra }; msg = "Extended. Due back " + fmtDay(due); }
+    if (a === "paid") { upd = { owed: 0 }; msg = "Marked as paid"; }
+    if (a === "depback") { upd = { deposit_back: true }; msg = "Deposit settled"; }
+    if (a === "depkeep") { upd = { owed: Number(r.owed || 0) - keep, deposit_back: true, fee_note: note(r, `Paid ${money(keep)} from deposit`) }; const rest = Number(r.deposit || 0) - keep; msg = rest > 0 ? `Done. Give back the other ${money(rest)}.` : "Done. The deposit covered it."; }
     const { error } = await db.from("librow_rentals").update(upd).eq("id", r.id);
-    if (!error && ids.length) await db.from("librow_books").update({ status: bookStatus, updated_at: now.toISOString() }).in("id", ids);
-    if (error) toast(error.message); else toast("Updated");
+    if (!error && bookStatus && ids.length) await db.from("librow_books").update({ status: bookStatus, updated_at: now.toISOString() }).in("id", ids);
+    toast(error ? error.message : msg);
     renderRentals(); loadBooks();
   });
+}
+
+/* --- Walk-in rental: for someone without an account --- */
+function walkinModal() {
+  document.body.style.overflow = "hidden";
+  const avail = books.filter(b => b.status === "available" && !holdLive(b)).sort((x, y) => x.title.localeCompare(y.title));
+  const onModes = payModes().filter(m => (m.state || "on") === "on" && m.name);
+  const chosen = new Set();
+  $("layer").innerHTML = `<div class="scrim"><div class="modal authbox" role="dialog" aria-modal="true" aria-label="Walk-in rental" style="max-width:560px"><button class="x" aria-label="Close">&times;</button>
+    <h2>Walk-in rental</h2><p class="sub">For someone without an account. It works like any order: due date, late fees and Sales.</p>
+    <form id="wkForm">
+      <label class="f" for="wkName">Their name</label><input class="in" id="wkName" required maxlength="100">
+      <label class="f" for="wkPhone">Phone (optional)</label><input class="in" id="wkPhone" type="tel" maxlength="40" placeholder="So you can remind them">
+      <label class="f" for="wkQ">Books</label><input class="in" id="wkQ" type="search" placeholder="Search the books on the shelf">
+      <div class="picklist" id="wkList"></div>
+      <label class="f" for="wkPay">Payment</label><select class="in" id="wkPay">${onModes.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}</select>
+      <label class="check"><input type="checkbox" id="wkNow" checked> They're taking the books now</label>
+      <div class="err" id="wkErr" role="alert"></div>
+      <button class="btn" style="width:100%;margin-top:12px" id="wkGo" type="submit">Pick at least one book</button>
+    </form></div></div>`;
+  const sum = () => { const n = chosen.size, t = avail.filter(b => chosen.has(b.id)).reduce((s, b) => s + Number(b.price), 0), d = Number(settings.deposit_amount || 0); $("wkGo").textContent = n ? `Lend ${n} book${n === 1 ? "" : "s"} · ${money(t)}${d ? ` + ${money(d)} deposit` : ""}` : "Pick at least one book"; };
+  const draw = () => {
+    const q = norm($("wkQ").value).trim();
+    const rows = avail.filter(b => chosen.has(b.id) || !q || norm([b.title, b.author, fmtLabel(b)].join(" ")).includes(q)).slice(0, 60);
+    $("wkList").innerHTML = rows.length ? rows.map(b => `<label><input type="checkbox" value="${esc(b.id)}" ${chosen.has(b.id) ? "checked" : ""}> <span>${esc(bookLabel(b))}<small>${esc(b.author || "")}</small></span><b>${money(b.price)}</b></label>`).join("") : `<p class="sub" style="margin:8px 0">No books on the shelf match.</p>`;
+  };
+  $("wkQ").oninput = draw;
+  $("wkList").onchange = e => { const c = e.target; if (c.type !== "checkbox") return; c.checked ? chosen.add(c.value) : chosen.delete(c.value); sum(); };
+  draw(); sum();
+  $("wkForm").onsubmit = async e => {
+    e.preventDefault(); const err = $("wkErr"); err.textContent = "";
+    if (!$("wkName").value.trim()) { err.textContent = "Please enter their name."; return $("wkName").focus(); }
+    if (!chosen.size) { err.textContent = "Pick at least one book."; return; }
+    const go = $("wkGo"); go.disabled = true; go.textContent = "Saving...";
+    const now = $("wkNow").checked;
+    const { data, error } = await db.rpc("librow_walkin", { p_name: $("wkName").value.trim(), p_contact: $("wkPhone").value.trim(), p_book_ids: [...chosen], p_payment: $("wkPay").value || "cash", p_take_now: now });
+    if (error) { err.textContent = error.message; go.disabled = false; sum(); return; }
+    closeLayer(); toast(now ? `Done! Order ${data}, due back ${fmtDay(new Date(Date.now() + RENTAL_DAYS * 864e5))}.` : `Reserved as order ${data}.`);
+    await loadBooks(); if (route.last === "business") { ownerTab = "rentals"; rentFilter = now ? "picked_up" : "requested"; renderOwner(); }
+  };
 }
 
 /* --- Sales tab --- */
@@ -2245,10 +2368,11 @@ async function renderSales() {
   const inMonth = d => new Date(d) >= mStart;
   const paid = rentals.filter(r => ["picked_up", "returned"].includes(r.status));
   const mRentals = paid.filter(r => inMonth(r.picked_up_at || r.created_at));
-  const mRent = mRentals.reduce((s, r) => s + Number(r.total), 0), mFees = mRentals.reduce((s, r) => s + Number(r.fees || 0), 0), mMem = memPays.filter(p => inMonth(p.paid_at)).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const mRef = mRentals.reduce((s, r) => s + Number(r.refund || 0), 0), refTotal = paid.reduce((s, r) => s + Number(r.refund || 0), 0), owedTotal = rentals.filter(owes).reduce((s, r) => s + Number(r.owed || 0), 0);
+  const mRent = mRentals.reduce((s, r) => s + Number(r.total), 0) - mRef, mFees = mRentals.reduce((s, r) => s + Number(r.fees || 0), 0), mMem = memPays.filter(p => inMonth(p.paid_at)).reduce((s, p) => s + Number(p.amount || 0), 0);
   const monthName = mStart.toLocaleDateString(undefined, { month: "long" });
   const feesTotal = rentals.reduce((s, r) => s + Number(r.fees || 0), 0);
-  const revenue = paid.reduce((s, r) => s + Number(r.total), 0) + feesTotal + memTotal;
+  const revenue = paid.reduce((s, r) => s + Number(r.total), 0) + feesTotal + memTotal - refTotal;
   const out = rentals.filter(r => r.status === "picked_up").length, late = rentals.filter(isLate).length;
   /* month series */
   const orders = rentals.filter(r => r.status !== "cancelled");
@@ -2256,7 +2380,7 @@ async function renderSales() {
   const allDates = [...paid.map(r => r.picked_up_at || r.created_at), ...memPays.map(p => p.paid_at), ...orders.map(r => r.created_at), ...cu.map(c => c.joined).filter(Boolean), ...started.map(s => s.starts_at)];
   const months = monthRange(allDates);
   const sum = (arr, dOf, vOf) => { const m = {}; arr.forEach(x => { const k = monthKey(dOf(x)); m[k] = (m[k] || 0) + vOf(x); }); return m; };
-  const salesM = sum(paid, r => r.picked_up_at || r.created_at, r => Number(r.total) + Number(r.fees || 0)); Object.entries(sum(memPays, p => p.paid_at, p => Number(p.amount || 0))).forEach(([k, v]) => salesM[k] = (salesM[k] || 0) + v);
+  const salesM = sum(paid, r => r.picked_up_at || r.created_at, r => Number(r.total) + Number(r.fees || 0) - Number(r.refund || 0)); Object.entries(sum(memPays, p => p.paid_at, p => Number(p.amount || 0))).forEach(([k, v]) => salesM[k] = (salesM[k] || 0) + v);
   const ordM = sum(orders, r => r.created_at, () => 1);
   const cum = (arr, dOf) => months.map(m => ({ ...m, v: arr.filter(x => monthKey(dOf(x)) <= m.key).length }));
   const short = v => (settings.currency || "₱") + (v >= 1000 ? (v / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "k" : Math.round(v).toLocaleString());
@@ -2272,9 +2396,10 @@ async function renderSales() {
         <div class="lifetime"><small>Lifetime sales</small><b>${money(revenue)}</b></div></div>
       <div class="stat"><b>${(bk || []).length}</b><span>Books on your shelf (${(bk || []).filter(b => b.status === "available").length} available)</span></div>
       <div class="stat"><b>${out}</b><span>Rentals out right now</span></div>
-      <div class="stat"><b>${late}</b><span>Late returns</span></div></div>
+      <div class="stat"><b>${late}</b><span>Late returns</span></div>
+      <div class="stat"><b>${money(owedTotal)}</b><span>Still to collect (fees and extensions)</span></div></div>
     <div class="chartgrid">
-      <div class="panel wide"><h2 class="ch2">Sales by month</h2><p class="sub chsub">Rentals, late fees and memberships, by the month they were paid.</p>
+      <div class="panel wide"><h2 class="ch2">Sales by month</h2><p class="sub chsub">Rentals, fees and memberships, minus refunds, by the month they were paid.</p>
         ${hasSales ? chartHTML(months.map(m => ({ ...m, v: salesM[m.key] || 0 })), { fmtV: fmtMoney, wide: true }) : `<p class="sub">No sales yet. Your first one will show up here.</p>`}</div>
       <div class="panel wide"><h2 class="ch2">Orders by month</h2><p class="sub chsub">Every reservation, counted the month it was made.</p>
         ${orders.length ? chartHTML(months.map(m => ({ ...m, v: ordM[m.key] || 0 })), { fmtV: fmtN, unit: " orders", wide: true }) : `<p class="sub">No orders yet.</p>`}</div>
@@ -2292,8 +2417,8 @@ const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && 
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const ALERTS = {
-  owner: [["orders", "New reservations"], ["members", "Membership requests"], ["messages", "New messages from customers"], ["summary", "Morning summary of the day"]],
-  customer: [["due", "Books due back tomorrow or today"], ["late", "Books that are late"], ["pickup", "Books waiting for pickup"], ["membership", "Membership ending soon"]],
+  owner: [["orders", "New reservations and cancellations"], ["members", "Membership requests"], ["messages", "New messages from customers"], ["summary", "Morning summary of the day"]],
+  customer: [["due", "Books due back tomorrow or today"], ["late", "Books that are late"], ["pickup", "Books waiting for pickup"], ["turn", "My turn on a waiting list"], ["membership", "Membership ending soon"]],
 };
 const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
 async function pushState() {
@@ -2364,7 +2489,7 @@ function myReminder() {
   if (due) { const dd = new Date(due.due_at), today = new Date().toDateString() === dd.toDateString(); return { k: "due" + due.id, t: `Reminder: your books from order <b>${esc(due.code)}</b> are due back ${today ? "today" : "on " + esc(fmtDay(dd))}.${settings.allow_extend !== false && settings.allow_extend !== "false" ? " Need more time? You can extend once." : ""}`, a: ["#account", "See my books"] }; }
   const wait = myRentals.find(r => r.status === "requested");
   if (wait) { const last = new Date((wait.pickup_date ? new Date(wait.pickup_date + "T12:00") : new Date(wait.created_at)).getTime() + unclaimed * day); return { k: "wait" + wait.id, t: `Your books are waiting for you (order <b>${esc(wait.code)}</b>). Please pick them up by ${esc(fmtDay(last))}, or the reservation is cancelled so others can borrow them.`, a: ["#account", "See my order"] }; }
-  const gone = myRentals.find(r => r.status === "cancelled" && r.cancel_reason && r.cancelled_at && now - new Date(r.cancelled_at) < 3 * day);
+  const gone = myRentals.find(r => r.status === "cancelled" && /^Not picked/.test(r.cancel_reason || "") && r.cancelled_at && now - new Date(r.cancelled_at) < 3 * day);
   if (gone) return { k: "gone" + gone.id, t: `Your reservation <b>${esc(gone.code)}</b> was cancelled because it wasn't picked up in time. The books are back on the shelf if you still want them.`, a: ["#books", "Browse books"] };
   if (typeof mySub !== "undefined" && subActive(mySub) && mySub.ends_at && new Date(mySub.ends_at) - now < 3 * day) return { k: "mem" + mySub.id + mySub.ends_at, t: `Your membership ends on ${esc(fmtDay(new Date(mySub.ends_at)))}. Renew it when you pay at your next pickup.`, a: ["#membership", "My membership"] };
   return null;
@@ -2387,12 +2512,15 @@ async function renderTodo() {
   const waiting = rentals.filter(r => r.status === "requested"), late = rentals.filter(isLate);
   const dueToday = rentals.filter(r => r.status === "picked_up" && !isLate(r) && new Date(r.due_at) <= end);
   const memReq = s.filter(x => x.status === "requested"), memEnd = s.filter(x => subActive(x) && x.ends_at && new Date(x.ends_at) - now < 3 * day);
-  const auto = rentals.filter(r => r.cancel_reason && r.cancelled_at && now - new Date(r.cancelled_at) < 7 * day);
+  const auto = rentals.filter(r => /^Not picked/.test(r.cancel_reason || "") && r.cancelled_at && now - new Date(r.cancelled_at) < 7 * day);
+  const owing = rentals.filter(owes), deps = rentals.filter(depOut);
   const endedNow = s.filter(x => x.status === "ended" && x.ends_at && now - new Date(x.ends_at) < 7 * day);
   const items = [];
   if (late.length) items.push(["late", "warn", `${late.length} late return${late.length === 1 ? "" : "s"}`, names(late)]);
   if (waiting.length) items.push(["requested", "", `${waiting.length} order${waiting.length === 1 ? "" : "s"} to hand over`, names(waiting)]);
   if (dueToday.length) items.push(["picked_up", "", `${dueToday.length} due back today`, names(dueToday)]);
+  if (owing.length) items.push(["owes", "", `${owing.length} order${owing.length === 1 ? "" : "s"} with money to collect`, names(owing) + " · " + money(owing.reduce((t, r) => t + Number(r.owed || 0), 0))]);
+  if (deps.length) items.push(["owes", "", `${deps.length} deposit${deps.length === 1 ? "" : "s"} to give back`, names(deps)]);
   if (memReq.length) items.push(["members", "", `${memReq.length} membership request${memReq.length === 1 ? "" : "s"}`, names(memReq) + " · tap Paid when they pay"]);
   if (memEnd.length) items.push(["members", "", `${memEnd.length} membership${memEnd.length === 1 ? "" : "s"} ending soon`, names(memEnd)]);
   if ((fb || []).length) items.push(["inbox", "", `${fb.length} new message${fb.length === 1 ? "" : "s"}`, "In your Inbox"]);
@@ -2557,6 +2685,8 @@ function renderSettings() {
   $("tabBody").innerHTML = `<div class="panel" id="alertsOwner" style="max-width:760px"></div>` + payEditorHTML() + `<div class="panel" style="max-width:640px"><h3 style="font-size:24px;margin:0 0 6px">Shop settings</h3>
     <label class="f" for="sCur">Currency symbol</label><input class="in" id="sCur" maxlength="4" value="${esc(settings.currency || "₱")}" style="max-width:120px">
     <label class="f" for="sLate">Late fee per day</label><input class="in" id="sLate" type="number" min="0" step="1" value="${esc(settings.late_fee_per_day ?? 5)}" style="max-width:160px">
+    <label class="f" for="sLateMax">Highest late fee for one order (0 = no limit)</label><input class="in" id="sLateMax" type="number" min="0" step="1" value="${esc(settings.late_fee_max ?? 0)}" style="max-width:160px">
+    <label class="f" for="sDep">Refundable deposit per order, paid at pickup (0 = no deposit)</label><input class="in" id="sDep" type="number" min="0" step="1" value="${esc(settings.deposit_amount ?? 0)}" style="max-width:160px">
     <label class="f" for="sDmg">Damage and lost-book policy shown to customers</label><textarea class="in" id="sDmg">${esc(settings.damage_policy || "")}</textarea>
     <label class="f" for="sPrice">Default price per week for new books</label><input class="in" id="sPrice" type="number" min="0" step="1" value="${esc(settings.default_price)}">
     <label class="f" for="sNew">Show books in "New on the row" for this many weeks</label><input class="in" id="sNew" type="number" min="1" max="26" step="1" value="${esc(settings.new_weeks || 4)}">
@@ -2570,7 +2700,7 @@ function renderSettings() {
     <p style="color:var(--soft);font-size:14px;margin-top:14px">Signed in as ${esc(me.email)}</p></div>`;
   wirePayEditor(); renderAlerts("owner");
   $("sSave").onclick = async () => {
-    const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "unclaimed_days", value: Math.max(1, Math.floor(Number($("sUnc").value || 3))) }];
+    const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "late_fee_max", value: Math.max(0, Number($("sLateMax").value || 0)) }, { key: "deposit_amount", value: Math.max(0, Number($("sDep").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "unclaimed_days", value: Math.max(1, Math.floor(Number($("sUnc").value || 3))) }];
     const { error } = await db.from("librow_settings").upsert(rows);
     if (error) return toast(error.message);
     rows.forEach(r => settings[r.key] = r.value); toast("Settings saved"); loadSettings(); renderArrivals(); renderGrid();
