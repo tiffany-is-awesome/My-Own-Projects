@@ -763,7 +763,8 @@ function fmtLabel(b) {
 }
 const bookLabel = b => b ? b.title + (fmtLabel(b) ? ` (${fmtLabel(b)})` : "") : "";
 const itemLabel = i => { const b = i && i.book_id && bookById(i.book_id); return b ? bookLabel(b) : (i?.title || ""); };
-const CATS = ["Kids","Picture book","Middle grade","Young adult","Adult","Fantasy","Sci-fi","Adventure","Mystery","Thriller","Horror","Romance","Humor","Historical","Classics","Christian","Animals","Friendship & family","Graphic novel","Poetry","Nonfiction","Biography","Science & nature"];
+const CATS_DEF = ["Kids","Picture book","Middle grade","Young adult","Adult","Fantasy","Sci-fi","Adventure","Mystery","Thriller","Horror","Romance","Humor","Historical","Classics","Christian","Animals","Friendship & family","Graphic novel","Poetry","Nonfiction","Biography","Science & nature"];
+let CATS = CATS_DEF.slice();
 const catsOf = b => Array.isArray(b.categories) ? b.categories : [];
 let genre = "All", onlyAvail = false, query = "";
 
@@ -798,6 +799,7 @@ function coverHTML(b, badge = true) {
 async function loadSettings() {
   const { data } = await db.from("librow_settings").select("key,value");
   (data || []).forEach(r => settings[r.key] = r.value);
+  if (Array.isArray(settings.categories) && settings.categories.length) CATS = settings.categories.slice();
   renderHomeMember(); if ($("memLink")) $("memLink").classList.toggle("hidden", !subOn() || isAdmin);
   renderFoot();
 }
@@ -2660,6 +2662,41 @@ function startBizLive() {
   bizTick = setInterval(async () => { await housekeeping(); bizRefresh(); }, 5 * 60 * 1000);
 }
 
+/* ====== Categories (owner edits them in Business > Settings) ====== */
+let catTimer = null;
+function saveCats(list) {
+  CATS = list; settings.categories = list; clearTimeout(catTimer);
+  const st = $("catState"); if (st) { st.textContent = "Saving…"; st.classList.add("busy"); }
+  catTimer = setTimeout(async () => {
+    const { error } = await db.from("librow_settings").upsert([{ key: "categories", value: list }]);
+    const s2 = $("catState"); if (!s2) return;
+    if (error) { s2.textContent = "Not saved: " + error.message; return; }
+    s2.textContent = "All changes saved"; s2.classList.remove("busy"); renderGenres();
+  }, 300);
+}
+function catEditorHTML() {
+  const n = c => books.filter(b => catsOf(b).includes(c)).length;
+  return `<div class="panel" style="max-width:760px" id="catBox"><div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between"><h3 style="font-size:24px;margin:0">Categories</h3><span class="edstate" id="catState">All changes saved</span></div>
+    <p class="sub">The categories you pick from when adding books, and the ones Puter is allowed to use. The little number is how many books are in it. Customers only ever see categories that have books in them. Removing one here doesn't change books that already have it.</p>
+    <div class="cats">${CATS.map((c, i) => `<span class="chip small catchip">${esc(c)} <small style="color:var(--soft)">${n(c)}</small><button type="button" class="edi" data-crm="${i}" title="Remove ${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join("")}</div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><input class="in" id="catNew" maxlength="40" placeholder="New category, like Cozy reads" style="flex:1;min-width:200px"><button class="btn small" id="catAdd">Add</button>
+    ${JSON.stringify(CATS) !== JSON.stringify(CATS_DEF) ? `<button class="btn light small" id="catReset">Back to the starting list</button>` : ""}</div></div>`;
+}
+function wireCatEditor() {
+  const box = $("catBox"); if (!box) return;
+  const redraw = () => { box.outerHTML = catEditorHTML(); wireCatEditor(); };
+  box.querySelectorAll("[data-crm]").forEach(b => b.onclick = () => {
+    const l = CATS.slice(); if (l.length <= 1) return toast("Keep at least one category.");
+    l.splice(Number(b.dataset.crm), 1); saveCats(l); redraw();
+  });
+  const add = () => {
+    const v = $("catNew").value.trim().replace(/\s+/g, " "); if (!v) return;
+    if (CATS.some(c => norm(c) === norm(v))) return toast(`"${v}" is already on the list.`);
+    saveCats([...CATS, v]); redraw(); $("catNew")?.focus();
+  };
+  $("catAdd").onclick = add; $("catNew").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+  const r = $("catReset"); if (r) r.onclick = () => armed(r, "Tap again to reset") && (saveCats(CATS_DEF.slice()), redraw());
+}
 /* ====== Payment options (owner edits them in Business > Settings) ====== */
 const PAY_DEF = [{ id: "cash", name: "Cash at pickup", note: "Pay when you pick up", state: "on" }, { id: "gcash", name: "GCash", note: "", state: "soon" }, { id: "maya", name: "Maya", note: "", state: "soon" }, { id: "card", name: "Credit or debit card", note: "", state: "soon" }, { id: "bank", name: "Bank transfer", note: "", state: "soon" }];
 const payModes = () => Array.isArray(settings.pay_modes) && settings.pay_modes.length ? settings.pay_modes : PAY_DEF;
@@ -2788,7 +2825,7 @@ async function renderCustomers() {
 
 /* --- Settings tab --- */
 function renderSettings() {
-  $("tabBody").innerHTML = `<div class="panel" id="alertsOwner" style="max-width:760px"></div>` + payEditorHTML() + `<div class="panel" style="max-width:640px"><h3 style="font-size:24px;margin:0 0 6px">Shop settings</h3>
+  $("tabBody").innerHTML = `<div class="panel" id="alertsOwner" style="max-width:760px"></div>` + payEditorHTML() + catEditorHTML() + `<div class="panel" style="max-width:640px"><h3 style="font-size:24px;margin:0 0 6px">Shop settings</h3>
     <label class="f" for="sCur">Currency symbol</label><input class="in" id="sCur" maxlength="4" value="${esc(settings.currency || "₱")}" style="max-width:120px">
     <label class="f" for="sLate">Late fee per day</label><input class="in" id="sLate" type="number" min="0" step="1" value="${esc(settings.late_fee_per_day ?? 5)}" style="max-width:160px">
     <label class="f" for="sLateMax">Highest late fee for one order (0 = no limit)</label><input class="in" id="sLateMax" type="number" min="0" step="1" value="${esc(settings.late_fee_max ?? 0)}" style="max-width:160px">
@@ -2804,7 +2841,7 @@ function renderSettings() {
     <p class="sub">You can change everything on the About page right on the page itself. <a href="#about">Open the About page</a> and click any text.</p>
     <div class="rowbtns"><button class="btn" id="sSave">Save settings</button></div>
     <p style="color:var(--soft);font-size:14px;margin-top:14px">Signed in as ${esc(me.email)}</p></div>`;
-  wirePayEditor(); renderAlerts("owner");
+  wirePayEditor(); wireCatEditor(); renderAlerts("owner");
   $("sSave").onclick = async () => {
     const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "late_fee_max", value: Math.max(0, Number($("sLateMax").value || 0)) }, { key: "deposit_amount", value: Math.max(0, Number($("sDep").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "unclaimed_days", value: Math.max(1, Math.floor(Number($("sUnc").value || 3))) }];
     const { error } = await db.from("librow_settings").upsert(rows);
