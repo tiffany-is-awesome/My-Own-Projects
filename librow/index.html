@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lib'Row">
+<meta name="theme-color" content="#6e2f3a">
 <title>Lib'Row · Borrow a book for a week</title>
 <meta name="description" content="Lib'Row is a neighborhood book rental shelf. Browse, search, and rent books for a week, then pick them up nearby.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -574,6 +579,8 @@ footer .ed:hover,footer .ed:focus{background:rgba(255,255,255,.06)}
 .todoit span{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--gold)}
 .todoit.warn{border-color:rgba(110,47,58,.35);background:#fbf3f3}.todoit.warn b{color:var(--main)}
 .autodone{margin:12px 0 0;font-size:13.5px;color:#5d7a58}
+.alertprefs{display:grid;gap:4px;margin:6px 0 4px}.alertprefs .check{margin:0}
+.steps-ios{margin:6px 0 0;padding-left:20px;line-height:1.7;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -1145,8 +1152,10 @@ async function renderAccount() {
         <label class="f" for="pPhone">Phone number</label><input class="in" id="pPhone" type="tel" maxlength="40" value="${esc(profile?.phone || "")}">
         <label class="f">Email</label><p style="margin:0">${esc(me.email || "")}</p>
         <div class="rowbtns"><button class="btn small" type="submit">Save</button><button class="btn light small" type="button" id="acOut">Sign out</button></div>
-      </form></div>
+      </form>
+      <div class="panel" id="alertsCust"></div></div>
     </div>`;
+  renderAlerts("customer");
   $("profForm").onsubmit = async e => {
     e.preventDefault();
     const row = { name: $("pName").value.trim() || profile?.name || "Reader", phone: $("pPhone").value.trim() || null };
@@ -2259,6 +2268,67 @@ async function renderSales() {
   wireCharts($("tabBody"));
 }
 
+/* ====== Alerts: phone and computer notifications, even when the site is closed ====== */
+const VAPID_PUBLIC = "BAamrpYjAqR_UmEyhFX0-RYKiO-GsRoF4HBRuDW2JI22xLs8SgXxuY6kNx3hyzbWvLhkEfeLUKpTPfZLDAK4wZ4";
+const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const ALERTS = {
+  owner: [["orders", "New reservations"], ["members", "Membership requests"], ["messages", "New messages from customers"], ["summary", "Morning summary of the day"]],
+  customer: [["due", "Books due back tomorrow or today"], ["late", "Books that are late"], ["pickup", "Books waiting for pickup"], ["membership", "Membership ending soon"]],
+};
+const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+async function pushState() {
+  if (!pushOK()) return { sub: null, row: null };
+  const reg = await navigator.serviceWorker.getRegistration("./"); const sub = reg ? await reg.pushManager.getSubscription() : null;
+  const { data } = await db.from("librow_push_subs").select("*").eq("user_id", me.id);
+  return { sub, row: sub ? (data || []).find(r => r.endpoint === sub.endpoint) : null, rows: data || [] };
+}
+async function renderAlerts(kind) {
+  const box = $(kind === "owner" ? "alertsOwner" : "alertsCust"); if (!box || !me) return;
+  const head = `<h3 style="font-size:24px;margin:0 0 4px">Alerts</h3>`;
+  if (window.__librowPreview) { box.innerHTML = head + `<p class="sub">Alerts work on the real site. In this preview you can't turn them on.</p><div class="alertprefs">${ALERTS[kind].map(([k, l]) => `<label class="check"><input type="checkbox" checked disabled> ${esc(l)}</label>`).join("")}</div>`; return; }
+  if (!pushOK()) {
+    box.innerHTML = head + (isIOS() && !standalone()
+      ? `<p class="sub">On iPhone or iPad, alerts work once Lib'Row is on your Home Screen:</p><ol class="steps-ios"><li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Lib'Row from your Home Screen, sign in, and come back here to turn alerts on.</li></ol>`
+      : `<p class="sub">This browser can't show alerts. Try Chrome, Safari, Edge or Firefox.</p>`);
+    return;
+  }
+  let st; try { st = await pushState(); } catch (e) { st = { sub: null, row: null, rows: [] }; }
+  const denied = Notification.permission === "denied";
+  const prefs = (st.row || st.rows[0] || {}).prefs || {};
+  const list = ALERTS[kind];
+  box.innerHTML = head + (st.row
+    ? `<p class="sub"><span class="pill available">On for this device</span> They arrive even when the site is closed.</p>
+       <div class="alertprefs">${list.map(([k, l]) => `<label class="check"><input type="checkbox" data-pref="${k}" ${prefs[k] === false ? "" : "checked"}> ${esc(l)}</label>`).join("")}</div>
+       <div class="rowbtns"><button class="btn light small" id="alTest">Send me a test</button><button class="btn light small" id="alOff">Turn off on this device</button></div>`
+    : denied
+      ? `<p class="sub">Alerts are blocked for this site in your browser settings. Allow notifications for this site there, then come back.</p>`
+      : `<p class="sub">Get a pop-up alert ${kind === "owner" ? "when someone reserves, asks to join or sends a message" : "before your books are due, and when they're waiting for you"}, even when the site is closed.</p>
+         <div class="rowbtns"><button class="btn small" id="alOn">Turn on alerts on this device</button></div>${st.rows.length ? `<p class="sub" style="font-size:13px">Already on for ${st.rows.length} other device${st.rows.length === 1 ? "" : "s"}.</p>` : ""}`);
+  const on = $("alOn"), off = $("alOff"), test = $("alTest");
+  if (on) on.onclick = async () => {
+    on.disabled = true;
+    try {
+      if (await Notification.requestPermission() !== "granted") { toast("Alerts weren't allowed. You can allow them in your browser settings."); return renderAlerts(kind); }
+      const reg = await navigator.serviceWorker.register("sw.js", { scope: "./" }); await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) });
+      const j = sub.toJSON();
+      const { error } = await db.from("librow_push_subs").upsert({ user_id: me.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, prefs }, { onConflict: "endpoint" });
+      if (error) throw error;
+      toast("Alerts are on for this device"); db.rpc("librow_push_test");
+    } catch (e) { toast("Couldn't turn on alerts: " + (e.message || e)); }
+    renderAlerts(kind);
+  };
+  if (off) off.onclick = async () => { try { await db.from("librow_push_subs").delete().eq("endpoint", st.sub.endpoint); await st.sub.unsubscribe(); toast("Alerts are off for this device"); } catch (e) { toast(e.message || String(e)); } renderAlerts(kind); };
+  if (test) test.onclick = async () => { const { error } = await db.rpc("librow_push_test"); toast(error ? error.message : "Sent! It should pop up in a few seconds."); };
+  box.querySelectorAll("[data-pref]").forEach(c => c.onchange = async () => {
+    const p = { ...prefs }; box.querySelectorAll("[data-pref]").forEach(x => p[x.dataset.pref] = x.checked);
+    const { error } = await db.from("librow_push_subs").update({ prefs: p }).eq("user_id", me.id);
+    toast(error ? error.message : "Saved");
+  });
+}
+
 /* ====== Chores the site does on its own ====== */
 async function housekeeping() { try { await db.rpc("librow_housekeeping"); } catch (e) {} }
 /* customer reminders, shown in the banner at the top */
@@ -2466,7 +2536,7 @@ async function renderCustomers() {
 
 /* --- Settings tab --- */
 function renderSettings() {
-  $("tabBody").innerHTML = payEditorHTML() + `<div class="panel" style="max-width:640px"><h3 style="font-size:24px;margin:0 0 6px">Shop settings</h3>
+  $("tabBody").innerHTML = `<div class="panel" id="alertsOwner" style="max-width:760px"></div>` + payEditorHTML() + `<div class="panel" style="max-width:640px"><h3 style="font-size:24px;margin:0 0 6px">Shop settings</h3>
     <label class="f" for="sCur">Currency symbol</label><input class="in" id="sCur" maxlength="4" value="${esc(settings.currency || "₱")}" style="max-width:120px">
     <label class="f" for="sLate">Late fee per day</label><input class="in" id="sLate" type="number" min="0" step="1" value="${esc(settings.late_fee_per_day ?? 5)}" style="max-width:160px">
     <label class="f" for="sDmg">Damage and lost-book policy shown to customers</label><textarea class="in" id="sDmg">${esc(settings.damage_policy || "")}</textarea>
@@ -2480,7 +2550,7 @@ function renderSettings() {
     <p class="sub">You can change everything on the About page right on the page itself. <a href="#about">Open the About page</a> and click any text.</p>
     <div class="rowbtns"><button class="btn" id="sSave">Save settings</button></div>
     <p style="color:var(--soft);font-size:14px;margin-top:14px">Signed in as ${esc(me.email)}</p></div>`;
-  wirePayEditor();
+  wirePayEditor(); renderAlerts("owner");
   $("sSave").onclick = async () => {
     const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "unclaimed_days", value: Math.max(1, Math.floor(Number($("sUnc").value || 3))) }];
     const { error } = await db.from("librow_settings").upsert(rows);
