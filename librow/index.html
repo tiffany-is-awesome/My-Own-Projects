@@ -12,7 +12,7 @@
 <meta name="description" content="Lib'Row is a neighborhood book rental shelf. Browse, search, and rent books for a week, then pick them up nearby.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   color-scheme:light;
@@ -608,6 +608,180 @@ footer .ed:hover,footer .ed:focus{background:rgba(255,255,255,.06)}
 .a2hs.phone .arrow{display:block}
 @media (prefers-reduced-motion:reduce){.a2hs{transition:none}}
 </style>
+<style id="bookishCss">
+/* ===== Bookish & cozy reading-room theme (2026-12-18) ===== */
+:root{
+  --bg:#fbf7f0; --paper:#fffdf9; --cream:#f5eee2; --ink:#221c18; --soft:#6d6258; --line:#e8dfd1;
+  --main:#7a2434; --main-dark:#5f1a28; --rose:#7a2434;
+  --green:#1f3b32; --green-2:#2a4d41; --gold:#b38a52; --gold-lt:#e4c591; --wood:#7a5236;
+  --shadow:0 1px 1px rgba(34,28,24,.08),0 16px 30px -16px rgba(34,20,10,.55);
+  --soft-shadow:0 1px 2px rgba(34,28,24,.05),0 12px 28px -20px rgba(34,20,10,.35);
+  --r:14px; --hand:"Playfair Display",Georgia,serif;
+}
+html,body{background:var(--bg)}
+body{color:var(--ink)}
+h1,h2,h3,.logo,.biglogo,.order .h strong,.cover .gen strong,.loanhead,.bigprice,.borrowedbox b,.a2hs h3{font-family:"Playfair Display",Georgia,serif;letter-spacing:-.005em}
+h1,h2{font-weight:600}
+h3{font-weight:600}
+.page h1,.sec-head h2{font-size:clamp(32px,4.2vw,46px);font-weight:600;line-height:1.08}
+.page h1{margin-bottom:6px}
+/* eyebrow labels (was the italic "hand" captions) */
+.hand,.sec-head .hand,.page>.hand{font-family:"Manrope",sans-serif;font-style:normal;font-weight:700;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);line-height:1.4;display:inline-flex;align-items:center;gap:10px;margin-bottom:8px}
+.sec-head .hand::before,.page>.hand::before{content:"";width:26px;height:1px;background:currentColor;opacity:.8}
+a{color:var(--main)}
+
+/* header */
+header.top{background:rgba(251,247,240,.93);backdrop-filter:blur(8px);border-bottom:0;box-shadow:0 1px 0 var(--line),0 4px 0 -3px var(--line)}
+.logo{font-size:27px;font-weight:700;color:var(--ink)}
+.logo .mark,.biglogo .mark{font-family:"Playfair Display",serif;font-style:italic;font-weight:600;background:var(--main);border:1px solid var(--gold);outline:3px solid var(--bg);outline-offset:-5px}
+.nav a{color:var(--soft);font-weight:500}
+.nav a:hover{color:var(--ink)}
+.nav a[aria-current=page]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--gold)}
+.nav a.signin-link{border-color:var(--ink)}
+
+/* buttons & controls */
+.btn{background:var(--main);letter-spacing:.01em}
+.btn:hover{background:var(--main-dark)}
+.btn.light{background:transparent;color:var(--ink);border:1px solid #cdbfa9}
+.btn.light:hover{background:var(--paper);border-color:var(--ink)}
+.chip{background:var(--paper);border-color:var(--line)}
+.chip:hover{border-color:var(--gold)}
+.chip[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#f6efe2}
+.search,.search.slim{background:var(--paper)}
+.qa{border-color:#cdbfa9}
+.qa:hover{background:var(--green);border-color:var(--green);color:#fff}
+.qa.in{background:var(--green);border-color:var(--green)}
+.panel,.card,.stat,.order,.draft,.todo{background:var(--paper)}
+.in{background:var(--paper)}
+.sheet th{background:var(--cream)}
+.payopt:has(input:checked){background:var(--paper)}
+
+/* ---- hero: a cozy reading room ---- */
+.hero{min-height:0;display:block;padding:64px 0 0;background:
+  radial-gradient(60% 80% at 82% 0%,rgba(228,197,145,.26),transparent 62%),
+  radial-gradient(40% 60% at 0% 100%,rgba(122,36,52,.28),transparent 70%),
+  linear-gradient(180deg,#1c362e,var(--green) 60%,#1a3229);color:#f3eadb;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
+.hero .wrap{position:relative;z-index:1;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:40px;align-items:end}
+.herotext{padding-bottom:64px}
+.biglogo{color:#f8f1e4;font-weight:600;font-size:clamp(46px,6.2vw,76px);letter-spacing:-.01em;gap:16px}
+.biglogo .mark{outline-color:var(--green);font-size:.48em}
+.hero .eyebrow{font:700 12px/1.4 "Manrope",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-lt);margin:22px 0 10px;display:flex;align-items:center;gap:10px}
+.hero .eyebrow::before{content:"";width:26px;height:1px;background:currentColor}
+.hero h1{font-family:"Playfair Display",serif;font-style:normal;font-weight:500;font-size:clamp(30px,3.6vw,46px);line-height:1.12;color:#f8f1e4;margin:0}
+.hero h1 em{font-style:italic;color:var(--gold-lt)}
+.hero p.sub{color:rgba(243,234,219,.78)!important;font-size:17px!important;line-height:1.6;max-width:30em;margin:16px 0 26px!important;letter-spacing:0!important}
+.herobtns{display:flex;flex-wrap:wrap;gap:12px}
+.hero .btn{background:var(--gold-lt);color:#2a1f16;min-height:48px;padding:0 26px}
+.hero .btn:hover{background:#f0d6a8}
+.hero .btn.light{background:transparent;color:#f3eadb;border:1px solid rgba(243,234,219,.45)}
+.hero .btn.light:hover{border-color:#f3eadb;background:rgba(255,255,255,.06)}
+.hero .herofacts{margin:22px 0 0;font-size:14px;color:rgba(243,234,219,.85);display:flex;flex-wrap:wrap;gap:6px 18px}
+.herofacts span{display:inline-flex;align-items:center;gap:8px}
+.herofacts span+span::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--gold-lt);opacity:.8}
+.hero .scrollcue{display:none}
+/* the shelf */
+.heroart{height:auto;min-height:0;align-self:end;overflow:hidden;padding-top:70px;margin-top:-70px}
+.shelfwrap{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:3px;height:340px;padding:0}
+.spine{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:var(--w);height:var(--h);border-radius:3px 3px 1px 1px;text-decoration:none;color:#f3e4c6;overflow:hidden;
+  box-shadow:inset 3px 0 0 rgba(255,255,255,.08),inset -4px 0 0 rgba(0,0,0,.22),0 -1px 0 rgba(255,255,255,.06);transition:transform .25s ease}
+.spine::before,.spine::after{content:"";position:absolute;left:0;right:0;height:5px;border-top:1px solid rgba(228,197,145,.7);border-bottom:1px solid rgba(228,197,145,.7)}
+.spine::before{top:12px}.spine::after{bottom:14px}
+.spine span{writing-mode:vertical-rl;transform:rotate(180deg);font:600 13px/1 "Playfair Display",serif;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:calc(100% - 56px)}
+.spine:hover{transform:translateY(-10px)}
+.spine.lean{transform:rotate(-8deg);transform-origin:bottom right;margin-right:12px}
+.spine.lean:hover{transform:rotate(-8deg) translateY(-8px)}
+.faceout{flex:none;width:clamp(108px,10vw,132px);margin:0 8px 0 10px;transform:rotate(3deg);transform-origin:bottom left;text-decoration:none}
+.faceout .cover{box-shadow:0 20px 30px -14px rgba(0,0,0,.7)}
+.faceout:hover .cover{transform:translateY(-6px)}
+.pile{flex:none;display:flex;flex-direction:column;align-items:center;margin-left:8px}
+.pile i{display:block;height:16px;border-radius:2px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.1)}
+.lamp{position:absolute;right:9%;top:-70px;width:2px;height:70px;background:linear-gradient(#b38a52,#7a5d36)}
+.lamp::after{content:"";position:absolute;left:50%;top:68px;width:58px;height:30px;margin-left:-29px;background:linear-gradient(#c79a5c,#8f6a3c);border-radius:30px 30px 4px 4px;box-shadow:0 26px 60px 20px rgba(255,214,150,.18)}
+.shelfboard{position:relative;height:18px;margin:0;background:linear-gradient(#8b5f3f,#6e4a31 55%,#583b27);border-radius:2px;box-shadow:0 10px 22px -6px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18)}
+.shelfboard::after{content:"";position:absolute;left:0;right:0;top:100%;height:30px;background:linear-gradient(rgba(0,0,0,.25),transparent)}
+
+/* ---- sections ---- */
+#arrivalsAnchor{padding-top:8px}
+.sec-head{margin-top:64px}
+.sec-head .rowbtns .btn{min-width:44px}
+/* how it works as library cards */
+.steps{gap:20px;counter-reset:none}
+.steps>div{position:relative;background:#fffdf7;border:1px solid #e6dccb;border-top:3px solid var(--main);border-radius:6px;padding:20px 24px 26px;box-shadow:var(--soft-shadow)}
+.steps b{display:block;font-family:"Playfair Display",serif;font-style:italic;font-weight:500;color:var(--gold);font-size:30px;line-height:1;margin-bottom:10px}
+.steps h3{font-size:22px;margin:0 0 6px}
+.steps p{line-height:1.6;font-size:15px;color:var(--soft)}
+.steps h3{padding-bottom:8px;margin-bottom:8px!important;border-bottom:1px solid rgba(70,100,140,.18)}
+/* membership teaser */
+.memteaser{background:var(--green) radial-gradient(60% 120% at 100% 0%,rgba(228,197,145,.18),transparent 60%);border:0;color:#f3eadb;border-radius:16px;padding:32px 34px;box-shadow:var(--shadow)}
+.memteaser h2{color:#f8f1e4}
+.memteaser .sub{color:rgba(243,234,219,.78)}
+.memteaser .hand{color:var(--gold-lt)}
+.memteaser .btn.light{color:#f3eadb;border-color:rgba(243,234,219,.5)}
+.memteaser .btn.light:hover{background:rgba(255,255,255,.08);border-color:#f3eadb}
+
+/* ---- book covers: cloth-bound ---- */
+.cover{border-radius:2px 6px 6px 2px;background:#d9ccb8;box-shadow:var(--shadow)}
+.cover::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.22) 0,rgba(0,0,0,.06) 3.5%,rgba(255,255,255,.14) 5%,transparent 9%,transparent 94%,rgba(0,0,0,.08))}
+.cover .gen{background-image:none;padding:56px 18px 18px 24px}
+.cover .gen::before{width:10px;background:linear-gradient(90deg,rgba(0,0,0,.18),rgba(0,0,0,.04))}
+.cover .gen::after{left:16px;right:10px;top:12px;bottom:12px;border:1px solid rgba(228,197,145,.6);outline:1px solid rgba(228,197,145,.3);outline-offset:-5px}
+.cover .gen strong{font-weight:600;font-size:21px;line-height:1.12;color:#f6e9cf}
+.cover .gen small{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:rgba(246,233,207,.82)}
+.badge,.badge.new,.ribbon{z-index:2}
+.badge,.badge.new{top:-3px;left:16px;right:auto;width:24px;height:auto;padding:12px 0 16px;border-radius:0;background:var(--main);color:#f6e3bf;writing-mode:vertical-rl;font:800 9.5px/1 "Manrope",sans-serif;letter-spacing:.2em;text-transform:uppercase;transform:none;box-shadow:0 3px 6px rgba(0,0,0,.3);clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%)}
+.ribbon{background:#2c2622;border-top:1px solid rgba(228,197,145,.7);border-bottom:1px solid rgba(228,197,145,.7)}
+.book:hover .cover{transform:translateY(-6px)}
+.book h3{font-family:"Playfair Display",serif;font-weight:600;font-size:17px;line-height:1.25}
+.book .by{font-size:13.5px}
+.price{font-family:"Playfair Display",serif;font-weight:600;font-size:17px}
+.price small{font-family:"Manrope",sans-serif;font-weight:500}
+.bookpage .cover{transform:rotate(-1deg)}
+.bigprice{font-weight:600}
+
+/* footer: ex libris */
+footer{background:var(--green);color:rgba(243,234,219,.8);border-top:0;position:relative;padding-top:40px}
+footer::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--main),var(--gold) 50%,var(--main))}
+footer .hand{font-family:"Playfair Display",serif;font-style:italic;font-weight:600;font-size:24px;letter-spacing:0;text-transform:none;color:var(--gold-lt)}
+footer a{color:#f8f1e4}
+.fbfab{background:var(--main)}
+
+@media (max-width:800px){
+  .hero{padding-top:38px}
+  .hero .wrap{grid-template-columns:1fr;gap:6px}
+  .herotext{padding-bottom:8px}
+  .shelfwrap{height:240px;padding:0;gap:2px;justify-content:flex-start}
+  .spine span{font-size:11px}
+  .faceout{width:104px;margin:0 6px 0 8px}
+  .lamp{display:none}
+  .shelfwrap .spine.more{display:none}
+  .memteaser{padding:24px 22px}
+  .faceout .gen{padding:30px 10px 10px 14px}.faceout .gen strong{font-size:15px}.faceout .gen small{display:none}
+}
+/* shelves for every reader */
+.readers{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:20px}
+.reader{position:relative;overflow:hidden;text-align:left;border:0;border-radius:16px;padding:22px 22px 20px;min-height:178px;color:#fbf3e4;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:var(--soft-shadow);transition:transform .2s ease,box-shadow .2s ease;font:inherit}
+.reader:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.reader small{font:700 11px/1.3 "Manrope",sans-serif;letter-spacing:.18em;text-transform:uppercase;opacity:.85}
+.reader b{display:block;font:600 26px/1.1 "Playfair Display",serif;margin:6px 0 4px}
+.reader em{font-style:normal;font-size:14px;opacity:.85}
+.reader .mini{position:absolute;right:18px;top:16px;display:flex;align-items:flex-end;gap:3px;height:66px}
+.reader .mini i{display:block;width:13px;border-radius:2px 2px 0 0;background:rgba(255,248,232,.85);box-shadow:inset -3px 0 0 rgba(0,0,0,.12)}
+.reader .mini i:nth-child(2){background:rgba(255,248,232,.55)}
+.reader .mini i:nth-child(3){transform:rotate(14deg);transform-origin:bottom left;margin-left:3px;background:rgba(255,248,232,.7)}
+.reader::after{content:"";position:absolute;inset:auto -20% -60% auto;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.07)}
+.reader.r0{background:linear-gradient(150deg,#c48a35,#a96d24)}
+.reader.r1{background:linear-gradient(150deg,#2f6f6a,#245753)}
+.reader.r2{background:linear-gradient(150deg,#5d3d63,#48304e)}
+.reader.r3{background:linear-gradient(150deg,#8a2c3c,#6c1f2d)}
+@media (max-width:800px){
+  .readers{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .reader{min-height:150px;padding:16px}
+  .reader b{font-size:20px}.reader em{font-size:12.5px}
+  .reader .mini{right:12px;top:12px;height:44px}.reader .mini i{width:9px}
+}
+.policy{background:#f8f2e8}
+</style>
 </head>
 <body>
 
@@ -634,10 +808,13 @@ footer .ed:hover,footer .ed:focus{background:rgba(255,255,255,.06)}
   <section data-page="home">
     <div class="hero">
       <div class="wrap">
-        <div>
+        <div class="herotext">
           <div class="biglogo"><span class="mark" id="heroMark">L</span><span>Lib'Row</span></div>
+          <p class="eyebrow">A neighborhood lending library</p>
           <h1>Good books, <em>borrowed</em> for a week.</h1>
-          <p class="sub" style="font-size:17px;margin:18px 0 0;letter-spacing:.02em">A small lending shelf in our neighborhood.</p>
+          <p class="sub">Pick a few from the shelf, take them home, and bring them back in seven days.</p>
+          <div class="herobtns"><a class="btn" href="#books">Browse the shelf</a><a class="btn light" href="#howAnchor" id="howBtn">How it works</a></div>
+          <p class="herofacts" id="heroFacts"></p>
         </div>
         <div class="heroart" id="heroArt" aria-hidden="true"></div>
       </div>
@@ -645,15 +822,16 @@ footer .ed:hover,footer .ed:focus{background:rgba(255,255,255,.06)}
     </div>
     <div class="wrap" id="arrivalsAnchor">
       <div id="arrivals">
-        <div class="sec-head"><div><span class="hand">just arrived</span><h2>New arrivals</h2></div><div class="rowbtns" style="margin:0"><button class="btn light small" id="arrPrev" aria-label="Previous">&larr;</button><button class="btn light small" id="arrNext" aria-label="Next">&rarr;</button></div></div>
+        <div class="sec-head"><div><span class="hand">Just arrived</span><h2>New arrivals</h2></div><div class="rowbtns" style="margin:0"><button class="btn light small" id="arrPrev" aria-label="Previous">&larr;</button><button class="btn light small" id="arrNext" aria-label="Next">&rarr;</button></div></div>
         <p class="sub" id="arrSub"></p>
         <div class="strip" id="arrStrip"></div>
       </div>
-      <div class="sec-head"><div><span class="hand">how it works</span><h2>Borrowing is easy</h2></div></div>
+      <div id="readerShelves"></div>
+      <div class="sec-head" id="howAnchor"><div><span class="hand">How it works</span><h2>Borrowing is easy</h2></div></div>
       <div class="steps" style="margin-top:16px">
-        <div><b>1.</b><h3>Pick your books</h3><p>Browse the shelf and add a few to your cart.</p></div>
-        <div><b>2.</b><h3>Pick them up</h3><p>Grab them at our door on the day you choose.</p></div>
-        <div><b>3.</b><h3>Bring them back</h3><p>Return them within 7 days. That's it!</p></div>
+        <div><b>No. 1</b><h3>Pick your books</h3><p>Browse the shelf and add a few to your cart.</p></div>
+        <div><b>No. 2</b><h3>Pick them up</h3><p>Grab them at our door on the day you choose.</p></div>
+        <div><b>No. 3</b><h3>Bring them back</h3><p>Return them within 7 days. That's it!</p></div>
       </div>
       <div id="homeMember"></div>
       <p class="more" style="margin:34px 0 60px"><a class="btn" href="#books">Browse all books</a></p>
@@ -662,7 +840,7 @@ footer .ed:hover,footer .ed:focus{background:rgba(255,255,255,.06)}
 
   <section data-page="books" class="hidden">
     <div class="wrap page">
-      <span class="hand">the whole shelf</span>
+      <span class="hand">The whole shelf</span>
       <h1>Books</h1>
       <form class="search slim" id="searchForm" role="search">
         <input id="q" type="search" placeholder="Search by title, author, illustrator or category" aria-label="Search books" autocomplete="off">
@@ -820,14 +998,31 @@ async function loadBooks() {
 }
 function renderHeroArt() {
   const vis = books.filter(b => b.status !== "hidden");
-  const pick = [...vis].sort((a, b) => (b.cover_url ? 1 : 0) - (a.cover_url ? 1 : 0) || new Date(b.created_at) - new Date(a.created_at)).slice(0, 5);
-  const pos = [[-24, -11, 1], [-12, -5, 3], [0, 1, 5], [12, 6, 4], [24, 12, 2]];
-  const off = pick.length === 3 ? 1 : pick.length === 4 ? 0 : 0;
-  const fan = pick.length >= 3 ? `<div class="fan">${pick.map((b, i) => { const [x, r, z] = pos[i + off]; return `<div style="position:absolute;bottom:${Math.abs(x) < 10 ? 18 : Math.abs(x) < 20 ? 8 : 0}px;left:calc(50% + ${x}%);transform:translateX(-50%) rotate(${r}deg);z-index:${z};width:clamp(110px,13vw,170px)">${coverHTML(b, false)}</div>`; }).join("")}</div>` :
-    `<div class="stack">${["#c4593f", "#6f8a63", "#e2a93b", "#4d6a8a", "#8a5a6e", "#b5833a", "#5c7d7a"].map((c, i) => `<i class="${i === 6 ? "lean" : ""}" style="height:${62 + (i * 29) % 34}%;background:${c};width:${30 + (i * 7) % 16}px"></i>`).join("")}</div><div class="shelf"></div>`;
-  $("heroArt").innerHTML = fan + `<div class="note"><b>LIBRARY CARD</b>borrow a story,<br>bring it back in 7 days ♥</div>`;
+  const avail = vis.filter(b => b.status === "available");
+  const minP = vis.length ? Math.min(...vis.map(b => Number(b.price) || 0)) : 0;
+  const hf = $("heroFacts");
+  if (hf) hf.innerHTML = vis.length ? [`<span>${vis.length} book${vis.length === 1 ? "" : "s"} on the shelf</span>`, avail.length ? `<span>${avail.length} ready to borrow</span>` : "", minP ? `<span>From ${money(minP)} a week</span>` : ""].join("") : "";
+  const seen = new Set(), uniq = [];
+  [...vis].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).forEach(b => { const k = norm(b.title); if (!seen.has(k)) { seen.add(k); uniq.push(b); } });
+  const face = uniq.find(b => b.cover_url) || uniq[0];
+  const rest = uniq.filter(b => b !== face).slice(0, 8);
+  const pad = ["#7a2434", "#2f6f6a", "#c48a35", "#2f3e55", "#5d3d63", "#55603f", "#a0553a"];
+  while (rest.length < 8) rest.push({ id: "", title: "", _c: pad[rest.length % pad.length] });
+  const spine = (b, i) => { const n = hash((b.title || "x") + i); const h = 78 + n % 22, w = 28 + (n >> 3) % 15; const c = b._c || COLORS[hash(b.title) % COLORS.length];
+    return `<a class="spine${i === rest.length - 1 ? " lean" : ""}${i >= 6 ? " more" : ""}" ${b.id ? `href="#book-${esc(b.id)}"` : ""} tabindex="-1" style="--h:${h}%;--w:${w}px;background:${c}"><span>${esc(b.title)}</span></a>`; };
+  const cut = Math.min(4, rest.length);
+  $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span>${rest.slice(0, cut).map(spine).join("")}${face ? `<a class="faceout" href="#book-${esc(face.id)}" tabindex="-1">${coverHTML(face, false)}</a>` : ""}${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}<div class="pile"><i style="width:58px;background:#7a2434"></i><i style="width:50px;background:#2f6f6a"></i><i style="width:64px;background:#c48a35"></i></div></div><div class="shelfboard"></div>`;
+  renderReaders(vis);
+}
+const READERS = [["Picture book", "Little readers", "Picture books to share"], ["Middle grade", "Growing readers", "Chapter books, ages 8 to 12"], ["Young adult", "Teens", "Young adult stories"], ["Adult", "Grown-ups", "Novels, classics and true stories"]];
+function renderReaders(vis) {
+  const el = $("readerShelves"); if (!el) return;
+  const tiles = READERS.map(([cat, name, note], i) => ({ cat, name, note, i, n: vis.filter(b => catsOf(b).includes(cat)).length })).filter(t => t.n);
+  el.innerHTML = tiles.length >= 2 ? `<div class="sec-head"><div><span class="hand">For every reader</span><h2>Find your shelf</h2></div></div><div class="readers">${tiles.map(t => `<button class="reader r${t.i}" data-rcat="${esc(t.cat)}"><span class="mini" aria-hidden="true"><i style="height:${60 + t.i * 7}%"></i><i style="height:${88 - t.i * 5}%"></i><i style="height:${70 + t.i * 4}%"></i></span><small>${t.n} book${t.n === 1 ? "" : "s"}</small><b>${esc(t.name)}</b><em>${esc(t.note)}</em></button>`).join("")}</div>` : "";
+  el.querySelectorAll("[data-rcat]").forEach(c => c.onclick = () => { genre = c.dataset.rcat; query = ""; $("q").value = ""; onlyAvail = false; $("availOnly").checked = false; renderGenres(); renderGrid(); location.hash = "#books"; window.scrollTo(0, 0); });
 }
 $("scrollCue").onclick = e => { e.preventDefault(); $("arrivalsAnchor").scrollIntoView({ behavior: "smooth" }); };
+$("howBtn").onclick = e => { e.preventDefault(); $("howAnchor").scrollIntoView({ behavior: "smooth" }); };
 function renderGenres() {
   const used = new Set(books.filter(b => b.status !== "hidden").flatMap(catsOf));
   const gs = ["All", ...CATS.filter(c => used.has(c)), ...[...used].filter(c => !CATS.includes(c)).sort()];
@@ -1548,7 +1743,7 @@ function subCardHTML() {
 }
 function renderHomeMember() {
   const el = $("homeMember"); if (!el) return;
-  el.innerHTML = subOn() ? `<div class="memteaser"><div><span class="hand">read more, pay less</span><h2>${esc(settings.sub_name || "Membership")}</h2><p class="sub">${money(settings.sub_price || 0)} ${esc(perTxt())}${subLines()[0] ? " · " + esc(subLines()[0]) : ""}</p></div><a class="btn light" href="#membership">See the membership</a></div>` : "";
+  el.innerHTML = subOn() ? `<div class="memteaser"><div><span class="hand">Read more, pay less</span><h2>${esc(settings.sub_name || "Membership")}</h2><p class="sub">${money(settings.sub_price || 0)} ${esc(perTxt())}${subLines()[0] ? " · " + esc(subLines()[0]) : ""}</p></div><a class="btn light" href="#membership">See the membership</a></div>` : "";
 }
 function renderMembership() {
   const root = $("memberRoot");
