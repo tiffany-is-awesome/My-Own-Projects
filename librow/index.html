@@ -1014,11 +1014,12 @@ function renderHeroArt() {
   $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span>${rest.slice(0, cut).map(spine).join("")}${face ? `<a class="faceout" href="#book-${esc(face.id)}" tabindex="-1">${coverHTML(face, false)}</a>` : ""}${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}<div class="pile"><i style="width:58px;background:#7a2434"></i><i style="width:50px;background:#2f6f6a"></i><i style="width:64px;background:#c48a35"></i></div></div><div class="shelfboard"></div>`;
   renderReaders(vis);
 }
-const READERS = [["Picture book", "Little readers", "Picture books to share"], ["Middle grade", "Growing readers", "Chapter books, ages 8 to 12"], ["Young adult", "Teens", "Young adult stories"], ["Adult", "Grown-ups", "Novels, classics and true stories"]];
 function renderReaders(vis) {
   const el = $("readerShelves"); if (!el) return;
-  const tiles = READERS.map(([cat, name, note], i) => ({ cat, name, note, i, n: vis.filter(b => catsOf(b).includes(cat)).length })).filter(t => t.n);
-  el.innerHTML = tiles.length >= 2 ? `<div class="sec-head"><div><span class="hand">For every reader</span><h2>Find your shelf</h2></div></div><div class="readers">${tiles.map(t => `<button class="reader r${t.i}" data-rcat="${esc(t.cat)}"><span class="mini" aria-hidden="true"><i style="height:${60 + t.i * 7}%"></i><i style="height:${88 - t.i * 5}%"></i><i style="height:${70 + t.i * 4}%"></i></span><small>${t.n} book${t.n === 1 ? "" : "s"}</small><b>${esc(t.name)}</b><em>${esc(t.note)}</em></button>`).join("")}</div>` : "";
+  const count = {}; vis.forEach(b => catsOf(b).forEach(c => count[c] = (count[c] || 0) + 1));
+  const order = c => { const i = CATS.indexOf(c); return i < 0 ? 999 : i; };
+  const tiles = Object.keys(count).sort((x, y) => count[y] - count[x] || order(x) - order(y)).slice(0, 4).map((cat, i) => ({ cat, i, n: count[cat], free: vis.filter(b => b.status === "available" && catsOf(b).includes(cat)).length }));
+  el.innerHTML = tiles.length >= 2 ? `<div class="sec-head"><div><span class="hand">For every reader</span><h2>Find your shelf</h2></div></div><div class="readers">${tiles.map(t => `<button class="reader r${t.i}" data-rcat="${esc(t.cat)}"><span class="mini" aria-hidden="true"><i style="height:${60 + t.i * 7}%"></i><i style="height:${88 - t.i * 5}%"></i><i style="height:${70 + t.i * 4}%"></i></span><small>${t.n} book${t.n === 1 ? "" : "s"}</small><b>${esc(t.cat)}</b><em>${t.free ? `${t.free} ready to borrow` : "All borrowed right now"}</em></button>`).join("")}</div>` : "";
   el.querySelectorAll("[data-rcat]").forEach(c => c.onclick = () => { genre = c.dataset.rcat; query = ""; $("q").value = ""; onlyAvail = false; $("availOnly").checked = false; renderGenres(); renderGrid(); location.hash = "#books"; window.scrollTo(0, 0); });
 }
 $("scrollCue").onclick = e => { e.preventDefault(); $("arrivalsAnchor").scrollIntoView({ behavior: "smooth" }); };
