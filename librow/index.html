@@ -6,10 +6,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Lib'Row">
+<meta name="apple-mobile-web-app-title" content="Lib'row">
 <meta name="theme-color" content="#6e2f3a">
-<title>Lib'Row · Borrow a book for a week</title>
-<meta name="description" content="Lib'Row is a neighborhood book rental shelf. Browse, search, and rent books for a week, then pick them up nearby.">
+<title>Lib'row · Borrow a book for a week</title>
+<meta name="description" content="Lib'row is a neighborhood book rental shelf. Browse, search, and rent books for a week, then pick them up nearby.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Young+Serif&family=Nunito+Sans:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -687,8 +687,6 @@ header.top{background:rgba(251,247,240,.93);backdrop-filter:blur(8px);border-bot
 .spine.lean{transform:rotate(-8deg);transform-origin:bottom right;margin-right:12px}
 .faceout{display:block;flex:none;width:clamp(108px,10vw,132px);margin:0 8px 0 10px;transform:rotate(3deg);transform-origin:bottom left;text-decoration:none}
 .faceout .cover{box-shadow:0 20px 30px -14px rgba(0,0,0,.7)}
-.pile{flex:none;display:flex;flex-direction:column;align-items:center;margin-left:8px}
-.pile i{display:block;height:16px;border-radius:2px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.1)}
 .lamp{position:absolute;right:9%;top:-70px;width:2px;height:70px;background:#9c7a4c}
 .lamp::after{content:"";position:absolute;left:50%;top:68px;width:58px;height:30px;margin-left:-29px;background:#b38a52;border-radius:30px 30px 4px 4px;box-shadow:inset 0 -4px 0 #8f6a3c}
 .shelfboard{position:relative;height:18px;margin:0;background:#7a5236;border-radius:2px;box-shadow:inset 0 -5px 0 #5e3e28,inset 0 1px 0 rgba(255,255,255,.18)}
@@ -746,7 +744,7 @@ footer a{color:#f8f1e4}
   .spine span{font-size:11px}
   .faceout{width:104px;margin:0 6px 0 8px}
   .lamp{display:none}
-  .shelfwrap .spine.more{display:none}
+  .shelfwrap .spine.xtra{display:none}
   .memteaser{padding:24px 22px}
   .faceout .gen{padding:30px 10px 10px 14px}.faceout .gen strong{font-size:15px}.faceout .gen small{display:none}
 }
@@ -790,55 +788,62 @@ footer a{color:#f8f1e4}
 @keyframes rise{0%{transform:translateY(0) scale(.4) rotate(0);opacity:0}20%{opacity:1}100%{transform:translateY(-90px) scale(1) rotate(90deg);opacity:0}}
 @media (prefers-reduced-motion:reduce){.openbook .sp{animation:none;opacity:1}.openbook .sp:nth-child(2){bottom:110px}.openbook .sp:nth-child(3){bottom:128px}.openbook .sp:nth-child(4){bottom:96px}.openbook .sp:nth-child(5){bottom:140px}}
 
-@media (max-width:800px){.shelfwrap{justify-content:center}.shelfwrap .plant{display:none}.pile .cat{width:72px}.pile i{transform:scale(.85)}}
 
-/* themes */
-:root{--bg:#fffaf3;--paper:#fff;--ink:#2b2420;--soft:#6b5f56;--main:#a3413a;--main-dark:#86332d;--gold:#c08a2e;--green:#2b2420;
-  --j1:#1f5f66;--j2:#a3413a;--j3:#2b4570;--j4:#4c6b3c;
-  --hero:#e9a23b;--hero-ink:#2b2420;--hero-soft:#4a3b2c;--hero-em:#8f2d2d;--hero-btn:#2b2420;--hero-btn-ink:#fff;--hero-line:rgba(43,36,32,.35);--hero-chip:#fff4df}
-body.th-red{--hero:#a8363f;--hero-ink:#fff8ec;--hero-soft:#f6dcd0;--hero-em:#f4c46a;--hero-btn:#f4c46a;--hero-btn-ink:#2b2420;--hero-line:rgba(255,248,236,.5);--hero-chip:transparent;--main:#a8363f;--main-dark:#8a2a32}
-body.th-teal{--hero:#1f5e66;--hero-ink:#fff8ec;--hero-soft:#d3e6e4;--hero-em:#f4c46a;--hero-btn:#f4c46a;--hero-btn-ink:#2b2420;--hero-line:rgba(255,248,236,.5);--hero-chip:transparent;--main:#1f5e66;--main-dark:#174a51}
+
+/* final */
+:root{--bg:#fffaf3;--paper:#fff;--ink:#2b2420;--soft:#6b5f56;--main:#a3413a;--main-dark:#86332d;--gold:#c08a2e;--green:#1f3b32;
+  --j1:#1f5f66;--j2:#a3413a;--j3:#2b4570;--j4:#4c6b3c;--j5:#6b4a7a}
 body,button,input,select,textarea{font-family:"Nunito Sans","Manrope",system-ui,sans-serif}
 h1,h2,h3,.logo,.biglogo,.order .h strong,.cover .gen strong,.loanhead,.bigprice,.borrowedbox b,.a2hs h3,.book h3,.price,.reader b,.steps h3,footer .hand,.steps b{font-family:"Young Serif",Georgia,serif;font-weight:400;letter-spacing:0}
 .page h1,.sec-head h2{font-size:clamp(30px,4vw,42px)}
 .hand,.sec-head .hand,.page>.hand{font-family:"Nunito Sans",sans-serif;font-weight:800;letter-spacing:.12em;color:var(--main)}
 .sec-head .hand::before,.page>.hand::before{content:"✦";width:auto;height:auto;background:none;color:var(--gold);opacity:1;font-size:13px;letter-spacing:0}
+.hand[data-ic]::before,.sec-head .hand[data-ic]::before,.page>.hand[data-ic]::before{content:"";width:17px;height:17px;background:var(--gold);opacity:1;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+.hand[data-ic=new]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'/%3E%3Cpath d='M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z'/%3E%3C/svg%3E")}
+.hand[data-ic=shelf]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h16'/%3E%3Crect x='5' y='6' width='3' height='14'/%3E%3Crect x='9' y='4' width='3' height='16'/%3E%3Cpath d='M14 7l3-1 3 13-3 1z'/%3E%3C/svg%3E")}
+.hand[data-ic=how]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")}
+.hand[data-ic=book]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z'/%3E%3Cpath d='M12 6v14'/%3E%3C/svg%3E")}
+.hand[data-ic=card]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='M7 10h6M7 14h10'/%3E%3C/svg%3E")}
 section[data-page]:not([data-page=home]) .page{padding-top:34px}
-/* hero */
-.hero{background:var(--hero);color:var(--hero-ink)}
-.biglogo{color:var(--hero-ink)}
-.biglogo .mark{outline-color:var(--hero)}
-.hero .eyebrow{color:var(--hero-ink)}
-.hero .eyebrow::before{content:"✦";width:auto;height:auto;background:none;color:var(--hero-em)}
-.hero h1{color:var(--hero-ink);font-family:"Young Serif",serif;font-weight:400}
-.hero h1 em{color:var(--hero-em);font-style:normal}
-.hero p.sub{color:var(--hero-soft)!important}
-.hero .btn{background:var(--hero-btn);color:var(--hero-btn-ink)}
-.hero .btn:hover{background:var(--hero-btn);filter:brightness(1.08)}
-.hero .btn.light{background:var(--hero-chip);color:var(--hero-ink);border:1.5px solid var(--hero-line)}
-.hero .btn.light:hover{border-color:var(--hero-ink);background:var(--hero-chip)}
-.hero .herofacts{color:var(--hero-soft)}
-.herofacts span+span::before{background:var(--hero-em)}
-.lamp{background:var(--hero-line)}
-.lamp::after{background:#2b2420;box-shadow:inset 0 -4px 0 #000}
-body.th-red .lamp::after,body.th-teal .lamp::after{background:#f4c46a;box-shadow:inset 0 -4px 0 #d9a440}
+/* hero: dark library green */
+.hero{background:var(--green);color:#f8f1e4}
+.biglogo{color:#f8f1e4}
+.biglogo .mark{outline-color:var(--green)}
+.hero .eyebrow{color:#e9c27a}
+.hero .eyebrow::before{content:"✦";width:auto;height:auto;background:none;color:#e9c27a}
+.hero h1{color:#f8f1e4;font-family:"Young Serif",serif;font-weight:400}
+.hero h1 em{color:#e9c27a;font-style:normal}
+.hero p.sub{color:rgba(248,241,228,.8)!important}
+.hero .btn{background:#e9c27a;color:#2b2420}
+.hero .btn:hover{background:#f1d095}
+.hero .btn.light{background:transparent;color:#f8f1e4;border:1.5px solid rgba(248,241,228,.45)}
+.hero .btn.light:hover{border-color:#f8f1e4;background:transparent}
+.hero .herofacts{color:rgba(248,241,228,.8)}
+.herofacts span+span::before{background:#e9c27a}
+.lamp{background:rgba(248,241,228,.35)}
+.lamp::after{background:#e9c27a;box-shadow:inset 0 -4px 0 #c99a45}
 .shelfboard{background:#8a5a36;box-shadow:inset 0 -5px 0 #6b4428}
-.spine{box-shadow:inset 3px 0 0 rgba(255,255,255,.14),inset -4px 0 0 rgba(0,0,0,.18)}
-.spine::before,.spine::after{border-color:rgba(255,232,180,.8)}
-.hero .faceout .cover{box-shadow:0 14px 24px -12px rgba(0,0,0,.45)}
+.shelfwrap{gap:3px;justify-content:center}
+.lamp{right:7%}
+.spine{box-shadow:inset 3px 0 0 rgba(255,255,255,.12),inset -4px 0 0 rgba(0,0,0,.22)}
+.spine::before,.spine::after{border-color:rgba(233,194,122,.85)}
+.hero .faceout .cover{box-shadow:0 14px 24px -12px rgba(0,0,0,.55)}
 .plant{flex:none;align-self:flex-end;width:58px;height:96px;margin:0 6px 0 4px}
-.pile .cat{display:block;width:92px;height:auto;margin-bottom:-6px}
-/* sections */
+/* find your shelf */
 .reader{border:0;box-shadow:none;color:#fff8ec}
-.reader.r0{background:var(--j1)}.reader.r1{background:var(--j2)}.reader.r2{background:var(--j3)}.reader.r3{background:var(--j4)}
+.reader.r0{background:var(--j1)}.reader.r1{background:var(--j2)}.reader.r2{background:var(--j3)}.reader.r3{background:var(--j4)}.reader.r4{background:var(--j5)}
 .reader b{color:#fff8ec}.reader em{color:rgba(255,248,236,.85)}.reader small{color:#f4c46a}
 .reader .mini{border-bottom-color:rgba(255,232,180,.7)}
 .reader .mini i{background:#fff8ec!important;box-shadow:inset -2px 0 0 rgba(0,0,0,.12)}
 .reader .mini i:nth-child(2){background:#f4c46a!important}
 .reader:hover{box-shadow:0 12px 26px -14px rgba(0,0,0,.5)}
+.readers{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.reader{grid-template-columns:1fr;align-content:end}
+.reader .mini{grid-row:auto;height:50px;justify-self:start;margin-bottom:10px}
+/* steps */
 .steps>div{border:0;border-radius:16px;background:var(--paper);box-shadow:0 1px 2px rgba(60,40,20,.08),0 12px 28px -18px rgba(60,40,20,.4)}
-.steps b{display:inline-grid;place-items:center;height:38px;padding:0 16px;border-radius:999px;color:#fff8ec;font-size:17px;margin-bottom:12px}
-.steps>div:nth-child(1) b{background:var(--j1)}.steps>div:nth-child(2) b{background:var(--j2)}.steps>div:nth-child(3) b{background:var(--j3)}
+.steps b{display:inline-grid;place-items:center;height:38px;padding:0 16px;border-radius:999px;color:#fff8ec;font-size:17px;margin-bottom:12px;font-style:normal}
+.steps>div:nth-child(3n+1) b{background:var(--j1)}.steps>div:nth-child(3n+2) b{background:var(--j2)}.steps>div:nth-child(3n) b{background:var(--j3)}
 .steps h3{border-bottom:0;padding-bottom:0}
 .memteaser{background:var(--j3);color:#fff8ec;box-shadow:none}
 .memteaser h2{color:#fff8ec}.memteaser .sub{color:rgba(255,248,236,.85)}.memteaser .hand{color:#f4c46a}
@@ -848,9 +853,48 @@ body.th-red .lamp::after,body.th-teal .lamp::after{background:#f4c46a;box-shadow
 .qa:hover,.qa.in{background:var(--main);border-color:var(--main);color:#fff}
 .btn,.btn.small,.chip,.qa,.search,.search.slim{border-radius:999px}
 .panel,.card,.stat,.order,.draft,.todo{border-radius:16px}
-footer{background:#2b2420}
-footer::before{background:var(--hero)}
-/* end themes */
+footer{background:var(--green)}
+footer::before{background:#e9c27a}
+/* NEW bookmark: text centered on the ribbon */
+.badge,.badge.new{width:24px;padding:9px 0 15px;display:flex;align-items:center;justify-content:center;line-height:1;letter-spacing:.16em;text-indent:.16em}
+/* Add buttons line up */
+.grid .bk,.strip .bk{display:flex;flex-direction:column}
+.bk .book{flex:1 0 auto}
+.bkfoot{margin-top:auto;padding-top:10px;align-items:center;min-height:52px}
+/* membership pile: bigger */
+.memcard::after{width:230px!important;height:206px!important;top:14px!important;right:14px!important}
+.memcard>h2,.memcard>.hand{padding-right:230px}
+.memcard{min-height:250px}
+@media (max-width:560px){.memcard::after{width:120px!important;height:108px!important;top:12px!important;right:10px!important}.memcard>h2,.memcard>.hand{padding-right:110px}}
+/* empty basket */
+.openbook.basket{width:240px;height:190px}
+.openbook.basket svg.bk{width:240px}
+.openbook.basket .sp{bottom:150px}
+.openbook.basket .sp:nth-child(2){left:70px}.openbook.basket .sp:nth-child(3){left:112px}.openbook.basket .sp:nth-child(4){left:156px}.openbook.basket .sp:nth-child(5){left:96px}
+/* About: more lively */
+#aboutRoot .aboutgrid>div:first-child{position:relative}
+#aboutRoot .aboutgrid>div:first-child>h1{font-size:clamp(36px,5vw,56px);line-height:1.05}
+#aboutRoot .lead{font-size:20px;color:var(--ink);background:var(--paper);border-left:4px solid var(--gold);border-radius:0 14px 14px 0;padding:16px 20px;margin-top:16px!important;box-shadow:0 10px 26px -20px rgba(60,40,20,.45)}
+#aboutRoot .steps{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+#aboutRoot .faq{display:grid;gap:10px;margin-top:12px}
+#aboutRoot .faq details{background:var(--paper);border:0;border-radius:14px;padding:0;box-shadow:0 1px 2px rgba(60,40,20,.06),0 10px 24px -20px rgba(60,40,20,.4);overflow:hidden}
+#aboutRoot .faq summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;font-weight:700}
+#aboutRoot .faq summary::-webkit-details-marker{display:none}
+#aboutRoot .faq summary::after{content:"+";flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--j1);color:#fff;font-size:20px;line-height:1;transition:transform .2s}
+#aboutRoot .faq details[open] summary::after{content:"–";background:var(--j2)}
+#aboutRoot .faq details p{padding:0 20px 18px;margin:0}
+#aboutRoot aside>.panel:first-child{background:var(--j1);color:#fff8ec;border:0}
+#aboutRoot aside>.panel:first-child h3,#aboutRoot aside>.panel:first-child b{color:#fff8ec}
+#aboutRoot aside>.panel:first-child .sub{color:rgba(255,248,236,.85)}
+#aboutRoot aside .panel:has(a[href="#membership"]){background:var(--j3);color:#fff8ec;border:0}
+#aboutRoot aside .panel:has(a[href="#membership"]) h3,#aboutRoot aside .panel:has(a[href="#membership"]) .sub,#aboutRoot aside .panel:has(a[href="#membership"]) p{color:#fff8ec}
+#aboutRoot aside .panel:has(a[href="#membership"]) .btn{background:#f4c46a;color:#2b2420;border:0}
+#aboutRoot aside .panel:has(#abFb){background:var(--j2);color:#fff8ec;border:0}
+#aboutRoot aside .panel:has(#abFb) h3,#aboutRoot aside .panel:has(#abFb) .sub{color:#fff8ec}
+#aboutRoot aside .panel:has(#abFb) .btn{background:#fff8ec;color:var(--j2)}
+#aboutRoot .edbar~.aboutgrid .ed:hover{background:rgba(255,250,240,.15)}
+@media (max-width:800px){.shelfwrap .plant{display:none}.shelfwrap{justify-content:center}}
+/* end final */
 </style>
 </head>
 <body>
@@ -858,14 +902,14 @@ footer::before{background:var(--hero)}
 <div id="notice" class="notice hidden" role="status"></div>
 <header class="top">
   <div class="wrap">
-    <a class="logo" href="#home"><span class="mark" id="logoMark">L</span><span>Lib'Row</span></a>
+    <a class="logo" href="#home"><span class="mark" id="logoMark">L</span><span>Lib'row</span></a>
     <nav class="nav" aria-label="Main">
       <a href="#home" data-nav="home">Home</a>
       <a href="#books" data-nav="books">Books</a>
       
       <a href="#membership" data-nav="membership" id="memLink">Membership</a>
       <a href="#about" data-nav="about">About</a>
-      <a href="#cart" data-nav="cart" id="cartLink">Cart <span class="count hidden" id="bagCount">0</span></a>
+      <a href="#cart" data-nav="cart" id="cartLink">Basket <span class="count hidden" id="bagCount">0</span></a>
       <a href="#business" data-nav="business" class="hidden" id="bizLink">Business</a>
       <a href="#account" data-nav="account" id="acctLink" class="hidden">My account</a>
       <a href="#signin" id="signinLink" class="signin-link">Sign in</a>
@@ -879,7 +923,7 @@ footer::before{background:var(--hero)}
     <div class="hero">
       <div class="wrap">
         <div class="herotext">
-          <div class="biglogo"><span class="mark" id="heroMark">L</span><span>Lib'Row</span></div>
+          <div class="biglogo"><span class="mark" id="heroMark">L</span><span>Lib'row</span></div>
           <p class="eyebrow">A neighborhood lending library</p>
           <h1>Good books, <em>borrowed</em> for a week.</h1>
           <p class="sub">Pick a few from the shelf, take them home, and bring them back in seven days.</p>
@@ -892,14 +936,14 @@ footer::before{background:var(--hero)}
     </div>
     <div class="wrap" id="arrivalsAnchor">
       <div id="arrivals">
-        <div class="sec-head"><div><span class="hand">Just arrived</span><h2>New arrivals</h2></div><div class="rowbtns" style="margin:0"><button class="btn light small" id="arrPrev" aria-label="Previous">&larr;</button><button class="btn light small" id="arrNext" aria-label="Next">&rarr;</button></div></div>
+        <div class="sec-head"><div><span class="hand" data-ic="new">Just arrived</span><h2>New arrivals</h2></div><div class="rowbtns" style="margin:0"><button class="btn light small" id="arrPrev" aria-label="Previous">&larr;</button><button class="btn light small" id="arrNext" aria-label="Next">&rarr;</button></div></div>
         <p class="sub" id="arrSub"></p>
         <div class="strip" id="arrStrip"></div>
       </div>
       <div id="readerShelves"></div>
       <div class="sec-head" id="howAnchor"><div><span class="hand">How it works</span><h2>Borrowing is easy</h2></div></div>
       <div class="steps" style="margin-top:16px">
-        <div><b>No. 1</b><h3>Pick your books</h3><p>Browse the shelf and add a few to your cart.</p></div>
+        <div><b>No. 1</b><h3>Pick your books</h3><p>Browse the shelf and add a few to your basket.</p></div>
         <div><b>No. 2</b><h3>Pick them up</h3><p>Grab them at our door on the day you choose.</p></div>
         <div><b>No. 3</b><h3>Bring them back</h3><p>Return them within 7 days. That's it!</p></div>
       </div>
@@ -956,7 +1000,7 @@ footer::before{background:var(--hero)}
 
 <footer>
   <div class="wrap">
-    <div id="footEd" class="footed"><span><span class="hand">Lib'Row</span> · neighborhood book rentals</span>
+    <div id="footEd" class="footed"><span><span class="hand">Lib'row</span> · neighborhood book rentals</span>
     <span id="pickupFoot"></span>
     <span class="footlinks"><a href="#about">About &amp; FAQ</a> <a href="#account" id="footAcct">My account</a></span></div>
   </div>
@@ -985,7 +1029,7 @@ const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u030
 const COLORS = ["#a3413a","#2b4570","#1f5f66","#4c6b3c","#c9862e","#6b4a7a","#b5583e","#24324f","#8a3a52","#3c6e5c"];
 const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
 
-let books = [], settings = { default_price: 1.5, pickup_info: "", new_weeks: 4, currency: "₱", late_fee_per_day: 5, damage_policy: "", price_guide: "", allow_extend: true, hold_hours: 48, about_text: "", pickup_spot: "", pickup_hours: "", faq: "", sub_enabled: true, sub_name: "Lib'Row Membership", sub_price: 150, sub_period: "month", sub_conditions: "", sub_free_rentals: true, sub_max_books: 3, late_fee_max: 0, deposit_amount: 0 };
+let books = [], settings = { default_price: 1.5, pickup_info: "", new_weeks: 4, currency: "₱", late_fee_per_day: 5, damage_policy: "", price_guide: "", allow_extend: true, hold_hours: 48, about_text: "", pickup_spot: "", pickup_hours: "", faq: "", sub_enabled: true, sub_name: "Lib'row Membership", sub_price: 150, sub_period: "month", sub_conditions: "", sub_free_rentals: true, sub_max_books: 3, late_fee_max: 0, deposit_amount: 0 };
 /* two-tap safety: the first tap asks "Sure?", the second does it */
 function armed(btn, ask) {
   if (btn.dataset.armed) return true;
@@ -1030,11 +1074,11 @@ function toast(msg, action) {
 function saveBag() { try { localStorage.setItem("librow-bag", JSON.stringify(bag)); } catch (e) {} $("bagCount").textContent = bag.length; $("bagCount").classList.toggle("hidden", !bag.length); }
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 function addToBag(id) {
-  if (bag.includes(id)) return toast("Already in your cart", ["View cart", "#cart"]);
+  if (bag.includes(id)) return toast("Already in your basket", ["View basket", "#cart"]);
   if (bag.length >= 10) return toast("You can rent up to 10 books at a time");
-  bag.push(id); saveBag(); toast("Added to your cart", ["View cart", "#cart"]); refreshAddButtons();
+  bag.push(id); saveBag(); toast("Added to your basket", ["View basket", "#cart"]); refreshAddButtons();
 }
-function refreshAddButtons() { document.querySelectorAll("[data-add]").forEach(b => { const inB = bag.includes(b.dataset.add); b.textContent = inB ? "In cart ✓" : "Add"; b.classList.toggle("in", inB); }); }
+function refreshAddButtons() { document.querySelectorAll("[data-add]").forEach(b => { const inB = bag.includes(b.dataset.add); b.textContent = inB ? "In basket ✓" : "Add"; b.classList.toggle("in", inB); }); }
 
 if (LOGO_URL) { $("logoMark").outerHTML = `<img src="${esc(LOGO_URL)}" alt="">`; $("heroMark").outerHTML = `<img src="${esc(LOGO_URL)}" alt="">`; }
 
@@ -1075,22 +1119,24 @@ function renderHeroArt() {
   const seen = new Set(), uniq = [];
   [...vis].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).forEach(b => { const k = norm(b.title); if (!seen.has(k)) { seen.add(k); uniq.push(b); } });
   const face = uniq.find(b => b.cover_url) || uniq[0];
-  const rest = uniq.filter(b => b !== face).slice(0, 6);
+  const rest = uniq.filter(b => b !== face).slice(0, 8);
   const pad = ["#1f5f66", "#a3413a", "#2b4570", "#4c6b3c", "#e0a33a", "#6b4a7a", "#c96a4a"];
   const HC = ["#1f5f66", "#a3413a", "#2b4570", "#4c6b3c", "#e0a33a", "#6b4a7a", "#c96a4a", "#24324f", "#8a3a52", "#3c6e5c"];
-  while (rest.length < 6) rest.push({ id: "", title: "", _c: pad[rest.length % pad.length] });
-  const spine = (b, i) => { const n = hash((b.title || "x") + i); const h = 78 + n % 22, w = 28 + (n >> 3) % 15; const c = b._c || HC[hash(b.title) % HC.length];
-    return `<i class="spine${i === rest.length - 1 ? " lean" : ""}${i >= 4 ? " more" : ""}" style="--h:${h}%;--w:${w}px;background:${c}"></i>`; };
-  const cut = Math.min(4, rest.length);
-  $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span><svg class="plant" viewBox="0 0 58 96" aria-hidden="true"><path d="M29 60C27 40 18 30 6 28c4 12 12 22 23 26z" fill="#7fa46f"/><path d="M29 60c2-22 10-34 24-38-3 14-11 26-24 32z" fill="#6a935c"/><path d="M29 62c-1-20 0-38 2-52 5 12 4 30-2 46z" fill="#8bb27a"/><path d="M12 62h34l-5 32H17z" fill="#d98b6f"/><rect x="9" y="58" width="40" height="8" rx="2" fill="#c97a5e"/></svg>${rest.slice(0, cut).map(spine).join("")}<span class="faceout"><span class="cover"><span class="gen" style="background:${face ? HC[(hash(face.title) + 3) % HC.length] : "#4f8a8b"}"></span></span></span>${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}<div class="pile"><svg class="cat" viewBox="0 0 100 52" aria-hidden="true"><path d="M14 46c-8 0-12-6-8-10 3-3 8-1 8 2" fill="none" stroke="#d98e4a" stroke-width="6" stroke-linecap="round"/><ellipse cx="46" cy="36" rx="34" ry="16" fill="#e7a25a"/><path d="M34 22c2 6 2 18 0 28M46 20c2 8 2 22 0 32M58 22c2 6 2 18 0 28" stroke="#d08440" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="78" cy="34" r="15" fill="#e7a25a"/><path d="M67 25l-1-14 10 8zM89 25l1-14-10 8z" fill="#e7a25a"/><path d="M69 22l0-7 5 5zM87 22l0-7-5 5z" fill="#f3c9b8"/><path d="M70 36q3 3 6 0M81 36q3 3 6 0" stroke="#5a3a28" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M77 40l1.5 1.5 1.5-1.5z" fill="#c96a5a"/><path d="M18 48h56" stroke="#d08440" stroke-width="2" stroke-linecap="round" opacity=".5"/></svg><i style="width:76px;background:#2b4570"></i><i style="width:66px;background:#a3413a"></i><i style="width:84px;background:#1f5f66"></i></div></div><div class="shelfboard"></div>`;
+  while (rest.length < 8) rest.push({ id: "", title: "", _c: pad[rest.length % pad.length] });
+  const spine = (b, i) => { const n = hash((b.title || "x") + i); const h = 80 + n % 16, w = 32 + (n >> 3) % 10; const c = b._c || HC[hash(b.title) % HC.length];
+    return `<i class="spine${i >= 6 ? " xtra" : ""}" style="--h:${h}%;--w:${w}px;background:${c}"></i>`; };
+  const cut = Math.min(5, rest.length);
+  $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span><svg class="plant" viewBox="0 0 58 96" aria-hidden="true"><path d="M29 60C27 40 18 30 6 28c4 12 12 22 23 26z" fill="#7fa46f"/><path d="M29 60c2-22 10-34 24-38-3 14-11 26-24 32z" fill="#6a935c"/><path d="M29 62c-1-20 0-38 2-52 5 12 4 30-2 46z" fill="#8bb27a"/><path d="M12 62h34l-5 32H17z" fill="#d98b6f"/><rect x="9" y="58" width="40" height="8" rx="2" fill="#c97a5e"/></svg>${rest.slice(0, cut).map(spine).join("")}<span class="faceout"><span class="cover"><span class="gen" style="background:${face ? HC[(hash(face.title) + 3) % HC.length] : "#4f8a8b"}"></span></span></span>${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}</div><div class="shelfboard"></div>`;
   renderReaders(vis);
 }
 function renderReaders(vis) {
   const el = $("readerShelves"); if (!el) return;
   const count = {}; vis.forEach(b => catsOf(b).forEach(c => count[c] = (count[c] || 0) + 1));
   const order = c => { const i = CATS.indexOf(c); return i < 0 ? 999 : i; };
-  const tiles = Object.keys(count).sort((x, y) => count[y] - count[x] || order(x) - order(y)).slice(0, 4).map((cat, i) => ({ cat, i, n: count[cat], free: vis.filter(b => b.status === "available" && catsOf(b).includes(cat)).length }));
-  el.innerHTML = tiles.length >= 2 ? `<div class="sec-head"><div><span class="hand">For every reader</span><h2>Find your shelf</h2></div></div><div class="readers">${tiles.map(t => `<button class="reader r${t.i}" data-rcat="${esc(t.cat)}"><span class="mini" aria-hidden="true"><i style="height:${60 + t.i * 7}%"></i><i style="height:${88 - t.i * 5}%"></i><i style="height:${70 + t.i * 4}%"></i></span><small>${t.n} book${t.n === 1 ? "" : "s"}</small><b>${esc(t.cat)}</b><em>${t.free ? `${t.free} ready to borrow` : "All borrowed right now"}</em></button>`).join("")}</div>` : "";
+  const top = Object.keys(count).sort((x, y) => count[y] - count[x] || order(x) - order(y)).slice(0, 4);
+  if (count.Nonfiction && !top.includes("Nonfiction")) top.push("Nonfiction");
+  const tiles = top.map((cat, i) => ({ cat, i, n: count[cat], free: vis.filter(b => b.status === "available" && catsOf(b).includes(cat)).length }));
+  el.innerHTML = tiles.length >= 2 ? `<div class="sec-head"><div><span class="hand" data-ic="shelf">For every reader</span><h2>Find your shelf</h2></div></div><div class="readers">${tiles.map(t => `<button class="reader r${t.i}" data-rcat="${esc(t.cat)}"><span class="mini" aria-hidden="true"><i style="height:${60 + t.i * 7}%"></i><i style="height:${88 - t.i * 5}%"></i><i style="height:${70 + t.i * 4}%"></i></span><small>${t.n} book${t.n === 1 ? "" : "s"}</small><b>${esc(t.cat)}</b><em>${t.free ? `${t.free} ready to borrow` : "All borrowed right now"}</em></button>`).join("")}</div>` : "";
   el.querySelectorAll("[data-rcat]").forEach(c => c.onclick = () => { genre = c.dataset.rcat; query = ""; $("q").value = ""; onlyAvail = false; $("availOnly").checked = false; renderGenres(); renderGrid(); location.hash = "#books"; window.scrollTo(0, 0); });
 }
 $("scrollCue").onclick = e => { e.preventDefault(); $("arrivalsAnchor").scrollIntoView({ behavior: "smooth" }); };
@@ -1141,7 +1187,7 @@ const card = b => `
         <h3>${esc(b.title)}</h3>
         <div class="by">${esc(b.author || "Unknown author")}${fmtLabel(b) ? ` <span class="fmt">· ${esc(fmtLabel(b))}</span>` : ""}</div>${ratings[b.id] ? `<div class="stars-s" aria-label="Rated ${ratings[b.id].avg.toFixed(1)} out of 5">★ ${ratings[b.id].avg.toFixed(1)} <small>(${ratings[b.id].n})</small></div>` : ""}
       </button>
-      <div class="bkfoot"><span class="price">${money(b.price)}<small>/week</small></span>${canBorrow(b) ? `<button class="qa${bag.includes(b.id) ? " in" : ""}" data-add="${b.id}">${bag.includes(b.id) ? "In cart ✓" : heldForMe(b) ? "Held for you" : "Add"}</button>` : `<span class="out">${b.status === "available" ? "On hold" : "Borrowed"}</span>`}</div>
+      <div class="bkfoot"><span class="price">${money(b.price)}<small>/week</small></span>${canBorrow(b) ? `<button class="qa${bag.includes(b.id) ? " in" : ""}" data-add="${b.id}">${bag.includes(b.id) ? "In basket ✓" : heldForMe(b) ? "Held for you" : "Add"}</button>` : `<span class="out">${b.status === "available" ? "On hold" : "Borrowed"}</span>`}</div>
     </div>`;
 function renderArrivals() {
   const list = books.filter(b => b.status !== "hidden" && isNew(b)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -1198,7 +1244,7 @@ function renderBookPage(id) {
         : b.status === "available"
           ? `${heldForMe(b) ? `<div class="heldme">🎉 It's your turn! This book is held for you until <b>${esc(fmtDay(new Date(b.hold_until)))}</b>.</div>` : ""}<div class="card"><div class="bigprice">${money(b.price)} <small class="sub" style="font-size:15px;font-weight:700">for ${RENTAL_DAYS} days</small></div>
                <p class="sub" style="font-size:15px;margin:4px 0 12px">Pick it up today, bring it back by ${ret.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}.</p>
-               ${feesHTML()}<div class="rowbtns" style="margin-top:14px"><button class="btn" id="addBtn">${inBag ? "In your cart ✓" : "Add to cart"}</button>${inBag ? `<a class="btn light" href="#cart">Go to cart</a>` : ""}</div></div>`
+               ${feesHTML()}<div class="rowbtns" style="margin-top:14px"><button class="btn" id="addBtn">${inBag ? "In your basket ✓" : "Add to basket"}</button>${inBag ? `<a class="btn light" href="#cart">Go to basket</a>` : ""}</div></div>`
           : `<div class="borrowedbox"><b>Being borrowed right now</b>Someone is reading this one. It'll be back on the shelf within a week or so.</div>`}
         <div class="rowbtns bookacts${isAdmin ? " hidden" : ""}">
           ${!canBorrow(b) ? `<button class="btn ${hasSaved(b.id, "notify") ? "light" : ""} small" id="notifyBtn">${hasSaved(b.id, "notify") ? "Leave the waiting list" : "🔔 Join the waiting list"}</button><span class="sub" id="wlInfo" style="font-size:14px"></span>` : ""}
@@ -1241,26 +1287,26 @@ function renderCart(doneCode) {
     return;
   }
   if (!items.length) {
-    root.innerHTML = `<h1>Cart</h1><div class="empty"><div class="openbook" aria-hidden="true"><svg class='bk' viewBox='0 0 240 134'><path d='M120 126 Q72 112 10 120 L10 40 Q70 30 120 46 Z' fill='#7a2434'/><path d='M120 120 Q72 110 16 112 L16 34 Q70 20 120 38 Z' fill='#e9dcc4' stroke='#cdbb9c' stroke-width='1'/><path d='M120 118 Q72 107 18 110 L18 34 Q70 20 120 38 Z' fill='#f1e6d2' stroke='#cdbb9c' stroke-width='1'/><path d='M120 116 Q72 104 20 108 L20 34 Q70 20 120 38 Z' fill='#f7efe1' stroke='#cdbb9c' stroke-width='1'/><path d='M120 112 Q74 96 24 104 L24 28 Q72 14 120 34 Z' fill='#fffaf0' stroke='#cdbb9c' stroke-width='1.2'/><path d='M120 112 Q112 108 115 109 L115 32 Q113 31 120 34 Z' fill='#efe4d1'/><path d='M36 38 Q70 28 98 42' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M36 49 Q70 39 98 53' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M36 60 Q70 50 98 64' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M36 71 Q70 61 98 75' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M36 82 Q70 72 98 86' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M36 93 Q55 88 72 90' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M120 126 Q168 112 230 120 L230 40 Q170 30 120 46 Z' fill='#7a2434'/><path d='M120 120 Q168 110 224 112 L224 34 Q170 20 120 38 Z' fill='#e9dcc4' stroke='#cdbb9c' stroke-width='1'/><path d='M120 118 Q168 107 222 110 L222 34 Q170 20 120 38 Z' fill='#f1e6d2' stroke='#cdbb9c' stroke-width='1'/><path d='M120 116 Q168 104 220 108 L220 34 Q170 20 120 38 Z' fill='#f7efe1' stroke='#cdbb9c' stroke-width='1'/><path d='M120 112 Q166 96 216 104 L216 28 Q168 14 120 34 Z' fill='#fffaf0' stroke='#cdbb9c' stroke-width='1.2'/><path d='M120 112 Q128 108 125 109 L125 32 Q127 31 120 34 Z' fill='#efe4d1'/><path d='M204 38 Q170 28 142 42' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M204 49 Q170 39 142 53' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M204 60 Q170 50 142 64' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M204 71 Q170 61 142 75' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M204 82 Q170 72 142 86' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M204 93 Q185 88 168 90' fill='none' stroke='#d6c6a8' stroke-width='2' stroke-linecap='round'/><path d='M120 34 L120 112' stroke='#b9a684' stroke-width='1.5'/><path d='M114 120 L120 132 L126 120 Z' fill='#b38a52'/></svg><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span></div><h2>Your cart is empty</h2><p>Find something good to read.</p><a class="btn" href="#books">Browse books</a></div>`;
+    root.innerHTML = `<h1>Basket</h1><div class="empty"><div class="openbook basket" aria-hidden="true"><svg class='bk' viewBox='0 0 240 180'><path d='M48 92 C48 6 192 6 192 92' fill='none' stroke='#8d5d31' stroke-width='12' stroke-linecap='round'/><path d='M48 92 C48 6 192 6 192 92' fill='none' stroke='#b07a45' stroke-width='7' stroke-linecap='round'/><g transform='rotate(-10 75.0 122)'><rect x='62' y='36' width='26' height='86' rx='3' fill='#a3413a'/><rect x='84' y='36' width='4' height='86' rx='2' fill='#000' opacity='.18'/><rect x='62' y='44' width='26' height='2' fill='#e7c98f'/><rect x='62' y='48' width='26' height='1.2' fill='#e7c98f'/><rect x='68.5' y='58' width='13.0' height='25.8' rx='1.5' fill='#e7c98f' opacity='.85'/></g><g transform='rotate(0 105.0 122)'><rect x='90' y='24' width='30' height='98' rx='3' fill='#1f5f66'/><rect x='116' y='24' width='4' height='98' rx='2' fill='#000' opacity='.18'/><rect x='90' y='32' width='30' height='2' fill='#e7c98f'/><rect x='90' y='36' width='30' height='1.2' fill='#e7c98f'/><rect x='97.5' y='46' width='15.0' height='29.4' rx='1.5' fill='#e7c98f' opacity='.85'/></g><g transform='rotate(0 134.0 122)'><rect x='122' y='34' width='24' height='88' rx='3' fill='#e0a33a'/><rect x='142' y='34' width='4' height='88' rx='2' fill='#000' opacity='.18'/><rect x='122' y='42' width='24' height='2' fill='#e7c98f'/><rect x='122' y='46' width='24' height='1.2' fill='#e7c98f'/><rect x='128.0' y='56' width='12.0' height='26.4' rx='1.5' fill='#e7c98f' opacity='.85'/></g><g transform='rotate(8 162.0 122)'><rect x='148' y='30' width='28' height='92' rx='3' fill='#2b4570'/><rect x='172' y='30' width='4' height='92' rx='2' fill='#000' opacity='.18'/><rect x='148' y='38' width='28' height='2' fill='#e7c98f'/><rect x='148' y='42' width='28' height='1.2' fill='#e7c98f'/><rect x='155.0' y='52' width='14.0' height='27.599999999999998' rx='1.5' fill='#e7c98f' opacity='.85'/></g><path d='M30 98 H210 L194 168 Q192 176 184 176 H56 Q48 176 46 168 Z' fill='#b07a45'/><path d='M35.3 108 H204.7' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M38.1 120 H201.9' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M40.8 132 H199.2' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M43.6 144 H196.4' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M46.3 156 H193.7' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M49.1 168 H190.9' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M48 100 L53.8 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M62 100 L66.6 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M76 100 L79.5 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M90 100 L92.4 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M104 100 L105.3 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M118 100 L118.2 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M132 100 L131.0 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M146 100 L143.9 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M160 100 L156.8 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M174 100 L169.7 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M188 100 L182.6 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><rect x='24' y='88' width='192' height='16' rx='8' fill='#8d5d31'/><rect x='28' y='91' width='184' height='4' rx='2' fill='#c9935a' opacity='.7'/></svg><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span></div><h2>Your basket is empty</h2><p>Find something good to read.</p><a class="btn" href="#books">Browse books</a></div>`;
     return;
   }
   if (!me) {
-    root.innerHTML = `<h1>Cart <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>
+    root.innerHTML = `<h1>Basket <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>
       <div class="cartgrid">
         <div class="panel">${items.map(b => `<div class="line"><div class="mini">${coverHTML(b, false)}</div><div class="t">${esc(b.title)}<small>${esc(b.author || "")}${fmtLabel(b) ? " · " + esc(fmtLabel(b)) : ""}</small></div><b>${money(b.price)}</b><button class="rm" data-rm="${b.id}">Remove</button></div>`).join("")}
           <div class="total" style="margin:14px 0 0"><span>Total for ${RENTAL_DAYS} days</span><span>${money(total)}</span></div></div>
-        <div class="panel"><h2 style="font-size:28px">Almost there!</h2><p class="sub">Sign in or make a free account to reserve these books. Your cart will wait for you.</p>
+        <div class="panel"><h2 style="font-size:28px">Almost there!</h2><p class="sub">Sign in or make a free account to reserve these books. Your basket will wait for you.</p>
           <div class="rowbtns"><button class="btn" id="cUp">Create account</button><button class="btn light" id="cIn">Sign in</button></div></div>
       </div>`;
     root.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { bag = bag.filter(x => x !== b.dataset.rm); saveBag(); renderCart(); });
-    $("cUp").onclick = () => authModal("signup", "Make a free account to reserve your books. Your cart will wait for you.");
+    $("cUp").onclick = () => authModal("signup", "Make a free account to reserve your books. Your basket will wait for you.");
     $("cIn").onclick = () => authModal("signin");
     return;
   }
   const modes = payModes().filter(m => (m.state || "on") !== "off" && m.name), onModes = modes.filter(m => (m.state || "on") === "on");
   const pay = saved.payment && onModes.some(m => m.id === saved.payment) ? saved.payment : (onModes[0] || {}).id;
   const memFree = isMember() && settings.sub_free_rentals !== false && settings.sub_free_rentals !== "false";
-  root.innerHTML = `<h1>Cart <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>
+  root.innerHTML = `<h1>Basket <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>
     <div class="cartgrid">
       <div class="panel">
         ${items.map(b => `<div class="line"><div class="mini">${coverHTML(b, false)}</div><div class="t">${esc(b.title)}<small>${esc(b.author || "")}${fmtLabel(b) ? " · " + esc(fmtLabel(b)) : ""}</small></div><b>${money(b.price)}</b><button class="rm" data-rm="${b.id}" aria-label="Remove ${esc(b.title)}">Remove</button></div>`).join("")}
@@ -1304,7 +1350,7 @@ function renderCart(doneCode) {
     const payment = (document.querySelector('input[name="pay"]:checked') || {}).value || "cash";
     const args = { p_name: $("oName").value, p_contact: $("oContact").value, p_pickup: $("oDate").value || null, p_notes: $("oNotes").value, p_book_ids: bag, p_payment: payment };
     const { data, error } = await db.rpc("librow_place_order", args);
-    if (error) { err.textContent = /rented by someone/.test(error.message) ? error.message + ". We've updated your cart." : (error.message || "Something went wrong. Please try again."); place.disabled = false; place.textContent = "Try again"; loadBooks(); return; }
+    if (error) { err.textContent = /rented by someone/.test(error.message) ? error.message + ". We've updated your basket." : (error.message || "Something went wrong. Please try again."); place.disabled = false; place.textContent = "Try again"; loadBooks(); return; }
     store.set("librow-me", { payment });
     const orders = store.get("librow-orders", []); orders.unshift({ code: data, contact: args.p_contact.trim(), at: Date.now() }); store.set("librow-orders", orders.slice(0, 10));
     store.set("librow-last", { books: items.map(bookLabel), pickup: args.p_pickup, contact: args.p_contact.trim() });
@@ -1318,7 +1364,7 @@ function authModal(mode = "signin", note = "") {
   const su = mode === "signup";
   $("layer").innerHTML = `<div class="scrim"><div class="modal authbox" role="dialog" aria-modal="true" aria-label="${su ? "Create an account" : "Sign in"}"><button class="x" aria-label="Close">&times;</button>
     <div class="authtabs"><button data-mode="signin" aria-pressed="${!su}">Sign in</button><button data-mode="signup" aria-pressed="${su}">Create account</button></div>
-    <h2>${su ? "Join Lib'Row" : "Welcome back"}</h2>
+    <h2>${su ? "Join Lib'row" : "Welcome back"}</h2>
     <p class="sub">${note ? esc(note) : su ? "Make a free account to borrow books and keep track of what you're reading." : "Sign in to borrow books and see your account."}</p>
     <form id="auForm">
       ${su ? `<label class="f" for="auName">Your name</label><input class="in" id="auName" required maxlength="100" autocomplete="name">
@@ -1565,7 +1611,7 @@ async function renderReviews(b) {
       <div class="starpick" role="radiogroup" aria-label="Your rating">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" aria-label="${n} star${n > 1 ? "s" : ""}" class="${x && x.rating >= n ? "on" : ""}">★</button>`).join("")}</div>
       <label class="f" for="revText">A few words (optional)</label><textarea class="in" id="revText" maxlength="600" placeholder="What did you like? Who would enjoy it?">${esc(x?.body || "")}</textarea>
       <div class="rowbtns"><button class="btn small" type="submit">${x ? "Save review" : "Post review"}</button>${x ? `<button class="btn light small" type="button" id="revDel">Delete</button>` : ""}</div></form>`;
-  const one = x => `<div class="rev"><div class="stars">${starStr(x.rating)}</div><b>${esc(x.name || "A reader")}</b><small> · ${esc(fmt(x.created_at))}${x.hidden ? " · hidden by Lib'Row" : ""}</small>${x.body ? `<p>${esc(x.body)}</p>` : ""}</div>`;
+  const one = x => `<div class="rev"><div class="stars">${starStr(x.rating)}</div><b>${esc(x.name || "A reader")}</b><small> · ${esc(fmt(x.created_at))}${x.hidden ? " · hidden by Lib'row" : ""}</small>${x.body ? `<p>${esc(x.body)}</p>` : ""}</div>`;
   box.innerHTML = `<div class="sec-head"><div><span class="hand">from our readers</span><h2>Reviews ${list.length ? `<span class="avg">★ ${avg.toFixed(1)} · ${list.length} review${list.length === 1 ? "" : "s"}</span>` : ""}</h2></div></div>
     <div class="revgrid">
       <div>${others.length || mine ? [mine, ...others].filter(Boolean).map(one).join("") : `<p class="sub">No reviews yet.${canWrite ? " Be the first!" : ""}</p>`}</div>
@@ -1618,15 +1664,15 @@ function faqPairs() {
 }
 const extendOn = () => settings.allow_extend !== false && settings.allow_extend !== "false";
 const AP_DEF = () => ({
-  tag: "about us", title: "About Lib'Row",
-  steps: [{ t: "Pick your books", p: "Add a few to your cart and reserve them." }, { t: "Pick them up", p: "Come to our door on the day you chose. Pay when you pick up." }, { t: "Bring them back", p: `Return them within ${RENTAL_DAYS} days${extendOn() ? ", or extend once from My account" : ""}.` }],
+  tag: "about us", title: "About Lib'row",
+  steps: [{ t: "Pick your books", p: "Add a few to your basket and reserve them." }, { t: "Pick them up", p: "Come to our door on the day you chose. Pay when you pick up." }, { t: "Bring them back", p: `Return them within ${RENTAL_DAYS} days${extendOn() ? ", or extend once from My account" : ""}.` }],
   faq_title: "Questions", faq: faqPairs(),
   pick_title: "Pickup & returns", where_lbl: "Where:", when_lbl: "When:", pick_note: `No delivery. Books are borrowed for ${RENTAL_DAYS} days.`,
   fees_title: "Good to know", late_before: "Late returns: ", late_after: " per day per order after the due date.", fees_extra: [],
   mem_btn: "See what's included", mem_tag: "for regular readers",
   hello_title: "Say hello", hello_text: "Questions or ideas? I'd love to hear from you.", hello_fb: "Send feedback",
   priv_title: "Your privacy",
-  priv_text: "When you make an account, I keep your name, phone number and email, plus what you borrow and pay. I use them only to run Lib'Row: confirming pickups, reminding you about due dates and keeping simple records. I never sell or share them. Passwords go through a secure sign-in service, so nobody can see them, not even me. Under the Data Privacy Act of 2012 you can ask me anytime to see, correct or delete your information. Just send me a message.",
+  priv_text: "When you make an account, I keep your name, phone number and email, plus what you borrow and pay. I use them only to run Lib'row: confirming pickups, reminding you about due dates and keeping simple records. I never sell or share them. Passwords go through a secure sign-in service, so nobody can see them, not even me. Under the Data Privacy Act of 2012 you can ask me anytime to see, correct or delete your information. Just send me a message.",
   foot_tag: "neighborhood book rentals", foot_link: "About & FAQ"
 });
 const ap = () => { const s = settings.about_page && typeof settings.about_page === "object" ? settings.about_page : {}; return { ...AP_DEF(), ...s }; };
@@ -1674,7 +1720,7 @@ function wireEditable(root) {
 }
 function renderFoot() {
   const a = ap(), box = $("footEd"); if (!box) return;
-  box.innerHTML = `<span><span class="hand">Lib'Row</span> · ${ed(a.foot_tag, { p: "foot_tag", ph: "Short tagline" })}</span>
+  box.innerHTML = `<span><span class="hand">Lib'row</span> · ${ed(a.foot_tag, { p: "foot_tag", ph: "Short tagline" })}</span>
     ${ed(settings.pickup_info || "", { k: "pickup_info", ph: "Pickup info shown at the bottom of every page", line: false, cls: "footpick" }).replace(/^<span/, '<span id="pickupFoot"')}
     <span class="footlinks">${abEditing ? `<span class="footlink">${ed(a.foot_link, { p: "foot_link", ph: "Link name" })}</span>` : `<a href="#about">${esc(a.foot_link)}</a>`} <a href="#account" id="footAcct"${isAdmin ? ' class="hidden"' : ""}>My account</a></span>`;
   if (abEditing) wireEditable(box);
@@ -1690,7 +1736,7 @@ function renderAbout() {
   $("aboutRoot").innerHTML = `${bar}<div class="aboutgrid${E ? " editing" : ""}">
     <div>
       ${ed(a.tag, { p: "tag", cls: "hand", ph: "Small heading" })}<h1>${ed(a.title, { p: "title", ph: "Page title" })}</h1>
-      ${ed(settings.about_text || (E ? "" : "A little lending shelf in our neighborhood."), { k: "about_text", tag: "p", cls: "lead", line: false, ph: "A few words about Lib'Row" })}
+      ${ed(settings.about_text || (E ? "" : "A little lending shelf in our neighborhood."), { k: "about_text", tag: "p", cls: "lead", line: false, ph: "A few words about Lib'row" })}
       <div class="steps" style="margin-top:22px">
         ${(E ? a.steps : a.steps.filter(s => s.t || s.p)).map((s, i) => `<div class="step"><b>${i + 1}.</b>${tools("steps", i, a.steps.length)}${ed(s.t, { p: `steps.${i}.t`, tag: "h3", ph: "Step title" })}${ed(s.p, { p: `steps.${i}.p`, tag: "p", line: false, ph: "What happens in this step" })}</div>`).join("")}
         ${E ? `<button class="edadd" id="addStep">+ Add a step</button>` : ""}
@@ -1992,7 +2038,7 @@ async function route() {
   const key = page + (bookId || "");
   if (route.lastKey !== key) scrollTo(0, 0);
   route.prev = route.last; route.last = page; route.lastKey = key;
-  document.title = page === "book" ? (books.find(b => b.id === bookId)?.title || "Book") + " · Lib'Row" : "Lib'Row · Borrow a book for a week";
+  document.title = page === "book" ? (books.find(b => b.id === bookId)?.title || "Book") + " · Lib'row" : "Lib'row · Borrow a book for a week";
 }
 addEventListener("hashchange", route);
 
@@ -2653,9 +2699,9 @@ async function renderRentals() {
     const r = rentals.find(x => x.id === b.dataset.msg); const titles = outItems(r).map(itemLabel).join(", ");
     const first = String(r.customer_name).split(" ")[0];
     const txt = r.status === "requested"
-      ? `Hi ${first}! Your Lib'Row books (${titles}) are ready for pickup${r.pickup_date ? " on " + fmtDay(new Date(r.pickup_date + "T12:00")) : ""}. Your code is ${r.code}. Total: ${money(r.total)}.${Number(r.deposit) ? ` Please also bring a ${money(r.deposit)} deposit, which you get back when you return the books.` : ""} ${settings.pickup_info || ""}`.trim()
-      : isLate(r) ? `Hi ${first}! Just a friendly note from Lib'Row: ${titles} was due back on ${fmtDay(new Date(r.due_at))}.${lateFee(r) ? ` The late fee so far is ${money(lateFee(r))} (${money(settings.late_fee_per_day)} a day).` : ""} Please bring it back as soon as you can. Thank you!`
-      : `Hi ${first}! A friendly reminder from Lib'Row: ${titles} is due back on ${fmtDay(new Date(r.due_at))}. Hope you're enjoying it!`;
+      ? `Hi ${first}! Your Lib'row books (${titles}) are ready for pickup${r.pickup_date ? " on " + fmtDay(new Date(r.pickup_date + "T12:00")) : ""}. Your code is ${r.code}. Total: ${money(r.total)}.${Number(r.deposit) ? ` Please also bring a ${money(r.deposit)} deposit, which you get back when you return the books.` : ""} ${settings.pickup_info || ""}`.trim()
+      : isLate(r) ? `Hi ${first}! Just a friendly note from Lib'row: ${titles} was due back on ${fmtDay(new Date(r.due_at))}.${lateFee(r) ? ` The late fee so far is ${money(lateFee(r))} (${money(settings.late_fee_per_day)} a day).` : ""} Please bring it back as soon as you can. Thank you!`
+      : `Hi ${first}! A friendly reminder from Lib'row: ${titles} is due back on ${fmtDay(new Date(r.due_at))}. Hope you're enjoying it!`;
     try { await navigator.clipboard.writeText(txt); toast("Message copied. Paste it into your chat or text."); }
     catch (e) { b.insertAdjacentHTML("afterend", `<textarea class="in" readonly style="margin-top:8px">${esc(txt)}</textarea>`); }
   });
@@ -2818,7 +2864,7 @@ async function renderAlerts(kind) {
   if (window.__librowPreview) { box.innerHTML = head + `<p class="sub">Alerts work on the real site. In this preview you can't turn them on.</p><div class="alertprefs">${ALERTS[kind].map(([k, l]) => `<label class="check"><input type="checkbox" checked disabled> ${esc(l)}</label>`).join("")}</div>`; return; }
   if (!pushOK()) {
     box.innerHTML = head + (isIOS() && !standalone()
-      ? `<p class="sub">On iPhone or iPad, alerts work once Lib'Row is on your Home Screen:</p><ol class="steps-ios"><li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Lib'Row from your Home Screen, sign in, and come back here to turn alerts on.</li></ol>`
+      ? `<p class="sub">On iPhone or iPad, alerts work once Lib'row is on your Home Screen:</p><ol class="steps-ios"><li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Lib'row from your Home Screen, sign in, and come back here to turn alerts on.</li></ol>`
       : `<p class="sub">This browser can't show alerts. Try Chrome, Safari, Edge or Firefox.</p>`);
     return;
   }
@@ -3136,12 +3182,12 @@ housekeeping().then(loadSettings).then(() => { loadBooks(); route(); });
 </script>
 <div id="a2hs" class="a2hs" role="dialog" aria-labelledby="a2hsT" hidden>
   <button class="x" id="a2hsX" aria-label="Close">&times;</button>
-  <h3 id="a2hsT">Keep Lib'Row on your Home Screen</h3>
+  <h3 id="a2hsT">Keep Lib'row on your Home Screen</h3>
   <p>Open it like an app, and get a little alert when your book is ready or due back.</p>
   <ol>
     <li><b>1</b><span>Tap the Share button <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg></span> <span id="a2hsWhere">at the bottom of Safari</span> <small style="display:block;font-size:12.5px;color:var(--soft,#7a726b)">On newer iPhones, tap &bull;&bull;&bull; first</small></span></li>
     <li><b>2</b><span>Scroll down and choose <strong>Add to Home Screen</strong> <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg></span></span></li>
-    <li><b>3</b><span>Tap <strong>Add</strong>, then open Lib'Row from your Home Screen</span></li>
+    <li><b>3</b><span>Tap <strong>Add</strong>, then open Lib'row from your Home Screen</span></li>
   </ol>
   <button class="later" id="a2hsLater">Maybe later</button>
   <span class="arrow" aria-hidden="true"></span>

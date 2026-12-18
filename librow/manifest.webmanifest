@@ -1,6 +1,6 @@
 {
-  "name": "Lib'Row",
-  "short_name": "Lib'Row",
+  "name": "Lib'row",
+  "short_name": "Lib'row",
   "description": "Borrow a book for a week from your neighborhood shelf.",
   "start_url": "./",
   "scope": "./",
