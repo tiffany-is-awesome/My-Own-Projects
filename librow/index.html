@@ -1809,7 +1809,7 @@ function loadPuter() {
 const PROMPT = () => `You are cataloguing books for a small book rental shop. The photo shows a book (front cover, spine, back cover, or title page).
 Identify the book and reply with ONLY a JSON object, no other text, using exactly these keys:
 {"title": string, "author": string or null, "illustrator": string or null, "categories": array of EVERY category that fits, usually 2 to 5, chosen only from ${JSON.stringify(CATS)}, "age_group": string or null (like "Ages 4-8" or "Adult"), "format": one of ${JSON.stringify(FORMATS)} or null if you can't tell from the photo, "edition": a few words on anything that makes this copy special if you can see it (like "Large print", "Color illustrated edition", "Movie tie-in cover", "Anniversary edition"), otherwise null, "summary": string}
-The summary must be 2 to 4 friendly, spoiler-free sentences, written for a customer deciding whether to rent it. Use null for anything you truly cannot tell. Do not invent an illustrator if the book has none.${String(settings.price_guide || "").trim() ? `
+${SUM_STYLE} Use null for anything you truly cannot tell. Do not invent an illustrator if the book has none.${String(settings.price_guide || "").trim() ? `
 Also add a key "price": a number (no currency symbol) for the weekly rental price, following this price guide from the shop owner exactly. If nothing in the guide fits, use ${Number(settings.default_price) || 0}.
 PRICE GUIDE:
 ${settings.price_guide}` : ""}`;
@@ -1829,6 +1829,22 @@ async function identify(blob) {
   return info;
 }
 
+const SUM_STYLE = "The summary must be 2 to 4 spoiler-free sentences that make a customer excited to rent it, like a cozy bookshop\"s handwritten staff pick: open with a hook (a question, a vivid moment, or the heart of the story), be warm, lively and specific (who it\"s about, where it happens, how it feels to read), match the tone to the age group (playful and bouncy for little kids, gripping or dreamy for older readers and adults), and finish with who will love it. Never start with \"This book is about\" and avoid empty phrases like \"a must-read\" or \"a great story\".";
+async function rewriteSummary(text, title, author) {
+  await loadPuter();
+  const resp = await puter.ai.chat(`Rewrite this book summary for a neighborhood book rental shop. Book: "${title || "unknown"}"${author ? ` by ${author}` : ""}. Current summary: "${text || "(none yet)"}". ${SUM_STYLE} If the current summary is empty, write one from what you know about the book. Reply with ONLY the new summary text, no quotes.`);
+  const c = typeof resp === "string" ? resp : resp?.message?.content?.[0]?.text ?? resp?.message?.content ?? String(resp);
+  return String(c).trim().replace(/^["“]|["”]$/g, "");
+}
+document.addEventListener("click", async e => {
+  const btn = e.target.closest("[data-jazz]"); if (!btn) return;
+  const form = btn.closest("#edForm") || btn.closest(".draft") || btn.parentElement;
+  const ta = form.querySelector('[data-k="summary"]'), get = k => form.querySelector(`[data-k="${k}"]`)?.value || "";
+  const old = btn.textContent; btn.disabled = true; btn.textContent = "Puter is writing...";
+  try { const t = await rewriteSummary(ta.value, get("title"), get("author")); if (t) { ta.value = t; ta.dispatchEvent(new Event("input", { bubbles: true })); ta.dispatchEvent(new Event("change", { bubbles: true })); } btn.textContent = "✨ Try another"; }
+  catch (err) { btn.textContent = old; toast(err.message || "Puter couldn't write that"); }
+  btn.disabled = false;
+});
 /* --- Add books tab --- */
 function draftFields(d, i) {
   const v = k => esc(d.data[k] ?? "");
@@ -1843,7 +1859,8 @@ function draftFields(d, i) {
     </div>
     <div class="f">Categories <span style="font-weight:400;color:var(--soft)">(tap to add or remove)</span></div>
     <div class="cats catpick">${[...new Set([...CATS, ...(d.data.categories || [])])].map(c => `<button type="button" class="chip small" data-pick="${esc(c)}" aria-pressed="${(d.data.categories || []).includes(c)}">${esc(c)}</button>`).join("")}</div>
-    <label class="f" for="d${i}sum">Summary</label><textarea class="in" id="d${i}sum" data-k="summary">${v("summary")}</textarea>`;
+    <label class="f" for="d${i}sum">Summary</label><textarea class="in" id="d${i}sum" data-k="summary">${v("summary")}</textarea>
+    <button type="button" class="btn light small" data-jazz style="margin-top:6px">✨ Make it more fun with Puter</button>`;
 }
 function renderScan() {
   const pending = drafts.filter(d => d.state === "ready").length;
