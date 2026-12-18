@@ -684,6 +684,8 @@ const RENTAL_DAYS = 7;
 const BUCKET = "librow-covers";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// Email links must come back to the plain page address: a "#page" here breaks the sign-in link.
+const AUTH_BACK = location.origin + location.pathname;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = n => (settings.currency || "₱") + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1008,7 +1010,7 @@ function authModal(mode = "signin", note = "") {
       <label class="f" for="auPass">Password</label><input class="in" id="auPass" type="password" required minlength="6" autocomplete="${su ? "new-password" : "current-password"}" placeholder="${su ? "At least 6 characters" : ""}">
       <div class="err" id="auErr" role="alert"></div>
       <button class="btn" type="submit" style="width:100%;margin-top:16px">${su ? "Create my account" : "Sign in"}</button>
-      ${su ? "" : `<p style="text-align:center;margin:12px 0 0"><button type="button" class="linkbtn" id="auLink">Forgot your password? Email me a sign-in link</button></p>`}
+      ${su ? "" : `<p style="text-align:center;margin:12px 0 0"><button type="button" class="linkbtn" id="auLink">Forgot your password? Email me a reset link</button></p>`}
     </form></div></div>`;
   $("layer").querySelectorAll("[data-mode]").forEach(b => b.onclick = () => authModal(b.dataset.mode));
   const err = $("auErr");
@@ -1019,7 +1021,7 @@ function authModal(mode = "signin", note = "") {
     if (su) {
       const name = $("auName").value.trim(), phone = $("auPhone").value.trim();
       if (!name) { err.textContent = "Please enter your name."; btn.disabled = false; return; }
-      const { data, error } = await db.auth.signUp({ email, password, options: { data: { name, phone }, emailRedirectTo: location.origin + location.pathname + "#account" } });
+      const { data, error } = await db.auth.signUp({ email, password, options: { data: { name, phone }, emailRedirectTo: AUTH_BACK } });
       btn.disabled = false;
       if (error) { err.textContent = error.message; return; }
       if (!data.session) { err.style.color = "var(--sage)"; err.textContent = "Almost there! Check your email and tap the link to confirm your account."; }
@@ -1031,12 +1033,44 @@ function authModal(mode = "signin", note = "") {
   };
   const lk = $("auLink");
   if (lk) lk.onclick = async () => {
-    if (!$("auEmail").reportValidity()) return;
-    const { error } = await db.auth.signInWithOtp({ email: $("auEmail").value.trim(), options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname + "#account" } });
+    if (!$("auEmail").reportValidity() || lk.disabled) return;
+    lk.disabled = true; err.style.color = ""; err.textContent = "Sending...";
+    const { error } = await db.auth.resetPasswordForEmail($("auEmail").value.trim(), { redirectTo: AUTH_BACK });
+    if (error && /after (\d+) sec|rate limit/i.test(error.message)) {
+      const wait = +(error.message.match(/after (\d+) sec/) || [])[1] || 60;
+      err.textContent = `An email is already on its way. Please use the newest one, or try again in ${wait} seconds.`;
+      setTimeout(() => { lk.disabled = false; }, wait * 1000);
+      return;
+    }
     err.style.color = error ? "" : "var(--sage)";
-    err.textContent = error ? error.message : "Check your inbox for a sign-in link.";
+    err.textContent = error ? error.message : "Check your inbox and tap the newest link. It lets you pick a new password.";
+    setTimeout(() => { lk.disabled = false; }, error ? 0 : 60000);
   };
   setTimeout(() => (su ? $("auName") : $("auEmail")).focus(), 30);
+}
+
+function newPassModal() {
+  document.body.style.overflow = "hidden";
+  $("layer").innerHTML = `<div class="scrim"><div class="modal authbox pwbox" role="dialog" aria-modal="true" aria-label="Choose a new password"><button class="x" aria-label="Close">&times;</button>
+    <h2>Choose a new password</h2>
+    <p class="sub">You're signed in. Pick a new password so you can sign in with it next time.</p>
+    <form id="pwForm">
+      <label class="f" for="pwNew">New password</label><input class="in" id="pwNew" type="password" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters">
+      <label class="f" for="pwNew2">Type it again</label><input class="in" id="pwNew2" type="password" required minlength="6" autocomplete="new-password">
+      <div class="err" id="pwErr" role="alert"></div>
+      <button class="btn" type="submit" style="width:100%;margin-top:16px">Save my new password</button>
+    </form></div></div>`;
+  const err = $("pwErr");
+  $("pwForm").onsubmit = async e => {
+    e.preventDefault(); err.textContent = "";
+    if ($("pwNew").value !== $("pwNew2").value) { err.textContent = "Those two don't match. Try again?"; return; }
+    const btn = $("pwForm").querySelector("button[type=submit]"); btn.disabled = true;
+    const { error } = await db.auth.updateUser({ password: $("pwNew").value });
+    btn.disabled = false;
+    if (error) { err.textContent = error.message; return; }
+    closeLayer(); toast("New password saved!");
+  };
+  setTimeout(() => $("pwNew").focus(), 30);
 }
 
 async function loadProfile() {
@@ -1559,6 +1593,11 @@ async function route() {
   $("memLink").classList.toggle("hidden", !subOn() || isAdmin);
   $("cartLink").classList.toggle("hidden", isAdmin);
   document.body.classList.toggle("is-owner", isAdmin);
+  if (/error_description=|error_code=/.test(location.hash)) {
+    const q = new URLSearchParams(location.hash.slice(1).replace(/^[^=&]*#/, ""));
+    history.replaceState(null, "", location.pathname);
+    authModal("signin", /expired|invalid/i.test(q.get("error_description") || q.get("error_code") || "") ? "That email link has expired or was already used. Only the newest link works. Request a fresh one below." : (q.get("error_description") || "That email link didn't work. Please try again."));
+  }
   let page = location.hash.slice(1) || "home", bookId = null;
   if (page.startsWith("book-")) { bookId = page.slice(5); page = "book"; }
   if (page === "owner" || page === "signin") {
@@ -1595,7 +1634,7 @@ async function checkAdmin() {
   const [{ data }] = await Promise.all([db.rpc("librow_is_admin"), loadProfile(), loadMySub(), loadSaved()]);
   isAdmin = !!data;
 }
-db.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") setTimeout(async () => { const fromModal = !!document.querySelector(".authbox"); closeLayer(); adminChecked = false; await checkAdmin(); adminChecked = true; if (ev === "SIGNED_IN" && isAdmin && /#(owner|signin)?$/.test(location.hash || "#")) location.hash = "#business"; else if (ev === "SIGNED_OUT" && /#(business|account)/.test(location.hash)) location.hash = "#home"; await route(); loadBooks(); if (ev === "SIGNED_IN" && fromModal) toast(`Signed in. Hi, ${profile?.name || "there"}!`); }, 0); });
+db.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT" || ev === "PASSWORD_RECOVERY") setTimeout(async () => { const recover = ev === "PASSWORD_RECOVERY"; if (recover) ev = "SIGNED_IN"; const fromModal = !recover && !!document.querySelector(".authbox:not(.pwbox)"); if (!document.querySelector(".pwbox")) closeLayer(); adminChecked = false; await checkAdmin(); adminChecked = true; if (ev === "SIGNED_IN" && isAdmin && /#(owner|signin)?$/.test(location.hash || "#")) location.hash = "#business"; else if (ev === "SIGNED_OUT" && /#(business|account)/.test(location.hash)) location.hash = "#home"; await route(); loadBooks(); if (ev === "SIGNED_IN" && fromModal) toast(`Signed in. Hi, ${profile?.name || "there"}!`); if (recover) newPassModal(); }, 0); });
 
 function renderOwner() {
   const root = $("ownerRoot");
