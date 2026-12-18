@@ -2278,12 +2278,13 @@ async function renderRentals() {
       ${r.damage_report ? `<p style="margin:4px 0"><span class="pill ${r.damage_seen ? "cancelled" : "late"}">Customer reported damage</span> <span style="white-space:pre-line;font-size:15px">${esc(r.damage_report)}</span></p>` : ""}
       <div class="rowbtns" style="margin-top:6px">
         ${dmgNew(r) ? `<button class="btn small" data-a="dmgseen" data-id="${r.id}">Got it</button>` : ""}
-        ${r.status === "requested" ? `<button class="btn small" data-a="pickup" data-id="${r.id}">Picked up & paid</button>${items(r).length > 1 ? `<button class="btn light small" data-form="some" data-id="${r.id}">Took only some</button>` : ""}<button class="btn light small" data-a="cancel" data-id="${r.id}">Cancel</button>` : ""}
+        ${r.status === "requested" ? `<button class="btn small" data-a="pickup" data-id="${r.id}">Picked up & paid</button>${Number(r.total) ? `<button class="btn light small" data-a="pickuplater" data-id="${r.id}">Picked up, pays later</button>` : ""}${items(r).length > 1 ? `<button class="btn light small" data-form="some" data-id="${r.id}">Took only some</button>` : ""}<button class="btn light small" data-a="cancel" data-id="${r.id}">Cancel</button>` : ""}
         ${r.status === "picked_up" ? `<button class="btn small" data-a="return" data-id="${r.id}">Mark returned</button><button class="btn light small" data-a="extend" data-id="${r.id}">Extend ${RENTAL_DAYS} days</button><button class="btn light small" data-form="lost" data-id="${r.id}">Book lost</button>` : ""}
         ${owes(r) ? `<button class="btn small" data-a="paid" data-id="${r.id}">Paid ${money(r.owed)}</button>` : ""}
         ${depOut(r) ? `<button class="btn small" data-a="depback" data-id="${r.id}">Deposit given back</button>${owes(r) ? `<button class="btn light small" data-a="depkeep" data-id="${r.id}">Keep deposit for what they owe</button>` : ""}` : ""}
         ${["picked_up", "returned"].includes(r.status) ? `<button class="btn light small" data-form="fee" data-id="${r.id}">Add a fee</button>${Number(r.fees) ? `<button class="btn light small" data-form="editfee" data-id="${r.id}">Change or remove fees</button>` : ""}<button class="btn light small" data-form="refund" data-id="${r.id}">Record a refund</button>` : ""}
         ${r.status === "returned" && r.returned_at && Date.now() - new Date(r.returned_at) < 3 * 864e5 ? `<button class="btn light small" data-a="unreturn" data-id="${r.id}">Undo return</button>` : ""}
+        ${!owes(r) && Number(r.last_paid) > 0 && r.paid_at && Date.now() - new Date(r.paid_at) < 3 * 864e5 ? `<button class="btn light small" data-a="unpaid" data-id="${r.id}">Undo paid</button>` : ""}
         ${r.status === "picked_up" && r.picked_up_at && Date.now() - new Date(r.picked_up_at) < 864e5 ? `<button class="btn light small" data-a="unpickup" data-id="${r.id}">Undo pickup</button>` : ""}
         ${r.status === "cancelled" && !r.cancel_reason && r.cancelled_at && Date.now() - new Date(r.cancelled_at) < 3 * 864e5 ? `<button class="btn light small" data-a="uncancel" data-id="${r.id}">Undo cancel</button>` : ""}
         ${["requested", "picked_up"].includes(r.status) ? `<button class="btn light small" data-msg="${r.id}">Copy ${r.status === "requested" ? "pickup" : isLate(r) ? "late" : "reminder"} message</button>` : ""}
@@ -2370,7 +2371,7 @@ async function renderRentals() {
     const extra = a === "extend" ? (r.member ? 0 : outItems(r).reduce((s, i) => s + Number(i.price || 0), 0)) : 0;
     const keep = a === "depkeep" ? Math.min(Number(r.deposit || 0), Number(r.owed || 0)) : 0;
     if (a === "uncancel" && mine.some(id => st(id) && st(id) !== "available")) return toast("Can't undo: one of the books was borrowed again");
-    const ask = { pickup: Number(r.deposit) ? `Confirm paid + ${money(r.deposit)} deposit` : "Confirm picked up & paid", cancel: "Confirm cancel", return: fee ? `Confirm · late fee ${money(fee)}` : Number(r.deposit) ? `Confirm · give back ${money(r.deposit)}` : "Confirm returned", extend: extra ? `Confirm · ${money(extra)} more` : "Confirm, free", paid: `Confirm got ${money(r.owed)}`, depback: "Confirm given back", depkeep: `Confirm keep ${money(keep)}`, dmgseen: "", unreturn: "Tap again to undo return", unpickup: "Tap again to undo pickup", uncancel: "Tap again to undo cancel" }[a];
+    const ask = { pickup: Number(r.deposit) ? `Confirm paid + ${money(r.deposit)} deposit` : "Confirm picked up & paid", cancel: "Confirm cancel", return: fee ? `Confirm · late fee ${money(fee)}` : Number(r.deposit) ? `Confirm · give back ${money(r.deposit)}` : "Confirm returned", extend: extra ? `Confirm · ${money(extra)} more` : "Confirm, free", paid: `Confirm got ${money(r.owed)}`, pickuplater: `Confirm · owes ${money(r.total)}`, unpaid: `Tap again: still owes ${money(r.last_paid)}`, depback: "Confirm given back", depkeep: `Confirm keep ${money(keep)}`, dmgseen: "", unreturn: "Tap again to undo return", unpickup: "Tap again to undo pickup", uncancel: "Tap again to undo cancel" }[a];
     if (ask && !armed(b, ask)) return;
     b.disabled = true;
     const now = new Date(); let upd, from = null, to = null, msg = "Updated";
@@ -2378,12 +2379,14 @@ async function renderRentals() {
     if (a === "return") { upd = { status: "returned", returned_at: now.toISOString() }; if (fee) { upd.fees = Number(r.fees || 0) + fee; upd.owed = Number(r.owed || 0) + fee; upd.late_charged = fee; upd.fee_note = note(r, `Late ${daysLate(r)} day(s)`); } from = "rented"; to = "available"; msg = fee ? `Back on the shelf. Collect the ${money(fee)} late fee, then tap Paid.` : "Back on the shelf"; }
     if (a === "cancel") { upd = { status: "cancelled", cancelled_at: now.toISOString() }; from = "reserved"; to = "available"; msg = "Cancelled. The books are back on the shelf."; }
     if (a === "extend") { const due = new Date(new Date(r.due_at).getTime() + RENTAL_DAYS * 864e5); upd = { due_at: due.toISOString(), extended: true, total: Number(r.total || 0) + extra, owed: Number(r.owed || 0) + extra }; msg = "Extended. Due back " + fmtDay(due); }
-    if (a === "paid") { upd = { owed: 0 }; msg = "Marked as paid"; }
+    if (a === "paid") { upd = { owed: 0, last_paid: Number(r.owed || 0), paid_at: now.toISOString() }; msg = "Marked as paid"; }
+    if (a === "unpaid") { upd = { owed: Number(r.owed || 0) + Number(r.last_paid || 0), last_paid: 0, paid_at: null }; msg = `Undone. They still owe ${money(upd.owed)}.`; }
+    if (a === "pickuplater") { const due = new Date(now); due.setDate(due.getDate() + RENTAL_DAYS); upd = { status: "picked_up", picked_up_at: now.toISOString(), due_at: due.toISOString(), owed: Number(r.owed || 0) + Number(r.total || 0) }; from = "reserved"; to = "rented"; msg = `Picked up. They still owe ${money(upd.owed)}; tap Paid when they pay.`; }
     if (a === "depback") { upd = { deposit_back: true }; msg = "Deposit settled"; }
     if (a === "depkeep") { upd = { owed: Number(r.owed || 0) - keep, deposit_back: true, fee_note: note(r, `Paid ${money(keep)} from deposit`) }; const rest = Number(r.deposit || 0) - keep; msg = rest > 0 ? `Done. Give back the other ${money(rest)}.` : "Done. The deposit covered it."; }
     if (a === "dmgseen") { upd = { damage_seen: true }; msg = "Marked as seen. Add a fee if you need to."; }
     if (a === "unreturn") { const lc = Number(r.late_charged || 0); upd = { status: "picked_up", returned_at: null, late_charged: 0, fees: Math.max(0, Number(r.fees || 0) - lc), owed: Math.max(0, Number(r.owed || 0) - lc) }; if (lc) upd.fee_note = String(r.fee_note || "").replace(/(; )?Late \d+ day\(s\)$/, "") || null; from = "available"; to = "rented"; msg = "Return undone. The order is out again."; }
-    if (a === "unpickup") { upd = { status: "requested", picked_up_at: null, due_at: null }; from = "rented"; to = "reserved"; msg = "Pickup undone. It's waiting for pickup again."; }
+    if (a === "unpickup") { upd = { status: "requested", picked_up_at: null, due_at: null }; if (Number(r.owed) && Number(r.owed) === Number(r.total) && !Number(r.fees)) upd.owed = 0; from = "rented"; to = "reserved"; msg = "Pickup undone. It's waiting for pickup again."; }
     if (a === "uncancel") { upd = { status: "requested", cancelled_at: null }; from = "available"; to = "reserved"; msg = "Cancel undone. It's waiting for pickup again."; }
     const before = snap(r, upd);
     const moved = to ? mine.filter(id => st(id) !== to) : [];
@@ -2391,7 +2394,7 @@ async function renderRentals() {
     if (!error && to && moved.length) await db.from("librow_books").update({ status: to, updated_at: now.toISOString() }).in("id", moved);
     const after = () => { renderRentals(); loadBooks(); };
     if (error) { toast(error.message); return after(); }
-    if (["unreturn", "unpickup", "uncancel"].includes(a)) toast(msg);
+    if (["unreturn", "unpickup", "uncancel", "unpaid"].includes(a)) toast(msg);
     else undoToast(msg, async () => {
       const { error: e2 } = await db.from("librow_rentals").update(before).eq("id", r.id); if (e2) throw e2;
       if (to && moved.length) await db.from("librow_books").update({ status: from, updated_at: new Date().toISOString() }).in("id", moved).eq("status", to);
@@ -2479,7 +2482,7 @@ async function renderSales() {
       <div class="stat"><b>${(bk || []).length}</b><span>Books on your shelf (${(bk || []).filter(b => b.status === "available").length} available)</span></div>
       <div class="stat"><b>${out}</b><span>Rentals out right now</span></div>
       <div class="stat"><b>${late}</b><span>Late returns</span></div>
-      <div class="stat"><b>${money(owedTotal)}</b><span>Still to collect (fees and extensions)</span></div></div>
+      <div class="stat"><b>${money(owedTotal)}</b><span>Still to collect (unpaid rentals, fees, extensions)</span></div></div>
     <div class="chartgrid">
       <div class="panel wide"><h2 class="ch2">Sales by month</h2><p class="sub chsub">Rentals, fees and memberships, minus refunds, by the month they were paid.</p>
         ${hasSales ? chartHTML(months.map(m => ({ ...m, v: salesM[m.key] || 0 })), { fmtV: fmtMoney, wide: true }) : `<p class="sub">No sales yet. Your first one will show up here.</p>`}</div>
