@@ -746,8 +746,11 @@ function armed(btn, ask) {
   return false;
 }
 const daysLate = r => r && r.due_at && r.status === "picked_up" ? Math.max(0, Math.floor((Date.now() - new Date(r.due_at)) / 864e5)) : 0;
-const lateFee = r => { const f = daysLate(r) * Number(settings.late_fee_per_day || 0), cap = Number(settings.late_fee_max || 0); return cap > 0 ? Math.min(f, cap) : f; };
-const feesHTML = () => { const a = ap(); return `<div class="policy"><b>${esc(a.fees_title)}</b><ul>${Number(settings.late_fee_per_day) > 0 ? `<li>${esc(a.late_before)}${money(settings.late_fee_per_day)}${esc(a.late_after)}${Number(settings.late_fee_max) > 0 ? ` (never more than ${money(settings.late_fee_max)} per order)` : ""}</li>` : ""}${Number(settings.deposit_amount) > 0 ? `<li>A refundable deposit of ${money(settings.deposit_amount)} per order, paid at pickup and given back when the books come home.</li>` : ""}<li>${esc(settings.damage_policy || "Damage fees may apply if a book comes back damaged or lost.")}</li>${a.fees_extra.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`; };
+const perBookLate = () => settings.late_fee_per_book !== false;
+/* books of an order that are still out (not lost, not back on the shelf) */
+const booksOutCount = r => { const its = (r && r.librow_rental_items || []).filter(i => !i.lost); const out = its.filter(i => { const b = typeof bookById === "function" ? bookById(i.book_id) : null; return !b || ["rented", "reserved"].includes(b.status); }).length; return Math.max(1, out || its.length); };
+const lateFee = (r, n) => { const f = daysLate(r) * Number(settings.late_fee_per_day || 0), cap = Number(settings.late_fee_max || 0), one = cap > 0 ? Math.min(f, cap) : f; return perBookLate() ? one * (n ?? booksOutCount(r)) : one; };
+const feesHTML = () => { const a = ap(); return `<div class="policy"><b>${esc(a.fees_title)}</b><ul>${Number(settings.late_fee_per_day) > 0 ? `<li>${esc(a.late_before)}${money(settings.late_fee_per_day)}${esc(perBookLate() ? String(a.late_after).replace(/per order/i, "per book") : a.late_after)}${Number(settings.late_fee_max) > 0 ? ` (never more than ${money(settings.late_fee_max)} per ${perBookLate() ? "book" : "order"})` : ""}</li>` : ""}${Number(settings.deposit_amount) > 0 ? `<li>A refundable deposit of ${money(settings.deposit_amount)} per order, paid at pickup and given back when the books come home.</li>` : ""}<li>${esc(settings.damage_policy || "Damage fees may apply if a book comes back damaged or lost.")}</li>${a.fees_extra.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`; };
 const isNew = b => b.created_at && (Date.now() - new Date(b.created_at)) < Number(settings.new_weeks || 4) * 7 * 864e5;
 let bag = [];
 try { bag = JSON.parse(localStorage.getItem("librow-bag") || "[]"); } catch (e) {}
@@ -1768,7 +1771,7 @@ async function renderToday() {
   const dueSoon = rentals.filter(r => r.status === "picked_up" && !isLate(r) && new Date(r.due_at) <= new Date(end.getTime() + 864e5)).length;
   const late = rentals.filter(isLate).length;
   const weekAgo = Date.now() - 7 * 864e5;
-  let earned = rentals.filter(r => ["picked_up", "returned"].includes(r.status) && new Date(r.picked_up_at || r.created_at) > weekAgo).reduce((s, r) => s + Number(r.total) - Number(r.owed || 0), 0);
+  let earned = rentals.filter(r => ["picked_up", "returned"].includes(r.status) && new Date(r.picked_up_at || r.created_at) > weekAgo).reduce((s, r) => s + Number(r.total) - Number(r.owed || 0) + Number(r.tip || 0), 0);
   const { data: sp } = await db.from("librow_sub_payments").select("amount,paid_at");
   earned += (sp || []).filter(p => new Date(p.paid_at) > weekAgo).reduce((s, p) => s + Number(p.amount || 0), 0);
   const el = $("today"); if (!el) return;
@@ -2206,15 +2209,15 @@ async function renderLoans() {
     /* books of this order that are still out (not lost, not since lent to someone else) */
     const othersOut = rr ? (rr.librow_rental_items || []).filter(i => i.book_id && i.book_id !== bookId && !i.lost && !openElsewhere(i.book_id, rr.id) && bk.some(b => b.id === i.book_id)).map(i => i.book_id) : [];
     /* the late fee belongs to the whole order: charge it once, with the last book that comes back */
-    const fee = othersOut.length ? 0 : lateFee(rr);
+    const fee = perBookLate() ? (rr ? lateFee(rr, 1) : 0) : othersOut.length ? 0 : lateFee(rr);
     if (!armed(btn, fee ? `Confirm · late fee ${money(fee)}` : "Confirm returned")) return;
     btn.disabled = true; btn.textContent = "Saving...";
     const { error } = await db.from("librow_books").update({ status: "available", updated_at: t }).eq("id", bookId);
     if (error) { toast(error.message); btn.disabled = false; btn.textContent = "Returned"; return; }
     let before = null;
-    if (rr && !othersOut.length) {
-      const upd = { status: "returned", returned_at: t };
-      if (fee) Object.assign(upd, { fees: Number(rr.fees || 0) + fee, owed: Number(rr.owed || 0) + fee, late_charged: fee, fee_note: [rr.fee_note, `Late ${daysLate(rr)} day(s)`].filter(Boolean).join("; ") });
+    if (rr && (!othersOut.length || fee)) {
+      const upd = othersOut.length ? {} : { status: "returned", returned_at: t };
+      if (fee) Object.assign(upd, { fees: Number(rr.fees || 0) + fee, owed: Number(rr.owed || 0) + fee, late_charged: Number(rr.late_charged || 0) + fee, fee_note: [rr.fee_note, perBookLate() ? `Late ${daysLate(rr)} day(s): ${itemLabel((rr.librow_rental_items || []).find(i => i.book_id === bookId) || {})}` : `Late ${daysLate(rr)} day(s)`].filter(Boolean).join("; ") });
       before = snap(rr, upd);
       await db.from("librow_rentals").update(upd).eq("id", rr.id);
     }
@@ -2281,7 +2284,7 @@ async function renderRentals() {
   const items = r => r.librow_rental_items || [];
   const outItems = r => items(r).filter(i => !i.lost);
   const label = r => (r.member ? `<span class="pill available">Member</span> ` : "") + (r.walk_in ? `<span class="pill reserved">Walk-in</span> ` : "") + (isLate(r) ? `<span class="pill late">Late (due ${fmt(r.due_at)})</span>` : `<span class="pill ${r.status}">${{ requested: "Waiting for pickup", picked_up: "Out, due " + fmt(r.due_at), returned: "Returned", cancelled: r.cancel_reason === "Cancelled by customer" ? "Cancelled by customer" : "Cancelled" }[r.status]}</span>`);
-  const payPill = r => r.status === "cancelled" || (r.member && !Number(r.total) && !owes(r)) ? "" : r.status === "requested" ? ` <span class="pill reserved">Not paid yet</span>` : owes(r) ? ` <span class="pill late">Owes ${money(r.owed)}</span>` : ` <span class="pill available">${r.status === "returned" ? "Paid in full" : "Paid"}</span>`;
+  const payPill = r => r.status === "cancelled" || (r.member && !Number(r.total) && !owes(r)) ? "" : r.status === "requested" ? ` <span class="pill reserved">Not paid yet</span>` : owes(r) ? ` <span class="pill late">Owes ${money(r.owed)}</span>` : ` <span class="pill available">${r.status === "returned" ? "Paid in full" : "Paid"}</span>${Number(r.tip) ? ` <span class="pill available">+ ${money(r.tip)} extra</span>` : ""}`;
   const depTxt = r => {
     const d = Number(r.deposit || 0); if (!d || r.status === "cancelled") return "";
     const t = r.status === "requested" ? `Deposit ${money(d)} to collect at pickup` : r.status === "picked_up" ? `Holding a ${money(d)} deposit` : r.deposit_back ? `Deposit ${money(d)} settled` : `Give back the ${money(d)} deposit`;
@@ -2303,7 +2306,7 @@ async function renderRentals() {
         ${r.status === "picked_up" ? `<button class="btn small" data-a="return" data-id="${r.id}">Mark returned</button><button class="btn light small" data-a="extend" data-id="${r.id}">Extend ${RENTAL_DAYS} days</button><button class="btn light small" data-form="lost" data-id="${r.id}">Book lost</button>` : ""}
         ${owes(r) ? `<button class="btn small" data-a="paid" data-id="${r.id}">Confirm paid ${money(r.owed)}</button>` : ""}
         ${depOut(r) ? `<button class="btn small" data-a="depback" data-id="${r.id}">Deposit given back</button>${owes(r) ? `<button class="btn light small" data-a="depkeep" data-id="${r.id}">Keep deposit for what they owe</button>` : ""}` : ""}
-        ${["picked_up", "returned"].includes(r.status) ? `<button class="btn light small" data-form="fee" data-id="${r.id}">Add a fee</button>${Number(r.fees) ? `<button class="btn light small" data-form="editfee" data-id="${r.id}">Change or remove fees</button>` : ""}<button class="btn light small" data-form="refund" data-id="${r.id}">Record a refund</button>` : ""}
+        ${["picked_up", "returned"].includes(r.status) ? `<button class="btn light small" data-form="fee" data-id="${r.id}">Add a fee</button>${Number(r.fees) ? `<button class="btn light small" data-form="editfee" data-id="${r.id}">Change or remove fees</button>` : ""}<button class="btn light small" data-form="refund" data-id="${r.id}">Record a refund</button><button class="btn light small" data-form="tip" data-id="${r.id}">They gave extra</button>` : ""}
         ${r.status === "returned" && r.returned_at && Date.now() - new Date(r.returned_at) < 3 * 864e5 ? `<button class="btn light small" data-a="unreturn" data-id="${r.id}">Undo return</button>` : ""}
         ${!owes(r) && Number(r.last_paid) > 0 && r.paid_at && Date.now() - new Date(r.paid_at) < 3 * 864e5 ? `<button class="btn light small" data-a="unpaid" data-id="${r.id}">Undo paid</button>` : ""}
         ${r.status === "picked_up" && r.picked_up_at && Date.now() - new Date(r.picked_up_at) < 864e5 ? `<button class="btn light small" data-a="unpickup" data-id="${r.id}">Undo pickup</button>` : ""}
@@ -2328,6 +2331,7 @@ async function renderRentals() {
       fee: `${amt("Amount")}${why("Reason, e.g. torn cover")}<button class="btn small" type="submit">Save fee</button>`,
       editfee: `<p class="sub" style="width:100%;margin:0">Fees now: ${money(r.fees)}. Type the new total, or 0 to remove them.</p>${amt("New total", Number(r.fees))}${why("Reason, e.g. forgave late fee")}<button class="btn small" type="submit">Save</button>`,
       refund: `${amt("Amount")}${why("Reason, e.g. book was damaged")}<button class="btn small" type="submit">Save refund</button>`,
+      tip: `<p class="sub" style="width:100%;margin:0">Extra money they told you to keep, like a tip. If you gave change back, don't add it here.</p>${amt("Extra amount")}<button class="btn small" type="submit">Save extra</button>`,
     }[kind];
     box.insertAdjacentHTML("afterend", `<form class="feeform" data-kind="${kind}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px">${html}</form>`);
     const f = box.nextElementSibling; const first = f.querySelector("input:not([type=hidden])"); if (first) first.focus();
@@ -2350,7 +2354,7 @@ async function renderRentals() {
         await db.from("librow_books").update({ status: "hidden", updated_at: new Date().toISOString() }).eq("id", bookId);
         const left = outItems(r).filter(i => i.book_id !== bookId);
         const upd = { fees: Number(r.fees || 0) + n, owed: Number(r.owed || 0) + n, fee_note: n ? note(r, `Lost: ${title} ${money(n)}`) : note(r, `Lost: ${title}`) };
-        if (!left.length) { const lf = lateFee(r); upd.status = "returned"; upd.returned_at = new Date().toISOString(); if (lf) { upd.fees += lf; upd.owed += lf; upd.fee_note += `; Late ${daysLate(r)} day(s)`; } }
+        if (!left.length) { const lf = perBookLate() ? 0 : lateFee(r); upd.status = "returned"; upd.returned_at = new Date().toISOString(); if (lf) { upd.fees += lf; upd.owed += lf; upd.fee_note += `; Late ${daysLate(r)} day(s)`; } }
         if (await save(r, upd, left.length ? "Marked lost. It's hidden from the shop." : "Marked lost and the order is closed.")) { loadBooks(); renderRentals(); }
         return;
       }
@@ -2365,6 +2369,11 @@ async function renderRentals() {
         if (!armed(btn, n ? `Confirm fees ${money(n)}` : "Confirm remove fees")) return;
         if (await save(r, { fees: n, owed: Math.max(0, Number(r.owed || 0) + n - old), fee_note: note(r, `${n ? "Fees changed to " + money(n) : "Fees removed"}${w ? ": " + w : ""}`) }, n ? "Fees changed" : "Fees removed")) renderRentals();
         return;
+      }
+      if (kind === "tip") {
+        if (!(n > 0)) return toast("Enter an amount");
+        if (!armed(btn, `Confirm ${money(n)} extra`)) return;
+        if (await save(r, { tip: Number(r.tip || 0) + n }, `Saved! ${money(n)} extra counts in your sales.`)) renderRentals();
       }
       if (kind === "refund") {
         if (!(n > 0)) return toast("Enter an amount");
@@ -2397,7 +2406,7 @@ async function renderRentals() {
     b.disabled = true;
     const now = new Date(); let upd, from = null, to = null, msg = "Updated";
     if (a === "pickup") { const due = new Date(now); due.setDate(due.getDate() + RENTAL_DAYS); upd = { status: "picked_up", picked_up_at: now.toISOString(), due_at: due.toISOString(), owed: Number(r.owed || 0) + Number(r.total || 0) }; from = "reserved"; to = "rented"; msg = upd.owed ? `Picked up, due back ${fmtDay(due)}. Tap Confirm paid when they pay ${money(upd.owed)}.` : "Picked up. Due back " + fmtDay(due); }
-    if (a === "return") { upd = { status: "returned", returned_at: now.toISOString() }; if (fee) { upd.fees = Number(r.fees || 0) + fee; upd.owed = Number(r.owed || 0) + fee; upd.late_charged = fee; upd.fee_note = note(r, `Late ${daysLate(r)} day(s)`); } from = "rented"; to = "available"; msg = fee ? `Back on the shelf. Collect the ${money(fee)} late fee, then tap Paid.` : "Back on the shelf"; }
+    if (a === "return") { upd = { status: "returned", returned_at: now.toISOString() }; if (fee) { upd.fees = Number(r.fees || 0) + fee; upd.owed = Number(r.owed || 0) + fee; upd.late_charged = Number(r.late_charged || 0) + fee; upd.fee_note = note(r, `Late ${daysLate(r)} day(s)`); } from = "rented"; to = "available"; msg = fee ? `Back on the shelf. Collect the ${money(fee)} late fee, then tap Paid.` : "Back on the shelf"; }
     if (a === "cancel") { upd = { status: "cancelled", cancelled_at: now.toISOString() }; from = "reserved"; to = "available"; msg = "Cancelled. The books are back on the shelf."; }
     if (a === "extend") { const due = new Date(new Date(r.due_at).getTime() + RENTAL_DAYS * 864e5); upd = { due_at: due.toISOString(), extended: true, total: Number(r.total || 0) + extra, owed: Number(r.owed || 0) + extra }; msg = "Extended. Due back " + fmtDay(due); }
     if (a === "paid") { upd = { owed: 0, last_paid: Number(r.owed || 0), paid_at: now.toISOString() }; msg = `Paid ${money(r.owed)}. It's counted in Sales.`; }
@@ -2476,10 +2485,10 @@ async function renderSales() {
   const paid = rentals.filter(r => ["picked_up", "returned"].includes(r.status));
   const mRentals = paid.filter(r => inMonth(r.picked_up_at || r.created_at));
   const mRef = mRentals.reduce((s, r) => s + Number(r.refund || 0), 0), refTotal = paid.reduce((s, r) => s + Number(r.refund || 0), 0), owedTotal = rentals.filter(owes).reduce((s, r) => s + Number(r.owed || 0), 0);
-  const mRent = mRentals.reduce((s, r) => s + Number(r.total) - Number(r.owed || 0), 0) - mRef, mFees = mRentals.reduce((s, r) => s + Number(r.fees || 0), 0), mMem = memPays.filter(p => inMonth(p.paid_at)).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const mRent = mRentals.reduce((s, r) => s + Number(r.total) - Number(r.owed || 0) + Number(r.tip || 0), 0) - mRef, mFees = mRentals.reduce((s, r) => s + Number(r.fees || 0), 0), mMem = memPays.filter(p => inMonth(p.paid_at)).reduce((s, p) => s + Number(p.amount || 0), 0);
   const monthName = mStart.toLocaleDateString(undefined, { month: "long" });
   const feesTotal = rentals.reduce((s, r) => s + Number(r.fees || 0), 0);
-  const revenue = paid.reduce((s, r) => s + Number(r.total) - Number(r.owed || 0), 0) + feesTotal + memTotal - refTotal;
+  const revenue = paid.reduce((s, r) => s + Number(r.total) - Number(r.owed || 0) + Number(r.tip || 0), 0) + feesTotal + memTotal - refTotal;
   const booked = rentals.filter(r => r.status === "requested"), bookedTotal = booked.reduce((s, r) => s + Number(r.total || 0), 0);
   const out = rentals.filter(r => r.status === "picked_up").length, late = rentals.filter(isLate).length;
   /* month series */
@@ -2488,7 +2497,7 @@ async function renderSales() {
   const allDates = [...paid.map(r => r.picked_up_at || r.created_at), ...memPays.map(p => p.paid_at), ...orders.map(r => r.created_at), ...cu.map(c => c.joined).filter(Boolean), ...started.map(s => s.starts_at)];
   const months = monthRange(allDates);
   const sum = (arr, dOf, vOf) => { const m = {}; arr.forEach(x => { const k = monthKey(dOf(x)); m[k] = (m[k] || 0) + vOf(x); }); return m; };
-  const salesM = sum(paid, r => r.picked_up_at || r.created_at, r => Number(r.total) + Number(r.fees || 0) - Number(r.owed || 0) - Number(r.refund || 0)); Object.entries(sum(memPays, p => p.paid_at, p => Number(p.amount || 0))).forEach(([k, v]) => salesM[k] = (salesM[k] || 0) + v);
+  const salesM = sum(paid, r => r.picked_up_at || r.created_at, r => Number(r.total) + Number(r.fees || 0) - Number(r.owed || 0) - Number(r.refund || 0) + Number(r.tip || 0)); Object.entries(sum(memPays, p => p.paid_at, p => Number(p.amount || 0))).forEach(([k, v]) => salesM[k] = (salesM[k] || 0) + v);
   const ordM = sum(orders, r => r.created_at, () => 1);
   const cum = (arr, dOf) => months.map(m => ({ ...m, v: arr.filter(x => monthKey(dOf(x)) <= m.key).length }));
   const short = v => (settings.currency || "₱") + (v >= 1000 ? (v / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "k" : Math.round(v).toLocaleString());
@@ -2830,7 +2839,8 @@ function renderSettings() {
   $("tabBody").innerHTML = `<div class="panel" id="alertsOwner" style="max-width:760px"></div>` + payEditorHTML() + catEditorHTML() + `<div class="panel" style="max-width:640px"><h3 style="font-size:24px;margin:0 0 6px">Shop settings</h3>
     <label class="f" for="sCur">Currency symbol</label><input class="in" id="sCur" maxlength="4" value="${esc(settings.currency || "₱")}" style="max-width:120px">
     <label class="f" for="sLate">Late fee per day</label><input class="in" id="sLate" type="number" min="0" step="1" value="${esc(settings.late_fee_per_day ?? 5)}" style="max-width:160px">
-    <label class="f" for="sLateMax">Highest late fee for one order (0 = no limit)</label><input class="in" id="sLateMax" type="number" min="0" step="1" value="${esc(settings.late_fee_max ?? 0)}" style="max-width:160px">
+    <label class="check"><input type="checkbox" id="sLatePer" ${perBookLate() ? "checked" : ""}> Charge the late fee for each late book (3 late books = 3 times the fee)</label>
+    <label class="f" for="sLateMax">Highest late fee ${perBookLate() ? "per book" : "for one order"} (0 = no limit)</label><input class="in" id="sLateMax" type="number" min="0" step="1" value="${esc(settings.late_fee_max ?? 0)}" style="max-width:160px">
     <label class="f" for="sDep">Refundable deposit per order, paid at pickup (0 = no deposit)</label><input class="in" id="sDep" type="number" min="0" step="1" value="${esc(settings.deposit_amount ?? 0)}" style="max-width:160px">
     <label class="f" for="sDmg">Damage and lost-book policy shown to customers</label><textarea class="in" id="sDmg">${esc(settings.damage_policy || "")}</textarea>
     <label class="f" for="sPrice">Default price per week for new books</label><input class="in" id="sPrice" type="number" min="0" step="1" value="${esc(settings.default_price)}">
@@ -2845,7 +2855,7 @@ function renderSettings() {
     <p style="color:var(--soft);font-size:14px;margin-top:14px">Signed in as ${esc(me.email)}</p></div>`;
   wirePayEditor(); wireCatEditor(); renderAlerts("owner");
   $("sSave").onclick = async () => {
-    const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "late_fee_max", value: Math.max(0, Number($("sLateMax").value || 0)) }, { key: "deposit_amount", value: Math.max(0, Number($("sDep").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "unclaimed_days", value: Math.max(1, Math.floor(Number($("sUnc").value || 3))) }];
+    const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "late_fee_max", value: Math.max(0, Number($("sLateMax").value || 0)) }, { key: "late_fee_per_book", value: $("sLatePer").checked }, { key: "deposit_amount", value: Math.max(0, Number($("sDep").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "unclaimed_days", value: Math.max(1, Math.floor(Number($("sUnc").value || 3))) }];
     const { error } = await db.from("librow_settings").upsert(rows);
     if (error) return toast(error.message);
     rows.forEach(r => settings[r.key] = r.value); toast("Settings saved"); loadSettings(); renderArrivals(); renderGrid();
