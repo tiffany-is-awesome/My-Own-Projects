@@ -688,12 +688,9 @@ header.top{background:rgba(251,247,240,.93);backdrop-filter:blur(8px);border-bot
 .spine::before,.spine::after{content:"";position:absolute;left:0;right:0;height:5px;border-top:1px solid rgba(228,197,145,.7);border-bottom:1px solid rgba(228,197,145,.7)}
 .spine::before{top:12px}.spine::after{bottom:14px}
 .spine span{writing-mode:vertical-rl;transform:rotate(180deg);font:600 13px/1 "Playfair Display",serif;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:calc(100% - 56px)}
-.spine:hover{transform:translateY(-10px)}
 .spine.lean{transform:rotate(-8deg);transform-origin:bottom right;margin-right:12px}
-.spine.lean:hover{transform:rotate(-8deg) translateY(-8px)}
-.faceout{flex:none;width:clamp(108px,10vw,132px);margin:0 8px 0 10px;transform:rotate(3deg);transform-origin:bottom left;text-decoration:none}
+.faceout{display:block;flex:none;width:clamp(108px,10vw,132px);margin:0 8px 0 10px;transform:rotate(3deg);transform-origin:bottom left;text-decoration:none}
 .faceout .cover{box-shadow:0 20px 30px -14px rgba(0,0,0,.7)}
-.faceout:hover .cover{transform:translateY(-6px)}
 .pile{flex:none;display:flex;flex-direction:column;align-items:center;margin-left:8px}
 .pile i{display:block;height:16px;border-radius:2px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.1)}
 .lamp{position:absolute;right:9%;top:-70px;width:2px;height:70px;background:linear-gradient(#b38a52,#7a5d36)}
@@ -781,6 +778,7 @@ footer a{color:#f8f1e4}
   .reader .mini{right:12px;top:12px;height:44px}.reader .mini i{width:9px}
 }
 .policy{background:#f8f2e8}
+.faceout .cover,.faceout .gen{display:block}
 </style>
 </head>
 <body>
@@ -1009,9 +1007,9 @@ function renderHeroArt() {
   const pad = ["#7a2434", "#2f6f6a", "#c48a35", "#2f3e55", "#5d3d63", "#55603f", "#a0553a"];
   while (rest.length < 8) rest.push({ id: "", title: "", _c: pad[rest.length % pad.length] });
   const spine = (b, i) => { const n = hash((b.title || "x") + i); const h = 78 + n % 22, w = 28 + (n >> 3) % 15; const c = b._c || COLORS[hash(b.title) % COLORS.length];
-    return `<a class="spine${i === rest.length - 1 ? " lean" : ""}${i >= 6 ? " more" : ""}" ${b.id ? `href="#book-${esc(b.id)}"` : ""} tabindex="-1" style="--h:${h}%;--w:${w}px;background:${c}"><span>${esc(b.title)}</span></a>`; };
+    return `<i class="spine${i === rest.length - 1 ? " lean" : ""}${i >= 6 ? " more" : ""}" style="--h:${h}%;--w:${w}px;background:${c}"></i>`; };
   const cut = Math.min(4, rest.length);
-  $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span>${rest.slice(0, cut).map(spine).join("")}${face ? `<a class="faceout" href="#book-${esc(face.id)}" tabindex="-1">${coverHTML(face, false)}</a>` : ""}${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}<div class="pile"><i style="width:58px;background:#7a2434"></i><i style="width:50px;background:#2f6f6a"></i><i style="width:64px;background:#c48a35"></i></div></div><div class="shelfboard"></div>`;
+  $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span>${rest.slice(0, cut).map(spine).join("")}<span class="faceout"><span class="cover"><span class="gen" style="background:${face ? COLORS[hash(face.title) % COLORS.length] : "#55603f"}"></span></span></span>${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}<div class="pile"><i style="width:58px;background:#7a2434"></i><i style="width:50px;background:#2f6f6a"></i><i style="width:64px;background:#c48a35"></i></div></div><div class="shelfboard"></div>`;
   renderReaders(vis);
 }
 function renderReaders(vis) {
