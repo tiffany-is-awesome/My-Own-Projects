@@ -954,6 +954,17 @@ footer::before{background:#e9c27a}
 @media (max-width:620px){.crange{grid-template-columns:1fr 1fr auto}.crange .note{grid-column:1/3}}
 .closedwarn{margin:6px 0 0;color:var(--main);font-size:14px;font-weight:700}
 </style>
+<style id="heroFitCss">/*HEROFIT*/
+.heroart{container-type:inline-size}
+.shelfwrap .lamp{position:relative;order:99;flex:none;align-self:stretch;width:64px;height:auto;top:auto;right:auto;background:none;margin-left:8px;display:block}
+.shelfwrap .lamp::before{content:"";position:absolute;left:31px;top:-70px;width:2px;height:112px;background:rgba(248,241,228,.35)}
+.shelfwrap .lamp::after{top:40px}
+@container (max-width:660px){.shelfwrap .spine.xtra{display:none}}
+@container (max-width:520px){.shelfwrap .lamp{display:none}}
+@container (max-width:480px){.shelfwrap .plant{display:none}}
+@container (max-width:380px){.shelfwrap .spine:nth-of-type(n+5){display:none}}
+</style>
+<style id="feesClearCss">/*FEESCLEAR*/.policy li.lateex{list-style:none;margin:4px 0 6px -18px;padding:8px 12px;border-radius:8px;background:#fff;border:1px dashed #e2cfa8;color:var(--ink);font-size:13.5px}.policy li.lateex b{color:var(--main)}</style>
 </head>
 <body>
 
@@ -1129,7 +1140,15 @@ const perBookLate = () => settings.late_fee_per_book !== false;
 const booksOutCount = r => { const its = (r && r.librow_rental_items || []).filter(i => !i.lost); const out = its.filter(i => { const b = typeof bookById === "function" ? bookById(i.book_id) : null; return !b || ["rented", "reserved"].includes(b.status); }).length; return Math.max(1, out || its.length); };
 const lateFee = (r, n) => { const f = daysLate(r) * Number(settings.late_fee_per_day || 0), cap = Number(settings.late_fee_max || 0), one = cap > 0 ? Math.min(f, cap) : f; return perBookLate() ? one * (n ?? booksOutCount(r)) : one; };
 const careHTML = () => String(settings.care_note || "").trim() ? `<p class="carenote"><span class="ci" aria-hidden="true">📖</span><span>${esc(settings.care_note)}</span></p>` : "";
-const feesHTML = () => { const a = ap(); return `<div class="policy">${careHTML()}<b>${esc(a.fees_title)}</b><ul>${Number(settings.late_fee_per_day) > 0 ? `<li>${esc(a.late_before)}${money(settings.late_fee_per_day)}${esc(perBookLate() ? String(a.late_after).replace(/per order/i, "per book") : a.late_after)}${Number(settings.late_fee_max) > 0 ? ` (never more than ${money(settings.late_fee_max)} per ${perBookLate() ? "book" : "order"})` : ""}</li>` : ""}${Number(settings.deposit_amount) > 0 ? `<li>A refundable deposit of ${money(settings.deposit_amount)} per order, paid at pickup and given back when the books come home.</li>` : ""}<li>${esc(settings.damage_policy || "Damage fees may apply if a book comes back damaged or lost.")}</li>${a.fees_extra.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`; };
+const lateExampleHTML = () => {
+  const fee = Number(settings.late_fee_per_day || 0); if (!(fee > 0)) return "";
+  const cap = Number(settings.late_fee_max || 0), one = cap > 0 ? Math.min(fee * 3, cap) : fee * 3;
+  const closed = closedWeekdays().length || closedRanges().length ? " Days we're closed don't count." : "";
+  return perBookLate()
+    ? `<li class="lateex">For example: you return <b>2 books 3 days late</b>. That's ${money(fee)} × 3 days × 2 books = <b>${money(one * 2)}</b>. Books you bring back on time cost nothing extra.${closed}</li>`
+    : `<li class="lateex">For example: you return your books <b>3 days late</b>. That's ${money(fee)} × 3 days = <b>${money(one)}</b>.${closed}</li>`;
+};
+const feesHTML = () => { const a = ap(); return `<div class="policy">${careHTML()}<b>${esc(a.fees_title)}</b><ul>${Number(settings.late_fee_per_day) > 0 ? `<li>${esc(a.late_before)}${money(settings.late_fee_per_day)}${esc(perBookLate() ? String(a.late_after).replace(/per order/i, "per book") : a.late_after)}${Number(settings.late_fee_max) > 0 ? ` (never more than ${money(settings.late_fee_max)} per ${perBookLate() ? "book" : "order"})` : ""}</li>${lateExampleHTML()}` : ""}${Number(settings.deposit_amount) > 0 ? `<li>A refundable deposit of ${money(settings.deposit_amount)} per order, paid at pickup and given back when the books come home.</li>` : ""}<li>${esc(settings.damage_policy || "Damage fees may apply if a book comes back damaged or lost.")}</li>${a.fees_extra.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`; };
 const isNew = b => b.created_at && (Date.now() - new Date(b.created_at)) < Number(settings.new_weeks || 4) * 7 * 864e5;
 let bag = [];
 try { bag = JSON.parse(localStorage.getItem("librow-bag") || "[]"); } catch (e) {}
@@ -3371,10 +3390,11 @@ function renderClosedEditor() {
   box.innerHTML = `<h3 style="font-size:24px;margin:0 0 4px">Days you're closed</h3>
     <p class="sub" style="margin:0 0 10px">Customers see a notice, can't choose these days for pickup, and due dates move to your next open day. Closed days never count as late.</p>
     <label class="f">Closed every week</label><div class="cdays">${WD.map((n, i) => `<label><input type="checkbox" data-wd="${i}" ${wd.includes(i) ? "checked" : ""}> ${n}</label>`).join("")}</div>
-    <label class="f" style="margin-top:12px">Days off (vacations, holidays, busy days)</label>
+    <label class="f" style="margin-top:12px">One-off days off (any day you're out, a trip, a holiday)</label>
+    <div class="rowbtns" style="margin:4px 0 10px"><button class="btn light small" data-quick="0">I'm out today</button><button class="btn light small" data-quick="1">I'm out tomorrow</button></div>
     ${list.length ? list.map((r, i) => `<div class="crange${(r.to || r.from) < today ? " past" : ""}" data-i="${i}"><input class="in" type="date" data-f="from" value="${esc(r.from || "")}" aria-label="First day"><input class="in" type="date" data-f="to" value="${esc(r.to || "")}" aria-label="Last day" min="${esc(r.from || "")}"><input class="in note" data-f="note" maxlength="60" placeholder="Reason (optional), like: Christmas" value="${esc(r.note || "")}"><button class="mini" data-del aria-label="Remove">×</button></div>`).join("") : `<p class="sub" style="font-size:14px">No days off planned.</p>`}
-    <div class="rowbtns" style="margin-top:8px"><button class="btn small" id="cAdd">+ Add days off</button></div>
-    <p class="sub" style="font-size:13px;margin-top:8px">Changes save by themselves. For one day, leave "Last day" empty.</p>`;
+    <div class="rowbtns" style="margin-top:8px"><button class="btn small" id="cAdd">+ Add a day off</button></div>
+    <p class="sub" style="font-size:13px;margin-top:8px">Changes save by themselves. For a single day, just pick the date and leave "Last day" empty. For a trip, fill in both.</p>`;
   const save = async (key, value) => { settings[key] = value; const { error } = await db.from("librow_settings").upsert([{ key, value }]); toast(error ? error.message : "Saved"); showClosedNote(); };
   box.querySelectorAll("[data-wd]").forEach(c => c.onchange = () => save("closed_weekdays", [...box.querySelectorAll("[data-wd]:checked")].map(x => Number(x.dataset.wd))));
   const cur = () => (Array.isArray(settings.closed_days) ? settings.closed_days : []).map(r => ({ ...r }));
@@ -3383,6 +3403,7 @@ function renderClosedEditor() {
     row.querySelectorAll("[data-f]").forEach(inp => inp.onchange = async () => { const l = cur(); l[i][inp.dataset.f] = inp.value.trim(); if (l[i].to && l[i].from && l[i].to < l[i].from) l[i].to = l[i].from; await save("closed_days", l); if (inp.dataset.f !== "note") renderClosedEditor(); });
     row.querySelector("[data-del]").onclick = async e => { if (!armed(e.currentTarget, "Remove?")) return; const l = cur(); l.splice(i, 1); await save("closed_days", l); renderClosedEditor(); };
   });
+  box.querySelectorAll("[data-quick]").forEach(b => b.onclick = async () => { const t = new Date(); t.setDate(t.getDate() + Number(b.dataset.quick)); const k = isoDay(t); if (closedRangeOn(t)) return toast("That day is already marked closed"); const l = cur(); l.push({ from: k, to: "", note: "" }); await save("closed_days", l); renderClosedEditor(); });
   $("cAdd").onclick = async () => { const l = cur(); const t = new Date(); t.setDate(t.getDate() + 1); l.push({ from: isoDay(t), to: "", note: "" }); await save("closed_days", l); renderClosedEditor(); const ins = box.querySelectorAll('.crange input[data-f="from"]'); if (ins.length) ins[ins.length - 1].focus(); };
 }
 function renderSettings() {
