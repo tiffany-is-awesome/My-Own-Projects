@@ -916,6 +916,7 @@ footer::before{background:#e9c27a}
 .pickhint{color:var(--soft);font-size:15px}
 @media (max-width:600px){#picks .picks{grid-auto-columns:86%}.pickcard{grid-template-columns:92px minmax(0,1fr);gap:14px;padding:14px}.pickcard .cover{width:92px}}
 </style>
+<style id="orderAlertsCss">.orderalerts .steps-ios{text-align:left;max-width:340px;margin:8px auto 0}</style>
 </head>
 <body>
 
@@ -1337,7 +1338,9 @@ function renderCart(doneCode) {
       ${o.pickup ? `<p>Pickup: <b>${esc(fmtDay(new Date(o.pickup + "T12:00")))}</b> · Return by <b>${esc(fmtDay(new Date(new Date(o.pickup + "T12:00").getTime() + RENTAL_DAYS * 864e5)))}</b></p>` : ""}
       <p>Show this code when you pick up. We'll message ${esc(o.contact || "you")} to confirm.</p>
       ${settings.pickup_info ? `<p class="sub" style="font-size:14px">${esc(settings.pickup_info)}</p>` : ""}
+      <div class="panel orderalerts" id="orderAlerts" style="margin:18px 0;box-shadow:none;background:#fbf3e4;border:1px solid #ecd7ad"></div>
       <div class="rowbtns" style="justify-content:center"><a class="btn" href="#books">Keep browsing</a><a class="btn light" href="#account">See it in My account</a></div></div>`;
+    renderAlerts("customer", $("orderAlerts"));
     return;
   }
   if (!items.length) {
@@ -2923,20 +2926,24 @@ async function pushState() {
   const { data } = await db.from("librow_push_subs").select("*").eq("user_id", me.id);
   return { sub, row: sub ? (data || []).find(r => r.endpoint === sub.endpoint) : null, rows: data || [] };
 }
-async function renderAlerts(kind) {
-  const box = $(kind === "owner" ? "alertsOwner" : "alertsCust"); if (!box || !me) return;
-  const head = `<h3 style="font-size:24px;margin:0 0 4px">Alerts</h3>`;
+async function renderAlerts(kind, boxEl) { /*ORDERALERTS*/
+  const box = boxEl || $(kind === "owner" ? "alertsOwner" : "alertsCust"); if (!box || !me) return;
+  const quick = !!boxEl; /* the short version on the "Reserved!" screen */
+  const head = quick ? `<h3 style="font-size:22px;margin:0 0 4px;text-align:center">🔔 Get a reminder before they're due</h3>` : `<h3 style="font-size:24px;margin:0 0 4px">Alerts</h3>`;
+  if (window.__librowPreview && quick) { box.innerHTML = head + `<p class="sub">We'll pop up a note the day before your books are due, and if they're waiting for you. (Alerts work on the real site, not in this preview.)</p><div class="rowbtns" style="justify-content:center"><button class="btn small" disabled>Add notifications</button></div>`; return; }
   if (window.__librowPreview) { box.innerHTML = head + `<p class="sub">Alerts work on the real site. In this preview you can't turn them on.</p><div class="alertprefs">${ALERTS[kind].map(([k, l]) => `<label class="check"><input type="checkbox" checked disabled> ${esc(l)}</label>`).join("")}</div>`; return; }
   if (!pushOK()) {
     box.innerHTML = head + (isIOS() && !standalone()
-      ? `<p class="sub">On iPhone or iPad, alerts work once Lib'row is on your Home Screen:</p><ol class="steps-ios"><li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Lib'row from your Home Screen, sign in, and come back here to turn alerts on.</li></ol>`
-      : `<p class="sub">This browser can't show alerts. Try Chrome, Safari, Edge or Firefox.</p>`);
+      ? `<p class="sub">${quick ? "To get reminders on iPhone or iPad, add Lib'row to your Home Screen first:" : "On iPhone or iPad, alerts work once Lib'row is on your Home Screen:"}</p><ol class="steps-ios"><li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Lib'row from your Home Screen, sign in, and ${quick ? "tap <b>Add notifications</b> in My account" : "come back here to turn alerts on"}.</li></ol>`
+      : quick ? "" : `<p class="sub">This browser can't show alerts. Try Chrome, Safari, Edge or Firefox.</p>`);
+    if (quick && !box.innerHTML.trim()) box.remove();
     return;
   }
   let st; try { st = await pushState(); } catch (e) { st = { sub: null, row: null, rows: [] }; }
   const denied = Notification.permission === "denied";
   const prefs = (st.row || st.rows[0] || {}).prefs || {};
   const list = ALERTS[kind];
+  if (quick && st.row) { box.innerHTML = `<p class="sub" style="margin:0">🔔 <b>Alerts are on.</b> We'll remind you before these books are due.</p>`; return; }
   box.innerHTML = head + (st.row
     ? `<p class="sub"><span class="pill available">On for this device</span> They arrive even when the site is closed.</p>
        <div class="alertprefs">${list.map(([k, l]) => `<label class="check"><input type="checkbox" data-pref="${k}" ${prefs[k] === false ? "" : "checked"}> ${esc(l)}</label>`).join("")}</div>
@@ -2944,12 +2951,12 @@ async function renderAlerts(kind) {
     : denied
       ? `<p class="sub">Alerts are blocked for this site in your browser settings. Allow notifications for this site there, then come back.</p>`
       : `<p class="sub">Get a pop-up alert ${kind === "owner" ? "when someone reserves, asks to join or sends a message" : "before your books are due, and when they're waiting for you"}, even when the site is closed.</p>
-         <div class="rowbtns"><button class="btn small" id="alOn">Turn on alerts on this device</button></div>${st.rows.length ? `<p class="sub" style="font-size:13px">Already on for ${st.rows.length} other device${st.rows.length === 1 ? "" : "s"}.</p>` : ""}`);
-  const on = $("alOn"), off = $("alOff"), test = $("alTest");
+         <div class="rowbtns"${quick ? ' style="justify-content:center"' : ""}><button class="btn small" id="alOn">${quick || kind === "customer" ? "Add notifications" : "Turn on alerts on this device"}</button></div>${st.rows.length ? `<p class="sub" style="font-size:13px">Already on for ${st.rows.length} other device${st.rows.length === 1 ? "" : "s"}.</p>` : ""}`);
+  const q1 = id => box.querySelector("#" + id); const on = q1("alOn"), off = q1("alOff"), test = q1("alTest");
   if (on) on.onclick = async () => {
     on.disabled = true;
     try {
-      if (await Notification.requestPermission() !== "granted") { toast("Alerts weren't allowed. You can allow them in your browser settings."); return renderAlerts(kind); }
+      if (await Notification.requestPermission() !== "granted") { toast("Alerts weren't allowed. You can allow them in your browser settings."); return renderAlerts(kind, boxEl); }
       const reg = await navigator.serviceWorker.register("sw.js", { scope: "./" }); await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) });
       const j = sub.toJSON();
@@ -2957,7 +2964,7 @@ async function renderAlerts(kind) {
       if (error) throw error;
       toast("Alerts are on for this device"); db.rpc("librow_push_test");
     } catch (e) { toast("Couldn't turn on alerts: " + (e.message || e)); }
-    renderAlerts(kind);
+    renderAlerts(kind, boxEl);
   };
   if (off) off.onclick = async () => { try { await db.from("librow_push_subs").delete().eq("endpoint", st.sub.endpoint); await st.sub.unsubscribe(); toast("Alerts are off for this device"); } catch (e) { toast(e.message || String(e)); } renderAlerts(kind); };
   if (test) test.onclick = async () => { const { error } = await db.rpc("librow_push_test"); toast(error ? error.message : "Sent! It should pop up in a few seconds."); };
