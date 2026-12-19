@@ -917,6 +917,7 @@ footer::before{background:#e9c27a}
 @media (max-width:600px){#picks .picks{grid-auto-columns:86%}.pickcard{grid-template-columns:92px minmax(0,1fr);gap:14px;padding:14px}.pickcard .cover{width:92px}}
 </style>
 <style id="orderAlertsCss">.orderalerts .steps-ios{text-align:left;max-width:340px;margin:8px auto 0}</style>
+<style id="careCss">/*CARENOTE*/.carenote{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;padding:10px 12px;border-radius:8px;background:#fff;border:1px solid #ecd7ad;border-left:3px solid var(--main);color:var(--ink);font-size:14.5px;line-height:1.45;font-weight:600}.carenote .ci{flex:none;font-size:17px;line-height:1.2}.carenote .ed{flex:1}</style>
 </head>
 <body>
 
@@ -1051,7 +1052,7 @@ const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u030
 const COLORS = ["#a3413a","#2b4570","#1f5f66","#4c6b3c","#c9862e","#6b4a7a","#b5583e","#24324f","#8a3a52","#3c6e5c"];
 const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
 
-let books = [], settings = { default_price: 1.5, pickup_info: "", new_weeks: 4, currency: "₱", late_fee_per_day: 5, damage_policy: "", price_guide: "", allow_extend: true, hold_hours: 48, about_text: "", pickup_spot: "", pickup_hours: "", faq: "", sub_enabled: true, sub_name: "Lib'row Membership", sub_price: 150, sub_period: "month", sub_conditions: "", sub_free_rentals: true, sub_max_books: 3, late_fee_max: 0, deposit_amount: 0 };
+let books = [], settings = { default_price: 1.5, pickup_info: "", new_weeks: 4, currency: "₱", late_fee_per_day: 5, damage_policy: "", price_guide: "", allow_extend: true, hold_hours: 48, about_text: "", pickup_spot: "", pickup_hours: "", faq: "", sub_enabled: true, sub_name: "Lib'row Membership", sub_price: 150, sub_period: "month", sub_conditions: "", sub_free_rentals: true, sub_max_books: 3, late_fee_max: 0, deposit_amount: 0, care_note: "Please do not damage, tear, burn, or write on the books. A fee will be charged for any damage." };
 /* two-tap safety: the first tap asks "Sure?", the second does it */
 function armed(btn, ask) {
   if (btn.dataset.armed) return true;
@@ -1064,7 +1065,8 @@ const perBookLate = () => settings.late_fee_per_book !== false;
 /* books of an order that are still out (not lost, not back on the shelf) */
 const booksOutCount = r => { const its = (r && r.librow_rental_items || []).filter(i => !i.lost); const out = its.filter(i => { const b = typeof bookById === "function" ? bookById(i.book_id) : null; return !b || ["rented", "reserved"].includes(b.status); }).length; return Math.max(1, out || its.length); };
 const lateFee = (r, n) => { const f = daysLate(r) * Number(settings.late_fee_per_day || 0), cap = Number(settings.late_fee_max || 0), one = cap > 0 ? Math.min(f, cap) : f; return perBookLate() ? one * (n ?? booksOutCount(r)) : one; };
-const feesHTML = () => { const a = ap(); return `<div class="policy"><b>${esc(a.fees_title)}</b><ul>${Number(settings.late_fee_per_day) > 0 ? `<li>${esc(a.late_before)}${money(settings.late_fee_per_day)}${esc(perBookLate() ? String(a.late_after).replace(/per order/i, "per book") : a.late_after)}${Number(settings.late_fee_max) > 0 ? ` (never more than ${money(settings.late_fee_max)} per ${perBookLate() ? "book" : "order"})` : ""}</li>` : ""}${Number(settings.deposit_amount) > 0 ? `<li>A refundable deposit of ${money(settings.deposit_amount)} per order, paid at pickup and given back when the books come home.</li>` : ""}<li>${esc(settings.damage_policy || "Damage fees may apply if a book comes back damaged or lost.")}</li>${a.fees_extra.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`; };
+const careHTML = () => String(settings.care_note || "").trim() ? `<p class="carenote"><span class="ci" aria-hidden="true">📖</span><span>${esc(settings.care_note)}</span></p>` : "";
+const feesHTML = () => { const a = ap(); return `<div class="policy">${careHTML()}<b>${esc(a.fees_title)}</b><ul>${Number(settings.late_fee_per_day) > 0 ? `<li>${esc(a.late_before)}${money(settings.late_fee_per_day)}${esc(perBookLate() ? String(a.late_after).replace(/per order/i, "per book") : a.late_after)}${Number(settings.late_fee_max) > 0 ? ` (never more than ${money(settings.late_fee_max)} per ${perBookLate() ? "book" : "order"})` : ""}</li>` : ""}${Number(settings.deposit_amount) > 0 ? `<li>A refundable deposit of ${money(settings.deposit_amount)} per order, paid at pickup and given back when the books come home.</li>` : ""}<li>${esc(settings.damage_policy || "Damage fees may apply if a book comes back damaged or lost.")}</li>${a.fees_extra.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`; };
 const isNew = b => b.created_at && (Date.now() - new Date(b.created_at)) < Number(settings.new_weeks || 4) * 7 * 864e5;
 let bag = [];
 try { bag = JSON.parse(localStorage.getItem("librow-bag") || "[]"); } catch (e) {}
@@ -1808,7 +1810,7 @@ function renderAbout() {
         ${settings.pickup_hours || E ? `<p><b>${ed(a.when_lbl, { p: "when_lbl" })}</b> ${ed(settings.pickup_hours || "", { k: "pickup_hours", ph: "Like: Weekdays 4 to 7 PM" })}</p>` : ""}
         ${ed(settings.pickup_info || (E ? "" : "Pick up and return at our door."), { k: "pickup_info", tag: "p", cls: "sub", line: false, ph: "How pickup and returns work" })}
         ${ed(a.pick_note, { p: "pick_note", tag: "p", cls: "sub small14", line: false, ph: "A small note" })}</div>
-      ${E ? `<div class="policy"><b>${ed(a.fees_title, { p: "fees_title" })}</b><ul>
+      ${E ? `<div class="policy"><p class="carenote"><span class="ci" aria-hidden="true">📖</span>${ed(settings.care_note || "", { k: "care_note", line: false, ph: "Book care note (leave empty to hide it)" })}</p><b>${ed(a.fees_title, { p: "fees_title" })}</b><ul>
           <li>${ed(a.late_before, { p: "late_before" })}<span class="money">${esc(settings.currency || "₱")}${edNum("late_fee_per_day", late)}</span>${ed(a.late_after, { p: "late_after" })}<span class="edhint">${late ? "" : " (a fee of 0 hides this line)"}</span></li>
           <li>${ed(settings.damage_policy || "", { k: "damage_policy", line: false, ph: "What happens if a book comes back damaged or lost" })}</li>
           ${a.fees_extra.map((t, i) => `<li>${ed(t, { p: `fees_extra.${i}`, line: false, ph: "Something good to know" })}${tools("fees_extra", i, a.fees_extra.length)}</li>`).join("")}
@@ -3227,6 +3229,7 @@ function renderSettings() {
     <label class="check"><input type="checkbox" id="sLatePer" ${perBookLate() ? "checked" : ""}> Charge the late fee for each late book (3 late books = 3 times the fee)</label>
     <label class="f" for="sLateMax">Highest late fee ${perBookLate() ? "per book" : "for one order"} (0 = no limit)</label><input class="in" id="sLateMax" type="number" min="0" step="1" value="${esc(settings.late_fee_max ?? 0)}" style="max-width:160px">
     <label class="f" for="sDep">Refundable deposit per order, paid at pickup (0 = no deposit)</label><input class="in" id="sDep" type="number" min="0" step="1" value="${esc(settings.deposit_amount ?? 0)}" style="max-width:160px">
+    <label class="f" for="sCare">Book care note (shown in a box above the fees; leave empty to hide it)</label><textarea class="in" id="sCare">${esc(settings.care_note || "")}</textarea>
     <label class="f" for="sDmg">Damage and lost-book policy shown to customers</label><textarea class="in" id="sDmg">${esc(settings.damage_policy || "")}</textarea>
     <label class="f" for="sPrice">Default price per week for new books</label><input class="in" id="sPrice" type="number" min="0" step="1" value="${esc(settings.default_price)}">
     <label class="f" for="sNew">Show books in "New on the row" for this many weeks</label><input class="in" id="sNew" type="number" min="1" max="26" step="1" value="${esc(settings.new_weeks || 4)}">
@@ -3240,7 +3243,7 @@ function renderSettings() {
     <p style="color:var(--soft);font-size:14px;margin-top:14px">Signed in as ${esc(me.email)}</p></div>`;
   wirePayEditor(); wireCatEditor(); renderAlerts("owner");
   $("sSave").onclick = async () => {
-    const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "late_fee_max", value: Math.max(0, Number($("sLateMax").value || 0)) }, { key: "late_fee_per_book", value: $("sLatePer").checked }, { key: "deposit_amount", value: Math.max(0, Number($("sDep").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "unclaimed_days", value: Math.max(1, Math.floor(Number($("sUnc").value || 3))) }];
+    const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "late_fee_max", value: Math.max(0, Number($("sLateMax").value || 0)) }, { key: "late_fee_per_book", value: $("sLatePer").checked }, { key: "deposit_amount", value: Math.max(0, Number($("sDep").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "care_note", value: $("sCare").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "unclaimed_days", value: Math.max(1, Math.floor(Number($("sUnc").value || 3))) }];
     const { error } = await db.from("librow_settings").upsert(rows);
     if (error) return toast(error.message);
     rows.forEach(r => settings[r.key] = r.value); toast("Settings saved"); loadSettings(); renderArrivals(); renderGrid();
