@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lib'Row flyer</title>
+<title>Lib'row flyer</title>
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -152,7 +152,7 @@ body.editing .hideable.off{opacity:.35}
 </head>
 <body>
 <div class="bar"><div class="bar-in">
-  <b>Lib'Row flyer</b>
+  <b>Lib'row flyer</b>
   <button class="main" id="printBtn">🖨️ Print / Save as PDF</button>
   <button id="editBtn">✏️ Edit text</button>
   <label><input type="checkbox" id="tabsBox"> Tear-off tabs</label>
@@ -2526,7 +2526,7 @@ var qrcode = function() {
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
-/* ====== Lib'Row flyer ======
+/* ====== Lib'row flyer ======
    Green bits come live from the website settings (librow_settings + books).
    Gold bits are the flyer's own words, saved in the setting "flyer" when the owner is signed in. */
 const SUPABASE_URL = "https://hvhbygkgvxdpvwvclyns.supabase.co";
@@ -2536,7 +2536,7 @@ const SITE_URL = "https://tiffany-is-awesome.github.io/My-Own-Projects/librow/";
 
 const DEFAULTS = {
   kicker: "your neighborhood book shelf",
-  name: "Lib'Row",
+  name: "Lib'row",
   headline: "Borrow a book. Keep it a week. Bring it back!",
   how_title: "How it works",
   s1_t: "Scan & pick", s1: "Scan the code and choose your books on our website.",
@@ -2549,7 +2549,7 @@ const DEFAULTS = {
   foot: "Happy reading, neighbor! ♥"
 };
 const $ = id => document.getElementById(id);
-const S = { settings: { default_price: 1.5, sub_price: 150, sub_name: "Lib'Row Membership", sub_period: "month" }, minPrice: null, count: 0 };
+const S = { settings: { default_price: 1.5, sub_price: 150, sub_name: "Lib'row Membership", sub_period: "month" }, minPrice: null, count: 0 };
 let flyer = { texts: {}, hide: [], tabs: false, ink: false };
 let db = null, isAdmin = false, editing = false, saveT = null;
 
@@ -2564,7 +2564,7 @@ function qrSVG(text, ecc) {
   const q = qrcode(0, ecc || "M"); q.addData(text); q.make();
   const n = q.getModuleCount(), m = 2; let d = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" role="img" aria-label="QR code to the Lib'Row website"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#2f2622"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" role="img" aria-label="QR code to the Lib'row website"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#2f2622"/></svg>`;
 }
 
 /* ---------- drawing ---------- */
@@ -2684,7 +2684,7 @@ async function load() {
 (async function start() {
   $("url").textContent = SITE_URL.replace(/^https:\/\//, "");
   $("qr").innerHTML = qrSVG(SITE_URL, "Q");
-  if (LOGO_URL) { $("logo").classList.remove("empty"); $("logo").innerHTML = `<img src="${LOGO_URL}" alt="Lib'Row logo">`; }
+  if (LOGO_URL) { $("logo").classList.remove("empty"); $("logo").innerHTML = `<img src="${LOGO_URL}" alt="Lib'row logo">`; }
   try { const local = JSON.parse(localStorage.getItem("librow-flyer") || "null"); if (local) flyer = { texts: {}, hide: [], ...local }; } catch (e) {}
   try { const c = JSON.parse(localStorage.getItem("librow-flyer-live") || "null"); if (c && c.settings) Object.assign(S, c); } catch (e) {}
   fill();
