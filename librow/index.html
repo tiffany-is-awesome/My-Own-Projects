@@ -1009,6 +1009,11 @@ footer::before{background:#e9c27a}
 .shelfwrap .spine.d0::after{bottom:clamp(12px,8%,18px)}
 .fo{height:72%}
 </style>
+<style id="shelfLeanCss">
+/* the face-out book leans left: pivot on its bottom-left corner, top-left corner rests on the neighbor */
+.shelfwrap .fo{height:246px;--fw:136px;margin:0 10px 0 41px;transform:rotate(-10deg);transform-origin:0 100%}
+@container (max-width:480px){.shelfwrap .fo{height:170px;--fw:100px;margin:0 8px 0 29px}}
+</style>
 </head>
 <body>
 
@@ -1275,7 +1280,7 @@ function renderHeroArt() {
   const pad = ["#1f5f66", "#a3413a", "#2b4570", "#4c6b3c", "#e0a33a", "#6b4a7a", "#c96a4a"];
   const HC = ["#1f5f66", "#a3413a", "#2b4570", "#4c6b3c", "#e0a33a", "#6b4a7a", "#c96a4a", "#24324f", "#8a3a52", "#3c6e5c"];
   while (rest.length < 8) rest.push({ id: "", title: "", _c: pad[rest.length % pad.length] });
-  /*SHELFNATURAL*/ const SH = [90, 95, 84, 97, 88, 93, 86, 91], SW = [30, 48, 25, 39, 55, 34, 27, 44];
+  /*SHELFNATURAL*/ /*SHELFLEAN*/ const SH = [90, 94, 83, 88, 97, 92, 85, 90], SW = [26, 54, 18, 40, 66, 30, 20, 50];
   const spine = (b, i) => { const n = hash((b.title || "x") + i); const h = SH[i % 8] - n % 3, w = SW[i % 8] + n % 3; const c = b._c || HC[hash(b.title) % HC.length];
     return `<i class="spine d0${i >= 6 ? " xtra" : ""}" style="--h:${h}%;--w:${w}px;background:${c}"></i>`; };
   const cut = Math.min(5, rest.length);
