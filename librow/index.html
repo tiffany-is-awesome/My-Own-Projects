@@ -2203,9 +2203,12 @@ function renderScan() {
       <div class="draft" data-i="${i}">
         <img src="${d.preview}" alt="Your photo">
         <div>
-          <div class="st ${d.state === "saved" ? "ok" : d.state === "error" ? "bad" : d.state === "ready" ? "ok" : d.state === "reading" ? "work" : "wait"}">${
-            { queued: "Waiting in line...", reading: "Puter is reading this book...", ready: "Ready. Check the details, then save.", saved: "Saved to your shelf ✓", error: "Problem: " + esc(d.error || "") }[d.state]}</div>
-          ${d.state === "ready" || d.state === "error" ? draftFields(d, i) + `<div class="rowbtns">
+          <div class="st ${d.state === "saved" ? "ok" : d.state === "error" || d.state === "dupe" ? "bad" : d.state === "ready" ? "ok" : d.state === "reading" ? "work" : "wait"}">${
+            { queued: "Waiting in line...", reading: "Puter is reading this book...", ready: "Ready. Check the details, then save.", saved: "Saved to your shelf ✓", error: "Problem: " + esc(d.error || ""), dupe: `You already have ${d.dupN === 1 ? "a book" : d.dupN + " books"} called "${esc(d.data.title || "")}" on the shelf. Is this another copy?` }[d.state]}</div>
+          ${d.state === "dupe" ? draftFields(d, i) + `<div class="rowbtns">
+            <button class="btn small" data-act="dupok">Yes, save as another copy</button>
+            <button class="btn light small" data-act="save">I fixed the title, check again</button>
+            <button class="btn light small" data-act="drop">Discard, it's a mistake</button></div>` : d.state === "ready" || d.state === "error" ? draftFields(d, i) + `<div class="rowbtns">
             <button class="btn small" data-act="save" ${d.data.title ? "" : ""}>Save to shelf</button>
             <button class="btn light small" data-act="retry">Ask Puter again</button>
             <button class="btn light small" data-act="drop">Discard</button></div>` : d.state === "saved" ? `<p style="margin:6px 0 0"><b>${esc(d.data.title)}</b> by ${esc(d.data.author || "unknown")}</p>` : ""}
@@ -2232,6 +2235,7 @@ function renderScan() {
     if (b.dataset.act === "drop") { drafts.splice(i, 1); renderScan(); }
     if (b.dataset.act === "retry") { d.state = "queued"; renderScan(); runQueue(); }
     if (b.dataset.act === "save") { b.disabled = true; await saveDraft(d); renderScan(); loadBooks(); }
+    if (b.dataset.act === "dupok") { b.disabled = true; d.dupOk = true; await saveDraft(d); renderScan(); loadBooks(); }
   });
   const sa = $("saveAll"); if (sa) sa.onclick = async () => { sa.disabled = true; for (const d of drafts.filter(d => d.state === "ready")) await saveDraft(d); renderScan(); loadBooks(); };
   const cd = $("clearDone"); if (cd) cd.onclick = () => { drafts = drafts.filter(d => d.state !== "saved"); renderScan(); };
@@ -2253,9 +2257,15 @@ async function runQueue() {
     }
   } finally { queueRunning = false; }
 }
+function sameBooks(title, author, skipId) {
+  const t = norm(title).trim(), a = norm(author).trim();
+  const same = b => norm(b.title).trim() === t && (!a || !norm(b.author).trim() || norm(b.author).trim() === a);
+  return books.filter(b => b.id !== skipId && same(b)).length || drafts.filter(d => d.state === "saved" && same(d.data)).length;
+}
 async function saveDraft(d) {
   const x = d.data;
   if (!String(x.title || "").trim()) { d.state = "error"; d.error = "Add a title before saving."; return; }
+  if (!d.dupOk) { const n = sameBooks(x.title, x.author); if (n) { d.state = "dupe"; d.dupN = n; return; } }
   try {
     const cover_url = await uploadCover(d.blob);
     const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: Number(x.price || settings.default_price), cover_url };
@@ -2350,6 +2360,7 @@ function editBook(b) {
   $("edSave").onclick = async () => {
     const x = d.data;
     if (!String(x.title || "").trim()) { $("edErr").textContent = "A title is needed."; return; }
+    if (!b.id && sameBooks(x.title, x.author) && !armed($("edSave"), "Already on the shelf. Tap again to add another copy")) { $("edErr").textContent = `You already have a book called "${x.title.trim()}". Tap again if this is another copy.`; return; }
     $("edSave").disabled = true;
     try {
       const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: Number(x.price || 0), status: $("edStatus").value, updated_at: new Date().toISOString() };
