@@ -1003,6 +1003,12 @@ footer::before{background:#e9c27a}
 }
 @container (max-width:480px){.fo{--fw:104px}.fo .em{width:26px;height:26px;margin:-13px 0 0 -13px}}
 </style>
+<style id="shelfNaturalCss">
+/* bands sit a little closer on thin books, a little wider on thick ones */
+.shelfwrap .spine.d0::before{top:clamp(10px,9%,18px)}
+.shelfwrap .spine.d0::after{bottom:clamp(12px,8%,18px)}
+.fo{height:72%}
+</style>
 </head>
 <body>
 
@@ -1269,11 +1275,11 @@ function renderHeroArt() {
   const pad = ["#1f5f66", "#a3413a", "#2b4570", "#4c6b3c", "#e0a33a", "#6b4a7a", "#c96a4a"];
   const HC = ["#1f5f66", "#a3413a", "#2b4570", "#4c6b3c", "#e0a33a", "#6b4a7a", "#c96a4a", "#24324f", "#8a3a52", "#3c6e5c"];
   while (rest.length < 8) rest.push({ id: "", title: "", _c: pad[rest.length % pad.length] });
-  const SH = [92, 85, 97, 83, 90, 95, 87, 93], SW = [38, 33, 44, 36, 41, 40, 34, 45];
+  /*SHELFNATURAL*/ const SH = [90, 95, 84, 97, 88, 93, 86, 91], SW = [30, 48, 25, 39, 55, 34, 27, 44];
   const spine = (b, i) => { const n = hash((b.title || "x") + i); const h = SH[i % 8] - n % 3, w = SW[i % 8] + n % 3; const c = b._c || HC[hash(b.title) % HC.length];
-    return `<i class="spine d${(i * 3 + n) % 4}${i >= 6 ? " xtra" : ""}" style="--h:${h}%;--w:${w}px;background:${c}"></i>`; };
+    return `<i class="spine d0${i >= 6 ? " xtra" : ""}" style="--h:${h}%;--w:${w}px;background:${c}"></i>`; };
   const cut = Math.min(5, rest.length);
-  $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span><svg class="plant" viewBox="0 0 58 96" aria-hidden="true"><path d="M29 60C27 40 18 30 6 28c4 12 12 22 23 26z" fill="#7fa46f"/><path d="M29 60c2-22 10-34 24-38-3 14-11 26-24 32z" fill="#6a935c"/><path d="M29 62c-1-20 0-38 2-52 5 12 4 30-2 46z" fill="#8bb27a"/><path d="M12 62h34l-5 32H17z" fill="#d98b6f"/><rect x="9" y="58" width="40" height="8" rx="2" fill="#c97a5e"/></svg>${rest.slice(0, cut).map(spine).join("")}<span class="fo" style="--c:${face ? HC[(hash(face.title) + 3) % HC.length] : "#4f8a8b"}"><span class="fr"></span><span class="em"></span><span class="ln a"></span><span class="ln b"></span></span>${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}</div><div class="shelfboard"></div>`;
+  $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span><svg class="plant" viewBox="0 0 58 96" aria-hidden="true"><path d="M29 60C27 40 18 30 6 28c4 12 12 22 23 26z" fill="#7fa46f"/><path d="M29 60c2-22 10-34 24-38-3 14-11 26-24 32z" fill="#6a935c"/><path d="M29 62c-1-20 0-38 2-52 5 12 4 30-2 46z" fill="#8bb27a"/><path d="M12 62h34l-5 32H17z" fill="#d98b6f"/><rect x="9" y="58" width="40" height="8" rx="2" fill="#c97a5e"/></svg>${rest.slice(0, cut).map(spine).join("")}<span class="fo" style="--c:${face ? HC[(hash(face.title) + 3) % HC.length] : "#4f8a8b"}"><span class="fr"></span></span>${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}</div><div class="shelfboard"></div>`;
   renderPicks(vis);
   renderReaders(vis);
 }
