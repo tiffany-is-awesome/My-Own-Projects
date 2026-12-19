@@ -965,6 +965,44 @@ footer::before{background:#e9c27a}
 @container (max-width:380px){.shelfwrap .spine:nth-of-type(n+5){display:none}}
 </style>
 <style id="feesClearCss">/*FEESCLEAR*/.policy li.lateex{list-style:none;margin:4px 0 6px -18px;padding:8px 12px;border-radius:8px;background:#fff;border:1px dashed #e2cfa8;color:var(--ink);font-size:13.5px}.policy li.lateex b{color:var(--main)}</style>
+<style id="shelfArtCss">/*SHELFART*/
+.shelfwrap{gap:2px}
+.shelfwrap .spine{border-radius:3px 3px 0 0;box-shadow:inset 3px 0 0 rgba(255,255,255,.13),inset -5px 0 0 rgba(0,0,0,.22),inset 0 2px 0 rgba(255,255,255,.08)}
+.shelfwrap .spine::before,.shelfwrap .spine::after{content:"";position:absolute;left:0;right:0;border:0;background:none;height:auto}
+/* d0: double gold bands */
+.spine.d0::before{top:14px;height:6px;border-top:1.5px solid #e2b96c;border-bottom:1.5px solid #e2b96c}
+.spine.d0::after{bottom:16px;height:6px;border-top:1.5px solid #e2b96c;border-bottom:1.5px solid #e2b96c}
+/* d1: dark label plate with a gold frame */
+.spine.d1::before{top:16%;left:5px;right:7px;height:21%;background:rgba(0,0,0,.24);border:1.5px solid #d9ae62;border-radius:2px}
+.spine.d1::after{bottom:14px;height:3px;background:#d9ae62}
+/* d2: raised ribs */
+.spine.d2::before{top:10px;height:3px;background:rgba(0,0,0,.25);box-shadow:0 9px 0 rgba(0,0,0,.25),0 18px 0 rgba(0,0,0,.25),0 1px 0 rgba(255,255,255,.14)}
+.spine.d2::after{bottom:12px;height:3px;background:rgba(0,0,0,.25);box-shadow:0 -9px 0 rgba(0,0,0,.25),0 1px 0 rgba(255,255,255,.14)}
+/* d3: two-tone cloth with a gold line */
+.spine.d3::before{top:22px;left:9px;right:11px;height:9px;border-radius:50%;border:1.5px solid #e2b96c}
+.spine.d3::after{bottom:0;height:28%;background:rgba(0,0,0,.2);border-top:2px solid #d9ae62}
+/* face-out book */
+.fo{position:relative;flex:none;align-self:flex-end;display:block;width:var(--fw,138px);height:76%;margin:0 6px 0 7px;background:var(--c);border-radius:2px 5px 5px 2px;box-shadow:inset 10px 0 0 rgba(0,0,0,.2),inset 11px 0 0 rgba(255,255,255,.08),0 14px 22px -12px rgba(0,0,0,.6)}
+.fo::after{content:"";position:absolute;top:4px;bottom:3px;right:-4px;width:4px;background:#ece0c4;border-radius:0 2px 2px 0;box-shadow:inset -1px 0 0 rgba(0,0,0,.12)}
+.fo .fr{position:absolute;inset:12px 10px 12px 20px;border:1.5px solid rgba(233,194,122,.8);border-radius:2px}
+.fo .fr::before{content:"";position:absolute;inset:4px;border:1px solid rgba(233,194,122,.45)}
+.fo .em{position:absolute;left:calc(50% + 5px);top:34%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#e2b96c;box-shadow:0 0 0 4px var(--c),0 0 0 5.5px rgba(233,194,122,.8)}
+.fo .em::before{content:"";position:absolute;inset:9px 11px 10px;background:var(--c);clip-path:polygon(0 8%,50% 22%,100% 8%,100% 92%,50% 100%,0 92%)}
+.fo .ln{position:absolute;left:calc(50% + 5px);width:44%;height:3px;transform:translateX(-50%);background:rgba(233,194,122,.75);border-radius:2px}
+.fo .ln.a{top:60%}.fo .ln.b{top:calc(60% + 9px);width:30%}
+/* deeper shelf */
+.shelfboard{height:24px;background:#8a5a36;box-shadow:inset 0 7px 0 #a8774b,inset 0 8px 0 rgba(0,0,0,.12),inset 0 -5px 0 #6b4428,0 12px 0 -4px rgba(0,0,0,.2)}
+/* membership pile: smaller; on narrow cards it sits above the heading instead of beside it */
+.memcard{min-height:230px}
+.memcard::after{width:180px!important;height:161px!important;top:20px!important;right:20px!important}
+.memcard>h2,.memcard>.hand,.memcard>.memprice{padding-right:200px}
+@media (max-width:1180px){
+  .memcard{display:flex;flex-direction:column;align-items:stretch}
+  .memcard::after{position:static!important;order:-1;align-self:flex-start;width:120px!important;height:107px!important;margin:-6px 0 10px}
+  .memcard>h2,.memcard>.hand,.memcard>.memprice{padding-right:0}
+}
+@container (max-width:480px){.fo{--fw:104px}.fo .em{width:26px;height:26px;margin:-13px 0 0 -13px}}
+</style>
 </head>
 <body>
 
@@ -1231,10 +1269,11 @@ function renderHeroArt() {
   const pad = ["#1f5f66", "#a3413a", "#2b4570", "#4c6b3c", "#e0a33a", "#6b4a7a", "#c96a4a"];
   const HC = ["#1f5f66", "#a3413a", "#2b4570", "#4c6b3c", "#e0a33a", "#6b4a7a", "#c96a4a", "#24324f", "#8a3a52", "#3c6e5c"];
   while (rest.length < 8) rest.push({ id: "", title: "", _c: pad[rest.length % pad.length] });
-  const spine = (b, i) => { const n = hash((b.title || "x") + i); const h = 80 + n % 16, w = 32 + (n >> 3) % 10; const c = b._c || HC[hash(b.title) % HC.length];
-    return `<i class="spine${i >= 6 ? " xtra" : ""}" style="--h:${h}%;--w:${w}px;background:${c}"></i>`; };
+  const SH = [92, 85, 97, 83, 90, 95, 87, 93], SW = [38, 33, 44, 36, 41, 40, 34, 45];
+  const spine = (b, i) => { const n = hash((b.title || "x") + i); const h = SH[i % 8] - n % 3, w = SW[i % 8] + n % 3; const c = b._c || HC[hash(b.title) % HC.length];
+    return `<i class="spine d${(i * 3 + n) % 4}${i >= 6 ? " xtra" : ""}" style="--h:${h}%;--w:${w}px;background:${c}"></i>`; };
   const cut = Math.min(5, rest.length);
-  $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span><svg class="plant" viewBox="0 0 58 96" aria-hidden="true"><path d="M29 60C27 40 18 30 6 28c4 12 12 22 23 26z" fill="#7fa46f"/><path d="M29 60c2-22 10-34 24-38-3 14-11 26-24 32z" fill="#6a935c"/><path d="M29 62c-1-20 0-38 2-52 5 12 4 30-2 46z" fill="#8bb27a"/><path d="M12 62h34l-5 32H17z" fill="#d98b6f"/><rect x="9" y="58" width="40" height="8" rx="2" fill="#c97a5e"/></svg>${rest.slice(0, cut).map(spine).join("")}<span class="faceout"><span class="cover"><span class="gen" style="background:${face ? HC[(hash(face.title) + 3) % HC.length] : "#4f8a8b"}"></span></span></span>${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}</div><div class="shelfboard"></div>`;
+  $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span><svg class="plant" viewBox="0 0 58 96" aria-hidden="true"><path d="M29 60C27 40 18 30 6 28c4 12 12 22 23 26z" fill="#7fa46f"/><path d="M29 60c2-22 10-34 24-38-3 14-11 26-24 32z" fill="#6a935c"/><path d="M29 62c-1-20 0-38 2-52 5 12 4 30-2 46z" fill="#8bb27a"/><path d="M12 62h34l-5 32H17z" fill="#d98b6f"/><rect x="9" y="58" width="40" height="8" rx="2" fill="#c97a5e"/></svg>${rest.slice(0, cut).map(spine).join("")}<span class="fo" style="--c:${face ? HC[(hash(face.title) + 3) % HC.length] : "#4f8a8b"}"><span class="fr"></span><span class="em"></span><span class="ln a"></span><span class="ln b"></span></span>${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}</div><div class="shelfboard"></div>`;
   renderPicks(vis);
   renderReaders(vis);
 }
