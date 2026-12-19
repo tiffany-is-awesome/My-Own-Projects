@@ -896,6 +896,26 @@ footer::before{background:#e9c27a}
 @media (max-width:800px){.shelfwrap .plant{display:none}.shelfwrap{justify-content:center}}
 /* end final */
 </style>
+<style id="picksCss">/*PICKS*/
+.hand[data-ic=pick]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'/%3E%3C/svg%3E")}
+#picks .picks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(300px,1fr);gap:18px;margin-top:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;scrollbar-width:thin}
+.pickcard{scroll-snap-align:start;display:grid;grid-template-columns:118px minmax(0,1fr);gap:18px;align-items:start;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:var(--soft-shadow);text-align:left;position:relative}
+.pickcard .book{all:unset;cursor:pointer;display:block}
+.pickcard .cover{width:118px;margin:0}
+.pickcard h3{font-family:"Young Serif",Georgia,serif;font-size:19px;line-height:1.2;margin:0 0 2px;cursor:pointer}
+.pickcard .by{color:var(--soft);font-size:14px;margin-bottom:10px}
+.pickcard blockquote{margin:0 0 14px;padding:10px 14px;border-left:3px solid var(--gold);background:#fbf3e4;border-radius:0 8px 8px 0;font-style:italic;font-size:15.5px;line-height:1.45;color:var(--ink)}
+.pickcard>div:last-child{display:flex;flex-direction:column;align-self:stretch}
+.pickcard .bkfoot{margin-top:auto}
+.pickstar{position:absolute;left:8px;bottom:8px;z-index:2;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#fff;display:grid;place-items:center;font-size:14px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.pickquote{margin:6px 0 16px;padding:14px 18px;border-radius:10px;background:#fbf3e4;border:1px solid #ecd7ad}
+.pickquote b{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+.pickquote p{margin:0;font-style:italic;font-size:17px;line-height:1.45}
+.pickedit{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.pickedit textarea{width:100%;min-height:64px}
+.pickhint{color:var(--soft);font-size:15px}
+@media (max-width:600px){#picks .picks{grid-auto-columns:86%}.pickcard{grid-template-columns:92px minmax(0,1fr);gap:14px;padding:14px}.pickcard .cover{width:92px}}
+</style>
 </head>
 <body>
 
@@ -940,6 +960,7 @@ footer::before{background:#e9c27a}
         <p class="sub" id="arrSub"></p>
         <div class="strip" id="arrStrip"></div>
       </div>
+      <div id="picks"></div>
       <div id="readerShelves"></div>
       <div class="sec-head" id="howAnchor"><div><span class="hand">How it works</span><h2>Borrowing is easy</h2></div></div>
       <div class="steps" style="margin-top:16px">
@@ -1089,7 +1110,8 @@ function coverHTML(b, badge = true) {
     ? `<img src="${esc(b.cover_url)}" alt="" loading="lazy">`
     : `<div class="gen" style="background:${COLORS[hash(b.title) % COLORS.length]}"><strong>${esc(b.title)}</strong><small>${esc(b.author || "")}</small></div>`;
   const newHTML = badge && isNew(b) && st !== "hidden" ? `<span class="badge new">New</span>` : "";
-  return `<div class="cover${badge && (st === "reserved" || st === "rented") ? " borrowed" : ""}">${inner}${newHTML}${badgeHTML}</div>`;
+  const pickHTML = badge && b.picked_at && st !== "hidden" ? `<span class="pickstar" title="Recommended" aria-label="Recommended">★</span>` : "";
+  return `<div class="cover${badge && (st === "reserved" || st === "rented") ? " borrowed" : ""}">${inner}${newHTML}${pickHTML}${badgeHTML}</div>`;
 }
 
 /* ====== Shop ====== */
@@ -1127,7 +1149,23 @@ function renderHeroArt() {
     return `<i class="spine${i >= 6 ? " xtra" : ""}" style="--h:${h}%;--w:${w}px;background:${c}"></i>`; };
   const cut = Math.min(5, rest.length);
   $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span><svg class="plant" viewBox="0 0 58 96" aria-hidden="true"><path d="M29 60C27 40 18 30 6 28c4 12 12 22 23 26z" fill="#7fa46f"/><path d="M29 60c2-22 10-34 24-38-3 14-11 26-24 32z" fill="#6a935c"/><path d="M29 62c-1-20 0-38 2-52 5 12 4 30-2 46z" fill="#8bb27a"/><path d="M12 62h34l-5 32H17z" fill="#d98b6f"/><rect x="9" y="58" width="40" height="8" rx="2" fill="#c97a5e"/></svg>${rest.slice(0, cut).map(spine).join("")}<span class="faceout"><span class="cover"><span class="gen" style="background:${face ? HC[(hash(face.title) + 3) % HC.length] : "#4f8a8b"}"></span></span></span>${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}</div><div class="shelfboard"></div>`;
+  renderPicks(vis);
   renderReaders(vis);
+}
+const PICK = "★ Recommended";
+const isPick = b => !!(b && b.picked_at);
+function renderPicks(vis) {
+  const el = $("picks"); if (!el) return;
+  const list = vis.filter(isPick).sort((a, b) => new Date(b.picked_at) - new Date(a.picked_at));
+  if (!list.length) { el.innerHTML = isAdmin ? `<div class="sec-head"><div><span class="hand" data-ic="pick">Our picks</span><h2>Recommended books</h2></div></div><p class="pickhint">Only you can see this. Open any book and tap "★ Recommend this book" to put it here with a short note.</p>` : ""; return; }
+  el.innerHTML = `<div class="sec-head"><div><span class="hand" data-ic="pick">Our picks</span><h2>Recommended books</h2></div>${list.length > 3 ? `<button class="btn light small" id="picksAll">See all ${list.length}</button>` : ""}</div>
+    <div class="picks">${list.map(b => `<div class="pickcard"><button class="book" data-id="${b.id}" aria-label="${esc(b.title)}">${coverHTML(b)}</button><div>
+      <h3 data-open="${b.id}">${esc(b.title)}</h3><div class="by">${esc(b.author || "Unknown author")}</div>
+      ${b.pick_note ? `<blockquote>“${esc(b.pick_note)}”</blockquote>` : ""}
+      <div class="bkfoot"><span class="price">${money(b.price)}<small>/week</small></span>${canBorrow(b) ? `<button class="qa${bag.includes(b.id) ? " in" : ""}" data-add="${b.id}">${bag.includes(b.id) ? "In basket ✓" : heldForMe(b) ? "Held for you" : "Add"}</button>` : `<span class="out">${b.status === "available" ? "On hold" : "Borrowed"}</span>`}</div>
+    </div></div>`).join("")}</div>`;
+  el.querySelector(".picks").addEventListener("click", e => { const o = e.target.closest("[data-open]"); if (o) return openBook(o.dataset.open); onCardClick(e); });
+  const pa = $("picksAll"); if (pa) pa.onclick = () => { genre = PICK; query = ""; $("q").value = ""; onlyAvail = false; $("availOnly").checked = false; renderGenres(); renderGrid(); location.hash = "#books"; window.scrollTo(0, 0); };
 }
 function renderReaders(vis) {
   const el = $("readerShelves"); if (!el) return;
@@ -1143,13 +1181,13 @@ $("scrollCue").onclick = e => { e.preventDefault(); $("arrivalsAnchor").scrollIn
 $("howBtn").onclick = e => { e.preventDefault(); $("howAnchor").scrollIntoView({ behavior: "smooth" }); };
 function renderGenres() {
   const used = new Set(books.filter(b => b.status !== "hidden").flatMap(catsOf));
-  const gs = ["All", ...CATS.filter(c => used.has(c)), ...[...used].filter(c => !CATS.includes(c)).sort()];
+  const gs = ["All", ...(books.some(b => b.status !== "hidden" && isPick(b)) ? [PICK] : []), ...CATS.filter(c => used.has(c)), ...[...used].filter(c => !CATS.includes(c)).sort()];
   $("genreBar").innerHTML = gs.map(g => `<button class="chip" data-g="${esc(g)}" aria-pressed="${g === genre}">${esc(g)}</button>`).join("");
 }
 function matches(b) {
   if (b.status === "hidden") return false;
   if (onlyAvail && b.status !== "available") return false;
-  if (genre !== "All" && !catsOf(b).includes(genre)) return false;
+  if (genre === PICK) { if (!isPick(b)) return false; } else if (genre !== "All" && !catsOf(b).includes(genre)) return false;
   if (!query) return true;
   const hay = norm([b.title, b.author, b.illustrator, catsOf(b).join(" "), b.age_group, b.format, b.summary].join(" "));
   return norm(query).split(/\s+/).filter(Boolean).every(w => hay.includes(w));
@@ -1234,11 +1272,15 @@ function renderBookPage(id) {
         ${b.author ? `<p class="byline">by <button class="linkbtn" id="byAuthor">${esc(b.author)}</button></p>` : ""}
         ${cs.length ? `<div class="cats">${cs.map(c => `<button class="chip small" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}
         <dl class="meta">${rows.filter(r => r[0] !== "Author").map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl>
+        ${isPick(b) ? `<div class="pickquote"><b>★ Recommended</b>${b.pick_note ? `<p>“${esc(b.pick_note)}”</p>` : ""}</div>` : ""}
         <p class="sum">${esc(b.summary || "No summary yet.")}</p>
         ${twins.length ? `<p class="twins">Also on the shelf: ${twins.map(x => `<a href="#book-${x.id}">${esc(fmtLabel(x) || "another copy")}</a> <small>(${canBorrow(x) ? money(x.price) : x.status === "available" ? "on hold" : "borrowed"})</small>`).join(" · ")}</p>` : ""}
         ${isAdmin ? `<div class="card ownerbox"><div class="bigprice">${money(b.price)} <small class="sub" style="font-size:15px;font-weight:700">for ${RENTAL_DAYS} days</small></div>
                <p class="sub" style="font-size:15px;margin:4px 0 12px">Status: <b>${{ available: "On the shelf", reserved: "Reserved", rented: "Lent out", hidden: "Hidden" }[b.status] || esc(b.status)}</b>. Only you see this box.</p>
-               <div class="rowbtns"><button class="btn" id="ownEdit">Edit this book</button><a class="btn light" href="#business" id="ownLoans">See what's on loan</a></div></div>`
+               <div class="rowbtns"><button class="btn" id="ownEdit">Edit this book</button><a class="btn light" href="#business" id="ownLoans">See what's on loan</a></div>
+               <div class="pickedit"><label class="f" for="pickNote">${isPick(b) ? "★ Recommended on the home page. Your note:" : "Love this one? Recommend it on the home page"}</label>
+               <textarea class="in" id="pickNote" maxlength="160" placeholder="One fun line, like: Made me laugh out loud on the jeepney!">${esc(b.pick_note || "")}</textarea>
+               <div class="rowbtns" style="margin-top:8px"><button class="btn small" id="pickSave">${isPick(b) ? "Save note" : "★ Recommend this book"}</button>${isPick(b) ? `<button class="btn light small" id="pickOff">Stop recommending</button>` : ""}</div></div></div>`
         : b.status === "available" && heldForOther(b)
           ? `<div class="borrowedbox"><b>On hold for the next reader</b>Someone on the waiting list gets first dibs until ${esc(fmtDay(new Date(b.hold_until)))}. Join the waiting list and you'll be next in line.</div>`
         : b.status === "available"
@@ -1260,6 +1302,18 @@ function renderBookPage(id) {
   const add = $("addBtn");
   if (add) add.onclick = () => { addToBag(b.id); renderBookPage(b.id); };
   const oe = $("ownEdit"); if (oe) oe.onclick = () => editBook(b);
+  const setPick = async (on, btn) => {
+    const note = String($("pickNote").value || "").trim();
+    const row = on ? { pick_note: note || null, picked_at: b.picked_at || new Date().toISOString() } : { pick_note: null, picked_at: null };
+    btn.disabled = true;
+    const { error } = await db.from("librow_books").update(row).eq("id", b.id);
+    btn.disabled = false;
+    if (error) return toast(error.message);
+    Object.assign(b, row); toast(on ? "Saved! It's on the home page now." : "Removed from Recommended.");
+    renderBookPage(b.id); renderHeroArt(); renderGenres(); renderGrid(true);
+  };
+  const ps = $("pickSave"); if (ps) ps.onclick = () => setPick(true, ps);
+  const po = $("pickOff"); if (po) po.onclick = () => { if (armed(po, "Tap again to remove")) setPick(false, po); };
   const ol = $("ownLoans"); if (ol) ol.onclick = () => { ownerTab = "loans"; };
   const nb = $("notifyBtn"); if (nb) nb.onclick = () => { if (hasSaved(b.id, "notify") && !armed(nb, "Tap again to leave")) return; toggleSaved(b.id, "notify", () => renderBookPage(b.id)); };
   if ($("wlInfo") && me) db.rpc("librow_waitlist_position", { p_book: b.id }).then(({ data }) => { const x = Array.isArray(data) ? data[0] : data; const el = $("wlInfo"); if (!x || !el) return; el.textContent = x.pos ? `You're #${x.pos} in line${x.total > 1 ? ` of ${x.total}` : ""}. We'll hold it for you when it's your turn.` : x.total ? `${x.total} ${x.total === 1 ? "person is" : "people are"} waiting.` : "Nobody's waiting yet. You'd be first!"; });
