@@ -1014,6 +1014,26 @@ footer::before{background:#e9c27a}
 .shelfwrap .fo{height:246px;--fw:136px;margin:0 10px 0 41px;transform:rotate(-10deg);transform-origin:0 100%}
 @container (max-width:480px){.shelfwrap .fo{height:170px;--fw:100px;margin:0 8px 0 29px}}
 </style>
+<style id="rulesCss">/*RULESREADER*/
+.rulesbox{border:1px solid #ecd7ad;border-left:3px solid var(--main);background:#fffdf8;border-radius:12px;padding:14px 16px;margin:0 0 18px;font-size:14.5px;line-height:1.45}
+.rulesbox h4{margin:0 0 4px;font-size:17px;display:flex;gap:8px;align-items:center}
+.rulesbox p{margin:4px 0}
+.rulesbox .rr-sub{color:var(--soft);font-size:13.5px}
+.rulesbox ul{list-style:none;margin:8px 0;padding:0}
+.rulesbox li{padding:7px 0;border-top:1px dashed #ead9bd}
+.rulesbox li:first-child{border-top:0}
+.rulesbox label.rr-ch{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-weight:600}
+.rulesbox label.rr-ch input{margin-top:3px;flex:none;width:17px;height:17px;accent-color:var(--main)}
+.rulesbox .rr-q{display:block;font-weight:400;color:var(--soft);font-size:13px;font-style:italic}
+.rulesbox .rr-was{font-weight:400;color:var(--soft)}
+.rulesbox .rr-cant li{padding-left:22px;position:relative}
+.rulesbox .rr-cant li::before{content:"✋";position:absolute;left:0;top:7px;font-size:13px}
+.rulesbox .rr-clash li::before{content:"⚠️"}
+.rulesbox .rr-ok{color:#2f6b3f;font-weight:700}
+.rulesbox .rowbtns{margin:8px 0 0}
+.rulesbox .rr-busy{display:inline-block;width:14px;height:14px;border:2px solid #e3cfa6;border-top-color:var(--main);border-radius:50%;animation:rrspin .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes rrspin{to{transform:rotate(360deg)}}
+</style>
 </head>
 <body>
 
@@ -1904,6 +1924,7 @@ function wireEditable(root) {
     el.addEventListener("paste", e => { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text/plain")); });
     el.addEventListener("keydown", e => { if (e.key === "Enter" && el.dataset.line) { e.preventDefault(); el.blur(); } });
     el.addEventListener("input", () => {
+      rulesSoon();
       if (el.dataset.cond != null) return;
       const v = el.innerText.replace(/\u00a0/g, " ").replace(/\n+$/, "");
       if (el.dataset.p) { apSet(el.dataset.p, v); abQueue("about_page"); } else { settings[el.dataset.k] = v.trim(); abQueue(el.dataset.k); }
@@ -1911,7 +1932,7 @@ function wireEditable(root) {
     });
     el.addEventListener("blur", () => { if (abPending.size) abQueue([...abPending][0], true); });
   });
-  root.querySelectorAll(".edn").forEach(el => el.addEventListener("input", () => { settings[el.dataset.k] = Math.max(0, Number(el.value || 0)); abQueue(el.dataset.k); }));
+  root.querySelectorAll(".edn").forEach(el => el.addEventListener("input", () => { settings[el.dataset.k] = Math.max(0, Number(el.value || 0)); abQueue(el.dataset.k); rulesSoon(); }));
 }
 function renderFoot() {
   const a = ap(), box = $("footEd"); if (!box) return;
@@ -1940,7 +1961,7 @@ function renderAbout() {
       <div class="faq">${E ? a.faq.map((x, i) => `<div class="faqed">${tools("faq", i, a.faq.length)}${ed(x.q, { p: `faq.${i}.q`, tag: "div", cls: "q", ph: "Type a question" })}${ed(x.a, { p: `faq.${i}.a`, tag: "div", cls: "ans", line: false, ph: "Type the answer" })}</div>`).join("") + `<button class="edadd" id="addFaq">+ Add a question</button>`
         : a.faq.filter(x => x.q).map(x => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`).join("")}</div>` : ""}
     </div>
-    <aside>
+    <aside>${E ? rulesBoxHTML() : ""}
       <div class="panel"><h3 style="font-size:24px">${ed(a.pick_title, { p: "pick_title", ph: "Box title" })}</h3>
         ${settings.pickup_spot || E ? `<p><b>${ed(a.where_lbl, { p: "where_lbl" })}</b> ${ed(settings.pickup_spot || "", { k: "pickup_spot", ph: "Like: Blue gate, near the corner store" })}</p>` : ""}
         ${settings.pickup_hours || E ? `<p><b>${ed(a.when_lbl, { p: "when_lbl" })}</b> ${ed(settings.pickup_hours || "", { k: "pickup_hours", ph: "Like: Weekdays 4 to 7 PM" })}</p>` : ""}
@@ -1959,7 +1980,7 @@ function renderAbout() {
   if ($("edPrev")) $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; renderAbout(); renderFoot(); };
   if (abPending.size) abState("Saving…");
   if (!E) return;
-  const root = $("aboutRoot"); wireEditable(root);
+  const root = $("aboutRoot"); wireEditable(root); rulesShow();
   const focusLast = sel => { const els = root.querySelectorAll(sel); if (els.length) els[els.length - 1].focus(); };
   $("addStep").onclick = () => { apEdit(o => o.steps = [...o.steps, { t: "", p: "" }]); focusLast(".step h3"); };
   $("addFaq").onclick = () => { apEdit(o => o.faq = [...o.faq, { q: "", a: "" }]); focusLast(".faqed .q"); };
@@ -2092,15 +2113,15 @@ function renderMembershipOwner(root) {
   const E = abEditing;
   root.innerHTML = `${E ? `<div class="edbar"><span><b>Editing mode.</b> Click any text to change it. Your changes save on their own.</span><label class="check" style="margin:0"><input type="checkbox" id="memOn" ${subOn() ? "checked" : ""}> Show it to customers</label><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
     : `<div class="edbar"><span>This is what your customers see.</span><button class="btn small" id="edPrev">Back to editing</button></div>`}
-    <div class="mempage">${subCardHTML()}<div class="memside">${E && !subOn() ? `<p class="sub"><b>Hidden right now.</b> Customers can't see or join it until you tick "Show it to customers".</p>` : ""}${E ? `<p class="sub">Members and payments are in <a href="#business" id="toMembers">Business → Members</a>.</p>` : `<div class="rowbtns"><span class="btn">Join for ${money(settings.sub_price || 0)}</span></div>`}${feesHTML()}</div></div>`;
+    <div class="mempage">${subCardHTML()}<div class="memside">${E ? rulesBoxHTML() : ""}${E && !subOn() ? `<p class="sub"><b>Hidden right now.</b> Customers can't see or join it until you tick "Show it to customers".</p>` : ""}${E ? `<p class="sub">Members and payments are in <a href="#business" id="toMembers">Business → Members</a>.</p>` : `<div class="rowbtns"><span class="btn">Join for ${money(settings.sub_price || 0)}</span></div>`}${feesHTML()}</div></div>`;
   $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; renderMembership(); renderFoot(); };
   if ($("toMembers")) $("toMembers").onclick = () => { ownerTab = "members"; };
   if (abPending.size) abState("Saving…");
   if (!E) return;
-  wireEditable(root);
+  wireEditable(root); rulesShow();
   const condSave = () => { settings.sub_conditions = [...root.querySelectorAll("[data-cond]")].map(x => x.innerText.replace(/\u00a0/g, " ").trim()).join("\n"); abQueue("sub_conditions"); };
   root.querySelectorAll("[data-cond]").forEach(el => el.addEventListener("input", condSave));
-  root.querySelectorAll(".edsel").forEach(el => el.onchange = () => { settings[el.dataset.k] = el.value; abQueue(el.dataset.k, true); });
+  root.querySelectorAll(".edsel").forEach(el => el.onchange = () => { settings[el.dataset.k] = el.value; abQueue(el.dataset.k, true); rulesSoon(); });
   $("memOn").onchange = e => { settings.sub_enabled = e.target.checked; abQueue("sub_enabled", true); renderMembership(); renderHomeMember(); };
   $("addCond").onclick = () => { settings.sub_conditions = String(settings.sub_conditions || "").replace(/\n+$/, "") + "\n"; abQueue("sub_conditions", true); renderMembership(); const l = root.querySelectorAll("[data-cond]"); l[l.length - 1].focus(); };
   root.querySelectorAll("[data-crm]").forEach(b => b.onclick = () => { if (!armed(b, "Remove?")) return; const arr = String(settings.sub_conditions || "").split("\n"); arr.splice(Number(b.dataset.crm), 1); settings.sub_conditions = arr.join("\n"); abQueue("sub_conditions", true); renderMembership(); });
@@ -2149,7 +2170,8 @@ async function renderMembers() {
     ${grp("Waiting to pay", req, x => row(x, `<button class="btn small" data-sa="activate" data-id="${x.id}">Paid, start it</button><button class="btn light small" data-sa="decline" data-id="${x.id}">Decline</button>`, ""))}
     ${memberTable(act, over, past)}
     ${payList.length ? `<h3 class="loanhead">Membership payments <span>${money(payList.reduce((s, p) => s + Number(p.amount || 0), 0))}</span></h3><div class="panel memtable"><table><thead><tr><th>Date</th><th>Member</th><th>What</th><th>Covers until</th><th style="text-align:right">Amount</th></tr></thead><tbody>${payList.slice(0, 50).map(p => `<tr><td>${esc(fmtDay(new Date(p.paid_at)))}</td><td><b>${esc(p.customer_name || "Member")}</b></td><td>${p.kind === "start" ? "New membership" : "Renewal"}</td><td>${p.period_end ? esc(fmtDay(new Date(p.period_end))) : "—"}</td><td style="text-align:right"><b>${money(p.amount)}</b></td></tr>`).join("")}</tbody></table></div>` : ""}
-    <form class="panel" id="planForm" style="max-width:640px;margin-top:22px">
+    ${rulesBoxHTML("max-width:640px;margin-top:22px")}
+    <form class="panel" id="planForm" style="max-width:640px">
       <h3 style="font-size:24px">Your plan</h3>
       <p class="sub">Or <a href="#membership">edit the membership page itself</a>, right where customers see it.</p>
       <label class="check"><input type="checkbox" id="spOn" ${subOn() ? "checked" : ""}> Show the membership on the website</label>
@@ -2164,6 +2186,7 @@ async function renderMembers() {
       <div class="rowbtns"><button class="btn" type="submit">Save plan</button></div>
       <p class="sub" style="font-size:14px">New prices apply to new members. People who already joined keep the price they joined at.</p>
     </form>`;
+  rulesShow();
   $("planForm").onsubmit = async e => {
     e.preventDefault();
     const rows = [["sub_enabled", $("spOn").checked], ["sub_name", $("spName").value.trim() || "Membership"], ["sub_price", Math.max(0, Number($("spPrice").value || 0))], ["sub_period", $("spPer").value], ["sub_free_rentals", $("spFree").checked], ["sub_max_books", Math.max(0, Math.floor(Number($("spMax").value || 0)))], ["sub_conditions", $("spCond").value.trim()]].map(([key, value]) => ({ key, value }));
@@ -2339,7 +2362,7 @@ async function identify(blob) {
   await loadPuter();
   const file = new File([blob], "book.jpg", { type: "image/jpeg" });
   const resp = await puter.ai.chat(PROMPT(), file);
-  const info = parseAI(resp);
+  const info = parseAI(resp); store.set("librow_puter_ok", 1);
   if (info.format) { const f = String(info.format).toLowerCase(); info.format = /soft|paper/.test(f) && !/mass/.test(f) ? "Paperback" : /hard/.test(f) ? "Hardcover" : /board/.test(f) ? "Board book" : /mass/.test(f) ? "Mass market paperback" : /spiral/.test(f) ? "Spiral-bound" : info.format; }
   return info;
 }
@@ -3456,8 +3479,123 @@ function renderClosedEditor() {
   box.querySelectorAll("[data-quick]").forEach(b => b.onclick = async () => { const t = new Date(); t.setDate(t.getDate() + Number(b.dataset.quick)); const k = isoDay(t); if (closedRangeOn(t)) return toast("That day is already marked closed"); const l = cur(); l.push({ from: k, to: "", note: "" }); await save("closed_days", l); renderClosedEditor(); });
   $("cAdd").onclick = async () => { const l = cur(); const t = new Date(); t.setDate(t.getDate() + 1); l.push({ from: isoDay(t), to: "", note: "" }); await save("closed_days", l); renderClosedEditor(); const ins = box.querySelectorAll('.crange input[data-f="from"]'); if (ins.length) ins[ins.length - 1].focus(); };
 }
+/* ====== rules reader: the site reads what the owner wrote and offers to follow it ====== */
+const RULE_KEYS = {
+  sub_price: { t: "money", say: v => `Membership costs ${money(v)}` },
+  sub_period: { t: "period", say: v => `Members pay once per ${(PERIODS[v] || PERIODS.month)[0]}` },
+  sub_free_rentals: { t: "bool", say: v => v ? "Members borrow books for free" : "Members still pay for each book" },
+  sub_max_books: { t: "int", min: 0, max: 20, say: v => v ? `Members can have up to ${v} book${v == 1 ? "" : "s"} at a time` : "Members can have any number of books at a time" },
+  late_fee_per_day: { t: "money", say: v => v ? `Late fee is ${money(v)} per day` : "No late fee" },
+  late_fee_per_book: { t: "bool", say: v => v ? "The late fee is charged for each late book" : "The late fee is charged once per order, not per book" },
+  late_fee_max: { t: "money", say: v => v ? `Late fees stop at ${money(v)}` : "No limit on late fees" },
+  deposit_amount: { t: "money", say: v => v ? `A refundable deposit of ${money(v)} per order` : "No deposit" },
+  allow_extend: { t: "bool", say: v => v ? `Customers can extend a rental once (+${RENTAL_DAYS} days)` : "Customers can't extend a rental" },
+  hold_hours: { t: "int", min: 1, max: 168, say: v => `A returned book is held ${v} hours for the next person on its waiting list` },
+  unclaimed_days: { t: "int", min: 1, max: 30, say: v => `Reservations nobody picks up are cancelled after ${v} day${v == 1 ? "" : "s"}` }
+};
+const ruleDefault = { sub_free_rentals: true, late_fee_per_book: true, allow_extend: true, hold_hours: 48, unclaimed_days: 3, sub_period: "month" };
+function ruleVal(k) {
+  const d = RULE_KEYS[k], v = settings[k] ?? ruleDefault[k];
+  if (d.t === "bool") return !(v === false || v === "false");
+  if (d.t === "period") return PERIODS[v] ? v : "month";
+  return Number(v) || 0;
+}
+function ruleClean(k, v) {
+  const d = RULE_KEYS[k]; if (!d) return undefined;
+  if (d.t === "bool") { if (typeof v === "boolean") return v; const x = String(v).toLowerCase(); return x === "true" || x === "yes" ? true : x === "false" || x === "no" ? false : undefined; }
+  if (d.t === "period") { const x = String(v).toLowerCase(); return PERIODS[x] ? x : /quarter|3 ?month/.test(x) ? "3 months" : /year|annual/.test(x) ? "year" : /week/.test(x) ? "week" : /month/.test(x) ? "month" : undefined; }
+  const n = Number(String(v).replace(/[^\d.]/g, "")); if (!isFinite(n) || String(v).trim() === "") return undefined;
+  if (d.t === "int") return Math.min(d.max, Math.max(d.min, Math.round(n)));
+  return Math.max(0, Math.round(n * 100) / 100);
+}
+function rulesTexts() {
+  const a = ap(), out = [];
+  const add = (where, t) => { t = String(t || "").trim(); if (t) out.push(`[${where}]\n${t}`); };
+  if (subOn() || String(settings.sub_conditions || "").trim()) add(`Membership "${settings.sub_name || "Membership"}" conditions`, settings.sub_conditions);
+  add("Book care note", settings.care_note);
+  add("Damage and lost-book policy", settings.damage_policy);
+  add("Extra fee notes", (a.fees_extra || []).filter(Boolean).join("\n"));
+  add("FAQ", (a.faq || []).filter(x => x.q || x.a).map(x => `Q: ${x.q}\nA: ${x.a}`).join("\n\n"));
+  add("How it works", (a.steps || []).filter(x => x.t || x.p).map(x => `${x.t}: ${x.p}`).join("\n"));
+  add("Pickup info", [settings.pickup_info, settings.pickup_hours].filter(Boolean).join("\n"));
+  add("About", settings.about_text);
+  return out.join("\n\n");
+}
+const rulesNow = () => Object.fromEntries(Object.keys(RULE_KEYS).map(k => [k, ruleVal(k)]));
+const rrHash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+const rulesSig = () => rrHash(rulesTexts() + JSON.stringify(rulesNow()) + (settings.currency || ""));
+const RULES_PROMPT = (texts, now) => `RULES TO READ. You help the owner of Lib'row, a small neighborhood book rental shop (${RENTAL_DAYS}-day rentals, pickup only, currency ${settings.currency || "₱"}). Below is everything she wrote on her website, then the website's current settings. Read her words like a careful shop assistant and find where her words and the settings disagree.
+
+HER WORDS:
+${texts}
+
+CURRENT WEBSITE SETTINGS (key: value):
+${Object.entries(now).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join("\n")}
+
+What each setting means: sub_price = membership price; sub_period = how often members pay, one of ${JSON.stringify(Object.keys(PERIODS))}; sub_free_rentals = members borrow books free (true/false); sub_max_books = most books a member can have at once (0 = no limit); late_fee_per_day = late fee per day; late_fee_per_book = true if the late fee is charged for each late book, false if once per order; late_fee_max = highest late fee (0 = no limit); deposit_amount = refundable deposit per order (0 = none); allow_extend = customers may extend a rental once by ${RENTAL_DAYS} days; hold_hours = hours a returned book is held for the next person on its waiting list; unclaimed_days = days before an unclaimed reservation is cancelled.
+
+Reply with ONLY a JSON object, no other text:
+{"changes": [{"key": one of the setting keys above, "value": the new value, "quote": the few words of hers it comes from}], "cant": [{"rule": her rule in a few plain words, "why": one short friendly sentence on why the website can't do it by itself}], "clashes": [{"note": one short sentence on two places in her words that say different things}]}
+Rules: Only add a change when her words clearly state a value that is DIFFERENT from the current setting. Never guess. Example lines or worked examples that just restate the current numbers are not changes. "cant" is for real rules she wrote that the website has no setting for (like a ${RENTAL_DAYS}-day rental length change, age limits, "first month half price", "members get a free extension", specific pickup times, how to pay damage fees): only list actual rules, not friendly sentences, descriptions or tips. Write for a non-technical shop owner, never mention setting keys in "rule", "why" or "note". Use empty arrays when there is nothing.`;
+let rrCache = store.get("librow_rules", null), rrTimer = null, rrBusy = false, rrErr = "";
+async function rulesCheck(force) {
+  if (!isAdmin || rrBusy) return;
+  const sig = rulesSig(), texts = rulesTexts();
+  if (!force && rrCache && rrCache.sig === sig) return rulesShow();
+  if (!texts) { rrCache = null; return rulesShow(); }
+  rrBusy = true; rrErr = ""; rulesShow();
+  try {
+    await loadPuter();
+    const res = parseAI(await puter.ai.chat(RULES_PROMPT(texts, rulesNow())));
+    const now = rulesNow(), seen = new Set();
+    const changes = (Array.isArray(res.changes) ? res.changes : []).map(c => ({ key: c && c.key, value: c && ruleClean(c.key, c.value), quote: String((c && c.quote) || "").slice(0, 160) }))
+      .filter(c => RULE_KEYS[c.key] && c.value !== undefined && c.value !== now[c.key] && !seen.has(c.key) && seen.add(c.key));
+    const list = (x, f) => (Array.isArray(x) ? x : []).map(f).filter(Boolean).slice(0, 8);
+    rrCache = { sig: rulesSig(), at: Date.now(), changes, cant: list(res.cant, c => c && c.rule ? { rule: String(c.rule).slice(0, 160), why: String(c.why || "").slice(0, 220) } : null), clashes: list(res.clashes, c => c && c.note ? String(c.note).slice(0, 240) : null) };
+    store.set("librow_rules", rrCache); store.set("librow_puter_ok", 1);
+  } catch (e) { rrErr = "Puter couldn't read it just now. Try again in a moment."; }
+  rrBusy = false; rulesShow();
+}
+/* hidden pages keep their box too, so every box gets the same content */
+function rulesSoon(ms) { if (!isAdmin) return; clearTimeout(rrTimer); rrTimer = setTimeout(() => { if (document.querySelector(".rulesbox")) rulesCheck(); }, ms ?? 3500); }
+const rulesBoxHTML = (style = "") => `<div class="rulesbox" aria-live="polite"${style ? ` style="${style}"` : ""}></div>`;
+function rulesShow() { if (isAdmin) document.querySelectorAll(".rulesbox").forEach(rulesFill); }
+function rulesFill(box) {
+  const q = sel => box.querySelector(sel);
+  const fresh = rrCache && rrCache.sig === rulesSig();
+  const head = `<h4><span aria-hidden="true">📖</span> The site reads your rules</h4>`;
+  if (rrBusy) { box.innerHTML = `${head}<p><span class="rr-busy" aria-hidden="true"></span>Reading what you wrote…</p>`; return; }
+  if (!rulesTexts()) { box.innerHTML = `${head}<p class="rr-sub">Write your conditions, fees or FAQ, and I'll check that the website works the way your words say.</p>`; return; }
+  if (!fresh) {
+    box.innerHTML = `${head}<p class="rr-sub">${rrErr ? esc(rrErr) : "When you change your conditions, fees or FAQ, I read them and check the website follows them."}</p><div class="rowbtns"><button class="btn small" data-rrgo>Read my rules now</button></div>`;
+    q("[data-rrgo]").onclick = () => rulesCheck(true);
+    if (!rrErr && store.get("librow_puter_ok", 0)) rulesSoon(1200);
+    return;
+  }
+  const c = rrCache, now = rulesNow();
+  const chg = c.changes.filter(x => x.value !== now[x.key]);
+  box.innerHTML = head + (chg.length ? `<p>Here's what I understood from your words. Tick what the website should follow:</p><ul>${chg.map((x, i) => `<li><label class="rr-ch"><input type="checkbox" data-rr="${i}" checked><span>${esc(RULE_KEYS[x.key].say(x.value))} <span class="rr-was">(right now: ${esc(RULE_KEYS[x.key].say(now[x.key]).replace(/^./, m => m.toLowerCase()))})</span>${x.quote ? `<span class="rr-q">From: “${esc(x.quote)}”</span>` : ""}</span></label></li>`).join("")}</ul><div class="rowbtns"><button class="btn small" data-rruse>Make the site follow this</button><button class="btn light small" data-rrskip>Leave it as it is</button></div>`
+      : c.kept ? `<p class="rr-sub">You chose to keep the website's current settings. Customers still see your words, so you may want to change them to match.</p>` : `<p class="rr-ok">✓ The website already works the way your words say.</p>`)
+    + (c.clashes.length ? `<p style="margin-top:10px"><b>Two places say different things:</b></p><ul class="rr-cant rr-clash">${c.clashes.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : "")
+    + (c.cant.length ? `<p style="margin-top:10px"><b>The site can't do these by itself.</b> <span class="rr-sub">Customers still see your words; you handle these in person.</span></p><ul class="rr-cant">${c.cant.map(x => `<li><b>${esc(x.rule)}</b>${x.why ? `<span class="rr-q" style="font-style:normal">${esc(x.why)}</span>` : ""}</li>`).join("")}</ul>` : "")
+    + `<p class="rr-sub" style="margin-top:8px">Checked ${esc(new Date(c.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))} · <a href="#" data-rragain>Read again</a></p>`;
+  q("[data-rragain]").onclick = e => { e.preventDefault(); rulesCheck(true); };
+  if (!chg.length) return;
+  q("[data-rrskip]").onclick = () => { rrCache = { ...c, changes: [], kept: 1 }; store.set("librow_rules", rrCache); rulesShow(); toast("Okay, the settings stay as they are"); };
+  q("[data-rruse]").onclick = async e => {
+    const pick = chg.filter((_, i) => box.querySelector(`[data-rr="${i}"]`).checked); if (!pick.length) return toast("Tick at least one");
+    e.currentTarget.disabled = true;
+    const { error } = await db.from("librow_settings").upsert(pick.map(x => ({ key: x.key, value: x.value })));
+    if (error) { e.currentTarget.disabled = false; return toast(error.message); }
+    pick.forEach(x => settings[x.key] = x.value);
+    rrCache = { ...c, sig: rulesSig(), changes: [], kept: 0 }; store.set("librow_rules", rrCache);
+    toast(`Done! The site now follows ${pick.length === 1 ? "that rule" : "those rules"}.`);
+    renderHomeMember(); route();
+  };
+}
+
 function renderSettings() {
-  $("tabBody").innerHTML = `<div class="panel" id="alertsOwner" style="max-width:760px"></div><div class="panel" id="closedEd" style="max-width:760px"></div>` + payEditorHTML() + catEditorHTML() + `<div class="panel" style="max-width:640px"><h3 style="font-size:24px;margin:0 0 6px">Shop settings</h3>
+  $("tabBody").innerHTML = rulesBoxHTML("max-width:760px") + `<div class="panel" id="alertsOwner" style="max-width:760px"></div><div class="panel" id="closedEd" style="max-width:760px"></div>` + payEditorHTML() + catEditorHTML() + `<div class="panel" style="max-width:640px"><h3 style="font-size:24px;margin:0 0 6px">Shop settings</h3>
     <label class="f" for="sCur">Currency symbol</label><input class="in" id="sCur" maxlength="4" value="${esc(settings.currency || "₱")}" style="max-width:120px">
     <label class="f" for="sLate">Late fee per day</label><input class="in" id="sLate" type="number" min="0" step="1" value="${esc(settings.late_fee_per_day ?? 5)}" style="max-width:160px">
     <label class="check"><input type="checkbox" id="sLatePer" ${perBookLate() ? "checked" : ""}> Charge the late fee for each late book (3 late books = 3 times the fee)</label>
@@ -3475,12 +3613,12 @@ function renderSettings() {
     <p class="sub">You can change everything on the About page right on the page itself. <a href="#about">Open the About page</a> and click any text.</p>
     <div class="rowbtns"><button class="btn" id="sSave">Save settings</button></div>
     <p style="color:var(--soft);font-size:14px;margin-top:14px">Signed in as ${esc(me.email)}</p></div>`;
-  wirePayEditor(); wireCatEditor(); renderAlerts("owner"); renderClosedEditor();
+  wirePayEditor(); wireCatEditor(); renderAlerts("owner"); renderClosedEditor(); rulesShow();
   $("sSave").onclick = async () => {
     const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "late_fee_max", value: Math.max(0, Number($("sLateMax").value || 0)) }, { key: "late_fee_per_book", value: $("sLatePer").checked }, { key: "deposit_amount", value: Math.max(0, Number($("sDep").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "care_note", value: $("sCare").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "unclaimed_days", value: Math.max(1, Math.floor(Number($("sUnc").value || 3))) }];
     const { error } = await db.from("librow_settings").upsert(rows);
     if (error) return toast(error.message);
-    rows.forEach(r => settings[r.key] = r.value); toast("Settings saved"); loadSettings(); renderArrivals(); renderGrid();
+    rows.forEach(r => settings[r.key] = r.value); toast("Settings saved"); rulesShow(); loadSettings(); renderArrivals(); renderGrid();
   };
 }
 
