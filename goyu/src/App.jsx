@@ -117,7 +117,7 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="topbar-inner">
-          <a className="logo" href="#/home" aria-label="Goyu home"><span className="logo-mark">G</span><span>GOYU</span></a>
+          <a className="logo" href="#/home" aria-label="Goyu home"><span className="logo-word">Goyu</span><span className="logo-caption"><span className="cap-full">Goyu (고유) is Korean for “uniquely yours.”</span><span className="cap-mid"><span className="l">Korean for</span> <span className="l">“uniquely yours.”</span></span> <span className="cap-go">Go, you!</span></span></a>
           <nav className="nav" aria-label="Main">
             {NAV.map(([h, l, primary]) => <a key={h} href={h} className={(active === h ? 'active' : '') + (primary ? ' primary' : '')}>{l}</a>)}
           </nav>

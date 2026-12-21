@@ -29,7 +29,7 @@ with sync_playwright() as p:
             if not s['tipOnScreen'] or not s['spotOnScreen'] or s['overlap']: bad.append((s['count'], s['title'], s))
             if k in (2, 5, 9): pg.screenshot(path=f'/tmp/goyu-e2e/tour-{name}-{k+1}.png')
             if k == 3:  # Back works
-                pg.get_by_role('button', name='Back').click(); pg.wait_for_timeout(450)
+                pg.get_by_role('button', name='Back', exact=True).click(); pg.wait_for_timeout(450)
                 back = pg.evaluate(STATE)['title']; pg.locator('.tour-tip .btn.accent').click(); pg.wait_for_timeout(450)
                 ok(f'{name}: Back goes to the previous step', back == seen[2], back)
             last = 'Your turn' in s['title']

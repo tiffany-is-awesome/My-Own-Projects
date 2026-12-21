@@ -17,6 +17,11 @@
 
 
 
+
+## 2026-12-21 — Logo says Goyu, with a caption
+- The logo is now the word "Goyu" in brand red (the red "G" square is gone), with a small caption underneath explaining the name: "Goyu (고유) is Korean for “uniquely yours.” Go, you!" Tablets show "Korean for “uniquely yours.” Go, you!"; phones show it on three short lines so it fits beside the buttons (phones used to hide the logo's text). Tapping the logo flips the word.
+- Test fix: the tour test's "Back" button search also matched the new site-wide "Feedback" button; it now matches "Back" exactly.
+
 ## 2026-12-17 — Detailed feedback hidden by default (Settings switch)
 - Outfits now show only their verdict (e.g. "Good outfit" and the main reason). The reasons, score numbers and detailed per-check scores are hidden everywhere (outfit cards, Home, Rediscover, Family, Calendar, the builder's "Scores & details", Compare, saved outfits, lookbooks and their average score) unless you switch on **Settings → Outfit feedback → Show reasons and detailed scores under outfits**. When on, they appear folded under the verdict as before. The setting is kept in this browser.
 - A short "Less certain" note still shows on outfits that use pieces whose details haven't been checked, since it's about how far to trust the verdict.
