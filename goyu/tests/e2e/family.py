@@ -19,8 +19,8 @@ with sync_playwright() as p:
     ok('age and height saved; age under 13 makes a child', ['Dad', 'adult', None, 188] in prof and ['Mia', 'child', 6, None] in prof, str(prof))
 
     # the family look
-    pg.goto(URL + '#/family'); pg.wait_for_timeout(500); pg.locator('.family-go').click(); pg.wait_for_timeout(1500)
-    ok('everyone shown together on mannequins', pg.locator('.family-result .lineup-fig').count() == 3)
+    pg.goto(URL + '#/family'); pg.wait_for_timeout(500); pg.wait_for_timeout(1500)
+    ok('everyone shown together on mannequins', pg.locator('.family-result .lineup-fig:not(.ghost)').count() == 3)
     s = pg.evaluate(H)
     ok('mannequins sized by height (Dad 188 cm tallest, Mia 6 years smallest)', s[1] > s[0] > s[2], str(s))
     ok('one review of how the family looks together', pg.locator('.family-review .verdict-label').inner_text().lower() in ('great together', 'goes well together', 'could go together better'))
@@ -61,7 +61,7 @@ with sync_playwright() as p:
     ok('saved with everyone\'s outfit and styling', len(e['members']) == 3 and any(m.get('styling') for m in e['members']), str([m.get('styling') for m in e['members']]))
     pg.reload(); pg.wait_for_timeout(700)
     pg.locator('.ensemble').first.get_by_role('button', name='Open').click(); pg.wait_for_timeout(600)
-    ok('a saved family look reopens for more changes', pg.locator('.family-result .lineup-fig').count() == 3 and pg.get_by_role('button', name='✓ Saved').count() == 1)
+    ok('a saved family look reopens for more changes', pg.locator('.family-result .lineup-fig:not(.ghost)').count() == 3 and pg.get_by_role('button', name='✓ Saved').count() == 1)
 
     # each member's mannequin in their closet
     pg.goto(URL + '#/closet'); pg.wait_for_timeout(700)
@@ -71,11 +71,25 @@ with sync_playwright() as p:
     ok('no page errors', not errs, str(errs))
     c.close()
 
+    # effortless start: a brand-new user sees mannequins straight away, adds people and clothes without leaving
+    c = b.new_context(viewport={'width': 1280, 'height': 900}); pg = c.new_page()
+    pg.goto(URL); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.tourSeen','1')"); pg.reload(); pg.wait_for_timeout(400)
+    pg.goto(URL + '#/family'); pg.wait_for_timeout(700)
+    ok('new user: mannequins straight away, with "Add your clothes" and "+ Add someone"', pg.get_by_role('button', name='Add your clothes').count() == 1 and pg.get_by_role('button', name='+ Add someone').count() == 1)
+    pg.get_by_role('button', name='+ Add someone').click(); pg.wait_for_timeout(300)
+    pg.locator('.profile-add input').first.fill('Ana'); pg.locator('.profile-add').get_by_role('button').first.click(); pg.wait_for_timeout(300)
+    pg.get_by_role('button', name='Done').click(); pg.wait_for_timeout(500)
+    pg.get_by_role('button', name="Add Ana's clothes").click(); pg.wait_for_timeout(300)
+    pg.get_by_role('button', name='Add without a photo').click(); pg.wait_for_timeout(200)
+    pg.locator('.item-form select').nth(0).select_option('dress'); pg.get_by_role('button', name='Add to closet').click(); pg.wait_for_timeout(800)
+    ok('…Ana is dressed on the spot, still on Family Looks', '#/family' in pg.url and pg.locator('.lineup-fig[aria-label="Change Ana\'s outfit"]').count() == 1)
+    c.close()
+
     # phone
     c = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); pg = c.new_page()
     pg.goto(URL); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.tourSeen','1')"); pg.reload(); pg.wait_for_timeout(400)
     pg.goto(URL + '#/organize'); pg.wait_for_timeout(400); pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(500)
-    pg.goto(URL + '#/family'); pg.wait_for_timeout(400); pg.locator('.family-go').click(); pg.wait_for_timeout(1200)
+    pg.goto(URL + '#/family'); pg.wait_for_timeout(400); pg.wait_for_timeout(1200)
     ok('phone: the line-up fits without sideways scrolling of the page', pg.evaluate('document.documentElement.scrollWidth') <= 391)
     c.close()
     b.close()

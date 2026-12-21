@@ -136,6 +136,39 @@ Each pros/cons list: 0-3 short sentences that name the actual pieces by color an
   };
 }
 
+// ─────────────────────────────────────────── 2b. Family review (the whole group together)
+/**
+ * An AI stylist's review of a family look. people: [{ name, who (age/height words), outfit, styling words, verdict }].
+ * facts: the rules engine's measured notes on how the outfits go together (colors, formality).
+ * @returns {{ review: { verdict, together, tips: [{ person, tip }] }, provider } | { error, offline }}
+ */
+export async function familyReviewWithAI(people, ctx, facts) {
+  const lines = people.map((p, i) => {
+    const pieces = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].filter((k) => p.outfit[k]).map((k) => `${k}: ${garmentLine(p.outfit[k])}`).join('; ');
+    return `${i + 1}. ${p.name} (${p.who}): ${pieces}${p.styling?.length ? `. Worn with: ${p.styling.join(', ')}` : ''}. Rules verdict: ${p.verdict}.`;
+  }).join('\n');
+  const prompt = `You are a warm, honest family stylist. Plain words, no jargon, no flattery; name real trade-offs.
+
+OCCASION: ${ctx.occasionLabel}, ${ctx.tempC}°C${ctx.rain >= 0.6 ? ', rain likely' : ''}.
+THE FAMILY (each dressed from their own closet):
+${lines}
+
+MEASURED FACTS from the app's rules engine (don't contradict them): ${[...facts.pros.map((x) => '+ ' + x), ...facts.cons.map((x) => '- ' + x)].join(' ') || 'none'}
+
+Review how they look TOGETHER as a group for this occasion, not just one by one.
+Reply with ONLY this JSON:
+{ "verdict": "one sentence overall take on the family look", "together": "one sentence on what ties them together or what clashes", "tips": [{ "person": "name", "tip": "one concrete change using only what they're wearing or could swap from their own closet (a roll, a tuck, a layer)" }] }
+Give 1-3 tips, only where they really help.`;
+  const r = await ask(prompt, { tier: 'default' });
+  if (!r.value) return { error: r.error, offline: r.offline };
+  const v = r.value || {};
+  const names = new Set(people.map((p) => p.name));
+  return {
+    provider: r.provider,
+    review: { verdict: str(v.verdict, 300), together: str(v.together, 300), tips: arr(v.tips).map((t) => ({ person: str(t?.person, 40), tip: str(t?.tip, 240) })).filter((t) => t.tip && names.has(t.person)).slice(0, 3) },
+  };
+}
+
 const likedLine = (ctx, avail) => {
   const p = ctx.personal;
   if (!p) return '';

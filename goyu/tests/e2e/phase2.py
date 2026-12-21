@@ -31,8 +31,8 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Add to closet').click(); pg.wait_for_timeout(300)
     ok('new place created from item form', pg.locator('.card-place', has_text="Lola's house").count()==1)
     # history: wear + rate
-    pg.goto(URL+'#/create'); pg.wait_for_timeout(300)
-    pg.get_by_role('button', name='Get 3 outfits').click(); pg.wait_for_selector('.outfit-card', timeout=15000)
+    pg.goto(URL+'#/create'); pg.wait_for_timeout(300); pg.wait_for_timeout(1200); (pg.get_by_role('button', name='Change').first.click() if pg.get_by_role('button', name='Change').count() else None); pg.wait_for_timeout(200)
+    pg.locator('.create-go .btn.accent').click(); pg.wait_for_timeout(1500); pg.wait_for_selector('.outfit-card', timeout=15000)
     first=pg.locator('.outfit-card').nth(0).locator('.piece-list').inner_text()
     pg.locator('.outfit-card').nth(0).get_by_role('button', name='I wore this').click(); pg.wait_for_timeout(200)
     pg.locator('.outfit-card').nth(1).get_by_role('button', name='I wore this').click(); pg.wait_for_timeout(200)
@@ -45,8 +45,8 @@ with sync_playwright() as p:
     ok('learned taste summary', 'from 2 rated outfits' in learned and 'Favourites' in learned, learned[:160])
     pg.reload(); pg.wait_for_timeout(700); pg.goto(URL+'#/history'); pg.wait_for_timeout(300)
     ok('ratings persist after reload', pg.locator('.stars button.on').count()==6)
-    pg.goto(URL+'#/create'); pg.wait_for_timeout(300)
-    pg.get_by_role('button', name='Get 3 outfits').click(); pg.wait_for_selector('.outfit-card', timeout=15000)
+    pg.goto(URL+'#/create'); pg.wait_for_timeout(300); pg.wait_for_timeout(1200); (pg.get_by_role('button', name='Change').first.click() if pg.get_by_role('button', name='Change').count() else None); pg.wait_for_timeout(200)
+    pg.locator('.create-go .btn.accent').click(); pg.wait_for_timeout(1500); pg.wait_for_selector('.outfit-card', timeout=15000)
     ok('create says it is personalized', pg.get_by_text('Personalized with 2 rated outfits').count()==1)
     # insights
     pg.goto(URL+'#/insights'); pg.wait_for_selector('.vtable', timeout=20000)

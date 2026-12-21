@@ -16,8 +16,8 @@ with sync_playwright() as p:
         pg.goto(URL+'#/insights'); pg.wait_for_selector('.vtable', timeout=20000)
         ok(f'[{tag}] no donut chart in Insights', pg.locator('.donut-card, .donut-svg').count()==0)
         # save + wardrobe
-        pg.goto(URL+'#/create'); pg.wait_for_timeout(300)
-        pg.get_by_role('button', name='Get 3 outfits').click(); pg.wait_for_selector('.outfit-card'); pg.wait_for_timeout(900)
+        pg.goto(URL+'#/create'); pg.wait_for_timeout(300); pg.wait_for_timeout(1200); (pg.get_by_role('button', name='Change').first.click() if pg.get_by_role('button', name='Change').count() else None); pg.wait_for_timeout(200)
+        pg.locator('.create-go .btn.accent').click(); pg.wait_for_timeout(1500); pg.wait_for_selector('.outfit-card'); pg.wait_for_timeout(900)
         ok(f'[{tag}] verdict on outfit cards', pg.locator('.outfit-card .verdict-label').count()==pg.locator('.outfit-card').count())
         pg.locator('.outfit-card').nth(0).get_by_role('button', name='Save').click(); pg.wait_for_timeout(300)
         pg.locator('.outfit-card').nth(0).get_by_role('button', name='+ Work').click(); pg.wait_for_timeout(300)
@@ -47,8 +47,8 @@ with sync_playwright() as p:
         pg.reload(); pg.wait_for_timeout(800); pg.goto(URL+'#/calendar'); pg.wait_for_timeout(400)
         ok(f'[{tag}] plans persist after reload', pg.locator('.cal-cell.has-plan').count()>=4)
         # builder honest verdict
-        pg.goto(URL+'#/create'); pg.wait_for_timeout(300)
-        pg.get_by_role('button', name='Get 3 outfits').click(); pg.wait_for_selector('.outfit-card'); pg.wait_for_timeout(900)
+        pg.goto(URL+'#/create'); pg.wait_for_timeout(300); pg.wait_for_timeout(1200); (pg.get_by_role('button', name='Change').first.click() if pg.get_by_role('button', name='Change').count() else None); pg.wait_for_timeout(200)
+        pg.locator('.create-go .btn.accent').click(); pg.wait_for_timeout(1500); pg.wait_for_selector('.outfit-card'); pg.wait_for_timeout(900)
         pg.locator('.outfit-card').nth(2).get_by_role('button', name='Open in builder').click(); pg.wait_for_timeout(600)
         ok(f'[{tag}] builder shows an honest verdict', pg.locator('.critique-head + .verdict .verdict-label').count()==1, pg.locator('.critique-head + .verdict').inner_text().replace('\n',' — ')[:120])
         pg.close()

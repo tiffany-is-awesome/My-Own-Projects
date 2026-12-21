@@ -1,18 +1,22 @@
 // Family Looks: coordinated (not identical) outfits, each from that person's own closet.
 // See everyone together (mannequins sized by height, or an AI photo), read one review of how the family looks
 // together, tap a person to change just their outfit or how they wear it, then come back to the whole family.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { ConfirmButton, Modal, Verdict, useToast, useUndoableDelete, useFeedback } from '../components/common.jsx';
 import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
-import { familyLook, reworkMember, familyVerdict, coordination, memberContext, isAvailable, coreKey } from '../ai/generator.js';
+import { familyLook, reworkMember, familyVerdict, coordination, memberContext, isAvailable, coreKey, missingForOutfit } from '../ai/generator.js';
 import { critique, verdictOf } from '../ai/critic.js';
 import { FamilyStrip } from '../components/Members.jsx';
-import FamilyLineup from '../components/FamilyLineup.jsx';
+import FamilyLineup, { GhostFigure } from '../components/FamilyLineup.jsx';
+import UploadModal from '../components/UploadModal.jsx';
+import { ProfileManager } from './Settings.jsx';
 import { useAiMaker } from '../components/AiPhoto.jsx';
-import { makeImage, familyPrompt } from '../ai/imagine.js';
+import { makeImage, familyPrompt, describeStyling } from '../ai/imagine.js';
 import { describePerson } from '../data/body.js';
+import { familyReviewWithAI } from '../ai/stylist.js';
+import { useClaudeStatus } from '../ai/claude.js';
 import { BAG_ARTS } from '../data/closet.js';
 
 const SLOT_ORDER = ['outer', 'top', 'bottom', 'shoes', 'bag', 'accessory'];
@@ -138,10 +142,25 @@ function FamilyAiPhoto({ members, look, onMade }) {
   );
 }
 
-function FamilyReview({ members, onPick }) {
+function FamilyReview({ members, onPick, ctx }) {
   const feedback = useFeedback();
+  const ai = useClaudeStatus();
   const co = coordination(members.map((m) => m.outfit));
   const v = familyVerdict(members, co);
+  const key = lookKey(members);
+  const [aiRev, setAiRev] = useState(null); // { key, review, provider } | { key, error }
+  const [asking, setAsking] = useState(false);
+  const current = aiRev?.key === key ? aiRev : null;
+  async function askAI() {
+    setAsking(true);
+    const people = members.map((m) => ({ name: m.profile.name, who: describePerson(m.profile), outfit: m.outfit,
+      styling: describeStyling(m.styling || {}, piecesOf(m.outfit)) ? [describeStyling(m.styling || {}, piecesOf(m.outfit))] : [], verdict: verdictOf(m.critique).label }));
+    try {
+      const r = await familyReviewWithAI(people, ctx, co);
+      setAiRev(r.review ? { key, review: r.review, provider: r.provider } : { key, error: r.error || 'The AI stylist could not answer just now.' });
+    } catch { setAiRev({ key, error: 'The AI stylist could not answer just now.' }); }
+    setAsking(false);
+  }
   return (
     <section className={'family-review verdict ' + v.tone} aria-label="How the family looks together">
       <span className="label">How you look together</span>
@@ -149,6 +168,21 @@ function FamilyReview({ members, onPick }) {
       {v.tip && <p className="small family-review-tip"><b>One thing to watch:</b> {v.tip}</p>}
       <div className="family-review-people">
         {members.map((m) => <button key={m.profile.id} type="button" className={'chip person-chip ' + verdictOf(m.critique).tone} onClick={() => onPick(m.profile.id)}><b>{m.profile.name}</b> · {verdictOf(m.critique).label}</button>)}
+      </div>
+      <div className="family-ai-review">
+        {current?.review ? (
+          <>
+            <span className="ai-badge">✦ AI stylist{current.provider ? ` · ${current.provider}` : ''}</span>
+            {current.review.verdict && <p className="small" style={{ margin: '6px 0 0' }}><b>{current.review.verdict}</b></p>}
+            {current.review.together && <p className="small" style={{ margin: '4px 0 0' }}>{current.review.together}</p>}
+            {current.review.tips.map((t) => <p key={t.person + t.tip} className="small" style={{ margin: '4px 0 0' }}><b>{t.person}:</b> {t.tip}</p>)}
+          </>
+        ) : ai.status === 'ready' ? (
+          <button className="btn sm" disabled={asking} onClick={askAI}>{asking ? 'Asking the AI stylist…' : '✦ Ask the AI stylist for a family review'}</button>
+        ) : (
+          <span className="tiny">{ai.status === 'signin' ? 'Sign in (top right) for the AI stylist\'s review of the family. The review above comes from Goyu\'s built-in rules.' : 'The review above comes from Goyu\'s built-in rules. The AI stylist isn\'t available right now.'}</span>
+        )}
+        {current?.error && <p className="tiny" style={{ color: 'var(--warn)' }}>{current.error}</p>}
       </div>
       {feedback && (
         <details className="score-details">
@@ -165,14 +199,18 @@ export default function Family({ go }) {
   const undoDelete = useUndoableDelete();
   const { state, dispatch, closetOf, resolve } = useStore();
   const toast = useToast();
-  const [ids, setIds] = useState(() => state.profiles.map((p) => p.id));
+  const [left, setLeft] = useState([]); // people left out of this look (everyone else, including new members, is in)
   const [choice, setChoice] = useState({ ...DEFAULT_CHOICE, occasion: 'church' });
   const [res, setRes] = useState(null); // { members: [{ profile, outfit, ctx, critique, styling }], ctx, savedId, aiLook, missing }
   const [view, setView] = useState('mannequins');
   const [editing, setEditing] = useState(null);
   const [tried, setTried] = useState({});
   const [savedKey, setSavedKey] = useState(null);
-  const chosen = state.profiles.filter((p) => ids.includes(p.id));
+  const [addingFor, setAddingFor] = useState(null); // a family member to add clothes for, right here
+  const [addingPerson, setAddingPerson] = useState(false);
+  const chosen = state.profiles.filter((p) => !left.includes(p.id));
+  const [showForm, setShowForm] = useState(false);
+  const summaryCtx = contextOf(choice);
 
   function run() {
     const ctx = contextOf(choice);
@@ -180,6 +218,11 @@ export default function Family({ go }) {
     setRes({ ...r, members: r.members.map((m) => ({ ...m, styling: {} })), ctx, savedId: null, aiLook: null });
     setSavedKey(null); setTried({}); setEditing(null);
   }
+  // No "go" button: the family is dressed as soon as the page opens, and again whenever who's going, the occasion,
+  // or someone's closet (enough clothes or not) changes.
+  const readyKey = chosen.map((p) => `${p.id}:${missingForOutfit(closetOf(p.id)).length ? 0 : 1}:${p.height || ''}:${p.age ?? ''}`).join('|');
+  const choiceKey = JSON.stringify(choice);
+  useEffect(() => { run(); }, [readyKey, choiceKey]); // eslint-disable-line react-hooks/exhaustive-deps
   function openSaved(e) {
     const members = e.members.map((m) => {
       const profile = state.profiles.find((p) => p.id === m.profileId);
@@ -244,47 +287,52 @@ export default function Family({ go }) {
 
   return (
     <div className="page">
-      <div className="family-hero">
+      <div className="family-hero compact">
         <div className="label">Family Looks</div>
         <h1 className="h1">Dress the whole family</h1>
-        <p className="small" style={{ margin: '4px 0 0', maxWidth: 620 }}>Pick who's going and where. Everyone is dressed from <b>their own closet</b>, and the looks go together in color and formality without being matchy. Tap anyone to change their outfit.</p>
       </div>
-
-      <div className="create-form family-form">
-        <div className="family-step"><span className="step-n">1</span><span className="label">Who's going?</span>
-          {state.profiles.length < 2 && <span className="tiny">Each family member gets their own closet. Tap <b>+ Family</b> to add someone.</span>}
-        </div>
-        <FamilyStrip mode="pick" picked={ids} onPick={(id) => setIds(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])} size={60} />
-        <div className="family-step"><span className="step-n">2</span><span className="label">Where to?</span></div>
-        <ContextPicker value={choice} onChange={setChoice} compact />
-        <div className="create-go">
-          <button className="btn accent family-go" disabled={chosen.length < 2} onClick={run}>{res ? 'Try again' : `Dress ${chosen.length >= 2 ? `all ${chosen.length}` : 'the family'}`}</button>
-          {chosen.length < 2 && <span className="tiny">Choose at least two people.</span>}
-        </div>
+      <div className="family-summary">
+        <span className="small"><b>{summaryCtx.occasionLabel}</b> · {summaryCtx.weather} {summaryCtx.tempC}°C · {chosen.length ? chosen.map((p) => p.name).join(', ') : 'nobody yet'}</span>
+        <button className="btn sm" onClick={() => setShowForm(!showForm)} aria-expanded={showForm}>{showForm ? 'Done' : 'Change who & where'}</button>
       </div>
-
-      {res?.missing?.length > 0 && (
-        <div className="notice">
-          {res.missing.map((m) => <div key={m.name}><b>{m.name}</b> needs {m.missing.join(', ')} before a full outfit can be made.</div>)}
-          <div className="tiny" style={{ marginTop: 6 }}>Open <a href="#/closet">Closet</a>, tap their name, and add their clothes.</div>
+      {showForm && (
+        <div className="create-form family-form">
+          <div className="family-step"><span className="step-n">1</span><span className="label">Who's going?</span></div>
+          <FamilyStrip mode="pick" picked={chosen.map((p) => p.id)} onPick={(id) => setLeft(left.includes(id) ? left.filter((x) => x !== id) : [...left, id])} size={60} />
+          <div className="family-step"><span className="step-n">2</span><span className="label">Where to?</span></div>
+          <ContextPicker value={choice} onChange={setChoice} compact />
         </div>
       )}
-      {res?.members?.length > 0 && (
+      {chosen.length === 0 && <p className="small muted" style={{ marginTop: 18 }}>Tap the people who are going.</p>}
+      {res && chosen.length > 0 && (
         <section className="family-result">
           <div className="results-head">
             <div className="seg" role="tablist" aria-label="Show the family as">
               <button role="tab" aria-selected={view === 'mannequins'} className={view === 'mannequins' ? 'on' : ''} onClick={() => setView('mannequins')}>Mannequins</button>
               <button role="tab" aria-selected={view === 'ai'} className={view === 'ai' ? 'on' : ''} onClick={() => setView('ai')}>✦ AI photo</button>
             </div>
-            <button className="btn sm accent" onClick={save} disabled={savedKey === current}>{res.savedId ? (savedKey === current ? '✓ Saved' : 'Save changes') : (savedKey === current ? '✓ Saved' : '♡ Save family look')}</button>
+            <button className="btn sm accent" onClick={save} disabled={savedKey === current || res.members.length < 2}>{res.savedId ? (savedKey === current ? '✓ Saved' : 'Save changes') : (savedKey === current ? '✓ Saved' : '♡ Save family look')}</button>
           </div>
-          {view === 'mannequins'
-            ? <FamilyLineup members={res.members} onPick={openEditor} picked={editing} />
+          {view === 'mannequins' || res.members.length === 0
+            ? <FamilyLineup members={res.members} onPick={openEditor} picked={editing} extra={<>
+                {(res.missing || []).map((m) => {
+                  const p = state.profiles.find((x) => x.id === m.id);
+                  return <GhostFigure key={m.id} name={m.name} action={`Add ${p && (p.id === 'p-me' || p.name === 'Me') ? 'your' : `${m.name}'s`} clothes`} onClick={() => setAddingFor(p)} />;
+                })}
+                <GhostFigure name="Someone else?" action="+ Add someone" onClick={() => setAddingPerson(true)} />
+              </>} />
             : <FamilyAiPhoto members={res.members} look={res.aiLook} onMade={(look) => setRes((r) => ({ ...r, aiLook: look }))} />}
-          <p className="tiny family-hint">Tap a person to change their outfit or how they wear it (rolled sleeves, tucked in, jacket tied around the waist…).</p>
-          <FamilyReview members={res.members} onPick={openEditor} />
+          {(res.missing || []).length > 0 && <p className="tiny family-hint">{res.missing.map((m) => `${m.name} needs ${m.missing.join(', ')}`).join(' · ')} before they can be dressed.</p>}
+          {res.members.length > 0 && <p className="tiny family-hint">Tap a person to change their outfit or how they wear it (rolled sleeves, tucked in, jacket tied around the waist…).</p>}
+          {res.members.length >= 2 && <FamilyReview members={res.members} onPick={openEditor} ctx={res.ctx} />}
+          {res.members.length < 2 && <p className="small muted">Add someone (or their clothes) to see how you look together.</p>}
         </section>
       )}
+      {addingFor && (
+        <UploadModal ownerName={addingFor.name} onClose={() => setAddingFor(null)}
+          onSaved={(items) => { dispatch({ type: 'ADD_GARMENTS', garments: items.map((g) => ({ ...g, ownerId: addingFor.id })) }); toast(`Added to ${addingFor.name === 'Me' ? 'your' : `${addingFor.name}'s`} closet`); setAddingFor(null); }} />
+      )}
+      {addingPerson && <Modal title="Family members" onClose={() => setAddingPerson(false)}><ProfileManager /><div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}><button className="btn accent" onClick={() => setAddingPerson(false)}>Done</button></div></Modal>}
       {editingMember && (
         <MemberEditor member={editingMember} pool={closetOf(editingMember.profile.id)} canSuggest={canSuggest}
           onChange={(patch) => update(editingMember.profile.id, patch)} onSuggest={() => suggest(editingMember.profile.id)}
