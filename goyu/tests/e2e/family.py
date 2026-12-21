@@ -1,0 +1,82 @@
+# Family Looks: the whole family together (mannequins sized by height / AI photo), one review of how they look
+# together, tap a person to change just their outfit and how they wear it, back to the family, save and reopen.
+# Age and height on family members; each member's closet shows their latest outfit on a mannequin.
+import sys
+from playwright.sync_api import sync_playwright
+URL = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith('http') else 'http://localhost:8765/goyu.html'
+res = []
+def ok(n, c, d=''): res.append(bool(c)); print('PASS' if c else 'FAIL', n, d)
+H = "() => [...document.querySelectorAll('.family-result .lineup-stage svg > g')].map(g => +g.getAttribute('transform').match(/scale\\(([\\d.]+)/)[1])"
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    c = b.new_context(viewport={'width': 1280, 'height': 900}); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(URL); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.tourSeen','1'); localStorage.setItem('goyu.autoDemoPhotos','off')"); pg.reload(); pg.wait_for_timeout(500)
+    pg.goto(URL + '#/organize'); pg.wait_for_timeout(500); pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(600)
+
+    # age and height
+    pg.get_by_label('Height of Dad in cm (optional)').fill('188'); pg.get_by_label('Age of Mia (optional)').fill('6'); pg.wait_for_timeout(200)
+    prof = pg.evaluate("JSON.parse(localStorage.getItem('goyu.v1')).profiles.map(p => [p.name, p.kind, p.age ?? null, p.height ?? null])")
+    ok('age and height saved; age under 13 makes a child', ['Dad', 'adult', None, 188] in prof and ['Mia', 'child', 6, None] in prof, str(prof))
+
+    # the family look
+    pg.goto(URL + '#/family'); pg.wait_for_timeout(500); pg.locator('.family-go').click(); pg.wait_for_timeout(1500)
+    ok('everyone shown together on mannequins', pg.locator('.family-result .lineup-fig').count() == 3)
+    s = pg.evaluate(H)
+    ok('mannequins sized by height (Dad 188 cm tallest, Mia 6 years smallest)', s[1] > s[0] > s[2], str(s))
+    ok('one review of how the family looks together', pg.locator('.family-review .verdict-label').inner_text().lower() in ('great together', 'goes well together', 'could go together better'))
+
+    # change one person, then back to the family
+    DAD = """() => document.querySelector(`.family-result .lineup-fig[aria-label="Change Dad's outfit"]`).dataset.pieces"""
+    before = pg.evaluate(DAD)
+    pg.get_by_role('button', name="Change Dad's outfit").click(); pg.wait_for_timeout(400)
+    m = pg.locator('.modal')
+    ok('tapping a person opens just their outfit', m.count() == 1 and "Dad's outfit" in m.locator('h2, h3').first.inner_text())
+    m.locator('.slot-row').nth(0).locator('.slot-opt').last.click(); pg.wait_for_timeout(200)
+    ok('their outfit changes on the spot', m.locator('.slot-row').nth(0).locator('.slot-opt.on').count() == 1)
+    m.get_by_role('button', name='Suggest something else for Dad').click(); pg.wait_for_timeout(300)
+    if m.locator('.styling-row').count():
+        m.locator('.styling-row').first.locator('.chip').nth(1).click(); pg.wait_for_timeout(150)
+    ok('"how it\'s worn" choices offered', m.locator('.styling-row').count() >= 1, str(m.locator('.styling-row').all_inner_texts()))
+    m.get_by_role('button', name='← Back to the family').click(); pg.wait_for_timeout(400)
+    after = pg.evaluate(DAD)
+    ok('back to the family, with Dad\'s new outfit in the line-up', pg.locator('.modal').count() == 0 and before != after)
+
+    # rolled sleeve drawn
+    pg.get_by_role('button', name="Change Me's outfit").click() if pg.get_by_role('button', name="Change Me's outfit").count() else None
+    m = pg.locator('.modal'); m.locator('.slot-row').nth(0).locator('.slot-opt').nth(2).click(); pg.wait_for_timeout(150)
+    if m.get_by_role('button', name='None', exact=True).count(): m.locator('.slot-row').nth(2).get_by_role('button', name='None').click(); pg.wait_for_timeout(150)
+    p0 = m.locator('.member-editor-look svg').inner_html()
+    m.get_by_role('button', name='Right rolled', exact=True).click(); pg.wait_for_timeout(150)
+    ok('a rolled sleeve is drawn on the mannequin', m.locator('.member-editor-look svg').inner_html() != p0)
+    m.get_by_role('button', name='← Back to the family').click(); pg.wait_for_timeout(300)
+
+    # AI photo tab (the AI itself needs Puter, which this test can't reach)
+    pg.get_by_role('tab', name='✦ AI photo').click(); pg.wait_for_timeout(200)
+    ok('AI photo option offered, no faces promised', pg.get_by_role('button', name='Make an AI photo of the family').count() == 1 and 'no faces' in pg.locator('.family-ai').inner_text())
+    pg.get_by_role('tab', name='Mannequins').click()
+
+    # save, reopen
+    pg.get_by_role('button', name='♡ Save family look').click(); pg.wait_for_timeout(300)
+    e = pg.evaluate("JSON.parse(localStorage.getItem('goyu.v1')).ensembles[0]")
+    ok('saved with everyone\'s outfit and styling', len(e['members']) == 3 and any(m.get('styling') for m in e['members']), str([m.get('styling') for m in e['members']]))
+    pg.reload(); pg.wait_for_timeout(700)
+    pg.locator('.ensemble').first.get_by_role('button', name='Open').click(); pg.wait_for_timeout(600)
+    ok('a saved family look reopens for more changes', pg.locator('.family-result .lineup-fig').count() == 3 and pg.get_by_role('button', name='✓ Saved').count() == 1)
+
+    # each member's mannequin in their closet
+    pg.goto(URL + '#/closet'); pg.wait_for_timeout(700)
+    ok("your closet shows your mannequin with your latest outfit", pg.locator('.latest-look svg').count() == 1 and 'Latest saved outfit' in pg.locator('.latest-look').inner_text().replace('\n', ' ').title().replace('Latest Saved Outfit', 'Latest saved outfit'))
+    pg.locator('.member', has_text='Mia').first.click(); pg.wait_for_timeout(600)
+    ok("Mia's closet shows her own mannequin", "Mia" in pg.locator('.latest-look').inner_text())
+    ok('no page errors', not errs, str(errs))
+    c.close()
+
+    # phone
+    c = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); pg = c.new_page()
+    pg.goto(URL); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.tourSeen','1')"); pg.reload(); pg.wait_for_timeout(400)
+    pg.goto(URL + '#/organize'); pg.wait_for_timeout(400); pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(500)
+    pg.goto(URL + '#/family'); pg.wait_for_timeout(400); pg.locator('.family-go').click(); pg.wait_for_timeout(1200)
+    ok('phone: the line-up fits without sideways scrolling of the page', pg.evaluate('document.documentElement.scrollWidth') <= 391)
+    c.close()
+    b.close()
+print('SUMMARY', sum(res), '/', len(res))

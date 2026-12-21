@@ -7,7 +7,7 @@ with sync_playwright() as p:
     pg=b.new_page()
     pg.goto('http://localhost:8765/goyu.html'); pg.wait_for_timeout(500)
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(500)
-    pg.get_by_role('button', name='Try the demo closet').click(); pg.wait_for_timeout(500)
+    pg.evaluate("location.hash='#/organize'"); pg.wait_for_timeout(500); pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(500); pg.evaluate("location.hash='#/home'"); pg.wait_for_timeout(400); pg.wait_for_timeout(500)
     data=pg.evaluate("localStorage.getItem('goyu.v1')")
     # simulate an existing Unique Ava user: data only under the old key
     pg.evaluate("(d) => { localStorage.clear(); localStorage.setItem('unique-ava.v1', d); localStorage.setItem('unique-ava.auth', '{\"x\":1}'); }", data)

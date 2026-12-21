@@ -9,6 +9,7 @@ import { styleWithAI } from '../ai/stylist.js';
 import { isAvailable } from '../ai/generator.js';
 import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
 import { CATEGORY_LABEL } from '../data/closet.js';
+import { DemoPreviewButton } from '../components/DemoPreview.jsx';
 
 export function MissingNotice({ missing, go, name }) {
   const { dispatch, hasDemo } = useStore();
@@ -18,7 +19,7 @@ export function MissingNotice({ missing, go, name }) {
       <p className="small">To build a complete outfit, add at least: <b>{missing.join(', ')}</b>. Suggestions only ever use clothes that are really in the closet.</p>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
         <button className="btn primary" onClick={() => go('#/closet')}>Add clothes</button>
-        {!hasDemo && <button className="btn" onClick={() => dispatch({ type: 'LOAD_DEMO' })}>Try the demo closet</button>}
+        {!hasDemo && <DemoPreviewButton />}
       </div>
     </div>
   );

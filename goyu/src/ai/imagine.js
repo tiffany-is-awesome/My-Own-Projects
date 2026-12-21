@@ -94,3 +94,37 @@ export async function makeImage(prompt, { reference } = {}) {
   }
   throw lastErr;
 }
+
+/** Words for one person's styling choices (rolled sleeves, tuck, jacket). */
+export function describeStyling(st = {}, pieces = []) {
+  const has = (cat) => pieces.some((p) => p.category === cat);
+  const outer = pieces.find((p) => p.category === 'outer');
+  const bits = [];
+  if (st.jacket === 'waist' && outer) bits.push(`the ${outer.name.toLowerCase()} tied around the waist by its sleeves (not worn)`);
+  else if (st.jacket === 'closed' && outer) bits.push(`the ${outer.name.toLowerCase()} buttoned or zipped closed`);
+  else if (outer) bits.push(`the ${outer.name.toLowerCase()} worn open`);
+  const sleeveOf = outer && st.jacket !== 'waist' ? 'jacket' : 'top';
+  if (st.sleeves === 'rolled') bits.push(`both ${sleeveOf} sleeves rolled up to the elbow`);
+  if (st.sleeves === 'left') bits.push(`only the left ${sleeveOf} sleeve (on the person's own left) rolled up to the elbow, the right one down`);
+  if (st.sleeves === 'right') bits.push(`only the right ${sleeveOf} sleeve (on the person's own right) rolled up to the elbow, the left one down`);
+  if (has('top') && has('bottom')) {
+    if (st.tuck === 'in') bits.push('top fully tucked in');
+    else if (st.tuck === 'half') bits.push('top loosely tucked in at the front only (a front tuck)');
+  }
+  return bits.join('; ');
+}
+
+/**
+ * A photo of the whole family in their outfits, standing side by side. Framed from the shoulders down so no faces
+ * are made up, like Goyu's other AI photos.
+ * @param people [{ who: 'an adult about 38, about 175 cm tall', pieces: [...items], styling }]
+ */
+export function familyPrompt(people) {
+  const list = people.map((p, i) => {
+    const st = describeStyling(p.styling, p.pieces);
+    return `${i + 1}) ${p.who}, wearing exactly: ${p.pieces.map(describePiece).join('; ')}${st ? `. Styled with ${st}` : ''}`;
+  }).join('. ');
+  return `Photorealistic full-length photograph of ${people.length} people standing side by side as a family group, framed from the shoulders down so no faces are shown, `
+    + 'each person\'s height true to their description (children noticeably shorter), relaxed natural poses, plain warm light-gray studio background, soft daylight. '
+    + `From left to right: ${list}. Keep every outfit exactly as listed; do not add other garments, bags or jewelry. No text, no logos.`;
+}

@@ -33,7 +33,7 @@ function PhotoFinish({ children }) {
 
 const box = ([l, t, w, h], extra = {}) => ({ left: l + '%', top: t + '%', width: w + '%', height: h + '%', ...extra });
 
-export default function Stage({ outfit, mode = 'flatlay', sceneId = 'studio', customBg = null, personPhoto = null, caption, compact = false, child = false }) {
+export default function Stage({ outfit, mode = 'flatlay', sceneId = 'studio', customBg = null, personPhoto = null, caption, compact = false, child = false, size, styling }) {
   const o = outfit || {};
   const photos = usePhotos();
   const person = personPhoto || photos.model;
@@ -53,7 +53,7 @@ export default function Stage({ outfit, mode = 'flatlay', sceneId = 'studio', cu
     ));
   } else {
     // dressed on the mannequin: every piece drawn to fit the body
-    layers = <Worn key={KEYS.map((k) => o[k]?.id || '').join('|')} outfit={o} child={child} photoFor={(it) => photoOf(it, photos).src} />;
+    layers = <Worn key={KEYS.map((k) => o[k]?.id || '').join('|')} outfit={o} child={child} size={size} styling={styling} photoFor={(it) => photoOf(it, photos).src} />;
   }
 
   // "On you": a real photo of a person, with the outfit pinned beside it as a product card.

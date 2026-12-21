@@ -41,6 +41,21 @@ function torso(e = 0, hem = 268) {
 const SLEEVE_LONG = 'M148 107 C137 118 131 148 127 188 L121 228 C120 234 125 237 131 236 L139 235 C143 234 145 231 145 227 L152 196 C156 170 160 146 162 128 Z';
 const SLEEVE_SHORT = 'M148 107 C139 116 133 132 129 152 L147 160 C150 146 155 134 162 128 Z';
 const both = (d) => `${d} ${mirror(d)}`;
+// Sleeves rolled to the elbow, with the turned-back cuff drawn on top.
+const SLEEVE_ROLLED = 'M148 107 C137 118 131 148 128 178 L151 184 C154 164 158 144 162 128 Z';
+const CUFF = 'M125 172 L153 179 L150 193 L122 186 Z';
+const OUTER_ROLLED = 'M142 104 C130 116 124 148 121 180 L149 188 C153 166 158 146 162 128 Z';
+const OUTER_CUFF = 'M118 174 L151 182 L148 197 L115 189 Z';
+// Which arms have the sleeve rolled. "left"/"right" are the wearer's own (the mannequin faces us, so their left is on our right).
+const rolledArms = (sleeves) => ({ right: sleeves === 'rolled' || sleeves === 'right', left: sleeves === 'rolled' || sleeves === 'left' });
+function Cuffs({ arms, d, c }) {
+  return (
+    <g fill={shade(c, -0.12)} stroke={shade(c, -0.45)} strokeOpacity=".5" strokeWidth=".8">
+      {arms.right && <path d={d} />}
+      {arms.left && <path d={mirror(d)} />}
+    </g>
+  );
+}
 
 /** Several fabric parts of one garment, drawn back-to-front so overlaps never cancel out. */
 function Parts({ id, c, fab, parts, folds, lights, children }) {
@@ -51,15 +66,17 @@ function Parts({ id, c, fab, parts, folds, lights, children }) {
   ));
 }
 
-function WornTop({ item }) {
+function WornTop({ item, sleeves = 'down', hemAt }) {
   const id = 'w' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const c = item.colors?.[0]?.hex || '#999';
   const fab = fabricFor(item);
   const art = item.art;
   const loose = item.fit === 'oversized' ? 6 : item.fit === 'relaxed' ? 3 : 0;
-  const hem = art === 'knit' ? 274 : art === 'tee' ? 266 : 270;
-  const sl = art === 'tee' ? SLEEVE_SHORT : SLEEVE_LONG;
-  const parts = [sl, mirror(sl), torso(loose, hem)];
+  const hem = hemAt || (art === 'knit' ? 274 : art === 'tee' ? 266 : 270);
+  const long = art !== 'tee';
+  const arms = long ? rolledArms(sleeves) : { right: false, left: false };
+  const sl = long ? SLEEVE_LONG : SLEEVE_SHORT;
+  const parts = [arms.right ? SLEEVE_ROLLED : sl, mirror(arms.left ? SLEEVE_ROLLED : sl), torso(loose, hem)];
   const c2 = item.colors?.[1]?.hex;
   return (
     <g>
@@ -78,6 +95,7 @@ function WornTop({ item }) {
           </g>
         )}
       </Parts>
+      <Cuffs arms={arms} d={CUFF} c={c} />
       {(art === 'tee' || art === 'stripe' || art === 'knit') && <path d="M190 100 C194 112 206 112 210 100" fill="none" stroke={shade(c, -0.25)} strokeWidth={art === 'knit' ? 4 : 2.5} strokeLinecap="round" />}
       {art === 'turtleneck' && (
         <g>
@@ -125,7 +143,7 @@ function WornBottom({ item }) {
   );
 }
 
-function WornOuter({ item }) {
+function WornOuter({ item, sleeves = 'down', buttoned = false }) {
   const id = 'w' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const c = item.colors?.[0]?.hex || '#999';
   const fab = fabricFor(item);
@@ -134,20 +152,24 @@ function WornOuter({ item }) {
   const sleeve = 'M142 104 C130 116 124 148 120 188 L114 232 C113 239 119 242 126 241 L138 239 C142 238 145 235 145 231 L152 196 C156 170 160 146 162 128 Z';
   const flare = hem > 300 ? 128 : 136;
   const panel = `M142 103 C160 95 180 95 190 97 L197 150 L199 ${hem} L${flare + 6} ${hem} C${flare + 2} ${hem} ${flare} ${hem - 3} ${flare} ${hem - 7} L134 240 C129 186 133 134 142 103 Z`;
-  const closed = art === 'puffer';
+  const closed = art === 'puffer' || buttoned;
+  const arms = rolledArms(sleeves);
   const body = `M142 103 C160 95 182 96 190 98 C194 106 206 106 210 98 C218 96 240 95 258 103 C267 134 271 186 266 240 L264 ${hem - 7} C264 ${hem - 3} 262 ${hem} 258 ${hem} L142 ${hem} C138 ${hem} 136 ${hem - 3} 136 ${hem - 7} L134 240 C129 186 133 134 142 103 Z`;
-  const parts = closed ? [sleeve, mirror(sleeve), body] : [sleeve, mirror(sleeve), mirror(panel), panel];
+  const sr = arms.right ? OUTER_ROLLED : sleeve, sl = mirror(arms.left ? OUTER_ROLLED : sleeve);
+  const parts = closed ? [sr, sl, body] : [sr, sl, mirror(panel), panel];
   return (
     <g>
       <Defs id={id} c={c} fab={fab} />
       <Parts id={id} c={c} fab={fab} parts={parts}
         folds={[`M160 160 Q168 ${hem / 2 + 80} 160 ${hem - 10}`, `M240 160 Q232 ${hem / 2 + 80} 240 ${hem - 10}`]}
         lights={['M176 120 Q172 200 170 ' + (hem - 20), 'M144 120 Q138 170 134 210']}>
-        {closed && [130, 160, 190, 220, 250].filter((y) => y < hem - 10).map((y) => <path key={y} d={`M110 ${y} Q200 ${y + 5} 290 ${y}`} stroke={shade(c, -0.6)} strokeOpacity=".5" strokeWidth="2" fill="none" filter={`url(#${id}b)`} />)}
+        {art === 'puffer' && [130, 160, 190, 220, 250].filter((y) => y < hem - 10).map((y) => <path key={y} d={`M110 ${y} Q200 ${y + 5} 290 ${y}`} stroke={shade(c, -0.6)} strokeOpacity=".5" strokeWidth="2" fill="none" filter={`url(#${id}b)`} />)}
         {closed && <line x1="200" y1="104" x2="200" y2={hem} stroke={shade(c, -0.6)} strokeOpacity=".7" strokeWidth="1.4" />}
+        {buttoned && art !== 'puffer' && [130, 166, 202, 238].filter((y) => y < hem - 12).map((y) => <circle key={y} cx="204" cy={y} r="3" fill={shade(c, -0.55)} />)}
         {art === 'trench' && <g><rect x="128" y="252" width="144" height="9" fill={shade(c, -0.06)} /><rect x="214" y="250" width="9" height="13" fill="none" stroke={shade(c, -0.45)} strokeWidth="1.4" /></g>}
         {art === 'cardigan' && [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => <line key={i} x1={136 + i * 10} y1={hem - 10} x2={136 + i * 10} y2={hem} stroke={shade(c, -0.3)} strokeOpacity=".35" />)}
       </Parts>
+      <Cuffs arms={arms} d={OUTER_CUFF} c={c} />
       {!closed && (
         <g>
           <path d="M190 97 L176 110 L194 176 L197 150 Z" fill={shade(c, 0.05)} stroke={shade(c, -0.4)} strokeOpacity=".4" strokeWidth=".7" />
@@ -158,6 +180,30 @@ function WornOuter({ item }) {
           {(art === 'coat' || art === 'blazer' || art === 'trench' || art === 'cardigan') && [200, 236].filter((y) => y < hem - 12).map((y) => <circle key={y} cx="193" cy={y} r="3" fill={shade(c, -0.55)} />)}
         </g>
       )}
+    </g>
+  );
+}
+
+/** A jacket tied around the waist: the body hangs behind the hips, the sleeves wrap round and knot in front. */
+function TiedBack({ item }) {
+  const id = 'w' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const c = item.colors?.[0]?.hex || '#999';
+  const fab = fabricFor(item);
+  const d = 'M140 246 C170 240 230 240 260 246 C268 280 274 320 278 352 C240 362 160 362 122 352 C126 320 132 280 140 246 Z';
+  return (<g><Defs id={id} c={c} fab={fab} /><Body id={id} d={d} c={shade(c, -0.12)} fab={fab} folds={['M150 270 Q146 310 140 350', 'M250 270 Q254 310 260 350']} lights={[]} /></g>);
+}
+function TiedFront({ item }) {
+  const id = 'w' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const c = item.colors?.[0]?.hex || '#999';
+  const fab = fabricFor(item);
+  const wrap = 'M138 240 C160 246 180 252 196 258 L194 272 C176 266 156 260 136 256 Z';
+  const tail = 'M192 262 C186 286 180 314 176 340 C175 345 180 347 186 345 C192 320 198 292 204 268 Z';
+  return (
+    <g>
+      <Defs id={id} c={c} fab={fab} />
+      <Parts id={id} c={c} fab={fab} parts={[wrap, mirror(wrap), tail, mirror(tail)]} folds={['M150 250 Q170 256 190 264']} lights={['M150 244 Q170 250 188 256']} />
+      <ellipse cx="200" cy="265" rx="13" ry="10" fill={`url(#${id}g)`} filter={`url(#${id}t)`} />
+      <ellipse cx="200" cy="265" rx="13" ry="10" fill="none" stroke={shade(c, -0.45)} strokeOpacity=".5" />
     </g>
   );
 }
@@ -294,30 +340,50 @@ function WornAccessory({ item }) {
 // Fallback placement for pieces that only have a photo (box: left, top, width, height in %).
 const PHOTO_BOX = { shoes: [36, 86, 28, 9], bottom: [34, 44, 32, 46], top: [29, 19.5, 42, 36], outer: [27, 19, 46, 60], bag: [60, 48, 18, 20], accessory: [42, 18, 16, 14] };
 const PHOTO_ANCHOR = { shoes: 'center bottom', bottom: 'center top', top: 'center top', outer: 'center top', bag: 'center', accessory: 'center top' };
-const CHILD_BOX = (b) => [36 + (b[0] - 36) * 0.64, 30 + b[1] * 0.64, b[2] * 0.64, b[3] * 0.64];
+// The mannequin is drawn at scale 0.9 for a standard adult. Smaller people are drawn smaller, standing on the same floor.
+const FLOOR = 466;
+const placeFor = (s) => ({ tx: (400 - 400 * s) / 2, ty: FLOOR - 500 * s });
+/** Moves a photo box (in % of the stage, set for the standard adult) to match a mannequin drawn at scale s. */
+const scaleBox = ([l, t, w, h], s) => {
+  const { tx, ty } = placeFor(s), k = s / 0.9;
+  return [(tx + ((l * 4 - 20) / 0.9) * s) / 4, (ty + ((t * 5 - 16) / 0.9) * s) / 5, w * k, h * k];
+};
 
-export default function Worn({ outfit, photoFor, child = false }) {
+/** size: 1 = a standard adult (175 cm); a child is drawn smaller. Defaults to a typical child size when child is set. */
+export default function Worn({ outfit, photoFor, child = false, size, styling = {} }) {
+  const s = 0.9 * (size || (child ? 0.711 : 1));
+  const { tx, ty } = placeFor(s);
   const o = outfit || {};
   const drawable = (k) => o[k] && !photoFor(o[k]);
   const acc = drawable('accessory') ? o.accessory : null;
   const under = acc && ['necklace', 'belt'].includes(acc.art); // worn under an open coat
   const isDressTop = o.top?.category === 'dress';
+  // Styling choices (only drawn pieces can show them; photos are placed as taken).
+  const tied = drawable('outer') && styling.jacket === 'waist';
+  const outerOn = drawable('outer') && !tied;
+  const tuck = !isDressTop && drawable('top') && drawable('bottom') ? styling.tuck || 'out' : 'out';
+  const topSleeves = outerOn ? 'down' : styling.sleeves || 'down';
+  const top = drawable('top') && (isDressTop ? <WornDress item={o.top} /> : <WornTop item={o.top} sleeves={topSleeves} hemAt={tuck === 'in' ? 246 : undefined} />);
+  const bottom = drawable('bottom') && !isDressTop && <WornBottom item={o.bottom} />;
   return (
     <>
       <svg className="stage-layer" viewBox="0 0 400 500" aria-label={child ? "Outfit on a child's mannequin" : 'Outfit on a studio mannequin'} role="img">
-        <g transform={child ? 'translate(72 150) scale(0.64)' : 'translate(20 16) scale(0.9)'}>
+        <g transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(3)})`}>
+        {tied && <TiedBack item={o.outer} />}
         <Mannequin />
         {drawable('shoes') && <WornShoes item={o.shoes} />}
-        {drawable('bottom') && !isDressTop && <WornBottom item={o.bottom} />}
-        {drawable('top') && (isDressTop ? <WornDress item={o.top} /> : <WornTop item={o.top} />)}
+        {tuck === 'in' ? <>{top}{bottom}</> : <>{bottom}{top}</>}
+        {tuck === 'half' && <g clipPath="url(#front-tuck)">{bottom}</g>}
+        {tuck === 'half' && <defs><clipPath id="front-tuck"><path d="M200 236 L262 236 L262 278 L200 262 Z" /></clipPath></defs>}
+        {tied && <TiedFront item={o.outer} />}
         {under && <WornAccessory item={acc} />}
-        {drawable('outer') && <WornOuter item={o.outer} />}
+        {outerOn && <WornOuter item={o.outer} sleeves={styling.sleeves || 'down'} buttoned={styling.jacket === 'closed'} />}
         {drawable('bag') && <WornAccessory item={o.bag} />}
         {acc && !under && <WornAccessory item={acc} />}
         </g>
       </svg>
       {['shoes', 'bottom', 'top', 'outer', 'bag', 'accessory'].filter((k) => o[k] && photoFor(o[k])).map((k) => {
-        const [l, t, w, h] = child ? CHILD_BOX(PHOTO_BOX[k]) : PHOTO_BOX[k];
+        const [l, t, w, h] = scaleBox(PHOTO_BOX[k], s);
         return <img key={k} className="stage-photo-piece" src={photoFor(o[k])} alt={o[k].name} style={{ left: l + '%', top: t + '%', width: w + '%', height: h + '%', objectPosition: PHOTO_ANCHOR[k] }} />;
       })}
     </>

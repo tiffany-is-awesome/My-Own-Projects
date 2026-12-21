@@ -50,6 +50,7 @@ function TodayCard({ go }) {
 const QUICK = [['work', 'Work'], ['date', 'Date night'], ['church', 'Church'], ['party', 'Party'], ['vacation', 'Vacation']];
 import { usePhotos } from '../data/photos.js';
 import { missingForOutfit } from '../ai/generator.js';
+import { DemoPreviewButton } from '../components/DemoPreview.jsx';
 
 
 export default function Welcome({ go }) {
@@ -139,10 +140,9 @@ export default function Welcome({ go }) {
         </ol>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button className="btn accent" onClick={() => setUploading(true)}>Add {who} clothes</button>
-          {!hasDemo && <button className="btn" onClick={() => { dispatch({ type: 'LOAD_DEMO' }); toast('Demo closet added. Remove it any time in Settings.'); go('#/home'); }}>Try the demo closet</button>}
+          {!hasDemo && <DemoPreviewButton />}
         </div>
         <NewHereLink />
-        <p className="tiny">The demo closet is sample data, clearly labelled, and removable in one click.</p>
       </div>
       {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} />}
     </div>

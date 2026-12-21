@@ -45,7 +45,7 @@ with sync_playwright() as p:
     ok('Family Looks: everyone is a big badge to tap', picks.count() == 4)
     pg.locator('.family-form .member', has_text='Grandma').click(); pg.wait_for_timeout(200)
     pg.locator('.family-go').click(); pg.wait_for_timeout(1500)
-    ok('Family Looks: dresses the 3 picked (Grandma left out)', pg.locator('.family-col').count() == 3)
+    ok('Family Looks: dresses the 3 picked (Grandma left out)', pg.locator('.family-result .lineup-fig').count() == 3)
     pg.goto(URL + '#/closet'); pg.wait_for_timeout(300); pg.locator('.family-strip .member', has_text='Me').first.click(); pg.wait_for_timeout(300)
     pg.goto(URL + '#/home'); pg.wait_for_timeout(400)
     ok('Home: big "Dress the whole family" banner', pg.locator('.family-banner').is_visible() and 'Grandma' in pg.locator('.family-banner').inner_text())
