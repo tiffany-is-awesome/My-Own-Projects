@@ -361,9 +361,11 @@ export function coordination(outfits) {
  * @param members [{ profile, pool }] each member's OWN closet
  * @returns {{ members: [{ profile, outfit, critique }], coordination, why, missing: [{ name, missing }] }}
  */
-export function familyLook(members, ctx) {
-  const missing = members.map((m) => ({ name: m.profile.name, missing: missingForOutfit(m.pool) })).filter((m) => m.missing.length);
-  if (missing.length) return { members: [], missing };
+export function familyLook(all, ctx) {
+  // Everyone who can be dressed is dressed; anyone without enough clothes is listed in `missing` (not a blocker).
+  const missing = all.map((m) => ({ id: m.profile.id, name: m.profile.name, missing: missingForOutfit(m.pool) })).filter((m) => m.missing.length);
+  const members = all.filter((m) => !missing.some((x) => x.id === m.profile.id));
+  if (!members.length) return { members: [], missing };
   const lists = members.map((m) => {
     const mctx = m.profile.kind === 'child' ? { ...ctx, formality: Math.max(1, ctx.formality - 0.5) } : ctx;
     return candidates(m.pool, mctx, null, 30).filter((x, i, arr) => arr.findIndex((y) => key(y.o) === key(x.o)) === i).slice(0, members.length > 3 ? 4 : 6).map((x) => ({ ...x, ctx: mctx }));
@@ -386,7 +388,7 @@ export function familyLook(members, ctx) {
   });
   const co = coordination(result.map((r) => r.outfit));
   const why = [co.pros[0], co.pros[1]].filter(Boolean).join(' ') + (co.cons[0] ? ` One thing to watch: ${co.cons[0].charAt(0).toLowerCase()}${co.cons[0].slice(1)}` : '');
-  return { members: result, coordination: co, why: why || 'Each outfit suits the occasion on its own, and the palettes sit well together.', missing: [] };
+  return { members: result, coordination: co, why: why || 'Each outfit suits the occasion on its own, and the palettes sit well together.', missing };
 }
 
 /** The occasion as it applies to one family member (young children dress a little less formally). */
@@ -427,6 +429,13 @@ export function familyVerdict(members, co = coordination(members.map((m) => m.ou
   const avg = members.reduce((a, m) => a + m.critique.overall, 0) / Math.max(1, members.length);
   const weakest = members.reduce((w, m) => (!w || m.critique.overall < w.critique.overall ? m : w), null);
   let label, tone;
+  // One outfit that doesn't work holds the whole look back, however well the rest go together.
+  const notWorking = members.filter((m) => m.critique.overall < 60 || m.critique.dealBreakers?.length);
+  if (notWorking.length) {
+    return { label: 'Could go together better', tone: 'weak', line: co.pros[0] || 'The outfits sit well together in color.',
+      tip: `${notWorking.map((m) => m.profile.name).join(' and ')}'s outfit doesn't work for this yet. Tap ${notWorking.length > 1 ? 'them' : notWorking[0].profile.name} to change it.`,
+      avg: Math.round(avg), together: co.score, pros: co.pros, cons: co.cons };
+  }
   if (co.score >= 8 && !co.cons.length && avg >= 76) { label = 'Great together'; tone = 'great'; }
   else if (co.score >= -6 && avg >= 68) { label = 'Goes well together'; tone = 'good'; }
   else { label = 'Could go together better'; tone = 'weak'; }

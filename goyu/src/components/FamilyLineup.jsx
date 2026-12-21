@@ -6,7 +6,7 @@ import { usePhotos } from '../data/photos.js';
 import { sizeOf } from '../data/body.js';
 import { verdictOf } from '../ai/critic.js';
 
-export default function FamilyLineup({ members, onPick, picked, compact = false }) {
+export default function FamilyLineup({ members, onPick, picked, compact = false, extra = null }) {
   const photos = usePhotos();
   return (
     <div className={'lineup' + (compact ? ' compact' : '')} role={onPick ? 'group' : undefined} aria-label="The family together">
@@ -26,6 +26,17 @@ export default function FamilyLineup({ members, onPick, picked, compact = false 
           ? <button key={m.profile.id} type="button" data-pieces={pieces} className={'lineup-fig' + (picked === m.profile.id ? ' on' : '')} onClick={() => onPick(m.profile.id)} aria-label={`Change ${m.profile.name}'s outfit`}>{inner}</button>
           : <div key={m.profile.id} data-pieces={pieces} className="lineup-fig">{inner}</div>;
       })}
+      {extra}
+    </div>
+  );
+}
+
+/** An empty mannequin with a button: someone who still needs clothes, or "+ Add someone". */
+export function GhostFigure({ name, action, onClick }) {
+  return (
+    <div className="lineup-fig ghost">
+      <div className="lineup-stage"><Worn outfit={{}} photoFor={() => null} /><button type="button" className="btn sm ghost-action" onClick={onClick}>{action}</button></div>
+      <span className="lineup-name">{name}</span>
     </div>
   );
 }

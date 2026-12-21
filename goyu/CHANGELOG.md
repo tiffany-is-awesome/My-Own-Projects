@@ -20,6 +20,14 @@
 
 
 
+
+## 2026-12-21 — Effortless Family Looks and Create
+- **Family Looks opens with the mannequins**, with the review right below. No "Dress all" step: everyone is dressed as soon as the page opens, and again whenever who's going or the occasion changes. Who & where sit in a one-line summary ("Church · Warm 25°C · Me, Dad, Mia") with "Change who & where".
+- **Nobody is blocked**: everyone with enough clothes is dressed; anyone without appears as an empty mannequin with "Add their clothes" (opens right there, saves to their closet). A "+ Add someone" mannequin adds a family member without leaving the page. A brand-new user sees their own mannequin straight away.
+- **AI family review**: with the AI stylist on, "✦ Ask the AI stylist for a family review" gives an overall take, what ties the family together, and up to 3 tips for specific people (kept only for that exact look). The built-in review is always there.
+- The group verdict is honest: if anyone's outfit doesn't work, it says "Could go together better" and names them (it used to say "Goes well together").
+- **Create an Outfit shows outfits as soon as it opens** (when the closet has enough); "Change" opens the details for new ideas.
+
 ## 2026-12-21 — Shoes are optional
 - Outfits no longer need shoes. A closet without shoes still gets suggestions (top + bottom, or a dress); when there are shoes, suggestions still pick the best pair. No points are taken off for going without, the builder gives its verdict without them, the family editor has "None" for shoes, and the AI stylist is told shoes are optional. Shoe-specific checks (sandals in the rain, sneakers at a wedding…) only run when there are shoes; the weather and fit checks always run.
 

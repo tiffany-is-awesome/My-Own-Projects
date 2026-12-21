@@ -2377,9 +2377,11 @@ export function coordination(outfits) {
  * @param members [{ profile, pool }] each member's OWN closet
  * @returns {{ members: [{ profile, outfit, critique }], coordination, why, missing: [{ name, missing }] }}
  */
-export function familyLook(members, ctx) {
-  const missing = members.map((m) => ({ name: m.profile.name, missing: missingForOutfit(m.pool) })).filter((m) => m.missing.length);
-  if (missing.length) return { members: [], missing };
+export function familyLook(all, ctx) {
+  // Everyone who can be dressed is dressed; anyone without enough clothes is listed in `missing` (not a blocker).
+  const missing = all.map((m) => ({ id: m.profile.id, name: m.profile.name, missing: missingForOutfit(m.pool) })).filter((m) => m.missing.length);
+  const members = all.filter((m) => !missing.some((x) => x.id === m.profile.id));
+  if (!members.length) return { members: [], missing };
   const lists = members.map((m) => {
     const mctx = m.profile.kind === 'child' ? { ...ctx, formality: Math.max(1, ctx.formality - 0.5) } : ctx;
     return candidates(m.pool, mctx, null, 30).filter((x, i, arr) => arr.findIndex((y) => key(y.o) === key(x.o)) === i).slice(0, members.length > 3 ? 4 : 6).map((x) => ({ ...x, ctx: mctx }));
@@ -2402,7 +2404,7 @@ export function familyLook(members, ctx) {
   });
   const co = coordination(result.map((r) => r.outfit));
   const why = [co.pros[0], co.pros[1]].filter(Boolean).join(' ') + (co.cons[0] ? ` One thing to watch: ${co.cons[0].charAt(0).toLowerCase()}${co.cons[0].slice(1)}` : '');
-  return { members: result, coordination: co, why: why || 'Each outfit suits the occasion on its own, and the palettes sit well together.', missing: [] };
+  return { members: result, coordination: co, why: why || 'Each outfit suits the occasion on its own, and the palettes sit well together.', missing };
 }
 
 /** The occasion as it applies to one family member (young children dress a little less formally). */
@@ -2443,6 +2445,13 @@ export function familyVerdict(members, co = coordination(members.map((m) => m.ou
   const avg = members.reduce((a, m) => a + m.critique.overall, 0) / Math.max(1, members.length);
   const weakest = members.reduce((w, m) => (!w || m.critique.overall < w.critique.overall ? m : w), null);
   let label, tone;
+  // One outfit that doesn't work holds the whole look back, however well the rest go together.
+  const notWorking = members.filter((m) => m.critique.overall < 60 || m.critique.dealBreakers?.length);
+  if (notWorking.length) {
+    return { label: 'Could go together better', tone: 'weak', line: co.pros[0] || 'The outfits sit well together in color.',
+      tip: `${notWorking.map((m) => m.profile.name).join(' and ')}'s outfit doesn't work for this yet. Tap ${notWorking.length > 1 ? 'them' : notWorking[0].profile.name} to change it.`,
+      avg: Math.round(avg), together: co.score, pros: co.pros, cons: co.cons };
+  }
   if (co.score >= 8 && !co.cons.length && avg >= 76) { label = 'Great together'; tone = 'great'; }
   else if (co.score >= -6 && avg >= 68) { label = 'Goes well together'; tone = 'good'; }
   else { label = 'Could go together better'; tone = 'weak'; }
@@ -3128,6 +3137,39 @@ Each pros/cons list: 0-3 short sentences that name the actual pieces by color an
   return {
     provider: r.provider,
     critique: { ...rules, overall: clampInt(v.score, 0, 100, rules.overall), pillars, verdict: str(v.verdict, 300), tip: str(v.styling_tip, 300), by: 'claude', provider: r.provider },
+  };
+}
+
+// ─────────────────────────────────────────── 2b. Family review (the whole group together)
+/**
+ * An AI stylist's review of a family look. people: [{ name, who (age/height words), outfit, styling words, verdict }].
+ * facts: the rules engine's measured notes on how the outfits go together (colors, formality).
+ * @returns {{ review: { verdict, together, tips: [{ person, tip }] }, provider } | { error, offline }}
+ */
+export async function familyReviewWithAI(people, ctx, facts) {
+  const lines = people.map((p, i) => {
+    const pieces = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].filter((k) => p.outfit[k]).map((k) => `${k}: ${garmentLine(p.outfit[k])}`).join('; ');
+    return `${i + 1}. ${p.name} (${p.who}): ${pieces}${p.styling?.length ? `. Worn with: ${p.styling.join(', ')}` : ''}. Rules verdict: ${p.verdict}.`;
+  }).join('\n');
+  const prompt = `You are a warm, honest family stylist. Plain words, no jargon, no flattery; name real trade-offs.
+
+OCCASION: ${ctx.occasionLabel}, ${ctx.tempC}°C${ctx.rain >= 0.6 ? ', rain likely' : ''}.
+THE FAMILY (each dressed from their own closet):
+${lines}
+
+MEASURED FACTS from the app's rules engine (don't contradict them): ${[...facts.pros.map((x) => '+ ' + x), ...facts.cons.map((x) => '- ' + x)].join(' ') || 'none'}
+
+Review how they look TOGETHER as a group for this occasion, not just one by one.
+Reply with ONLY this JSON:
+{ "verdict": "one sentence overall take on the family look", "together": "one sentence on what ties them together or what clashes", "tips": [{ "person": "name", "tip": "one concrete change using only what they're wearing or could swap from their own closet (a roll, a tuck, a layer)" }] }
+Give 1-3 tips, only where they really help.`;
+  const r = await ask(prompt, { tier: 'default' });
+  if (!r.value) return { error: r.error, offline: r.offline };
+  const v = r.value || {};
+  const names = new Set(people.map((p) => p.name));
+  return {
+    provider: r.provider,
+    review: { verdict: str(v.verdict, 300), together: str(v.together, 300), tips: arr(v.tips).map((t) => ({ person: str(t?.person, 40), tip: str(t?.tip, 240) })).filter((t) => t.tip && names.has(t.person)).slice(0, 3) },
   };
 }
 
@@ -4659,7 +4701,7 @@ import { usePhotos } from '../data/photos.js';
 import { sizeOf } from '../data/body.js';
 import { verdictOf } from '../ai/critic.js';
 
-export default function FamilyLineup({ members, onPick, picked, compact = false }) {
+export default function FamilyLineup({ members, onPick, picked, compact = false, extra = null }) {
   const photos = usePhotos();
   return (
     <div className={'lineup' + (compact ? ' compact' : '')} role={onPick ? 'group' : undefined} aria-label="The family together">
@@ -4679,6 +4721,17 @@ export default function FamilyLineup({ members, onPick, picked, compact = false 
           ? <button key={m.profile.id} type="button" data-pieces={pieces} className={'lineup-fig' + (picked === m.profile.id ? ' on' : '')} onClick={() => onPick(m.profile.id)} aria-label={`Change ${m.profile.name}'s outfit`}>{inner}</button>
           : <div key={m.profile.id} data-pieces={pieces} className="lineup-fig">{inner}</div>;
       })}
+      {extra}
+    </div>
+  );
+}
+
+/** An empty mannequin with a button: someone who still needs clothes, or "+ Add someone". */
+export function GhostFigure({ name, action, onClick }) {
+  return (
+    <div className="lineup-fig ghost">
+      <div className="lineup-stage"><Worn outfit={{}} photoFor={() => null} /><button type="button" className="btn sm ghost-action" onClick={onClick}>{action}</button></div>
+      <span className="lineup-name">{name}</span>
     </div>
   );
 }
@@ -8372,6 +8425,17 @@ button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .demo-note { background: #FAF9F7; border: 1px solid var(--line); padding: 10px 12px; }
 @media (max-width: 760px) { .demo-preview-grid { grid-template-columns: 1fr; } .demo-pieces { grid-template-columns: repeat(4, 1fr); } }
 
+/* An empty mannequin waiting for clothes, or for a new family member */
+.lineup-fig.ghost .lineup-stage .stage-layer { opacity: .38; }
+.lineup-fig.ghost .ghost-action { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); z-index: 1; white-space: nowrap; background: #fff; }
+.lineup-fig.ghost .lineup-name { color: var(--ink-2); }
+
+.family-hero.compact { margin-bottom: 8px; }
+.family-summary { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 10px 14px; border: 1px solid var(--line); background: #FAF9F7; }
+.family-summary + .family-form { margin-top: 10px; }
+.family-ai-review { border-top: 1px dashed var(--line); padding-top: 10px; }
+@media (max-width: 760px) { .lineup-fig.ghost .ghost-action { white-space: normal; padding: 6px 8px; font-size: 11px; line-height: 1.2; max-width: 90%; min-height: 0; text-align: center; } }
+
 
 ====================================================================================================
  FILE: goyu/src/views/Calendar.jsx
@@ -8993,7 +9057,7 @@ import GarmentArt from '../components/GarmentArt.jsx';
 import { StylistLoader } from '../components/Motion.jsx';
 import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
 import { styleWithAI } from '../ai/stylist.js';
-import { isAvailable } from '../ai/generator.js';
+import { isAvailable, missingForOutfit } from '../ai/generator.js';
 import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
 import { CATEGORY_LABEL } from '../data/closet.js';
 import { DemoPreviewButton } from '../components/DemoPreview.jsx';
@@ -9026,7 +9090,11 @@ export default function Create({ go, autoRun = false }) {
   const resultsRef = useRef(null);
   const child = profile.kind === 'child';
 
-  useEffect(() => { if (autoRun) { run(); window.history.replaceState(null, '', '#/create'); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Outfits show as soon as the page opens (when the closet has enough); change the details any time for new ones.
+  useEffect(() => {
+    if (autoRun) window.history.replaceState(null, '', '#/create');
+    if (autoRun || !missingForOutfit(owned).length) run();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const anchorChoices = owned.filter(isAvailable);
   const anchor = anchorChoices.find((g) => g.id === anchorId) || null;
 
@@ -9417,18 +9485,22 @@ export default function DressingRoom({ go, embedded = false }) {
 // Family Looks: coordinated (not identical) outfits, each from that person's own closet.
 // See everyone together (mannequins sized by height, or an AI photo), read one review of how the family looks
 // together, tap a person to change just their outfit or how they wear it, then come back to the whole family.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { ConfirmButton, Modal, Verdict, useToast, useUndoableDelete, useFeedback } from '../components/common.jsx';
 import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
-import { familyLook, reworkMember, familyVerdict, coordination, memberContext, isAvailable, coreKey } from '../ai/generator.js';
+import { familyLook, reworkMember, familyVerdict, coordination, memberContext, isAvailable, coreKey, missingForOutfit } from '../ai/generator.js';
 import { critique, verdictOf } from '../ai/critic.js';
 import { FamilyStrip } from '../components/Members.jsx';
-import FamilyLineup from '../components/FamilyLineup.jsx';
+import FamilyLineup, { GhostFigure } from '../components/FamilyLineup.jsx';
+import UploadModal from '../components/UploadModal.jsx';
+import { ProfileManager } from './Settings.jsx';
 import { useAiMaker } from '../components/AiPhoto.jsx';
-import { makeImage, familyPrompt } from '../ai/imagine.js';
+import { makeImage, familyPrompt, describeStyling } from '../ai/imagine.js';
 import { describePerson } from '../data/body.js';
+import { familyReviewWithAI } from '../ai/stylist.js';
+import { useClaudeStatus } from '../ai/claude.js';
 import { BAG_ARTS } from '../data/closet.js';
 
 const SLOT_ORDER = ['outer', 'top', 'bottom', 'shoes', 'bag', 'accessory'];
@@ -9554,10 +9626,25 @@ function FamilyAiPhoto({ members, look, onMade }) {
   );
 }
 
-function FamilyReview({ members, onPick }) {
+function FamilyReview({ members, onPick, ctx }) {
   const feedback = useFeedback();
+  const ai = useClaudeStatus();
   const co = coordination(members.map((m) => m.outfit));
   const v = familyVerdict(members, co);
+  const key = lookKey(members);
+  const [aiRev, setAiRev] = useState(null); // { key, review, provider } | { key, error }
+  const [asking, setAsking] = useState(false);
+  const current = aiRev?.key === key ? aiRev : null;
+  async function askAI() {
+    setAsking(true);
+    const people = members.map((m) => ({ name: m.profile.name, who: describePerson(m.profile), outfit: m.outfit,
+      styling: describeStyling(m.styling || {}, piecesOf(m.outfit)) ? [describeStyling(m.styling || {}, piecesOf(m.outfit))] : [], verdict: verdictOf(m.critique).label }));
+    try {
+      const r = await familyReviewWithAI(people, ctx, co);
+      setAiRev(r.review ? { key, review: r.review, provider: r.provider } : { key, error: r.error || 'The AI stylist could not answer just now.' });
+    } catch { setAiRev({ key, error: 'The AI stylist could not answer just now.' }); }
+    setAsking(false);
+  }
   return (
     <section className={'family-review verdict ' + v.tone} aria-label="How the family looks together">
       <span className="label">How you look together</span>
@@ -9565,6 +9652,21 @@ function FamilyReview({ members, onPick }) {
       {v.tip && <p className="small family-review-tip"><b>One thing to watch:</b> {v.tip}</p>}
       <div className="family-review-people">
         {members.map((m) => <button key={m.profile.id} type="button" className={'chip person-chip ' + verdictOf(m.critique).tone} onClick={() => onPick(m.profile.id)}><b>{m.profile.name}</b> · {verdictOf(m.critique).label}</button>)}
+      </div>
+      <div className="family-ai-review">
+        {current?.review ? (
+          <>
+            <span className="ai-badge">✦ AI stylist{current.provider ? ` · ${current.provider}` : ''}</span>
+            {current.review.verdict && <p className="small" style={{ margin: '6px 0 0' }}><b>{current.review.verdict}</b></p>}
+            {current.review.together && <p className="small" style={{ margin: '4px 0 0' }}>{current.review.together}</p>}
+            {current.review.tips.map((t) => <p key={t.person + t.tip} className="small" style={{ margin: '4px 0 0' }}><b>{t.person}:</b> {t.tip}</p>)}
+          </>
+        ) : ai.status === 'ready' ? (
+          <button className="btn sm" disabled={asking} onClick={askAI}>{asking ? 'Asking the AI stylist…' : '✦ Ask the AI stylist for a family review'}</button>
+        ) : (
+          <span className="tiny">{ai.status === 'signin' ? 'Sign in (top right) for the AI stylist\'s review of the family. The review above comes from Goyu\'s built-in rules.' : 'The review above comes from Goyu\'s built-in rules. The AI stylist isn\'t available right now.'}</span>
+        )}
+        {current?.error && <p className="tiny" style={{ color: 'var(--warn)' }}>{current.error}</p>}
       </div>
       {feedback && (
         <details className="score-details">
@@ -9581,14 +9683,18 @@ export default function Family({ go }) {
   const undoDelete = useUndoableDelete();
   const { state, dispatch, closetOf, resolve } = useStore();
   const toast = useToast();
-  const [ids, setIds] = useState(() => state.profiles.map((p) => p.id));
+  const [left, setLeft] = useState([]); // people left out of this look (everyone else, including new members, is in)
   const [choice, setChoice] = useState({ ...DEFAULT_CHOICE, occasion: 'church' });
   const [res, setRes] = useState(null); // { members: [{ profile, outfit, ctx, critique, styling }], ctx, savedId, aiLook, missing }
   const [view, setView] = useState('mannequins');
   const [editing, setEditing] = useState(null);
   const [tried, setTried] = useState({});
   const [savedKey, setSavedKey] = useState(null);
-  const chosen = state.profiles.filter((p) => ids.includes(p.id));
+  const [addingFor, setAddingFor] = useState(null); // a family member to add clothes for, right here
+  const [addingPerson, setAddingPerson] = useState(false);
+  const chosen = state.profiles.filter((p) => !left.includes(p.id));
+  const [showForm, setShowForm] = useState(false);
+  const summaryCtx = contextOf(choice);
 
   function run() {
     const ctx = contextOf(choice);
@@ -9596,6 +9702,11 @@ export default function Family({ go }) {
     setRes({ ...r, members: r.members.map((m) => ({ ...m, styling: {} })), ctx, savedId: null, aiLook: null });
     setSavedKey(null); setTried({}); setEditing(null);
   }
+  // No "go" button: the family is dressed as soon as the page opens, and again whenever who's going, the occasion,
+  // or someone's closet (enough clothes or not) changes.
+  const readyKey = chosen.map((p) => `${p.id}:${missingForOutfit(closetOf(p.id)).length ? 0 : 1}:${p.height || ''}:${p.age ?? ''}`).join('|');
+  const choiceKey = JSON.stringify(choice);
+  useEffect(() => { run(); }, [readyKey, choiceKey]); // eslint-disable-line react-hooks/exhaustive-deps
   function openSaved(e) {
     const members = e.members.map((m) => {
       const profile = state.profiles.find((p) => p.id === m.profileId);
@@ -9660,47 +9771,52 @@ export default function Family({ go }) {
 
   return (
     <div className="page">
-      <div className="family-hero">
+      <div className="family-hero compact">
         <div className="label">Family Looks</div>
         <h1 className="h1">Dress the whole family</h1>
-        <p className="small" style={{ margin: '4px 0 0', maxWidth: 620 }}>Pick who's going and where. Everyone is dressed from <b>their own closet</b>, and the looks go together in color and formality without being matchy. Tap anyone to change their outfit.</p>
       </div>
-
-      <div className="create-form family-form">
-        <div className="family-step"><span className="step-n">1</span><span className="label">Who's going?</span>
-          {state.profiles.length < 2 && <span className="tiny">Each family member gets their own closet. Tap <b>+ Family</b> to add someone.</span>}
-        </div>
-        <FamilyStrip mode="pick" picked={ids} onPick={(id) => setIds(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])} size={60} />
-        <div className="family-step"><span className="step-n">2</span><span className="label">Where to?</span></div>
-        <ContextPicker value={choice} onChange={setChoice} compact />
-        <div className="create-go">
-          <button className="btn accent family-go" disabled={chosen.length < 2} onClick={run}>{res ? 'Try again' : `Dress ${chosen.length >= 2 ? `all ${chosen.length}` : 'the family'}`}</button>
-          {chosen.length < 2 && <span className="tiny">Choose at least two people.</span>}
-        </div>
+      <div className="family-summary">
+        <span className="small"><b>{summaryCtx.occasionLabel}</b> · {summaryCtx.weather} {summaryCtx.tempC}°C · {chosen.length ? chosen.map((p) => p.name).join(', ') : 'nobody yet'}</span>
+        <button className="btn sm" onClick={() => setShowForm(!showForm)} aria-expanded={showForm}>{showForm ? 'Done' : 'Change who & where'}</button>
       </div>
-
-      {res?.missing?.length > 0 && (
-        <div className="notice">
-          {res.missing.map((m) => <div key={m.name}><b>{m.name}</b> needs {m.missing.join(', ')} before a full outfit can be made.</div>)}
-          <div className="tiny" style={{ marginTop: 6 }}>Open <a href="#/closet">Closet</a>, tap their name, and add their clothes.</div>
+      {showForm && (
+        <div className="create-form family-form">
+          <div className="family-step"><span className="step-n">1</span><span className="label">Who's going?</span></div>
+          <FamilyStrip mode="pick" picked={chosen.map((p) => p.id)} onPick={(id) => setLeft(left.includes(id) ? left.filter((x) => x !== id) : [...left, id])} size={60} />
+          <div className="family-step"><span className="step-n">2</span><span className="label">Where to?</span></div>
+          <ContextPicker value={choice} onChange={setChoice} compact />
         </div>
       )}
-      {res?.members?.length > 0 && (
+      {chosen.length === 0 && <p className="small muted" style={{ marginTop: 18 }}>Tap the people who are going.</p>}
+      {res && chosen.length > 0 && (
         <section className="family-result">
           <div className="results-head">
             <div className="seg" role="tablist" aria-label="Show the family as">
               <button role="tab" aria-selected={view === 'mannequins'} className={view === 'mannequins' ? 'on' : ''} onClick={() => setView('mannequins')}>Mannequins</button>
               <button role="tab" aria-selected={view === 'ai'} className={view === 'ai' ? 'on' : ''} onClick={() => setView('ai')}>✦ AI photo</button>
             </div>
-            <button className="btn sm accent" onClick={save} disabled={savedKey === current}>{res.savedId ? (savedKey === current ? '✓ Saved' : 'Save changes') : (savedKey === current ? '✓ Saved' : '♡ Save family look')}</button>
+            <button className="btn sm accent" onClick={save} disabled={savedKey === current || res.members.length < 2}>{res.savedId ? (savedKey === current ? '✓ Saved' : 'Save changes') : (savedKey === current ? '✓ Saved' : '♡ Save family look')}</button>
           </div>
-          {view === 'mannequins'
-            ? <FamilyLineup members={res.members} onPick={openEditor} picked={editing} />
+          {view === 'mannequins' || res.members.length === 0
+            ? <FamilyLineup members={res.members} onPick={openEditor} picked={editing} extra={<>
+                {(res.missing || []).map((m) => {
+                  const p = state.profiles.find((x) => x.id === m.id);
+                  return <GhostFigure key={m.id} name={m.name} action={`Add ${p && (p.id === 'p-me' || p.name === 'Me') ? 'your' : `${m.name}'s`} clothes`} onClick={() => setAddingFor(p)} />;
+                })}
+                <GhostFigure name="Someone else?" action="+ Add someone" onClick={() => setAddingPerson(true)} />
+              </>} />
             : <FamilyAiPhoto members={res.members} look={res.aiLook} onMade={(look) => setRes((r) => ({ ...r, aiLook: look }))} />}
-          <p className="tiny family-hint">Tap a person to change their outfit or how they wear it (rolled sleeves, tucked in, jacket tied around the waist…).</p>
-          <FamilyReview members={res.members} onPick={openEditor} />
+          {(res.missing || []).length > 0 && <p className="tiny family-hint">{res.missing.map((m) => `${m.name} needs ${m.missing.join(', ')}`).join(' · ')} before they can be dressed.</p>}
+          {res.members.length > 0 && <p className="tiny family-hint">Tap a person to change their outfit or how they wear it (rolled sleeves, tucked in, jacket tied around the waist…).</p>}
+          {res.members.length >= 2 && <FamilyReview members={res.members} onPick={openEditor} ctx={res.ctx} />}
+          {res.members.length < 2 && <p className="small muted">Add someone (or their clothes) to see how you look together.</p>}
         </section>
       )}
+      {addingFor && (
+        <UploadModal ownerName={addingFor.name} onClose={() => setAddingFor(null)}
+          onSaved={(items) => { dispatch({ type: 'ADD_GARMENTS', garments: items.map((g) => ({ ...g, ownerId: addingFor.id })) }); toast(`Added to ${addingFor.name === 'Me' ? 'your' : `${addingFor.name}'s`} closet`); setAddingFor(null); }} />
+      )}
+      {addingPerson && <Modal title="Family members" onClose={() => setAddingPerson(false)}><ProfileManager /><div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}><button className="btn accent" onClick={() => setAddingPerson(false)}>Done</button></div></Modal>}
       {editingMember && (
         <MemberEditor member={editingMember} pool={closetOf(editingMember.profile.id)} canSuggest={canSuggest}
           onChange={(patch) => update(editingMember.profile.id, patch)} onSuggest={() => suggest(editingMember.profile.id)}

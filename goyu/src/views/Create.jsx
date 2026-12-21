@@ -6,7 +6,7 @@ import GarmentArt from '../components/GarmentArt.jsx';
 import { StylistLoader } from '../components/Motion.jsx';
 import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
 import { styleWithAI } from '../ai/stylist.js';
-import { isAvailable } from '../ai/generator.js';
+import { isAvailable, missingForOutfit } from '../ai/generator.js';
 import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
 import { CATEGORY_LABEL } from '../data/closet.js';
 import { DemoPreviewButton } from '../components/DemoPreview.jsx';
@@ -39,7 +39,11 @@ export default function Create({ go, autoRun = false }) {
   const resultsRef = useRef(null);
   const child = profile.kind === 'child';
 
-  useEffect(() => { if (autoRun) { run(); window.history.replaceState(null, '', '#/create'); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Outfits show as soon as the page opens (when the closet has enough); change the details any time for new ones.
+  useEffect(() => {
+    if (autoRun) window.history.replaceState(null, '', '#/create');
+    if (autoRun || !missingForOutfit(owned).length) run();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const anchorChoices = owned.filter(isAvailable);
   const anchor = anchorChoices.find((g) => g.id === anchorId) || null;
 

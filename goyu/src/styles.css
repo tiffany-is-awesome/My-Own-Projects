@@ -969,3 +969,14 @@ button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .demo-outfit { margin-top: 8px; max-width: 260px; }
 .demo-note { background: #FAF9F7; border: 1px solid var(--line); padding: 10px 12px; }
 @media (max-width: 760px) { .demo-preview-grid { grid-template-columns: 1fr; } .demo-pieces { grid-template-columns: repeat(4, 1fr); } }
+
+/* An empty mannequin waiting for clothes, or for a new family member */
+.lineup-fig.ghost .lineup-stage .stage-layer { opacity: .38; }
+.lineup-fig.ghost .ghost-action { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); z-index: 1; white-space: nowrap; background: #fff; }
+.lineup-fig.ghost .lineup-name { color: var(--ink-2); }
+
+.family-hero.compact { margin-bottom: 8px; }
+.family-summary { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 10px 14px; border: 1px solid var(--line); background: #FAF9F7; }
+.family-summary + .family-form { margin-top: 10px; }
+.family-ai-review { border-top: 1px dashed var(--line); padding-top: 10px; }
+@media (max-width: 760px) { .lineup-fig.ghost .ghost-action { white-space: normal; padding: 6px 8px; font-size: 11px; line-height: 1.2; max-width: 90%; min-height: 0; text-align: center; } }
