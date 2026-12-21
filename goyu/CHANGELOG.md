@@ -21,6 +21,12 @@
 
 
 
+
+## 2026-12-21 — More realistic mannequins
+- The mannequin is redrawn like a real store mannequin: a sculpted head (jaw, ears, nose ridge, soft brow and cheek shading), a shaped neck, rounded sloping shoulders, collarbones, chest, waist and hips that flow into the legs, arms that hang in front with elbows and relaxed hands, legs with knees, calves and slim ankles, sculpted feet, a satin finish lit from the upper left, and a glass display base with a thin metal rod.
+- Children get proportionally larger heads for their size, so a child's mannequin looks like a child rather than a shrunken adult.
+- Same pose and outline, so every garment still fits exactly; used everywhere mannequins appear (family line-up, builder, closets).
+
 ## 2026-12-21 — Effortless Family Looks and Create
 - **Family Looks opens with the mannequins**, with the review right below. No "Dress all" step: everyone is dressed as soon as the page opens, and again whenever who's going or the occasion changes. Who & where sit in a one-line summary ("Church · Warm 25°C · Me, Dad, Mia") with "Change who & where".
 - **Nobody is blocked**: everyone with enough clothes is dressed; anyone without appears as an empty mannequin with "Add their clothes" (opens right there, saves to their closet). A "+ Add someone" mannequin adds a family member without leaving the page. A brand-new user sees their own mannequin straight away.

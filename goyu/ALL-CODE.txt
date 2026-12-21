@@ -6265,25 +6265,76 @@ import { Body, Defs, fabricFor } from './GarmentArt.jsx';
 const mirror = (d) => d.replace(/(-?\d+(?:\.\d+)?)[ ,](-?\d+(?:\.\d+)?)/g, (_, x, y) => `${+(400 - x).toFixed(2)} ${y}`);
 
 // ── Mannequin (matte, faceless) ──────────────────────────────────────────────
-function Mannequin() {
+// A store mannequin: sculpted head, shaped limbs with elbows, knees and hands, a satin finish with light from the
+// upper left, and a glass display base. Its outline matches the shapes the clothes are drawn to.
+const LEG = 'M150 294 L200 296 L199 312 C198 338 196 360 193 382 C192 392 193 402 195 414 C197 432 194 450 190 466 L190 476 C190 480 187 482 183 482 L175 482 C171 482 168 480 168 476 L168 466 C163 450 159 432 159 414 C159 401 162 392 161 382 C158 358 153 330 150 294 Z';
+const ARM = 'M152 110 C142 118 137 140 136 160 C135 170 134 176 133 184 C131 200 128 218 127 232 C126 236 128 239 131 239 L139 239 C141 238 142 236 142 233 L146 200 C148 186 150 176 152 166 C155 150 159 136 160 124 Z';
+const HAND = 'M127 234 C122 241 120 251 122 260 C123 266 127 269 131 267 C136 264 138 257 139 250 L142 236 Z';
+const FOOT = 'M168 474 C165 480 163 487 165 491 C167 495 188 496 192 492 C194 489 193 482 190 474 Z';
+const TORSO = 'M144 124 C144 112 154 104 168 101 C182 99 192 100 200 100 C208 100 218 99 232 101 C246 104 256 112 256 124 C260 150 261 190 255 218 C251 236 252 252 256 272 C258 286 257 296 254 304 C250 312 214 315 200 322 C186 315 150 312 146 304 C143 296 142 286 144 272 C148 252 149 236 145 218 C139 190 140 150 144 124 Z';
+const HEAD = 'M200 18 C184 18 174 31 174 49 C174 63 180 75 189 81 C193 84 197 86 200 86 C203 86 207 84 211 81 C220 75 226 63 226 49 C226 31 216 18 200 18 Z';
+
+function Mannequin({ headScale = 1 }) {
   return (
     <g>
       <defs>
         <linearGradient id="mq-body" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#CFCAC3" /><stop offset=".35" stopColor="#F3F0EC" /><stop offset=".6" stopColor="#E6E1DA" /><stop offset="1" stopColor="#BDB7AF" />
+          <stop offset="0" stopColor="#BDB5AA" /><stop offset=".22" stopColor="#E6E0D8" /><stop offset=".42" stopColor="#FBF9F6" /><stop offset=".7" stopColor="#E9E3DB" /><stop offset="1" stopColor="#B8AFA3" />
         </linearGradient>
-        <radialGradient id="mq-head" cx=".4" cy=".35" r=".7"><stop offset="0" stopColor="#F7F5F2" /><stop offset=".7" stopColor="#DDD7CF" /><stop offset="1" stopColor="#BFB8AE" /></radialGradient>
+        <linearGradient id="mq-limb" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#C2BAAF" /><stop offset=".35" stopColor="#F8F5F1" /><stop offset=".75" stopColor="#E2DBD2" /><stop offset="1" stopColor="#B3AA9E" />
+        </linearGradient>
+        <radialGradient id="mq-head" cx=".38" cy=".3" r=".78"><stop offset="0" stopColor="#FCFAF7" /><stop offset=".55" stopColor="#E9E3DB" /><stop offset=".85" stopColor="#CFC7BC" /><stop offset="1" stopColor="#B6ADA1" /></radialGradient>
+        <linearGradient id="mq-rod" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#8E8A85" /><stop offset=".5" stopColor="#E8E6E3" /><stop offset="1" stopColor="#7E7A75" /></linearGradient>
+        <radialGradient id="mq-base" cx=".5" cy=".4" r=".6"><stop offset="0" stopColor="#FFFFFF" stopOpacity=".9" /><stop offset="1" stopColor="#D9D5CF" stopOpacity=".9" /></radialGradient>
         <filter id="mq-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7" /></filter>
+        <filter id="mq-ao" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" /></filter>
       </defs>
-      <ellipse cx="200" cy="492" rx="80" ry="7" fill="#000" opacity=".2" filter="url(#mq-soft)" />
-      <path d="M200 20 C186 20 176 32 176 50 C176 68 186 82 200 82 C214 82 224 68 224 50 C224 32 214 20 200 20 Z" fill="url(#mq-head)" />
-      <path d="M190 78 C190 88 189 96 186 102 L214 102 C211 96 210 88 210 78 Z" fill="url(#mq-body)" />
-      <path d="M150 108 C168 98 186 100 200 100 C214 100 232 98 250 108 C258 140 262 190 256 236 C252 260 246 290 244 330 L240 474 C240 480 236 482 230 482 L212 482 C207 482 205 479 205 474 L201 300 L199 300 L195 474 C195 479 193 482 188 482 L170 482 C164 482 160 480 160 474 L156 330 C154 290 148 260 144 236 C138 190 142 140 150 108 Z" fill="url(#mq-body)" />
-      <path d="M152 110 C142 120 136 150 132 190 L124 238 C123 244 128 246 132 242 L146 200 C150 170 156 140 160 124 Z" fill="url(#mq-body)" />
-      <path d={mirror('M152 110 C142 120 136 150 132 190 L124 238 C123 244 128 246 132 242 L146 200 C150 170 156 140 160 124 Z')} fill="url(#mq-body)" />
-      {/* feet */}
-      <path d="M163 474 C163 468 170 466 178 466 C186 466 193 468 193 474 L194 486 C194 489 191 491 187 491 L169 491 C165 491 162 489 162 486 Z" fill="url(#mq-body)" />
-      <path d={mirror('M163 474 C163 468 170 466 178 466 C186 466 193 468 193 474 L194 486 C194 489 191 491 187 491 L169 491 C165 491 162 489 162 486 Z')} fill="url(#mq-body)" />
+      {/* floor shadow, glass base and rod */}
+      <ellipse cx="200" cy="497" rx="86" ry="8" fill="#000" opacity=".18" filter="url(#mq-soft)" />
+      <ellipse cx="200" cy="495" rx="62" ry="6.5" fill="url(#mq-base)" stroke="#C9C3BB" strokeWidth=".8" />
+      <rect x="198.3" y="318" width="3.4" height="176" rx="1.7" fill="url(#mq-rod)" />
+      {/* legs and feet */}
+      <path d={LEG} fill="url(#mq-limb)" />
+      <path d={mirror(LEG)} fill="url(#mq-limb)" />
+      <g fill="#FFFFFF" opacity=".32" filter="url(#mq-ao)">{/* knee and shin highlights */}
+        <ellipse cx="176" cy="384" rx="5" ry="9" /><ellipse cx="224" cy="384" rx="5" ry="9" />
+        <ellipse cx="173" cy="430" rx="3" ry="18" /><ellipse cx="221" cy="430" rx="3" ry="18" />
+      </g>
+      <path d={FOOT} fill="url(#mq-limb)" />
+      <path d={mirror(FOOT)} fill="url(#mq-limb)" />
+      {/* torso with soft shading where the body turns away */}
+      <path d={TORSO} fill="url(#mq-body)" />
+      <g fill="#8F8579" opacity=".16" filter="url(#mq-ao)">
+        <path d="M150 112 C160 120 162 140 158 160 L150 150 Z" /><path d={mirror('M150 112 C160 120 162 140 158 160 L150 150 Z')} />
+        <path d="M190 306 C194 318 206 318 210 306 C206 322 194 322 190 306 Z" />
+        <path d="M160 212 C176 226 224 226 240 212 C236 222 222 232 200 232 C178 232 164 222 160 212 Z" />
+      </g>
+      <g fill="none" stroke="#A89F93" strokeOpacity=".4" strokeWidth="1.1" strokeLinecap="round">
+        <path d="M172 112 C182 116 190 116 197 112" /><path d={mirror('M172 112 C182 116 190 116 197 112')} />
+        <path d="M200 150 L200 196" strokeOpacity=".18" />
+      </g>
+      <ellipse cx="184" cy="140" rx="20" ry="16" fill="#FFFFFF" opacity=".22" filter="url(#mq-ao)" />
+      {/* arms, hands */}
+      <path d={ARM} fill="url(#mq-limb)" />
+      <path d={mirror(ARM)} fill="url(#mq-limb)" />
+      <path d={HAND} fill="url(#mq-limb)" />
+      <path d={mirror(HAND)} fill="url(#mq-limb)" />
+      <g fill="none" stroke="#A89F93" strokeOpacity=".45" strokeWidth="1" strokeLinecap="round">
+        <path d="M138 241 C143 244 144 251 141 256" /><path d={mirror('M138 241 C143 244 144 251 141 256')} />
+        <path d="M134 182 C137 180 141 180 143 183" /><path d={mirror('M134 182 C137 180 141 180 143 183')} />
+      </g>
+      {/* neck and head (children's heads are a little larger for their size) */}
+      <g transform={headScale !== 1 ? `translate(200 102) scale(${headScale.toFixed(3)}) translate(-200 -102)` : undefined}>
+        <path d="M189 78 C190 90 188 98 184 104 L216 104 C212 98 210 90 211 78 Z" fill="url(#mq-limb)" />
+        <ellipse cx="200" cy="90" rx="11" ry="5" fill="#8F8579" opacity=".18" filter="url(#mq-ao)" />
+        <ellipse cx="174.5" cy="53" rx="3.2" ry="7.5" fill="url(#mq-limb)" /><ellipse cx="225.5" cy="53" rx="3.2" ry="7.5" fill="url(#mq-limb)" />
+        <path d={HEAD} fill="url(#mq-head)" />
+        <g fill="#8F8579" opacity=".1"><ellipse cx="191" cy="50" rx="6" ry="3" /><ellipse cx="209" cy="50" rx="6" ry="3" /></g>
+        <path d="M200 44 C199 52 197 58 196.5 62 C198 64 202 64 203.5 62" fill="none" stroke="#A89F93" strokeOpacity=".5" strokeWidth="1" strokeLinecap="round" />
+        <path d="M195 72 C198 73.5 202 73.5 205 72" fill="none" stroke="#A89F93" strokeOpacity=".35" strokeWidth="1" strokeLinecap="round" />
+        <ellipse cx="193" cy="34" rx="10" ry="6" fill="#FFFFFF" opacity=".4" filter="url(#mq-ao)" />
+      </g>
     </g>
   );
 }
@@ -6624,7 +6675,7 @@ export default function Worn({ outfit, photoFor, child = false, size, styling = 
       <svg className="stage-layer" viewBox="0 0 400 500" aria-label={child ? "Outfit on a child's mannequin" : 'Outfit on a studio mannequin'} role="img">
         <g transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(3)})`}>
         {tied && <TiedBack item={o.outer} />}
-        <Mannequin />
+        <Mannequin headScale={s < 0.85 ? Math.min(1.32, 1 + (0.85 - s) * 0.9) : 1} />
         {drawable('shoes') && <WornShoes item={o.shoes} />}
         {tuck === 'in' ? <>{top}{bottom}</> : <>{bottom}{top}</>}
         {tuck === 'half' && <g clipPath="url(#front-tuck)">{bottom}</g>}
