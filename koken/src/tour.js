@@ -1,18 +1,19 @@
 /* ---------- How to use: a short tour that spotlights the real buttons (like Tiffo's) ---------- */
 const Tour = (() => {
   const STEPS = [
-    { tab: "home", el: ".hero-actions [data-tab=kitchen]", title: "Start with your kitchen", text: "Koken only suggests recipes you can make with food you actually have. So the first step is telling it what's in your kitchen." },
-    { tab: "kitchen", el: "#quickAdd", title: "Type what you have", text: "Write it the way you'd say it: “6 eggs, 1 kg rice, half a cabbage, 2 cans tuna”. Press Enter and check the list before it's added." },
-    { tab: "kitchen", el: "[data-act=scan-photo]", title: "Or scan it", text: "Take a photo of your fridge, shelf or a receipt. The free AI suggests what it sees, and nothing is added until you've checked it. Needs internet and a Puter sign-in." },
-    { tab: "kitchen", el: "#basicsAsk .basics, #staples", title: "Add your basics", text: "Salt, oil, soy sauce, rice wine… Recipes never assume you have them. Type the ones you always keep so recipes can count on them." },
-    { tab: "kitchen", el: "#kitchenList", title: "Your kitchen, sorted by freshness", text: "Food that needs using soon rises to the top. Tap anything to set its amount, where it's kept, or when you bought or opened it." },
-    { tab: "cook", el: "#modes", title: "Choose how to cook", text: "Save urgent food first, use the most, build a meal around one food, or use everything with a few dishes." },
-    { tab: "cook", el: "#ideas", title: "Recipes you can make right now", text: "Every recipe here only uses what's in your kitchen. If a dish just needs a basic you haven't ticked, it shows up under “Almost there”." },
-    { tab: "cook", el: "#detail", title: "Open a recipe", text: "Change the servings, see swaps, then press Start cooking for a step-by-step mode with timers. When you're done, “I made this” takes what you used out of your kitchen." },
-    { tab: "plan", el: "#planTools", title: "Plan your meals", text: "Fill the week from your kitchen, see what you'd run short of, and get a shopping list of only the missing things." },
-    { tab: "kitchen", el: "#rescueWrap", title: "Use these soon", text: "Food close to its date shows up at the top of your kitchen, with quick ways to use it, freeze it or keep it longer." },
-    { tab: "cook", el: "#tabSaved", title: "Cookbooks", text: "Save recipes into your own cookbooks, like folders. Each one sits on your shelf with a picture of a recipe from inside on its cover." },
-    { tab: "home", el: "#aiStatus", title: "The free AI (optional)", text: "Sign in with Puter for AI recipe ideas, scanning, realistic dish photos and syncing your kitchen to other devices. Everything else works without it, even offline." },
+    { tab: "home", el: ".hero-actions [data-tab=kitchen]", title: "Start with your kitchen", text: "Koken only suggests recipes you can make with food you actually have. So first, tell it what's in your kitchen." },
+    { tab: "kitchen", el: "#quickAdd", title: "Type what you have", text: "Write it the way you'd say it: “6 eggs, 1 kg rice, half a cabbage”. No dates needed: Koken works out how long fresh food usually keeps." },
+    { tab: "kitchen", el: ".add-more", title: "Or scan it", text: "Take a photo of your fridge or a receipt, or add one food with all its details. Nothing is added until you've checked the list." },
+    { tab: "kitchen", el: "#kitchenList", title: "Everything you have", text: "Food to use first is at the top. Tap − or + to change an amount, or tap a food to edit it, mark it used up or throw it out." },
+    { tab: "kitchen", el: "#rescueWrap", title: "Food to use soon", text: "When something needs using, this bar shows how many. Tap it for quick ways to cook it, freeze it or keep it longer." },
+    { tab: "kitchen", el: "#basicsFold", title: "Always in my kitchen", text: "Salt, oil, soy sauce… Recipes never assume you have them. Add the basics you always keep, once." },
+    { tab: "home", el: "#findForm", title: "What's in my kitchen?", text: "Forgot what's in the fridge? Type a food here to see if you have it, how much, and where." },
+    { tab: "home", el: "#checkinBtn", title: "Once a day: what did you use?", text: "Type it in one line, like “2 eggs, the milk”. Koken updates your kitchen, asks only if something's unclear, and offers to add anything you ran out of to the shopping list." },
+    { tab: "cook", el: "#ideas", title: "Recipes you can make now", text: "Every recipe here uses only what you have. Tap one to open it, then press Start cooking for step-by-step help. “I made this” takes the food you used out of your kitchen." },
+    { tab: "cook", el: "#tabSaved", title: "Cookbooks", text: "Save recipes you love into your own cookbooks, like folders on a shelf." },
+    { tab: "plan", el: "#planTools", title: "Plan the week", text: "Let Koken suggest meals from what you have, or pick your own. The shopping list shows only what's missing. Tick what you bought and add it to your kitchen in one tap." },
+    { tab: "home", el: "#settingsBtn", title: "Settings", text: "Here you can turn on morning and evening reminders, put Koken on your Home Screen like an app, set your diet, or send feedback." },
+    { tab: "home", el: "#acctBtn, #aiStatus", title: "Sign in (optional)", text: "Signing in with Puter turns on the free AI (scanning, new recipe ideas) and keeps your kitchen the same on two phones. Everything else works without it." },
     { tab: "kitchen", el: "#quickAdd", title: "Your turn!", text: "Type a few things you have now, like “4 eggs, bread, cheese”.", last: true },
   ];
   let i = 0, el = null, onKey = null, onPos = null;
