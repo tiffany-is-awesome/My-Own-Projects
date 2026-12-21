@@ -39,8 +39,8 @@ const aAn = (w) => (/^[aeiou]/i.test(w) ? 'an' : 'a');
 const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(v)));
 const pieces = (o) => ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].map((k) => o[k]).filter(Boolean);
 export const isDress = (item) => item?.category === 'dress';
-/** True when the outfit has the essentials: (top + bottom) or a dress, plus shoes. */
-export const isComplete = (o) => !!(o.top && (o.bottom || isDress(o.top)) && o.shoes);
+/** True when the outfit has the essentials: (top + bottom) or a dress. Shoes are optional. */
+export const isComplete = (o) => !!(o.top && (o.bottom || isDress(o.top)));
 
 // ───────────────────────────────── Pillar 1: Proportions & Silhouette
 function proportions(o) {
@@ -247,7 +247,6 @@ function occasionFit(o, ctx) {
     else { s -= 10; cons.push(`Formality gap: the ${short(low)} and ${short(high)} come from different worlds.`); }
   }
   if (o.shoes && ctx.formality >= 3.5 && (o.shoes.formality || 2) <= ctx.formality - 1.5 && o.shoes.art !== 'sneaker') { s -= 14; cons.push(`The ${short(o.shoes)} ${plural(o.shoes) ? 'are' : 'is'} too casual for ${occ(ctx)}.`); }
-  if (!o.shoes) { s -= 10; cons.push('Add shoes to complete the look.'); }
   if (o.top && !isDress(o.top) && !o.bottom) { s -= 15; cons.push('Add a bottom (or choose a dress) to complete the look.'); }
   s += occasionCharacter(o, ctx, pros, cons);
   return { score: clamp(s), pros, cons, avg };
@@ -452,18 +451,18 @@ export function dealBreakers(o, ctx) {
   const out = [];
   const add = (pillar, text) => out.push({ pillar, text });
   const core = ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
-  if (!o.top || !o.shoes) return out;
-  const sh = o.shoes;
+  if (!o.top) return out;
+  const sh = o.shoes; // optional: the shoe checks below only apply when there are shoes
   // weather
-  if (ctx.rain >= 0.6 && (sh.art === 'sandal' || (sh.water || 1) <= 1)) add('fabric', `The ${short(sh)} won't survive the rain. Wear closed, water-resistant shoes.`);
+  if (sh && ctx.rain >= 0.6 && (sh.art === 'sandal' || (sh.water || 1) <= 1)) add('fabric', `The ${short(sh)} won't survive the rain. Wear closed, water-resistant shoes.`);
   const diff = warmthOf(o) - warmthNeeded(ctx.tempC);
   if (diff < -2.5) add('fabric', `Far too light for ${ctx.tempC}°C. You'd be cold within minutes.`);
   if (diff > 3.5) add('fabric', `Far too warm for ${ctx.tempC}°C.`);
-  if (sh.art === 'sandal' && ctx.tempC < 18 && !(sh.formality >= 4 && ctx.formality >= 4)) add('fabric', `Open ${short(sh)} at ${ctx.tempC}°C means cold feet.`);
+  if (sh && sh.art === 'sandal' && ctx.tempC < 18 && !(sh.formality >= 4 && ctx.formality >= 4)) add('fabric', `Open ${short(sh)} at ${ctx.tempC}°C means cold feet.`);
   // shoes that cancel the outfit
   const dressy = core.filter((i) => i !== sh && (i.formality || 2) >= 3.5);
-  if (ATHLETIC(sh) && (dressy.length || ctx.formality >= 3.5)) add('finish', `Athletic ${short(sh)} cancel out ${dressy.length ? `the ${short(dressy[0])}` : `a ${ctx.occasionLabel.toLowerCase()} look`}. Pick flats, loafers or boots.`);
-  if (sh.formality >= 4.5 && ctx.formality <= 1.5) add('finish', `${short(sh).charAt(0).toUpperCase() + short(sh).slice(1)} are impractical for ${occ(ctx)}.`);
+  if (sh && ATHLETIC(sh) && (dressy.length || ctx.formality >= 3.5)) add('finish', `Athletic ${short(sh)} cancel out ${dressy.length ? `the ${short(dressy[0])}` : `a ${ctx.occasionLabel.toLowerCase()} look`}. Pick flats, loafers or boots.`);
+  if (sh && sh.formality >= 4.5 && ctx.formality <= 1.5) add('finish', `${short(sh).charAt(0).toUpperCase() + short(sh).slice(1)} are impractical for ${occ(ctx)}.`);
   // style families that never work together
   const fam = (i) => STYLE_FAMILY[i.style];
   const sporty = core.find((i) => (fam(i) === 'sport' && i !== sh) || (fam(i) === 'street' && ctx.formality >= 3.5 && (i.formality || 2) <= 2));

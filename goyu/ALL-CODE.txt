@@ -1496,8 +1496,8 @@ const aAn = (w) => (/^[aeiou]/i.test(w) ? 'an' : 'a');
 const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(v)));
 const pieces = (o) => ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].map((k) => o[k]).filter(Boolean);
 export const isDress = (item) => item?.category === 'dress';
-/** True when the outfit has the essentials: (top + bottom) or a dress, plus shoes. */
-export const isComplete = (o) => !!(o.top && (o.bottom || isDress(o.top)) && o.shoes);
+/** True when the outfit has the essentials: (top + bottom) or a dress. Shoes are optional. */
+export const isComplete = (o) => !!(o.top && (o.bottom || isDress(o.top)));
 
 // ───────────────────────────────── Pillar 1: Proportions & Silhouette
 function proportions(o) {
@@ -1704,7 +1704,6 @@ function occasionFit(o, ctx) {
     else { s -= 10; cons.push(`Formality gap: the ${short(low)} and ${short(high)} come from different worlds.`); }
   }
   if (o.shoes && ctx.formality >= 3.5 && (o.shoes.formality || 2) <= ctx.formality - 1.5 && o.shoes.art !== 'sneaker') { s -= 14; cons.push(`The ${short(o.shoes)} ${plural(o.shoes) ? 'are' : 'is'} too casual for ${occ(ctx)}.`); }
-  if (!o.shoes) { s -= 10; cons.push('Add shoes to complete the look.'); }
   if (o.top && !isDress(o.top) && !o.bottom) { s -= 15; cons.push('Add a bottom (or choose a dress) to complete the look.'); }
   s += occasionCharacter(o, ctx, pros, cons);
   return { score: clamp(s), pros, cons, avg };
@@ -1909,18 +1908,18 @@ export function dealBreakers(o, ctx) {
   const out = [];
   const add = (pillar, text) => out.push({ pillar, text });
   const core = ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
-  if (!o.top || !o.shoes) return out;
-  const sh = o.shoes;
+  if (!o.top) return out;
+  const sh = o.shoes; // optional: the shoe checks below only apply when there are shoes
   // weather
-  if (ctx.rain >= 0.6 && (sh.art === 'sandal' || (sh.water || 1) <= 1)) add('fabric', `The ${short(sh)} won't survive the rain. Wear closed, water-resistant shoes.`);
+  if (sh && ctx.rain >= 0.6 && (sh.art === 'sandal' || (sh.water || 1) <= 1)) add('fabric', `The ${short(sh)} won't survive the rain. Wear closed, water-resistant shoes.`);
   const diff = warmthOf(o) - warmthNeeded(ctx.tempC);
   if (diff < -2.5) add('fabric', `Far too light for ${ctx.tempC}°C. You'd be cold within minutes.`);
   if (diff > 3.5) add('fabric', `Far too warm for ${ctx.tempC}°C.`);
-  if (sh.art === 'sandal' && ctx.tempC < 18 && !(sh.formality >= 4 && ctx.formality >= 4)) add('fabric', `Open ${short(sh)} at ${ctx.tempC}°C means cold feet.`);
+  if (sh && sh.art === 'sandal' && ctx.tempC < 18 && !(sh.formality >= 4 && ctx.formality >= 4)) add('fabric', `Open ${short(sh)} at ${ctx.tempC}°C means cold feet.`);
   // shoes that cancel the outfit
   const dressy = core.filter((i) => i !== sh && (i.formality || 2) >= 3.5);
-  if (ATHLETIC(sh) && (dressy.length || ctx.formality >= 3.5)) add('finish', `Athletic ${short(sh)} cancel out ${dressy.length ? `the ${short(dressy[0])}` : `a ${ctx.occasionLabel.toLowerCase()} look`}. Pick flats, loafers or boots.`);
-  if (sh.formality >= 4.5 && ctx.formality <= 1.5) add('finish', `${short(sh).charAt(0).toUpperCase() + short(sh).slice(1)} are impractical for ${occ(ctx)}.`);
+  if (sh && ATHLETIC(sh) && (dressy.length || ctx.formality >= 3.5)) add('finish', `Athletic ${short(sh)} cancel out ${dressy.length ? `the ${short(dressy[0])}` : `a ${ctx.occasionLabel.toLowerCase()} look`}. Pick flats, loafers or boots.`);
+  if (sh && sh.formality >= 4.5 && ctx.formality <= 1.5) add('finish', `${short(sh).charAt(0).toUpperCase() + short(sh).slice(1)} are impractical for ${occ(ctx)}.`);
   // style families that never work together
   const fam = (i) => STYLE_FAMILY[i.style];
   const sporty = core.find((i) => (fam(i) === 'sport' && i !== sh) || (fam(i) === 'street' && ctx.formality >= 3.5 && (i.formality || 2) <= 2));
@@ -2046,7 +2045,7 @@ export function missingForOutfit(pool) {
     if (!bottoms) missing.push('a bottom');
     if (!tops && !bottoms) missing.splice(0, 2, 'a top and a bottom (or a dress)');
   }
-  if (!has((g) => slotOf(g) === 'shoes')) missing.push('shoes');
+  // Shoes are optional: outfits are made without them when the closet has none.
   return missing;
 }
 
@@ -2138,7 +2137,8 @@ export function candidates(pool, ctx, anchor, limit = 60) {
   const of = (slot, filter = () => true) => avail.filter((g) => slotOf(g) === slot && filter(g));
   const tops = aSlot === 'top' ? [anchor] : topN(of('top'), ctx, 9);
   const bottoms = aSlot === 'bottom' ? [anchor] : topN(of('bottom'), ctx, 8);
-  const shoes = aSlot === 'shoes' ? [anchor] : topN(of('shoes'), ctx, 6);
+  const shoesFound = aSlot === 'shoes' ? [anchor] : topN(of('shoes'), ctx, 6);
+  const shoes = shoesFound.length ? shoesFound : [null]; // shoes are optional
   const outers = aSlot === 'outer' ? [anchor] : [null, ...topN(of('outer'), ctx, 5)];
   const scored = [];
   for (const top of tops) {
@@ -3158,7 +3158,7 @@ ${likedLine(ctx, avail)}${anchor ? `MUST INCLUDE in every outfit: ${anchor.id} (
 CLOSET (id | name | slot | colors | pattern | material | style | fit | warmth | rain | formality | seasons):
 ${closet}
 
-Build exactly 3 distinct outfits that a stylish person would genuinely want to wear. Each needs: (top + bottom) OR a dress (slot "top", then bottom is null), plus shoes. Outerwear, bag and one accessory are optional (null if not needed).
+Build exactly 3 distinct outfits that a stylish person would genuinely want to wear. Each needs: (top + bottom) OR a dress (slot "top", then bottom is null). Shoes, outerwear, bag and one accessory are optional (null if not needed or not in the closet); include shoes whenever the closet has a suitable pair.
 Check the whole outfit: color harmony, pattern mix, proportions, formality, occasion, weather practicality (no suede/canvas/sandals in rain, nothing heavy in heat, enough warmth in cold), shoes that suit the outfit, accessories that help rather than clutter, and comfort. Don't reuse the same top or bottom across the 3 outfits if the closet allows.
 
 Reply with ONLY this JSON:
@@ -9315,7 +9315,7 @@ export default function DressingRoom({ go, embedded = false }) {
               <h3 className="h2" style={{ marginTop: 4 }}>Verdict</h3>
             </div>
           </div>
-          {complete ? <Verdict critique={result} /> : <p className="small muted">Add a top and bottom (or a dress) and shoes for an honest verdict.</p>}
+          {complete ? <Verdict critique={result} /> : <p className="small muted">Add a top and bottom (or a dress) for an honest verdict. Shoes are optional.</p>}
           {ai.status === 'ready' && complete && (
             <div className="ai-bar">
               <>
@@ -9440,7 +9440,7 @@ const SLOTS = [
   { id: 'top', label: 'Top or dress', fits: (g) => g.category === 'top' || g.category === 'dress' },
   { id: 'bottom', label: 'Bottom', fits: (g) => g.category === 'bottom' },
   { id: 'outer', label: 'Layer', fits: (g) => g.category === 'outer', optional: true },
-  { id: 'shoes', label: 'Shoes', fits: (g) => g.category === 'shoes' },
+  { id: 'shoes', label: 'Shoes', fits: (g) => g.category === 'shoes', optional: true },
   { id: 'bag', label: 'Bag', fits: (g) => g.category === 'accessory' && BAG_ARTS.includes(g.art), optional: true },
   { id: 'accessory', label: 'Accessory', fits: (g) => g.category === 'accessory' && !BAG_ARTS.includes(g.art), optional: true },
 ];

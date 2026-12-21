@@ -24,7 +24,7 @@ const SLOTS = [
   { id: 'top', label: 'Top or dress', fits: (g) => g.category === 'top' || g.category === 'dress' },
   { id: 'bottom', label: 'Bottom', fits: (g) => g.category === 'bottom' },
   { id: 'outer', label: 'Layer', fits: (g) => g.category === 'outer', optional: true },
-  { id: 'shoes', label: 'Shoes', fits: (g) => g.category === 'shoes' },
+  { id: 'shoes', label: 'Shoes', fits: (g) => g.category === 'shoes', optional: true },
   { id: 'bag', label: 'Bag', fits: (g) => g.category === 'accessory' && BAG_ARTS.includes(g.art), optional: true },
   { id: 'accessory', label: 'Accessory', fits: (g) => g.category === 'accessory' && !BAG_ARTS.includes(g.art), optional: true },
 ];

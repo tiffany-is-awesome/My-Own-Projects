@@ -171,7 +171,7 @@ export default function DressingRoom({ go, embedded = false }) {
               <h3 className="h2" style={{ marginTop: 4 }}>Verdict</h3>
             </div>
           </div>
-          {complete ? <Verdict critique={result} /> : <p className="small muted">Add a top and bottom (or a dress) and shoes for an honest verdict.</p>}
+          {complete ? <Verdict critique={result} /> : <p className="small muted">Add a top and bottom (or a dress) for an honest verdict. Shoes are optional.</p>}
           {ai.status === 'ready' && complete && (
             <div className="ai-bar">
               <>

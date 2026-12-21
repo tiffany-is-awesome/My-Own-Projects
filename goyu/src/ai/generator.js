@@ -29,7 +29,7 @@ export function missingForOutfit(pool) {
     if (!bottoms) missing.push('a bottom');
     if (!tops && !bottoms) missing.splice(0, 2, 'a top and a bottom (or a dress)');
   }
-  if (!has((g) => slotOf(g) === 'shoes')) missing.push('shoes');
+  // Shoes are optional: outfits are made without them when the closet has none.
   return missing;
 }
 
@@ -121,7 +121,8 @@ export function candidates(pool, ctx, anchor, limit = 60) {
   const of = (slot, filter = () => true) => avail.filter((g) => slotOf(g) === slot && filter(g));
   const tops = aSlot === 'top' ? [anchor] : topN(of('top'), ctx, 9);
   const bottoms = aSlot === 'bottom' ? [anchor] : topN(of('bottom'), ctx, 8);
-  const shoes = aSlot === 'shoes' ? [anchor] : topN(of('shoes'), ctx, 6);
+  const shoesFound = aSlot === 'shoes' ? [anchor] : topN(of('shoes'), ctx, 6);
+  const shoes = shoesFound.length ? shoesFound : [null]; // shoes are optional
   const outers = aSlot === 'outer' ? [anchor] : [null, ...topN(of('outer'), ctx, 5)];
   const scored = [];
   for (const top of tops) {
