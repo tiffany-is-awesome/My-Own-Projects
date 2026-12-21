@@ -191,34 +191,28 @@ function showLeft(nChanged) {
 /* ===== 4. Home Screen guide ===== */
 const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const KOKEN_ADDR = "tiffany-is-awesome.github.io/My-Own-Projects/koken";
 function openInstallGuide(which) {
   const ios = which ? which === "ios" : !/Android/i.test(navigator.userAgent);
   const tabs = `<div class="seg guide-tabs" role="group" aria-label="Phone type"><button class="${ios ? "on" : ""}" aria-pressed="${ios}" data-act="guide" data-v="ios">iPhone</button><button class="${!ios ? "on" : ""}" aria-pressed="${!ios}" data-act="guide" data-v="android">Android</button></div>`;
   const steps = ios ? [
-    ["Open Koken in Safari", "Use the Safari app (the blue compass). Other browsers work on new iPhones too, but Safari is simplest."],
+    ["Open Koken in Safari", `Use the Safari app (the blue compass) and go to <b class="addr">${KOKEN_ADDR}</b>`],
     ["Tap the Share button", "The square with an arrow pointing up, at the bottom of the screen (or at the top on iPad). If you don't see it, tap the “···” button first."],
     ["Tap “Add to Home Screen”", "Scroll down the list to find it. Leave “Open as Web App” switched on."],
     ["Tap “Add”", "Koken now has its own icon on your Home Screen, like an app."],
     ["Open Koken from that icon", "Reminders only work when Koken is opened from the Home Screen icon, not from Safari."],
     ["Turn on reminders", "Go to Settings (the gear at the top) → Reminders → “Turn on reminders”, then tap “Allow”."],
   ] : [
-    ["Open Koken in Chrome", "Use the Chrome app."],
+    ["Open Koken in Chrome", `Use the Chrome app and go to <b class="addr">${KOKEN_ADDR}</b>`],
     ["Tap the ⋮ menu", "The three dots at the top right."],
     ["Tap “Add to Home screen” or “Install app”", "Then tap “Install” (or “Add”)."],
     ["Open Koken from its new icon", "It opens like an app. Press and hold the icon for shortcuts: “What did I use today?” and “Search my kitchen”."],
     ["Turn on reminders", "Go to Settings (the gear at the top) → Reminders → “Turn on reminders”, then tap “Allow”."],
   ];
-  const bigger = ios
-    ? `<li>Open the iPhone <b>Settings</b> app → <b>Display &amp; Brightness</b> → <b>Text Size</b>, and drag the slider to the right.</li>
-       <li>For even bigger text: <b>Settings</b> → <b>Accessibility</b> → <b>Display &amp; Text Size</b> → <b>Larger Text</b>, turn it on and drag the slider.</li>
-       <li>Notifications, and Koken itself, follow this size.</li>`
-    : `<li>Open the phone's <b>Settings</b> app → <b>Display</b> → <b>Font size</b> (on some phones: <b>Font size and style</b>), and make it bigger.</li>
-       <li>Notifications follow this size.</li>`;
   openModal(`<h2 id="authTitle">Put Koken on the Home Screen</h2>${tabs}
     <ol class="guide-steps">${steps.map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join("")}</ol>
-    <h3>Make notifications bigger</h3><p class="small">Koken can't choose the size of notification text; the phone's own text size does. To make it bigger:</p>
-    <ul class="guide-bigger">${bigger}</ul>
-    <div class="form-actions"><button class="btn primary" data-act="auth-close">Got it</button></div>`, "[data-act=auth-close]");
+    <div class="form-actions"><button class="btn primary" data-act="auth-close">Got it</button></div>`, ".guide-tabs button.on");
+  const box = $("#authBox"); if (box) box.scrollTop = 0;
 }
 function renderInstallNudge() {
   const el = $("#installNudge"); if (!el) return;
@@ -307,7 +301,7 @@ function openReminders(msg) {
     </form>
     ${!st.on && ios && !inst ? `<p class="small">On iPhone, reminders only work after Koken is on your Home Screen. <button class="linkbtn" data-act="install-guide">Show me how</button></p>` : ""}
     ${blocked ? `<p class="small">Notifications are blocked for Koken. Turn them on in your phone's Settings → Notifications → Koken, then try again.</p>` : ""}
-    <p class="small muted">Times are in your phone's time zone. Want bigger notification text? <button class="linkbtn" data-act="install-guide">See how</button></p>`, st.on ? "#remMorning" : "#remForm button[type=submit]");
+    <p class="small muted">Times are in your phone's time zone.</p>`, st.on ? "#remMorning" : "#remForm button[type=submit]");
 }
 async function submitReminders() {
   const st = Push.settings();

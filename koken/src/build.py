@@ -6,9 +6,11 @@ body = (src/"body.html").read_text()
 js = "\n".join((src/f).read_text() for f in ["engine.js","recipes.js","ai.js","app.js","cloud.js","status.js","fix.js","plate.js","dishart.js","aiphoto.js","foodphoto.js","greet.js","micro.js","tour.js","features.js","daily.js","boot.js"])
 js = js.replace('if (typeof module !== "undefined") module.exports = Engine;', '').replace('if (typeof module !== "undefined") module.exports = { RECIPES };', '')
 html = f'''<!DOCTYPE html>
-<html lang="en" data-theme="green">
+<html lang="en" class="kg" data-theme="green">
 <head>
 <meta charset="utf-8">
+<style>html{{background:#1D2B20;color-scheme:dark}}</style>
+<meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1D2B20">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Koken</title>

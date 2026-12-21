@@ -262,7 +262,7 @@ nav.has-ind button[aria-current="page"]{border-bottom-color:transparent!importan
 
 /* ===== Design tokens added for the new parts ===== */
 :root{--sage:#DCEBE3;--cream:#FBF5E6;--amber:#9A5B06;--amber-soft:#FDF4E3;--r:14px;--r-sm:10px;--shadow:0 1px 2px rgba(42,43,41,.05),0 6px 18px rgba(42,43,41,.06);--shadow-hi:0 2px 4px rgba(42,43,41,.06),0 14px 32px rgba(42,43,41,.10)}
-html[data-theme="green"]{--sage:#3C5A3E;--cream:#3A3424;--amber:#F2BE6E;--amber-soft:#3F3622;--r:16px;--r-sm:12px;--shadow:0 1px 2px rgba(0,0,0,.25),0 6px 18px rgba(0,0,0,.25);--shadow-hi:0 2px 4px rgba(0,0,0,.3),0 14px 32px rgba(0,0,0,.35)}
+html.kg{--sage:#3C5A3E;--cream:#3A3424;--amber:#F2BE6E;--amber-soft:#3F3622;--r:16px;--r-sm:12px;--shadow:0 1px 2px rgba(0,0,0,.25),0 6px 18px rgba(0,0,0,.25);--shadow-hi:0 2px 4px rgba(0,0,0,.3),0 14px 32px rgba(0,0,0,.35)}
 .ic{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
 .btn .ic{margin-right:7px;width:18px;height:18px}
 .btn.big .ic{width:20px;height:20px}
@@ -609,15 +609,15 @@ canvas.making-photo{animation:photoShimmer 1.6s ease-in-out infinite}
 /* How-to link row on Home */
 .howto{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
 /* Green theme: soften the home illustration's glow (it was a pale disc made for a white page) */
-html[data-theme="green"] #ppGlow stop:first-child{stop-color:#4A5A34}
-html[data-theme="green"] #ppGlow stop:last-child{stop-color:#1D2B20}
+html.kg #ppGlow stop:first-child{stop-color:#4A5A34}
+html.kg #ppGlow stop:last-child{stop-color:#1D2B20}
 /* Cozy home touches (green theme): cookbook serif headings, a wooden shelf edge, softer cards */
-html[data-theme="green"]{--display:"Fraunces", "Iowan Old Style", Georgia, serif;--wood:#6B4E2E}
-html[data-theme="green"] h1,html[data-theme="green"] h2,html[data-theme="green"] h3,html[data-theme="green"] .brand{font-family:var(--display);font-weight:700;letter-spacing:0;font-optical-sizing:auto}
-html[data-theme="green"] .brand{font-weight:700}
-html[data-theme="green"] header{border-bottom:3px solid var(--wood);box-shadow:0 2px 0 rgba(0,0,0,.18)}
-@media (max-width:820px){html[data-theme="green"] nav[aria-label=Sections]{border-top:3px solid var(--wood);background:var(--card)}}
-html[data-theme="green"] .card,html[data-theme="green"] .pick,html[data-theme="green"] .tile{border-color:#45573F}
+html.kg{--display:"Fraunces", "Iowan Old Style", Georgia, serif;--wood:#6B4E2E}
+html.kg h1,html.kg h2,html.kg h3,html.kg .brand{font-family:var(--display);font-weight:700;letter-spacing:0;font-optical-sizing:auto}
+html.kg .brand{font-weight:700}
+html.kg header{border-bottom:3px solid var(--wood);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+@media (max-width:820px){html.kg nav[aria-label=Sections]{border-top:3px solid var(--wood);background:var(--card)}}
+html.kg .card,html.kg .pick,html.kg .tile{border-color:#45573F}
 
 /* Toast with one action (e.g. bring the example food back) */
 #toast.has-act{pointer-events:auto}
@@ -988,3 +988,4 @@ header .bar .brand .brand-cap{font-style:italic}
 header .bar .brand .brand-cap .heart{color:#E8A0A0;font-style:normal}
 @media (max-width:360px){header .bar .brand .brand-cap{white-space:normal;max-width:5.4em}}
 .checkin-btn{max-width:100%;white-space:normal;text-align:left}
+.guide-steps .addr{display:block;color:var(--ink);overflow-wrap:anywhere;margin-top:2px}

@@ -25,7 +25,7 @@
   color-scheme:light;
 }
 /* Cozy dark-green theme (the default). The light theme above stays available. */
-html[data-theme="green"]{
+html.kg{
   /* Cozy home: mossy walls, cream linen text, sage-leaf accents, lamplight amber */
   --bg:#1D2B20;
   --card:#25372A;
@@ -49,8 +49,8 @@ html[data-theme="green"]{
   color-scheme:dark;
 }
 /* a warm lamp glow from the top corner of the room */
-html[data-theme="green"] body{background:radial-gradient(1100px 620px at 88% -8%,rgba(242,190,110,.10),transparent 70%),radial-gradient(900px 500px at -10% 110%,rgba(185,220,160,.05),transparent 70%),var(--bg) fixed}
-html[data-theme="green"] header{background:var(--bg)}
+html.kg body{background:radial-gradient(1100px 620px at 88% -8%,rgba(242,190,110,.10),transparent 70%),radial-gradient(900px 500px at -10% 110%,rgba(185,220,160,.05),transparent 70%),var(--bg) fixed}
+html.kg header{background:var(--bg)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
