@@ -226,7 +226,7 @@ function renderInstallNudge() {
 function renderDaily() {
   renderRanOut($("#homeOut")); renderFind(); renderInstallNudge();
   const b = $("#checkinBtn");
-  if (b) { const done = S.prefs && S.prefs.lastCheckin === E.todayISO(); b.innerHTML = `${icon("check")}${done ? "Used something else today?" : "What did I use today?"}`; b.hidden = !S.pantry.length || S.sample && !S.pantry.length; }
+  if (b) { const done = S.prefs && S.prefs.lastCheckin === E.todayISO(); b.innerHTML = `<span class="ci-ic" aria-hidden="true">${icon("check")}</span><span class="ci-txt"><b>${done ? "Used something else today?" : "What did I use today?"}</b><small>Tell Koken in one line</small></span>`; b.hidden = !S.pantry.length || S.sample && !S.pantry.length; }
   if ("setAppBadge" in navigator && !S.sample) { // the red number on the Home Screen icon: food to use soon
     const n = S.pantry.filter(p => { const f = fr(p); return f.group === "check" || (f.daysLeft != null && f.daysLeft <= 2); }).length;
     try { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (e) {}

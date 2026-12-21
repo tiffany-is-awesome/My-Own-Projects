@@ -1324,6 +1324,27 @@ header .bar .brand .brand-cap .heart{color:#E8A0A0;font-style:normal}
 .checkin-btn{max-width:100%;white-space:normal;text-align:left}
 .guide-steps .addr{display:block;color:var(--ink);overflow-wrap:anywhere;margin-top:2px}
 
+/* ---- Bigger, clearer icons ---- */
+.btn .ic{width:24px;height:24px;margin-right:9px}
+.btn.big .ic{width:28px;height:28px}
+.btn.small .ic{width:22px;height:22px}
+.linkbtn .ic{width:24px;height:24px}
+nav button .ic{width:26px;height:26px}
+.settings-btn .ic{width:28px;height:28px}
+.settings-btn{border:1.5px solid var(--line);border-radius:12px}
+.rescue-bar .ic{width:28px;height:28px}
+/* search: a bigger magnifier and a taller box */
+#findForm .find-ic .ic{width:28px;height:28px;stroke-width:2.2}
+#findText{min-height:64px;padding-left:58px}
+/* "What did I use today?": a big tile with a round icon */
+.btn.checkin-btn{display:flex;align-items:center;gap:16px;width:100%;max-width:640px;padding:14px 18px;border-radius:18px;border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);text-align:left;white-space:normal}
+.checkin-btn .ci-ic{flex:0 0 auto;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#10180f}
+.checkin-btn .ci-ic .ic{width:32px;height:32px;margin:0;stroke-width:2.6}
+.checkin-btn .ci-txt{display:grid;gap:2px}
+.checkin-btn .ci-txt b{font-size:max(22px,1.05em);line-height:1.2}
+.checkin-btn .ci-txt small{font-size:17px;color:var(--muted);font-weight:500}
+.add-more .linkbtn .ic,#authBox .linkbtn .ic{width:24px;height:24px}
+
 </style>
 </head>
 <body>
@@ -1357,7 +1378,7 @@ header .bar .brand .brand-cap .heart{color:#E8A0A0;font-style:normal}
       <div class="daily rise" style="--d:.34s">
         <form id="findForm" role="search" novalidate><label class="sr" for="findText">Search my kitchen</label>
           <span class="find-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>
-          <input type="search" id="findText" placeholder="What's in my kitchen? Search…" autocomplete="off" enterkeyhint="search"></form>
+          <input type="search" id="findText" placeholder="What's in my kitchen?" autocomplete="off" enterkeyhint="search"></form>
         <div id="findResults" class="find-results" aria-live="polite" hidden></div>
         <button class="btn big checkin-btn" id="checkinBtn" data-act="checkin" hidden></button>
       </div>
@@ -7650,8 +7671,8 @@ function renderInstallNudge() {
 function renderDaily() {
   renderRanOut($("#homeOut")); renderFind(); renderInstallNudge();
   const b = $("#checkinBtn");
-  if (b) { const done = S.prefs && S.prefs.lastCheckin === E.todayISO(); b.innerHTML = `${icon("check")}${done ? 
-    "Used something else today?" : "What did I use today?"}`; b.hidden = !S.pantry.length || S.sample && !S.pantry.length; }
+  if (b) { const done = S.prefs && S.prefs.lastCheckin === E.todayISO(); b.innerHTML = `<span class="ci-ic" aria-hidden="true">${icon(
+    "check")}</span><span class="ci-txt"><b>${done ? "Used something else today?" : "What did I use today?"}</b><small>Tell Koken in one line</small></span>`; b.hidden = !S.pantry.length || S.sample && !S.pantry.length; }
   if ("setAppBadge" in navigator && !S.sample) { // the red number on the Home Screen icon: food to use soon
     const n = S.pantry.filter(p => { const f = fr(p); return f.group === "check" || (f.daysLeft != null && f.daysLeft <= 2); }).length;
     try { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (e) {}
