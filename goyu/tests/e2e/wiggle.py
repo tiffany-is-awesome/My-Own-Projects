@@ -25,7 +25,7 @@ with sync_playwright() as p:
     pg.goto(URL + '#/closet'); pg.wait_for_timeout(700)
     pg.locator('.member').first.click(); ok('avatar jumps', pg.evaluate(MOVED, '.member .avatar-badge') == 'jump')
     pg.locator('.icon-link').click(); ok('settings gear turns', pg.evaluate(MOVED, '.icon-link svg') == 'turn')
-    pg.locator('.logo').click(); ok('logo flips', pg.evaluate(MOVED, '.logo-mark') == 'flip')
+    pg.locator('.logo').click(); ok('logo flips', pg.evaluate(MOVED, '.logo-word') == 'flip')
     box = pg.locator('.nav a[href="#/travel"]').bounding_box(); pg.mouse.move(box['x'] + 10, box['y'] + 10); pg.mouse.down()
     ok('the move starts on the press itself, before letting go', pg.evaluate("document.querySelector('.nav a[href=\"#/travel\"]').getAnimations().length") == 1); pg.mouse.up()
     pg.wait_for_timeout(1000); pg.locator('.nav a').nth(2).click(); ok('top menu link pops', pg.evaluate(MOVED, '.nav a:nth-child(3)') == 'pop')

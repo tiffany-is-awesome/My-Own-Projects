@@ -217,7 +217,7 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="topbar-inner">
-          <a className="logo" href="#/home" aria-label="Goyu home"><span className="logo-mark">G</span><span>GOYU</span></a>
+          <a className="logo" href="#/home" aria-label="Goyu home"><span className="logo-word">Goyu</span><span className="logo-caption"><span className="cap-full">Goyu (고유) is Korean for “uniquely yours.”</span><span className="cap-mid"><span className="l">Korean for</span> <span className="l">“uniquely yours.”</span></span> <span className="cap-go">Go, you!</span></span></a>
           <nav className="nav" aria-label="Main">
             {NAV.map(([h, l, primary]) => <a key={h} href={h} className={(active === h ? 'active' : '') + (primary ? ' primary' : '')}>{l}</a>)}
           </nav>
@@ -5882,7 +5882,7 @@ export const MOVES = [
   ['.tabbar a.create', 'svg', [{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(72deg) scale(1.1)', offset: 0.4 }, { transform: 'rotate(72deg) scale(1)' }], 950, 'spin'],
   ['.tabbar a', 'svg', [{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)', offset: 0.3 }, { transform: 'translateY(0)' }], 1000, 'hop'],
   ['.icon-link', 'svg', [{ transform: 'rotate(0)' }, { transform: 'rotate(90deg)' }], 800, 'turn'],
-  ['.logo', '.logo-mark', [{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], 900, 'flip'],
+  ['.logo', '.logo-word', [{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], 900, 'flip'],
   ['.member', '.avatar-badge', [{ transform: 'translateY(0)' }, { transform: 'translateY(-6px) rotate(-3deg)', offset: 0.3 }, { transform: 'translateY(0) rotate(0)' }], 1000, 'jump'],
   ['.card', '.card-stage > *:first-child', [{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-7px) rotate(-1.5deg)', offset: 0.3 }, { transform: 'translateY(0) rotate(0)' }], 1000, 'hop'],
   ['.family-banner', '.family-faces > *', [{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)', offset: 0.3 }, { transform: 'translateY(0)' }], 950, 'jump', 90],
@@ -7080,8 +7080,13 @@ img { max-width: 100%; }
 /* ───────── Header ───────── */
 .topbar { position: sticky; top: 0; z-index: 30; background: var(--paper); border-bottom: 1px solid var(--line); }
 .topbar-inner { max-width: 1320px; margin: 0 auto; display: flex; align-items: center; gap: 28px; padding: 0 var(--pad); height: 60px; }
-.logo { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; letter-spacing: .14em; font-size: 15px; }
-.logo-mark { width: 30px; height: 30px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 14px; letter-spacing: 0; }
+.logo { display: flex; flex-direction: column; justify-content: center; gap: 1px; text-decoration: none; flex: none; line-height: 1; }
+.logo-word { display: inline-block; font-weight: 800; font-size: 22px; letter-spacing: -.01em; color: var(--accent); line-height: 1; }
+.logo-caption { font-size: 10px; font-weight: 600; letter-spacing: .02em; color: var(--ink-2); white-space: nowrap; }
+/* The caption explains the name: the whole sentence on wide screens, shorter on smaller ones, three short lines on phones. */
+.logo-caption .cap-mid { display: none; }
+@media (max-width: 1100px) { .logo-caption .cap-full { display: none; } .logo-caption .cap-mid { display: inline; } }
+@media (max-width: 760px) { .logo-word { font-size: 18px; } .logo-caption { font-size: 9px; line-height: 1.1; } .logo-caption .l, .logo-caption .cap-go { display: block; } }
 .nav { display: flex; gap: 2px; flex: 1; overflow-x: auto; scrollbar-width: none; }
 .nav a { text-decoration: none; font-size: 13px; font-weight: 600; padding: 19px 12px 17px; border-bottom: 3px solid transparent; white-space: nowrap; color: var(--ink-2); }
 .nav a.active { color: var(--ink); border-bottom-color: var(--ink); }
@@ -7224,7 +7229,7 @@ img { max-width: 100%; }
 .sync-dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; background: var(--ink-3); }
 .sync-dot.synced { background: var(--good); } .sync-dot.saving, .sync-dot.loading { background: #C9A13B; } .sync-dot.error, .sync-dot.needs-setup { background: var(--accent); }
 .account-menu { position: absolute; right: 0; top: 44px; background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.08); padding: 16px; width: 250px; z-index: 40; }
-@media (max-width: 760px) { .ai-status { display: none; } .logo span:last-child { display: none; } }
+@media (max-width: 760px) { .ai-status { display: none; } }
 
 /* ───────── AI ───────── */
 .ai-bar { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 4px 0 12px; }
@@ -7695,7 +7700,6 @@ img { max-width: 100%; }
   .ai-status { display: none; }
 }
 @media (min-width: 761px) and (max-width: 900px) {
-  .logo span:last-child { display: none; }
 }
 
 /* Phone fixes (2026-11-27 review) */

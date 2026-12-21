@@ -12,7 +12,7 @@ export const MOVES = [
   ['.tabbar a.create', 'svg', [{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(72deg) scale(1.1)', offset: 0.4 }, { transform: 'rotate(72deg) scale(1)' }], 950, 'spin'],
   ['.tabbar a', 'svg', [{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)', offset: 0.3 }, { transform: 'translateY(0)' }], 1000, 'hop'],
   ['.icon-link', 'svg', [{ transform: 'rotate(0)' }, { transform: 'rotate(90deg)' }], 800, 'turn'],
-  ['.logo', '.logo-mark', [{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], 900, 'flip'],
+  ['.logo', '.logo-word', [{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], 900, 'flip'],
   ['.member', '.avatar-badge', [{ transform: 'translateY(0)' }, { transform: 'translateY(-6px) rotate(-3deg)', offset: 0.3 }, { transform: 'translateY(0) rotate(0)' }], 1000, 'jump'],
   ['.card', '.card-stage > *:first-child', [{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-7px) rotate(-1.5deg)', offset: 0.3 }, { transform: 'translateY(0) rotate(0)' }], 1000, 'hop'],
   ['.family-banner', '.family-faces > *', [{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)', offset: 0.3 }, { transform: 'translateY(0)' }], 950, 'jump', 90],
