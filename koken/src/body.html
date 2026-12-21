@@ -1,6 +1,6 @@
 <header>
   <div class="wrap bar">
-    <a class="brand" href="#home" data-act="tab" data-tab="home">Koken</a>
+    <a class="brand" href="#home" data-act="tab" data-tab="home" aria-label="Koken: means cooking, in Dutch"><span class="brand-name">Koken</span><span class="brand-cap" aria-hidden="true">means cooking, <span class="cap2">in Dutch <span class="heart">♡</span></span></span></a>
     <nav aria-label="Sections">
       <button data-act="tab" data-tab="home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/></svg><span class="nl">Home</span></button>
       <button data-act="tab" data-tab="kitchen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M6 10h12M9 6v2M9 13v3"/></svg><span class="nl"><span class="lg">My </span>Kitchen</span><span class="mono count" id="navKitchen"></span></button>
@@ -25,6 +25,14 @@
         <button class="btn big" data-act="cook-today"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 10h2M20 10h2M9 6.5c0-1.2 1-1.2 1-2.5M14 6.5c0-1.2 1-1.2 1-2.5"/></svg>Find something to cook</button>
       </div>
       <p class="home-guide rise" id="homeGuide" style="--d:.3s" aria-live="polite"></p>
+      <div class="daily rise" style="--d:.34s">
+        <form id="findForm" role="search" novalidate><label class="sr" for="findText">Search my kitchen</label>
+          <span class="find-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>
+          <input type="search" id="findText" placeholder="What's in my kitchen? Search…" autocomplete="off" enterkeyhint="search"></form>
+        <div id="findResults" class="find-results" aria-live="polite" hidden></div>
+        <button class="btn big checkin-btn" id="checkinBtn" data-act="checkin" hidden></button>
+      </div>
+      <div id="installNudge" class="install-nudge" hidden></div>
       <div id="howToUse" class="howto"></div>
       <div id="homeSample"></div>
       <div id="homeAlert"></div>
@@ -70,6 +78,7 @@
         </svg>
       </div>
     </div>
+    <section class="card out-card" id="homeOut" aria-labelledby="hOut" hidden></section>
     <div class="home-grid">
       <section class="card" aria-labelledby="hUse"><div class="card-head"><h2 id="hUse">Use these first</h2><button class="linkbtn" data-act="tab" data-tab="rescue">See what to do →</button></div><div id="homeUse"></div></section>
       <section class="card" aria-labelledby="hPick"><div class="card-head"><h2 id="hPick">Today's pick</h2><button class="linkbtn" data-act="cook-today">More ideas →</button></div><div id="homePick"></div></section>

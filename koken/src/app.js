@@ -30,7 +30,7 @@ const S = {
   aiChecking: true
 };
 const STORE_KEY = "p2p.v3";
-function snapshot() { return { v: 3, owner: S.owner || null, feedback: S.feedback || {}, pantry: S.pantry, staples: S.staples, customFoods: S.customFoods || [], customBasics: S.customBasics || [], saved: S.saved, collections: S.collections, week: S.week, history: S.history, plan: S.plan, shop: S.shop || null, cooking: S.cooking, prefs: S.prefs, sample: S.sample, savedAt: S.savedAt || 0 }; }
+function snapshot() { return { v: 3, owner: S.owner || null, feedback: S.feedback || {}, pantry: S.pantry, staples: S.staples, customFoods: S.customFoods || [], customBasics: S.customBasics || [], saved: S.saved, collections: S.collections, week: S.week, history: S.history, plan: S.plan, shop: S.shop || null, ranOut: S.ranOut || [], cooking: S.cooking, prefs: S.prefs, sample: S.sample, savedAt: S.savedAt || 0 }; }
 function saveLocal() { try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) {} }
 // Each save is always newer than anything this device has already seen, even if another device's clock runs ahead.
 let wasSample = false;
@@ -38,7 +38,8 @@ function autoBasics() { return [E.DEFAULT_STAPLES, E.DEFAULT_STAPLES.concat(["on
 function persist() {
   // When the example kitchen becomes yours, its example basics go too (the same rule as on reload), so recipes never change after a refresh.
   if (wasSample && !S.sample && !(S.prefs && S.prefs.staplesChosen) && autoBasics()) S.staples = [];
-  wasSample = S.sample;
+  const prevSample = wasSample; wasSample = S.sample;
+  trackRanOut(prevSample);
   S.savedAt = Math.max(Date.now(), (S.savedAt || 0) + 1); saveLocal(); if (typeof Cloud !== "undefined") Cloud.schedule(); }
 function applySnapshot(d) {
   if (!d) return;
@@ -57,7 +58,7 @@ function applySnapshot(d) {
   if (!d.sample && autoBasics() && !(d.prefs && d.prefs.staplesChosen)) S.staples = [];
   wasSample = !!d.sample;
   S.saved = d.saved || []; S.collections = d.collections || []; S.week = d.week || [];
-  S.plan = d.plan && d.plan.days ? d.plan : { days: {} }; S.shop = d.shop && typeof d.shop === "object" ? d.shop : null; S.cooking = d.cooking && d.cooking.rid ? d.cooking : null;
+  S.plan = d.plan && d.plan.days ? d.plan : { days: {} }; S.shop = d.shop && typeof d.shop === "object" ? d.shop : null; S.ranOut = Array.isArray(d.ranOut) ? d.ranOut : []; if (typeof seedKeys === "function") seedKeys(); S.cooking = d.cooking && d.cooking.rid ? d.cooking : null;
   S.history = d.history || []; S.prefs = Object.assign({ servings: null, maxTime: 0, cuisine: "any", diet: [], equipment: ["stove", "blender"], kind: "meals" }, d.prefs || {});
   if ((S.prefs.v || 1) < 2) { if (!S.prefs.equipment.includes("blender")) S.prefs.equipment.push("blender"); S.prefs.kind = S.prefs.kind || "meals"; S.prefs.v = 2; }
   S.owner = d.owner || null;
@@ -114,7 +115,7 @@ function load() {
   if (!d) { try { const old = JSON.parse(localStorage.getItem("p2p.v2") || "null"); if (old && Array.isArray(old.pantry)) { d = migrateV2(old); migrated = true; } } catch (e) {} }
   if (d) applySnapshot(d); else seedKitchen();
   if (migrated) saveLocal(); // convert old data once, so its dates don't move forward on every visit
-  loadUi();
+  loadUi(); seedKeys();
 }
 function resetToSample() { try { localStorage.removeItem(STORE_KEY); } catch (e) {} seedKitchen(); S.savedAt = 0; S.owner = null; }
 /* After signing in on a device that had its own kitchen: ask before combining. */
@@ -341,6 +342,7 @@ function renderHome() {
       : plannedToday ? "Your meals for today are planned. Check them in the Planner."
       : pick ? "You have enough ingredients to start cooking." : "Add a few more foods to unlock recipes."; } }
   $("#homeSample").innerHTML = S.sample ? `<div class="note-bar"><span>You're looking at an <b>example kitchen</b>, so you can try everything right away.</span><button class="btn small" data-act="clear-sample">Start with my own food</button></div>` : "";
+  renderDaily();
 }
 function whyLine(m) {
   const bits = [];
@@ -1039,6 +1041,7 @@ document.addEventListener("click", e => {
   if (act === "account") { Cloud.user ? openAuth("account") : openAuth("signin"); return; }
   if (act === "auth-mode") { openAuth(t.dataset.m); return; }
   if (act === "auth-close") { closeAuth(); return; }
+  if (dailyAct(act, t)) return;
   if (act === "sign-out") { closeAuth(); Cloud.signOut().then(() => toast("Signed out.")); return; }
   switch (act) {
     case "cook-today": S.ui.detailOpen = false; S.ui.mode = "urgent"; S.ui.focus = []; S.ui.currentId = null; S.prefs.kind = "meals"; setTab("cook"); break;
@@ -1127,6 +1130,8 @@ document.addEventListener("click", e => {
     case "prefs": openPrefs(); break;
     case "settings": openModal(`<h2 id="authTitle">Settings</h2>
       <div class="settings-list">
+        <button class="btn" data-act="reminders">${icon("clock")}Reminders${Push.on() ? ` <small class="muted">(${fmtTime(Push.settings().morning)} and ${fmtTime(Push.settings().evening)})</small>` : ""}</button>
+        <button class="btn" data-act="install-guide">${icon("home")}Put Koken on your Home Screen</button>
         <button class="btn" data-act="prefs">${icon("leaf")}Diet & equipment</button>
         <button class="btn" data-act="tour">${icon("info")}How to use Koken</button>
         <button class="btn" data-act="send-feedback">${icon("chat")}Send feedback</button>
@@ -1176,6 +1181,7 @@ document.addEventListener("click", e => {
 document.addEventListener("submit", e => {
   e.preventDefault();
   const id = e.target.id;
+  if (dailySubmit(id)) return;
   if (id === "shopAdd") { const i = $("#shopAddText"); if (i.value.trim()) addShopItem(i.value); return; }
   if (e.target.dataset && e.target.dataset.form === "add-basic") {
     const inp = e.target.querySelector("input"), added = addBasics(inp.value);
@@ -1219,5 +1225,5 @@ document.addEventListener("change", e => {
 });
 document.addEventListener("input", e => { if (e.target.id === "savedSearch") { S.ui.savedQ = e.target.value; const pos = e.target.selectionStart; renderSaved(); const f = $("#savedSearch"); f.focus(); try { f.setSelectionRange(pos, pos); } catch (_) {} } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#authModal").hidden) closeAuth(); });
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); const t = TAB_ALIAS[h] || h; if (TABS.includes(t) && (t !== S.tab || h === "saved" || h === "rescue" || (h === "cook" && S.ui.cookView === "saved"))) setTab(h); });
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (dailyRoute(h)) return; const t = TAB_ALIAS[h] || h; if (TABS.includes(t) && (t !== S.tab || h === "saved" || h === "rescue" || (h === "cook" && S.ui.cookView === "saved"))) setTab(h); });
 window.addEventListener("storage", e => { if (e.key === STORE_KEY) { try { applySnapshot(JSON.parse(e.newValue)); rerender(); } catch (_) {} } });

@@ -3,7 +3,7 @@ import re, pathlib
 src = pathlib.Path(__file__).parent
 css = (src/"base.css").read_text() + "\n" + (src/"extra.css").read_text()
 body = (src/"body.html").read_text()
-js = "\n".join((src/f).read_text() for f in ["engine.js","recipes.js","ai.js","app.js","cloud.js","status.js","fix.js","plate.js","dishart.js","aiphoto.js","foodphoto.js","greet.js","micro.js","tour.js","features.js","boot.js"])
+js = "\n".join((src/f).read_text() for f in ["engine.js","recipes.js","ai.js","app.js","cloud.js","status.js","fix.js","plate.js","dishart.js","aiphoto.js","foodphoto.js","greet.js","micro.js","tour.js","features.js","daily.js","boot.js"])
 js = js.replace('if (typeof module !== "undefined") module.exports = Engine;', '').replace('if (typeof module !== "undefined") module.exports = { RECIPES };', '')
 html = f'''<!DOCTYPE html>
 <html lang="en" data-theme="green">
@@ -12,6 +12,13 @@ html = f'''<!DOCTYPE html>
 <meta name="theme-color" content="#1D2B20">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Koken</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Koken">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Tell us what you have. We'll help you turn it into something delicious.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

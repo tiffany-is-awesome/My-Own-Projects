@@ -1,7 +1,7 @@
 /* ---------- Boot ---------- */
 load();
 const h0 = location.hash.slice(1);
-setTab(h0 === "cookbooks" ? "saved" : (h0 === "studio" ? "cook" : (h0 === "pantry" ? "kitchen" : h0)));
+if (!dailyRoute(h0)) setTab(h0 === "cookbooks" ? "saved" : (h0 === "studio" ? "cook" : (h0 === "pantry" ? "kitchen" : h0)));
 renderAccount(); if (CLOUD_OK) Cloud.restore();
 FoodPhoto.init();
 Greet.show();

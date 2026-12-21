@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Koken",
+  "short_name": "Koken",
+  "description": "What's in your kitchen, what to use first, and what to cook with it.",
+  "start_url": "./#home",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1D2B20",
+  "theme_color": "#1D2B20",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "What did I use today?", "short_name": "Used today", "url": "./#checkin", "icons": [{ "src": "img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Search my kitchen", "short_name": "Search", "url": "./#find", "icons": [{ "src": "img/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
