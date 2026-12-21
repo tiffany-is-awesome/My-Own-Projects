@@ -19,6 +19,10 @@
 
 
 
+
+## 2026-12-21 — Shoes are optional
+- Outfits no longer need shoes. A closet without shoes still gets suggestions (top + bottom, or a dress); when there are shoes, suggestions still pick the best pair. No points are taken off for going without, the builder gives its verdict without them, the family editor has "None" for shoes, and the AI stylist is told shoes are optional. Shoe-specific checks (sandals in the rain, sneakers at a wedding…) only run when there are shoes; the weather and fit checks always run.
+
 ## 2026-12-21 — Family line-up, styling choices, member mannequins; optional preview; feedback in Settings
 - **Family Looks shows everyone together**: a line-up of mannequins on one floor, each sized by height, or an **AI photo** of the family (Puter; framed from the shoulders down so no faces are made up; labelled AI). A **"How you look together"** review gives one verdict for the group (Great together / Goes well together / Could go together better), what ties them together, and one thing to watch. Reasons and scores stay behind the Settings switch.
 - **Tap a person** to change just their outfit: pick each piece from their own closet, or "Suggest something else" (never repeats an outfit already shown for them, and still coordinates with everyone else). "← Back to the family" returns to the line-up.

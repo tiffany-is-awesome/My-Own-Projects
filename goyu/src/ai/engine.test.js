@@ -88,8 +88,12 @@ describe('generator', () => {
     expect(isAvailable(pool.find((g) => g.id === 's-black-boot'))).toBe(false);
   });
   it('says what is missing for an empty or partial closet', () => {
-    expect(missingForOutfit([])).toEqual(['a top and a bottom (or a dress)', 'shoes']);
-    expect(generateOutfits([get('t-white-tee')], ctx).missing).toContain('shoes');
+    expect(missingForOutfit([])).toEqual(['a top and a bottom (or a dress)']);
+    expect(generateOutfits([get('t-white-tee')], ctx).missing).not.toContain('shoes'); // shoes are optional
+    const noShoes = generateOutfits([get('t-white-tee'), get('b-dark-denim')], ctx);
+    expect(noShoes.missing).toEqual([]);
+    expect(noShoes.outfits.length).toBeGreaterThan(0);
+    expect(noShoes.outfits[0].outfit.shoes).toBeNull();
   });
   it('can build a look from a dress alone (no bottom)', () => {
     const pool = [get('d-navy-dress'), get('s-black-boot')];

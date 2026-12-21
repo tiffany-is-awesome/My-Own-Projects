@@ -163,7 +163,7 @@ ${likedLine(ctx, avail)}${anchor ? `MUST INCLUDE in every outfit: ${anchor.id} (
 CLOSET (id | name | slot | colors | pattern | material | style | fit | warmth | rain | formality | seasons):
 ${closet}
 
-Build exactly 3 distinct outfits that a stylish person would genuinely want to wear. Each needs: (top + bottom) OR a dress (slot "top", then bottom is null), plus shoes. Outerwear, bag and one accessory are optional (null if not needed).
+Build exactly 3 distinct outfits that a stylish person would genuinely want to wear. Each needs: (top + bottom) OR a dress (slot "top", then bottom is null). Shoes, outerwear, bag and one accessory are optional (null if not needed or not in the closet); include shoes whenever the closet has a suitable pair.
 Check the whole outfit: color harmony, pattern mix, proportions, formality, occasion, weather practicality (no suede/canvas/sandals in rain, nothing heavy in heat, enough warmth in cold), shoes that suit the outfit, accessories that help rather than clutter, and comfort. Don't reuse the same top or bottom across the 3 outfits if the closet allows.
 
 Reply with ONLY this JSON:
