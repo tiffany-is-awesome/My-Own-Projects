@@ -381,9 +381,54 @@ export function familyLook(members, ctx) {
   walk(0, []);
   const result = members.map((m, i) => {
     const o = accessorize(best.picked[i].o, best.picked[i].ctx, m.pool.filter(isAvailable), null);
-    return { profile: m.profile, outfit: o, critique: critique(o, best.picked[i].ctx) };
+    return { profile: m.profile, outfit: o, ctx: best.picked[i].ctx, critique: critique(o, best.picked[i].ctx) };
   });
   const co = coordination(result.map((r) => r.outfit));
   const why = [co.pros[0], co.pros[1]].filter(Boolean).join(' ') + (co.cons[0] ? ` One thing to watch: ${co.cons[0].charAt(0).toLowerCase()}${co.cons[0].slice(1)}` : '');
   return { members: result, coordination: co, why: why || 'Each outfit suits the occasion on its own, and the palettes sit well together.', missing: [] };
+}
+
+/** The occasion as it applies to one family member (young children dress a little less formally). */
+export const memberContext = (profile, ctx) => (profile?.kind === 'child' ? { ...ctx, formality: Math.max(1, ctx.formality - 0.5) } : ctx);
+
+/**
+ * A different outfit for one family member that still goes with everyone else.
+ * @param members [{ profile, outfit }] the current family look
+ * @param i       which member to change
+ * @param pool    that member's OWN closet
+ * @param skip    outfit keys already shown for this member (so each tap gives something new)
+ * @returns { outfit, ctx, critique, key } or null when there's nothing else to offer
+ */
+export function reworkMember(members, i, pool, ctx, skip = []) {
+  const mctx = memberContext(members[i].profile, ctx);
+  const others = members.filter((_, k) => k !== i).map((m) => m.outfit);
+  // compare by the main pieces: a suggestion that only differs in bag or jewelry isn't really different
+  const seen = new Set([...skip, coreKey(members[i].outfit)]);
+  let best = null;
+  for (const c of candidates(pool, mctx, null, 40)) {
+    const k = coreKey(c.o);
+    if (seen.has(k)) continue;
+    const total = c.score + coordination([...others, c.o]).score * 0.7;
+    if (!best || total > best.total) best = { total, c, k };
+  }
+  if (!best) return null;
+  const outfit = accessorize(best.c.o, mctx, pool.filter(isAvailable), null);
+  return { outfit, ctx: mctx, critique: critique(outfit, mctx), key: best.k };
+}
+
+/** The key that identifies an outfit's pieces (to tell outfits apart). */
+export const outfitKey = (o) => key(o);
+/** The same, by the main pieces only (top, bottom, layer, shoes). */
+export const coreKey = (o) => ['top', 'bottom', 'outer', 'shoes'].map((k) => o?.[k]?.id || '-').join('|');
+
+/** One verdict for the whole family look: how good each outfit is, and how well they go together. */
+export function familyVerdict(members, co = coordination(members.map((m) => m.outfit))) {
+  const avg = members.reduce((a, m) => a + m.critique.overall, 0) / Math.max(1, members.length);
+  const weakest = members.reduce((w, m) => (!w || m.critique.overall < w.critique.overall ? m : w), null);
+  let label, tone;
+  if (co.score >= 8 && !co.cons.length && avg >= 76) { label = 'Great together'; tone = 'great'; }
+  else if (co.score >= -6 && avg >= 68) { label = 'Goes well together'; tone = 'good'; }
+  else { label = 'Could go together better'; tone = 'weak'; }
+  const tip = co.cons[0] || (weakest && weakest.critique.overall < 68 ? `${weakest.profile.name}'s outfit is the weakest; tap them to change it.` : null);
+  return { label, tone, line: co.pros[0] || 'Each outfit suits the occasion on its own.', tip, avg: Math.round(avg), together: co.score, pros: co.pros, cons: co.cons };
 }

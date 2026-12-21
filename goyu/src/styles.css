@@ -347,8 +347,9 @@ img { max-width: 100%; }
 .settings-sec { border-top: 1px solid var(--line); padding: 18px 0; }
 .settings-sec.danger .h2 { color: var(--accent); }
 .profile-rows { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
-.profile-rows li { display: grid; grid-template-columns: 1fr 120px 110px auto; gap: 8px; align-items: center; }
-.profile-add { display: grid; grid-template-columns: 1fr 120px auto; gap: 8px; }
+.profile-rows li { display: grid; grid-template-columns: 1fr 100px 70px 92px 90px auto; gap: 8px; align-items: center; }
+.with-unit { display: flex; align-items: center; gap: 4px; } .with-unit .input { min-width: 0; }
+.profile-add { display: grid; grid-template-columns: 1fr 100px 120px auto; gap: 8px; }
 .saved-card .card-body { padding: 12px; }
 @media (max-width: 720px) {
   .ctx-row, .ctx-picker.compact .ctx-row { grid-template-columns: 1fr; gap: 6px; }
@@ -887,3 +888,84 @@ body.touring { overflow: hidden; }
 @media print { .quick { display: none; } }
 /* Phones: keep the picture small in the add/edit form so the few fields that matter are visible straight away */
 @media (max-width: 760px) { .confirm .card-stage { aspect-ratio: auto; height: 170px; } .confirm .card-stage .garment-svg, .confirm .card-stage img { max-height: 160px; } }
+
+/* ── Family line-up: everyone on one floor, mannequins sized by height ── */
+.lineup { display: flex; justify-content: center; align-items: flex-end; gap: 0; padding: 10px 6px 4px;
+  background: linear-gradient(#F6F4F1 0 82%, #ECE8E2 82% 100%); border: 1px solid var(--line); overflow-x: auto; }
+.lineup-fig { flex: 1 1 0; min-width: 96px; max-width: 230px; margin: 0 -10px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: none; border: 0; padding: 0 0 8px; font: inherit; color: var(--ink); position: relative; }
+button.lineup-fig { cursor: pointer; }
+.lineup-stage { position: relative; width: 100%; aspect-ratio: 4 / 5; }
+.lineup-stage .stage-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lineup-stage .stage-photo-piece { position: absolute; object-fit: contain; }
+.lineup-name { font-weight: 700; font-size: 13px; position: relative; z-index: 1; }
+.lineup-verdict { font-size: 11px; color: var(--ink-2); position: relative; z-index: 1; }
+.lineup-verdict.great, .lineup-verdict.good { color: #2E7D5B; }
+.lineup-verdict.no { color: var(--accent); }
+button.lineup-fig:hover .lineup-name, button.lineup-fig:focus-visible .lineup-name { text-decoration: underline; }
+button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.lineup-fig.on .lineup-name { color: var(--accent); }
+.lineup.compact { padding: 4px 2px 0; border: 0; }
+.lineup.compact .lineup-fig { min-width: 56px; max-width: 120px; margin: 0 -6px; padding-bottom: 4px; }
+.lineup.compact .lineup-name { font-size: 11px; font-weight: 600; }
+.family-result { margin-top: 18px; }
+.family-hint { margin: 6px 0 14px; }
+.family-ai { display: grid; gap: 10px; justify-items: start; }
+.family-ai .ai-look { max-width: 640px; }
+.family-ai-empty { padding: 22px; border: 1px dashed var(--line); background: #FAF9F7; max-width: 640px; }
+
+/* review */
+.family-review { border: 1px solid var(--line); padding: 14px 16px; margin-top: 4px; display: grid; gap: 8px; }
+.family-review-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.family-review-tip { margin: 0; }
+.family-review-people { display: flex; flex-wrap: wrap; gap: 6px; }
+.family-review-people .chip { display: inline-flex; align-items: center; gap: 6px; }
+.family-review-people .verdict { display: inline; margin: 0; padding: 0; border: 0; background: none; }
+.family-review-people .verdict-label { font-size: 12px; }
+
+/* editor for one person */
+.member-editor { display: grid; grid-template-columns: 240px 1fr; gap: 22px; }
+.member-editor-look { display: grid; gap: 10px; align-content: start; }
+.member-editor-look .lineup { background: #F6F4F1; }
+.member-editor-look .lineup-fig { max-width: 240px; margin: 0; }
+.member-editor-pick { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.slot-row { display: grid; gap: 6px; }
+.slot-options { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.slot-opt { flex: none; width: 64px; height: 80px; padding: 4px; border: 1px solid var(--line); background: #fff; cursor: pointer; display: grid; place-items: center; }
+.slot-opt .garment-svg, .slot-opt img { width: 100%; height: 100%; object-fit: contain; }
+.slot-opt.on { border: 2px solid var(--ink); }
+.slot-opt.none { font-size: 12px; color: var(--ink-2); }
+.slot-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.styling-box { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 10px; }
+.styling-row { display: grid; gap: 4px; }
+.member-editor-foot { display: flex; justify-content: flex-end; margin-top: 16px; position: sticky; bottom: 0; background: #fff; padding-top: 10px; }
+@media (max-width: 760px) {
+  .member-editor { grid-template-columns: 1fr; gap: 14px; }
+  .member-editor-look { grid-template-columns: 120px 1fr; align-items: center; }
+  .member-editor-look .lineup { grid-row: span 3; }
+  .lineup-fig { min-width: 80px; }
+}
+
+/* saved family looks */
+.ensemble-pics { display: flex; gap: 10px; align-items: flex-end; }
+.ensemble-pics .lineup { flex: 1; justify-content: flex-start; }
+.ensemble-ai { width: 120px; aspect-ratio: 4 / 5; object-fit: cover; border: 1px solid var(--line); }
+.person-chip.great, .person-chip.good { border-color: #9CC9B2; }
+.person-chip.no { border-color: var(--accent); }
+
+/* Each person's closet: their mannequin in their latest outfit */
+.latest-look { display: flex; gap: 16px; align-items: center; border: 1px solid var(--line); background: #FAF9F7; padding: 8px 16px 8px 8px; margin: 4px 0 14px; }
+.latest-fig { width: 112px; flex: none; background: #F3F1ED; }
+.latest-text { display: grid; gap: 4px; min-width: 0; }
+.latest-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+@media (max-width: 760px) { .latest-fig { width: 92px; } .latest-look { gap: 12px; } }
+
+/* Optional preview with sample clothes (adds nothing) */
+.demo-preview { display: grid; gap: 14px; }
+.demo-preview-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+.demo-pieces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.demo-piece { display: grid; gap: 4px; text-align: center; }
+.demo-piece .garment-svg, .demo-piece img { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; background: #F6F4F1; }
+.demo-outfit { margin-top: 8px; max-width: 260px; }
+.demo-note { background: #FAF9F7; border: 1px solid var(--line); padding: 10px 12px; }
+@media (max-width: 760px) { .demo-preview-grid { grid-template-columns: 1fr; } .demo-pieces { grid-template-columns: repeat(4, 1fr); } }

@@ -105,7 +105,7 @@ function reducer(state, a) {
 
     // ── family members
     case 'ADD_PROFILE': {
-      const p = { id: uid('p'), name: a.name || 'New member', kind: a.kind || 'adult' };
+      const p = { id: uid('p'), name: a.name || 'New member', kind: a.kind || 'adult', ...(a.age != null ? { age: a.age } : {}), ...(a.height != null ? { height: a.height } : {}) };
       return { ...state, profiles: [...state.profiles, p], activeProfile: p.id, draft: { ...state.draft, name: '', slots: emptySlots() } };
     }
     case 'UPDATE_PROFILE': return { ...state, profiles: state.profiles.map((p) => (p.id === a.profile.id ? { ...p, ...a.profile } : p)) };
@@ -216,6 +216,7 @@ function reducer(state, a) {
 
     // ── family looks
     case 'SAVE_ENSEMBLE': return { ...state, ensembles: [{ id: uid('e'), createdAt: Date.now(), ...a.ensemble }, ...state.ensembles] };
+    case 'UPDATE_ENSEMBLE': return { ...state, ensembles: state.ensembles.map((e) => (e.id === a.id ? { ...e, ...a.ensemble, aiLook: a.ensemble.aiLook || null } : e)) };
     case 'DELETE_ENSEMBLE': return { ...state, ensembles: state.ensembles.filter((e) => e.id !== a.id) };
 
     case 'CACHE_CRITIQUE': {

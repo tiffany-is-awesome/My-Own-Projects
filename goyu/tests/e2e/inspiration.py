@@ -7,7 +7,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg=b.new_page(viewport={'width':1280,'height':900})
     pg.goto(URL); pg.wait_for_timeout(500); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(600)
-    pg.get_by_role('button', name='Try the demo closet').click(); pg.wait_for_timeout(600)
+    pg.evaluate("location.hash='#/organize'"); pg.wait_for_timeout(500); pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(500); pg.evaluate("location.hash='#/home'"); pg.wait_for_timeout(400); pg.wait_for_timeout(600)
     pg.goto(URL+'#/inspiration'); pg.wait_for_timeout(500)
     pg.get_by_role('button', name='+ Add inspiration').click(); pg.wait_for_timeout(400)
     txt=pg.locator('.modal').inner_text()

@@ -8,16 +8,18 @@ import { startTour } from '../components/Tour.jsx';
 import { useAutoDemo, setAutoDemo } from '../components/AutoDemoPhotos.jsx';
 import { deleteCloudPhotos, forgetCaches, local as localPhotos } from '../photos.js';
 import { useClaudeStatus, puterUser, puterSignIn, puterSignOut } from '../ai/claude.js';
+import { kindForAge } from '../data/body.js';
 
 export function ProfileManager() {
   const { state, dispatch, closetOf } = useStore();
   const toast = useToast();
   const [name, setName] = useState('');
   const [kind, setKind] = useState('adult');
+  const [age, setAge] = useState('');
   return (
     <div className="profile-manager">
       <span className="label">Family members</span>
-      <p className="tiny" style={{ marginTop: 2 }}>Each member has a separate closet and saved outfits. Suggestions for one person never use another person's clothes.</p>
+      <p className="tiny" style={{ marginTop: 2 }}>Each member has a separate closet and saved outfits. Suggestions for one person never use another person's clothes. Age and height are optional: they size each person's mannequin and describe them in AI family photos.</p>
       <ul className="profile-rows">
         {state.profiles.map((p) => (
           <li key={p.id}>
@@ -25,6 +27,10 @@ export function ProfileManager() {
             <select className="select" value={p.kind} aria-label={`Age group of ${p.name}`} onChange={(e) => dispatch({ type: 'UPDATE_PROFILE', profile: { id: p.id, kind: e.target.value } })}>
               <option value="adult">Adult</option><option value="child">Child</option>
             </select>
+            <input className="input" type="number" min="0" max="110" inputMode="numeric" value={p.age ?? ''} placeholder="Age" aria-label={`Age of ${p.name} (optional)`}
+              onChange={(e) => { const age = e.target.value === '' ? null : Math.max(0, Math.min(110, Math.round(+e.target.value))); dispatch({ type: 'UPDATE_PROFILE', profile: { id: p.id, age, ...(age != null ? { kind: kindForAge(age) } : {}) } }); }} />
+            <span className="with-unit"><input className="input" type="number" min="50" max="230" inputMode="numeric" value={p.height ?? ''} placeholder="Height" aria-label={`Height of ${p.name} in cm (optional)`}
+              onChange={(e) => dispatch({ type: 'UPDATE_PROFILE', profile: { id: p.id, height: e.target.value === '' ? null : Math.round(+e.target.value) } })} /><span className="tiny">cm</span></span>
             <span className="tiny">{closetOf(p.id).length} pieces{p.demo ? ' · demo' : ''}</span>
             {p.id === 'p-me'
               ? <span className="tiny muted">Main profile</span>
@@ -32,9 +38,10 @@ export function ProfileManager() {
           </li>
         ))}
       </ul>
-      <form className="profile-add" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; dispatch({ type: 'ADD_PROFILE', name: name.trim(), kind }); toast(`${name.trim()} added. You're now viewing their closet.`); setName(''); }}>
+      <form className="profile-add" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; dispatch({ type: 'ADD_PROFILE', name: name.trim(), kind, age: age === '' ? null : Math.round(+age) }); toast(`${name.trim()} added. You're now viewing their closet.`); setName(''); setAge(''); }}>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Dad or Mia" aria-label="New member name" />
         <select className="select" value={kind} onChange={(e) => setKind(e.target.value)} aria-label="New member age group"><option value="adult">Adult</option><option value="child">Child</option></select>
+        <input className="input" type="number" min="0" max="110" inputMode="numeric" value={age} placeholder="Age (optional)" aria-label="New member age (optional)" onChange={(e) => { setAge(e.target.value); if (e.target.value !== '') setKind(kindForAge(e.target.value)); }} />
         <button className="btn primary" type="submit">Add member</button>
       </form>
     </div>
@@ -145,6 +152,12 @@ export default function Settings({ go }) {
           <input type="checkbox" checked={feedback} onChange={(e) => { setFeedbackOn(e.target.checked); toast(e.target.checked ? 'Reasons and scores will show under outfits' : 'Reasons and scores hidden'); }} />
           <span className="small">Show reasons and detailed scores under outfits</span>
         </label>
+      </section>
+
+      <section className="settings-sec">
+        <h2 className="h2">Feedback</h2>
+        <p className="small">Found something odd, or have an idea? Send a note straight to the people who make Goyu. Only your note and the page you're on are sent (and your email, if you choose to add it).</p>
+        <button className="btn" onClick={() => (window.SiteFeedback?.open ? window.SiteFeedback.open() : toast('Feedback isn\'t available right now. Please try again in a moment.'))}>Send feedback</button>
       </section>
 
       <section className="settings-sec">

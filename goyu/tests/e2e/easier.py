@@ -33,7 +33,6 @@ with sync_playwright() as p:
     ok('saved with everything filled in', g['name'] == 'Black Trench Coat' and g['material'] == 'Cashmere' and g['water'] == 4 and g['occasions'] and g['seasons'], str({k: g.get(k) for k in ('name', 'material', 'water', 'seasons', 'occasions')}))
 
     # 2. outfit feedback: verdict first, reasoning and scores folded
-    pg.get_by_role('button', name='Try the demo closet').first.click() if pg.get_by_role('button', name='Try the demo closet').count() else None
     pg.goto(URL + '#/organize'); pg.wait_for_timeout(500)
     if pg.get_by_role('button', name='Add the demo closet').count(): pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(500)
     pg.goto(URL + '#/create/go'); pg.wait_for_selector('.outfit-card', timeout=20000); pg.wait_for_timeout(500)
@@ -59,6 +58,11 @@ with sync_playwright() as p:
     ok('quick menu: Plan a day opens the calendar', '#/calendar' in pg.url, pg.url)
     pg.locator('.quick-btn').click(); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     ok('Escape closes the menu', pg.locator('.quick-menu').count() == 0)
+    pg.goto(URL + '#/settings'); pg.wait_for_timeout(800)
+    ok('no floating Feedback tab; feedback lives in Settings', pg.locator('.sfb-btn').count() == 0 and pg.get_by_role('button', name='Send feedback').count() == 1)
+    pg.get_by_role('button', name='Send feedback').click(); pg.wait_for_timeout(400)
+    ok('Send feedback opens the feedback form (not sent in this test)', pg.locator('.sfb-bg').count() == 1)
+    pg.keyboard.press('Escape'); pg.locator('.sfb-bg [data-x]').first.click() if pg.locator('.sfb-bg [data-x]').count() else None
     ok('no page errors', not errs, str(errs))
     c.close()
 

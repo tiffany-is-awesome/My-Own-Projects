@@ -6,7 +6,7 @@ Stack: React 18 + Vite, built into one self-contained HTML file. No backend of i
   styling logic = rules engine (src/ai/critic.js scores outfits, src/ai/generator.js builds them), data = src/store.jsx.
 Unit tests live in src/**/*.test.js (not included here). Change history: CHANGELOG.md.
 
-FILES (60):
+FILES (64):
   src/main.jsx
   src/App.jsx
   src/store.jsx
@@ -33,8 +33,11 @@ FILES (60):
   src/components/ClosetDoors.jsx
   src/components/common.jsx
   src/components/DayIntro.jsx
+  src/components/DemoPreview.jsx
+  src/components/FamilyLineup.jsx
   src/components/GarmentArt.jsx
   src/components/ItemForm.jsx
+  src/components/LatestLook.jsx
   src/components/Members.jsx
   src/components/Motion.jsx
   src/components/QuickActions.jsx
@@ -46,6 +49,7 @@ FILES (60):
   src/components/Wiggles.jsx
   src/components/Worn.jsx
   src/data/autofill.js
+  src/data/body.js
   src/data/closet.js
   src/data/family.js
   src/data/photos.js
@@ -374,7 +378,7 @@ function reducer(state, a) {
 
     // ── family members
     case 'ADD_PROFILE': {
-      const p = { id: uid('p'), name: a.name || 'New member', kind: a.kind || 'adult' };
+      const p = { id: uid('p'), name: a.name || 'New member', kind: a.kind || 'adult', ...(a.age != null ? { age: a.age } : {}), ...(a.height != null ? { height: a.height } : {}) };
       return { ...state, profiles: [...state.profiles, p], activeProfile: p.id, draft: { ...state.draft, name: '', slots: emptySlots() } };
     }
     case 'UPDATE_PROFILE': return { ...state, profiles: state.profiles.map((p) => (p.id === a.profile.id ? { ...p, ...a.profile } : p)) };
@@ -485,6 +489,7 @@ function reducer(state, a) {
 
     // ── family looks
     case 'SAVE_ENSEMBLE': return { ...state, ensembles: [{ id: uid('e'), createdAt: Date.now(), ...a.ensemble }, ...state.ensembles] };
+    case 'UPDATE_ENSEMBLE': return { ...state, ensembles: state.ensembles.map((e) => (e.id === a.id ? { ...e, ...a.ensemble, aiLook: a.ensemble.aiLook || null } : e)) };
     case 'DELETE_ENSEMBLE': return { ...state, ensembles: state.ensembles.filter((e) => e.id !== a.id) };
 
     case 'CACHE_CRITIQUE': {
@@ -915,7 +920,7 @@ export function useCloudSync() {
 <body>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
-  <script src="feedback/widget.js" data-site="goyu" data-accent="#D3121B" defer></script>
+  <script src="feedback/widget.js" data-site="goyu" data-accent="#D3121B" data-button="off" defer></script>
 </body>
 </html>
 
@@ -2393,11 +2398,56 @@ export function familyLook(members, ctx) {
   walk(0, []);
   const result = members.map((m, i) => {
     const o = accessorize(best.picked[i].o, best.picked[i].ctx, m.pool.filter(isAvailable), null);
-    return { profile: m.profile, outfit: o, critique: critique(o, best.picked[i].ctx) };
+    return { profile: m.profile, outfit: o, ctx: best.picked[i].ctx, critique: critique(o, best.picked[i].ctx) };
   });
   const co = coordination(result.map((r) => r.outfit));
   const why = [co.pros[0], co.pros[1]].filter(Boolean).join(' ') + (co.cons[0] ? ` One thing to watch: ${co.cons[0].charAt(0).toLowerCase()}${co.cons[0].slice(1)}` : '');
   return { members: result, coordination: co, why: why || 'Each outfit suits the occasion on its own, and the palettes sit well together.', missing: [] };
+}
+
+/** The occasion as it applies to one family member (young children dress a little less formally). */
+export const memberContext = (profile, ctx) => (profile?.kind === 'child' ? { ...ctx, formality: Math.max(1, ctx.formality - 0.5) } : ctx);
+
+/**
+ * A different outfit for one family member that still goes with everyone else.
+ * @param members [{ profile, outfit }] the current family look
+ * @param i       which member to change
+ * @param pool    that member's OWN closet
+ * @param skip    outfit keys already shown for this member (so each tap gives something new)
+ * @returns { outfit, ctx, critique, key } or null when there's nothing else to offer
+ */
+export function reworkMember(members, i, pool, ctx, skip = []) {
+  const mctx = memberContext(members[i].profile, ctx);
+  const others = members.filter((_, k) => k !== i).map((m) => m.outfit);
+  // compare by the main pieces: a suggestion that only differs in bag or jewelry isn't really different
+  const seen = new Set([...skip, coreKey(members[i].outfit)]);
+  let best = null;
+  for (const c of candidates(pool, mctx, null, 40)) {
+    const k = coreKey(c.o);
+    if (seen.has(k)) continue;
+    const total = c.score + coordination([...others, c.o]).score * 0.7;
+    if (!best || total > best.total) best = { total, c, k };
+  }
+  if (!best) return null;
+  const outfit = accessorize(best.c.o, mctx, pool.filter(isAvailable), null);
+  return { outfit, ctx: mctx, critique: critique(outfit, mctx), key: best.k };
+}
+
+/** The key that identifies an outfit's pieces (to tell outfits apart). */
+export const outfitKey = (o) => key(o);
+/** The same, by the main pieces only (top, bottom, layer, shoes). */
+export const coreKey = (o) => ['top', 'bottom', 'outer', 'shoes'].map((k) => o?.[k]?.id || '-').join('|');
+
+/** One verdict for the whole family look: how good each outfit is, and how well they go together. */
+export function familyVerdict(members, co = coordination(members.map((m) => m.outfit))) {
+  const avg = members.reduce((a, m) => a + m.critique.overall, 0) / Math.max(1, members.length);
+  const weakest = members.reduce((w, m) => (!w || m.critique.overall < w.critique.overall ? m : w), null);
+  let label, tone;
+  if (co.score >= 8 && !co.cons.length && avg >= 76) { label = 'Great together'; tone = 'great'; }
+  else if (co.score >= -6 && avg >= 68) { label = 'Goes well together'; tone = 'good'; }
+  else { label = 'Could go together better'; tone = 'weak'; }
+  const tip = co.cons[0] || (weakest && weakest.critique.overall < 68 ? `${weakest.profile.name}'s outfit is the weakest; tap them to change it.` : null);
+  return { label, tone, line: co.pros[0] || 'Each outfit suits the occasion on its own.', tip, avg: Math.round(avg), together: co.score, pros: co.pros, cons: co.cons };
 }
 
 
@@ -2500,6 +2550,40 @@ export async function makeImage(prompt, { reference } = {}) {
     }
   }
   throw lastErr;
+}
+
+/** Words for one person's styling choices (rolled sleeves, tuck, jacket). */
+export function describeStyling(st = {}, pieces = []) {
+  const has = (cat) => pieces.some((p) => p.category === cat);
+  const outer = pieces.find((p) => p.category === 'outer');
+  const bits = [];
+  if (st.jacket === 'waist' && outer) bits.push(`the ${outer.name.toLowerCase()} tied around the waist by its sleeves (not worn)`);
+  else if (st.jacket === 'closed' && outer) bits.push(`the ${outer.name.toLowerCase()} buttoned or zipped closed`);
+  else if (outer) bits.push(`the ${outer.name.toLowerCase()} worn open`);
+  const sleeveOf = outer && st.jacket !== 'waist' ? 'jacket' : 'top';
+  if (st.sleeves === 'rolled') bits.push(`both ${sleeveOf} sleeves rolled up to the elbow`);
+  if (st.sleeves === 'left') bits.push(`only the left ${sleeveOf} sleeve (on the person's own left) rolled up to the elbow, the right one down`);
+  if (st.sleeves === 'right') bits.push(`only the right ${sleeveOf} sleeve (on the person's own right) rolled up to the elbow, the left one down`);
+  if (has('top') && has('bottom')) {
+    if (st.tuck === 'in') bits.push('top fully tucked in');
+    else if (st.tuck === 'half') bits.push('top loosely tucked in at the front only (a front tuck)');
+  }
+  return bits.join('; ');
+}
+
+/**
+ * A photo of the whole family in their outfits, standing side by side. Framed from the shoulders down so no faces
+ * are made up, like Goyu's other AI photos.
+ * @param people [{ who: 'an adult about 38, about 175 cm tall', pieces: [...items], styling }]
+ */
+export function familyPrompt(people) {
+  const list = people.map((p, i) => {
+    const st = describeStyling(p.styling, p.pieces);
+    return `${i + 1}) ${p.who}, wearing exactly: ${p.pieces.map(describePiece).join('; ')}${st ? `. Styled with ${st}` : ''}`;
+  }).join('. ');
+  return `Photorealistic full-length photograph of ${people.length} people standing side by side as a family group, framed from the shoulders down so no faces are shown, `
+    + 'each person\'s height true to their description (children noticeably shorter), relaxed natural poses, plain warm light-gray studio background, soft daylight. '
+    + `From left to right: ${list}. Keep every outfit exactly as listed; do not add other garments, bags or jewelry. No text, no logos.`;
 }
 
 
@@ -4506,6 +4590,101 @@ const WORDS = ['Bold', 'Cozy', 'Chic', 'Classic', 'Sporty', 'Romantic', 'Edgy', 
 
 
 ====================================================================================================
+ FILE: goyu/src/components/DemoPreview.jsx
+====================================================================================================
+
+// An optional peek at what Goyu does, using sample clothes. Nothing is added to anyone's closet.
+import { useState } from 'react';
+import { Modal } from './common.jsx';
+import GarmentArt, { photoOf } from './GarmentArt.jsx';
+import Stage from './Stage.jsx';
+import { usePhotos } from '../data/photos.js';
+import { DEMO_CLOSET, DEMO_OUTFITS } from '../data/closet.js';
+
+const byId = Object.fromEntries(DEMO_CLOSET.map((g) => [g.id, g]));
+
+export function DemoPreviewButton({ className = 'btn' }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className={className} onClick={() => setOpen(true)}>Take a quick look <span className="optional">optional</span></button>
+      {open && <DemoPreview onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+export default function DemoPreview({ onClose }) {
+  const photos = usePhotos();
+  const sample = DEMO_OUTFITS[0];
+  const outfit = Object.fromEntries(Object.entries(sample.slots).map(([k, id]) => [k, id ? byId[id] : null]));
+  const pieces = DEMO_CLOSET.slice(0, 8);
+  const anyAi = pieces.some((g) => photoOf(g, photos).ai);
+  return (
+    <Modal title="A quick look at Goyu" onClose={onClose} wide>
+      <div className="demo-preview">
+        <p className="small" style={{ marginTop: 0 }}>This is how Goyu works, shown with <b>sample clothes</b>. They're only a preview: nothing here is added to your closet, and your closet stays empty until you add your own clothes.</p>
+        <div className="demo-preview-grid">
+          <div>
+            <span className="label">1 · Your clothes, catalogued</span>
+            <div className="demo-pieces">{pieces.map((g) => <div key={g.id} className="demo-piece"><GarmentArt item={g} /><span className="tiny">{g.name}</span></div>)}</div>
+          </div>
+          <div>
+            <span className="label">2 · Outfits made from them</span>
+            <div className="demo-outfit"><Stage outfit={outfit} mode="mannequin" compact /></div>
+            <span className="tiny">{sample.name}</span>
+          </div>
+        </div>
+        <div className="demo-note small">
+          <b>About the sample photos:</b> {anyAi
+            ? 'the sample pieces use AI-made product photos (marked "AI photo") or drawings made from each piece\'s details. Your own clothes will show your own photos.'
+            : 'the sample pieces are drawn from each piece\'s details (color, fabric, shape). Your own clothes will show your own photos.'}
+        </div>
+        <p className="tiny">Prefer to try everything with sample clothes first? You can add the demo closet any time from Closet → Organize, and remove it in one tap.</p>
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn accent" onClick={onClose}>Got it</button></div>
+      </div>
+    </Modal>
+  );
+}
+
+
+====================================================================================================
+ FILE: goyu/src/components/FamilyLineup.jsx
+====================================================================================================
+
+// The whole family side by side on one floor: each person on a mannequin sized by their height, in their outfit and
+// styling. Tap a person to change their outfit.
+import Worn from './Worn.jsx';
+import { photoOf } from './GarmentArt.jsx';
+import { usePhotos } from '../data/photos.js';
+import { sizeOf } from '../data/body.js';
+import { verdictOf } from '../ai/critic.js';
+
+export default function FamilyLineup({ members, onPick, picked, compact = false }) {
+  const photos = usePhotos();
+  return (
+    <div className={'lineup' + (compact ? ' compact' : '')} role={onPick ? 'group' : undefined} aria-label="The family together">
+      {members.map((m) => {
+        const v = m.critique ? verdictOf(m.critique) : null;
+        const pieces = Object.values(m.outfit || {}).filter(Boolean).map((g) => g.id).join(',');
+        const inner = (
+          <>
+            <div className="lineup-stage">
+              <Worn outfit={m.outfit} size={sizeOf(m.profile)} child={m.profile.kind === 'child'} styling={m.styling || {}} photoFor={(it) => photoOf(it, photos).src} />
+            </div>
+            <span className="lineup-name">{m.profile.name}</span>
+            {!compact && v && <span className={'lineup-verdict ' + v.tone}>{v.label}</span>}
+          </>
+        );
+        return onPick
+          ? <button key={m.profile.id} type="button" data-pieces={pieces} className={'lineup-fig' + (picked === m.profile.id ? ' on' : '')} onClick={() => onPick(m.profile.id)} aria-label={`Change ${m.profile.name}'s outfit`}>{inner}</button>
+          : <div key={m.profile.id} data-pieces={pieces} className="lineup-fig">{inner}</div>;
+      })}
+    </div>
+  );
+}
+
+
+====================================================================================================
  FILE: goyu/src/components/GarmentArt.jsx
 ====================================================================================================
 
@@ -5126,6 +5305,62 @@ export default function ItemForm({ item, onChange, startOpen = false }) {
 
 
 ====================================================================================================
+ FILE: goyu/src/components/LatestLook.jsx
+====================================================================================================
+
+// On each person's closet: their mannequin wearing their most recent outfit (last worn, else last planned or saved),
+// sized by their height. From here: wear it again, or open it in the builder.
+import Worn from './Worn.jsx';
+import { photoOf } from './GarmentArt.jsx';
+import { usePhotos } from '../data/photos.js';
+import { sizeOf } from '../data/body.js';
+import { useStore } from '../store.jsx';
+import { useToast } from './common.jsx';
+
+const nice = (d) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const hasPieces = (slots) => Object.values(slots || {}).some(Boolean);
+
+export default function LatestLook({ profile, go }) {
+  const { state, dispatch, resolve, outfitsOf, historyOf } = useStore();
+  const photos = usePhotos();
+  const toast = useToast();
+  const today = new Date().toISOString().slice(0, 10);
+  const me = profile.id === 'p-me' || profile.name === 'Me';
+  const worn = historyOf(profile.id).filter((h) => hasPieces(h.slots)).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
+  const planned = state.plans.filter((p) => p.profileId === profile.id && p.date >= today && hasPieces(p.slots)).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const saved = outfitsOf(profile.id).filter((o) => hasPieces(o.slots)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+  const pick = worn ? { slots: worn.slots, title: 'Last worn', when: nice(worn.date), name: worn.name }
+    : planned ? { slots: planned.slots, title: 'Next planned', when: nice(planned.date), name: planned.name }
+    : saved ? { slots: saved.slots, title: 'Latest saved outfit', name: saved.name } : null;
+  const outfit = pick ? resolve(pick.slots) : {};
+  return (
+    <section className="latest-look" aria-label={`${me ? 'Your' : `${profile.name}'s`} latest outfit`}>
+      <div className="latest-fig">
+        <div className="lineup-stage"><Worn outfit={outfit} size={sizeOf(profile)} child={profile.kind === 'child'} photoFor={(it) => photoOf(it, photos).src} /></div>
+      </div>
+      <div className="latest-text">
+        {pick ? (
+          <>
+            <span className="label">{pick.title}{pick.when ? ` · ${pick.when}` : ''}</span>
+            <b className="small">{pick.name || Object.values(outfit).filter(Boolean).map((g) => g.name).slice(0, 3).join(', ')}</b>
+            <div className="latest-actions">
+              <button className="btn sm" onClick={() => { dispatch({ type: 'LOG_WEAR', entry: { profileId: profile.id, slots: pick.slots } }); toast(`Logged: ${me ? 'you' : profile.name} wore it today`); }}>{worn ? 'Wear it again today' : 'Wear it today'}</button>
+              <button className="btn sm ghost" onClick={() => { dispatch({ type: 'LOAD_DRAFT', draft: { slots: pick.slots, name: pick.name || '' } }); go('#/builder'); }}>Open in builder</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="label">{me ? 'Your' : `${profile.name}'s`} mannequin</span>
+            <span className="small">When {me ? 'you wear, plan or save' : `${profile.name} wears, plans or saves`} an outfit, the latest one is shown here.</span>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+
+====================================================================================================
  FILE: goyu/src/components/Members.jsx
 ====================================================================================================
 
@@ -5416,7 +5651,7 @@ function PhotoFinish({ children }) {
 
 const box = ([l, t, w, h], extra = {}) => ({ left: l + '%', top: t + '%', width: w + '%', height: h + '%', ...extra });
 
-export default function Stage({ outfit, mode = 'flatlay', sceneId = 'studio', customBg = null, personPhoto = null, caption, compact = false, child = false }) {
+export default function Stage({ outfit, mode = 'flatlay', sceneId = 'studio', customBg = null, personPhoto = null, caption, compact = false, child = false, size, styling }) {
   const o = outfit || {};
   const photos = usePhotos();
   const person = personPhoto || photos.model;
@@ -5436,7 +5671,7 @@ export default function Stage({ outfit, mode = 'flatlay', sceneId = 'studio', cu
     ));
   } else {
     // dressed on the mannequin: every piece drawn to fit the body
-    layers = <Worn key={KEYS.map((k) => o[k]?.id || '').join('|')} outfit={o} child={child} photoFor={(it) => photoOf(it, photos).src} />;
+    layers = <Worn key={KEYS.map((k) => o[k]?.id || '').join('|')} outfit={o} child={child} size={size} styling={styling} photoFor={(it) => photoOf(it, photos).src} />;
   }
 
   // "On you": a real photo of a person, with the outfit pinned beside it as a product card.
@@ -6007,6 +6242,21 @@ function torso(e = 0, hem = 268) {
 const SLEEVE_LONG = 'M148 107 C137 118 131 148 127 188 L121 228 C120 234 125 237 131 236 L139 235 C143 234 145 231 145 227 L152 196 C156 170 160 146 162 128 Z';
 const SLEEVE_SHORT = 'M148 107 C139 116 133 132 129 152 L147 160 C150 146 155 134 162 128 Z';
 const both = (d) => `${d} ${mirror(d)}`;
+// Sleeves rolled to the elbow, with the turned-back cuff drawn on top.
+const SLEEVE_ROLLED = 'M148 107 C137 118 131 148 128 178 L151 184 C154 164 158 144 162 128 Z';
+const CUFF = 'M125 172 L153 179 L150 193 L122 186 Z';
+const OUTER_ROLLED = 'M142 104 C130 116 124 148 121 180 L149 188 C153 166 158 146 162 128 Z';
+const OUTER_CUFF = 'M118 174 L151 182 L148 197 L115 189 Z';
+// Which arms have the sleeve rolled. "left"/"right" are the wearer's own (the mannequin faces us, so their left is on our right).
+const rolledArms = (sleeves) => ({ right: sleeves === 'rolled' || sleeves === 'right', left: sleeves === 'rolled' || sleeves === 'left' });
+function Cuffs({ arms, d, c }) {
+  return (
+    <g fill={shade(c, -0.12)} stroke={shade(c, -0.45)} strokeOpacity=".5" strokeWidth=".8">
+      {arms.right && <path d={d} />}
+      {arms.left && <path d={mirror(d)} />}
+    </g>
+  );
+}
 
 /** Several fabric parts of one garment, drawn back-to-front so overlaps never cancel out. */
 function Parts({ id, c, fab, parts, folds, lights, children }) {
@@ -6017,15 +6267,17 @@ function Parts({ id, c, fab, parts, folds, lights, children }) {
   ));
 }
 
-function WornTop({ item }) {
+function WornTop({ item, sleeves = 'down', hemAt }) {
   const id = 'w' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const c = item.colors?.[0]?.hex || '#999';
   const fab = fabricFor(item);
   const art = item.art;
   const loose = item.fit === 'oversized' ? 6 : item.fit === 'relaxed' ? 3 : 0;
-  const hem = art === 'knit' ? 274 : art === 'tee' ? 266 : 270;
-  const sl = art === 'tee' ? SLEEVE_SHORT : SLEEVE_LONG;
-  const parts = [sl, mirror(sl), torso(loose, hem)];
+  const hem = hemAt || (art === 'knit' ? 274 : art === 'tee' ? 266 : 270);
+  const long = art !== 'tee';
+  const arms = long ? rolledArms(sleeves) : { right: false, left: false };
+  const sl = long ? SLEEVE_LONG : SLEEVE_SHORT;
+  const parts = [arms.right ? SLEEVE_ROLLED : sl, mirror(arms.left ? SLEEVE_ROLLED : sl), torso(loose, hem)];
   const c2 = item.colors?.[1]?.hex;
   return (
     <g>
@@ -6044,6 +6296,7 @@ function WornTop({ item }) {
           </g>
         )}
       </Parts>
+      <Cuffs arms={arms} d={CUFF} c={c} />
       {(art === 'tee' || art === 'stripe' || art === 'knit') && <path d="M190 100 C194 112 206 112 210 100" fill="none" stroke={shade(c, -0.25)} strokeWidth={art === 'knit' ? 4 : 2.5} strokeLinecap="round" />}
       {art === 'turtleneck' && (
         <g>
@@ -6091,7 +6344,7 @@ function WornBottom({ item }) {
   );
 }
 
-function WornOuter({ item }) {
+function WornOuter({ item, sleeves = 'down', buttoned = false }) {
   const id = 'w' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const c = item.colors?.[0]?.hex || '#999';
   const fab = fabricFor(item);
@@ -6100,20 +6353,24 @@ function WornOuter({ item }) {
   const sleeve = 'M142 104 C130 116 124 148 120 188 L114 232 C113 239 119 242 126 241 L138 239 C142 238 145 235 145 231 L152 196 C156 170 160 146 162 128 Z';
   const flare = hem > 300 ? 128 : 136;
   const panel = `M142 103 C160 95 180 95 190 97 L197 150 L199 ${hem} L${flare + 6} ${hem} C${flare + 2} ${hem} ${flare} ${hem - 3} ${flare} ${hem - 7} L134 240 C129 186 133 134 142 103 Z`;
-  const closed = art === 'puffer';
+  const closed = art === 'puffer' || buttoned;
+  const arms = rolledArms(sleeves);
   const body = `M142 103 C160 95 182 96 190 98 C194 106 206 106 210 98 C218 96 240 95 258 103 C267 134 271 186 266 240 L264 ${hem - 7} C264 ${hem - 3} 262 ${hem} 258 ${hem} L142 ${hem} C138 ${hem} 136 ${hem - 3} 136 ${hem - 7} L134 240 C129 186 133 134 142 103 Z`;
-  const parts = closed ? [sleeve, mirror(sleeve), body] : [sleeve, mirror(sleeve), mirror(panel), panel];
+  const sr = arms.right ? OUTER_ROLLED : sleeve, sl = mirror(arms.left ? OUTER_ROLLED : sleeve);
+  const parts = closed ? [sr, sl, body] : [sr, sl, mirror(panel), panel];
   return (
     <g>
       <Defs id={id} c={c} fab={fab} />
       <Parts id={id} c={c} fab={fab} parts={parts}
         folds={[`M160 160 Q168 ${hem / 2 + 80} 160 ${hem - 10}`, `M240 160 Q232 ${hem / 2 + 80} 240 ${hem - 10}`]}
         lights={['M176 120 Q172 200 170 ' + (hem - 20), 'M144 120 Q138 170 134 210']}>
-        {closed && [130, 160, 190, 220, 250].filter((y) => y < hem - 10).map((y) => <path key={y} d={`M110 ${y} Q200 ${y + 5} 290 ${y}`} stroke={shade(c, -0.6)} strokeOpacity=".5" strokeWidth="2" fill="none" filter={`url(#${id}b)`} />)}
+        {art === 'puffer' && [130, 160, 190, 220, 250].filter((y) => y < hem - 10).map((y) => <path key={y} d={`M110 ${y} Q200 ${y + 5} 290 ${y}`} stroke={shade(c, -0.6)} strokeOpacity=".5" strokeWidth="2" fill="none" filter={`url(#${id}b)`} />)}
         {closed && <line x1="200" y1="104" x2="200" y2={hem} stroke={shade(c, -0.6)} strokeOpacity=".7" strokeWidth="1.4" />}
+        {buttoned && art !== 'puffer' && [130, 166, 202, 238].filter((y) => y < hem - 12).map((y) => <circle key={y} cx="204" cy={y} r="3" fill={shade(c, -0.55)} />)}
         {art === 'trench' && <g><rect x="128" y="252" width="144" height="9" fill={shade(c, -0.06)} /><rect x="214" y="250" width="9" height="13" fill="none" stroke={shade(c, -0.45)} strokeWidth="1.4" /></g>}
         {art === 'cardigan' && [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => <line key={i} x1={136 + i * 10} y1={hem - 10} x2={136 + i * 10} y2={hem} stroke={shade(c, -0.3)} strokeOpacity=".35" />)}
       </Parts>
+      <Cuffs arms={arms} d={OUTER_CUFF} c={c} />
       {!closed && (
         <g>
           <path d="M190 97 L176 110 L194 176 L197 150 Z" fill={shade(c, 0.05)} stroke={shade(c, -0.4)} strokeOpacity=".4" strokeWidth=".7" />
@@ -6124,6 +6381,30 @@ function WornOuter({ item }) {
           {(art === 'coat' || art === 'blazer' || art === 'trench' || art === 'cardigan') && [200, 236].filter((y) => y < hem - 12).map((y) => <circle key={y} cx="193" cy={y} r="3" fill={shade(c, -0.55)} />)}
         </g>
       )}
+    </g>
+  );
+}
+
+/** A jacket tied around the waist: the body hangs behind the hips, the sleeves wrap round and knot in front. */
+function TiedBack({ item }) {
+  const id = 'w' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const c = item.colors?.[0]?.hex || '#999';
+  const fab = fabricFor(item);
+  const d = 'M140 246 C170 240 230 240 260 246 C268 280 274 320 278 352 C240 362 160 362 122 352 C126 320 132 280 140 246 Z';
+  return (<g><Defs id={id} c={c} fab={fab} /><Body id={id} d={d} c={shade(c, -0.12)} fab={fab} folds={['M150 270 Q146 310 140 350', 'M250 270 Q254 310 260 350']} lights={[]} /></g>);
+}
+function TiedFront({ item }) {
+  const id = 'w' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const c = item.colors?.[0]?.hex || '#999';
+  const fab = fabricFor(item);
+  const wrap = 'M138 240 C160 246 180 252 196 258 L194 272 C176 266 156 260 136 256 Z';
+  const tail = 'M192 262 C186 286 180 314 176 340 C175 345 180 347 186 345 C192 320 198 292 204 268 Z';
+  return (
+    <g>
+      <Defs id={id} c={c} fab={fab} />
+      <Parts id={id} c={c} fab={fab} parts={[wrap, mirror(wrap), tail, mirror(tail)]} folds={['M150 250 Q170 256 190 264']} lights={['M150 244 Q170 250 188 256']} />
+      <ellipse cx="200" cy="265" rx="13" ry="10" fill={`url(#${id}g)`} filter={`url(#${id}t)`} />
+      <ellipse cx="200" cy="265" rx="13" ry="10" fill="none" stroke={shade(c, -0.45)} strokeOpacity=".5" />
     </g>
   );
 }
@@ -6260,30 +6541,50 @@ function WornAccessory({ item }) {
 // Fallback placement for pieces that only have a photo (box: left, top, width, height in %).
 const PHOTO_BOX = { shoes: [36, 86, 28, 9], bottom: [34, 44, 32, 46], top: [29, 19.5, 42, 36], outer: [27, 19, 46, 60], bag: [60, 48, 18, 20], accessory: [42, 18, 16, 14] };
 const PHOTO_ANCHOR = { shoes: 'center bottom', bottom: 'center top', top: 'center top', outer: 'center top', bag: 'center', accessory: 'center top' };
-const CHILD_BOX = (b) => [36 + (b[0] - 36) * 0.64, 30 + b[1] * 0.64, b[2] * 0.64, b[3] * 0.64];
+// The mannequin is drawn at scale 0.9 for a standard adult. Smaller people are drawn smaller, standing on the same floor.
+const FLOOR = 466;
+const placeFor = (s) => ({ tx: (400 - 400 * s) / 2, ty: FLOOR - 500 * s });
+/** Moves a photo box (in % of the stage, set for the standard adult) to match a mannequin drawn at scale s. */
+const scaleBox = ([l, t, w, h], s) => {
+  const { tx, ty } = placeFor(s), k = s / 0.9;
+  return [(tx + ((l * 4 - 20) / 0.9) * s) / 4, (ty + ((t * 5 - 16) / 0.9) * s) / 5, w * k, h * k];
+};
 
-export default function Worn({ outfit, photoFor, child = false }) {
+/** size: 1 = a standard adult (175 cm); a child is drawn smaller. Defaults to a typical child size when child is set. */
+export default function Worn({ outfit, photoFor, child = false, size, styling = {} }) {
+  const s = 0.9 * (size || (child ? 0.711 : 1));
+  const { tx, ty } = placeFor(s);
   const o = outfit || {};
   const drawable = (k) => o[k] && !photoFor(o[k]);
   const acc = drawable('accessory') ? o.accessory : null;
   const under = acc && ['necklace', 'belt'].includes(acc.art); // worn under an open coat
   const isDressTop = o.top?.category === 'dress';
+  // Styling choices (only drawn pieces can show them; photos are placed as taken).
+  const tied = drawable('outer') && styling.jacket === 'waist';
+  const outerOn = drawable('outer') && !tied;
+  const tuck = !isDressTop && drawable('top') && drawable('bottom') ? styling.tuck || 'out' : 'out';
+  const topSleeves = outerOn ? 'down' : styling.sleeves || 'down';
+  const top = drawable('top') && (isDressTop ? <WornDress item={o.top} /> : <WornTop item={o.top} sleeves={topSleeves} hemAt={tuck === 'in' ? 246 : undefined} />);
+  const bottom = drawable('bottom') && !isDressTop && <WornBottom item={o.bottom} />;
   return (
     <>
       <svg className="stage-layer" viewBox="0 0 400 500" aria-label={child ? "Outfit on a child's mannequin" : 'Outfit on a studio mannequin'} role="img">
-        <g transform={child ? 'translate(72 150) scale(0.64)' : 'translate(20 16) scale(0.9)'}>
+        <g transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(3)})`}>
+        {tied && <TiedBack item={o.outer} />}
         <Mannequin />
         {drawable('shoes') && <WornShoes item={o.shoes} />}
-        {drawable('bottom') && !isDressTop && <WornBottom item={o.bottom} />}
-        {drawable('top') && (isDressTop ? <WornDress item={o.top} /> : <WornTop item={o.top} />)}
+        {tuck === 'in' ? <>{top}{bottom}</> : <>{bottom}{top}</>}
+        {tuck === 'half' && <g clipPath="url(#front-tuck)">{bottom}</g>}
+        {tuck === 'half' && <defs><clipPath id="front-tuck"><path d="M200 236 L262 236 L262 278 L200 262 Z" /></clipPath></defs>}
+        {tied && <TiedFront item={o.outer} />}
         {under && <WornAccessory item={acc} />}
-        {drawable('outer') && <WornOuter item={o.outer} />}
+        {outerOn && <WornOuter item={o.outer} sleeves={styling.sleeves || 'down'} buttoned={styling.jacket === 'closed'} />}
         {drawable('bag') && <WornAccessory item={o.bag} />}
         {acc && !under && <WornAccessory item={acc} />}
         </g>
       </svg>
       {['shoes', 'bottom', 'top', 'outer', 'bag', 'accessory'].filter((k) => o[k] && photoFor(o[k])).map((k) => {
-        const [l, t, w, h] = child ? CHILD_BOX(PHOTO_BOX[k]) : PHOTO_BOX[k];
+        const [l, t, w, h] = scaleBox(PHOTO_BOX[k], s);
         return <img key={k} className="stage-photo-piece" src={photoFor(o[k])} alt={o[k].name} style={{ left: l + '%', top: t + '%', width: w + '%', height: h + '%', objectPosition: PHOTO_ANCHOR[k] }} />;
       })}
     </>
@@ -6419,6 +6720,52 @@ export function setByHand(item, keys) {
 }
 
 export const categoryLabel = (id) => CATEGORIES.find((c) => c.id === id)?.label || id;
+
+
+====================================================================================================
+ FILE: goyu/src/data/body.js
+====================================================================================================
+
+// Optional age and height for each family member. Used to size mannequins (so a child really looks smaller than a
+// parent), to describe each person in AI family photos, and to treat young children as children in suggestions.
+// Both are optional: without them, adults are drawn at a standard size and children at a typical child size.
+
+const ADULT_CM = 175; // the size the mannequin is drawn at
+
+/** Typical height for a child of this age (cm). A rough guide only, used when no height is entered. */
+export function typicalHeight(age) {
+  if (age == null || age === '') return null;
+  const a = Number(age);
+  if (!(a >= 0)) return null;
+  if (a < 1) return 70;
+  if (a <= 12) return Math.round(77 + 6.5 * a);   // about 90 cm at 2, 122 cm at 7, 155 cm at 12
+  if (a < 16) return Math.round(155 + 4 * (a - 12)); // teens
+  return null; // adults: use the standard size unless a height is given
+}
+
+/** The person's height in cm: what was entered, else typical for their age, else a default for adult/child. */
+export function heightOf(p = {}) {
+  const h = Number(p.height);
+  if (h >= 50 && h <= 230) return h;
+  return typicalHeight(p.age) || (p.kind === 'child' ? 125 : ADULT_CM);
+}
+
+/** Mannequin size relative to a standard adult (1 = 175 cm). */
+export function sizeOf(p = {}) {
+  return Math.max(0.42, Math.min(1.1, heightOf(p) / ADULT_CM));
+}
+
+/** Under 13 counts as a child (for the mannequin and for suggestions). */
+export const kindForAge = (age) => (age !== '' && age != null && Number(age) < 13 ? 'child' : 'adult');
+
+/** Words describing a person for an AI photo, from what was entered (no guessing beyond age group). */
+export function describePerson(p = {}) {
+  const age = p.age !== '' && p.age != null ? Number(p.age) : null;
+  const who = age != null ? (age < 13 ? `a child about ${age} years old` : age < 18 ? `a teenager about ${age} years old` : `an adult about ${age} years old`)
+    : p.kind === 'child' ? 'a child' : 'an adult';
+  const h = Number(p.height);
+  return h >= 50 && h <= 230 ? `${who}, about ${h} cm tall` : who;
+}
 
 
 ====================================================================================================
@@ -7402,8 +7749,9 @@ img { max-width: 100%; }
 .settings-sec { border-top: 1px solid var(--line); padding: 18px 0; }
 .settings-sec.danger .h2 { color: var(--accent); }
 .profile-rows { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
-.profile-rows li { display: grid; grid-template-columns: 1fr 120px 110px auto; gap: 8px; align-items: center; }
-.profile-add { display: grid; grid-template-columns: 1fr 120px auto; gap: 8px; }
+.profile-rows li { display: grid; grid-template-columns: 1fr 100px 70px 92px 90px auto; gap: 8px; align-items: center; }
+.with-unit { display: flex; align-items: center; gap: 4px; } .with-unit .input { min-width: 0; }
+.profile-add { display: grid; grid-template-columns: 1fr 100px 120px auto; gap: 8px; }
 .saved-card .card-body { padding: 12px; }
 @media (max-width: 720px) {
   .ctx-row, .ctx-picker.compact .ctx-row { grid-template-columns: 1fr; gap: 6px; }
@@ -7943,6 +8291,87 @@ body.touring { overflow: hidden; }
 /* Phones: keep the picture small in the add/edit form so the few fields that matter are visible straight away */
 @media (max-width: 760px) { .confirm .card-stage { aspect-ratio: auto; height: 170px; } .confirm .card-stage .garment-svg, .confirm .card-stage img { max-height: 160px; } }
 
+/* ── Family line-up: everyone on one floor, mannequins sized by height ── */
+.lineup { display: flex; justify-content: center; align-items: flex-end; gap: 0; padding: 10px 6px 4px;
+  background: linear-gradient(#F6F4F1 0 82%, #ECE8E2 82% 100%); border: 1px solid var(--line); overflow-x: auto; }
+.lineup-fig { flex: 1 1 0; min-width: 96px; max-width: 230px; margin: 0 -10px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: none; border: 0; padding: 0 0 8px; font: inherit; color: var(--ink); position: relative; }
+button.lineup-fig { cursor: pointer; }
+.lineup-stage { position: relative; width: 100%; aspect-ratio: 4 / 5; }
+.lineup-stage .stage-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lineup-stage .stage-photo-piece { position: absolute; object-fit: contain; }
+.lineup-name { font-weight: 700; font-size: 13px; position: relative; z-index: 1; }
+.lineup-verdict { font-size: 11px; color: var(--ink-2); position: relative; z-index: 1; }
+.lineup-verdict.great, .lineup-verdict.good { color: #2E7D5B; }
+.lineup-verdict.no { color: var(--accent); }
+button.lineup-fig:hover .lineup-name, button.lineup-fig:focus-visible .lineup-name { text-decoration: underline; }
+button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.lineup-fig.on .lineup-name { color: var(--accent); }
+.lineup.compact { padding: 4px 2px 0; border: 0; }
+.lineup.compact .lineup-fig { min-width: 56px; max-width: 120px; margin: 0 -6px; padding-bottom: 4px; }
+.lineup.compact .lineup-name { font-size: 11px; font-weight: 600; }
+.family-result { margin-top: 18px; }
+.family-hint { margin: 6px 0 14px; }
+.family-ai { display: grid; gap: 10px; justify-items: start; }
+.family-ai .ai-look { max-width: 640px; }
+.family-ai-empty { padding: 22px; border: 1px dashed var(--line); background: #FAF9F7; max-width: 640px; }
+
+/* review */
+.family-review { border: 1px solid var(--line); padding: 14px 16px; margin-top: 4px; display: grid; gap: 8px; }
+.family-review-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.family-review-tip { margin: 0; }
+.family-review-people { display: flex; flex-wrap: wrap; gap: 6px; }
+.family-review-people .chip { display: inline-flex; align-items: center; gap: 6px; }
+.family-review-people .verdict { display: inline; margin: 0; padding: 0; border: 0; background: none; }
+.family-review-people .verdict-label { font-size: 12px; }
+
+/* editor for one person */
+.member-editor { display: grid; grid-template-columns: 240px 1fr; gap: 22px; }
+.member-editor-look { display: grid; gap: 10px; align-content: start; }
+.member-editor-look .lineup { background: #F6F4F1; }
+.member-editor-look .lineup-fig { max-width: 240px; margin: 0; }
+.member-editor-pick { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.slot-row { display: grid; gap: 6px; }
+.slot-options { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.slot-opt { flex: none; width: 64px; height: 80px; padding: 4px; border: 1px solid var(--line); background: #fff; cursor: pointer; display: grid; place-items: center; }
+.slot-opt .garment-svg, .slot-opt img { width: 100%; height: 100%; object-fit: contain; }
+.slot-opt.on { border: 2px solid var(--ink); }
+.slot-opt.none { font-size: 12px; color: var(--ink-2); }
+.slot-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.styling-box { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 10px; }
+.styling-row { display: grid; gap: 4px; }
+.member-editor-foot { display: flex; justify-content: flex-end; margin-top: 16px; position: sticky; bottom: 0; background: #fff; padding-top: 10px; }
+@media (max-width: 760px) {
+  .member-editor { grid-template-columns: 1fr; gap: 14px; }
+  .member-editor-look { grid-template-columns: 120px 1fr; align-items: center; }
+  .member-editor-look .lineup { grid-row: span 3; }
+  .lineup-fig { min-width: 80px; }
+}
+
+/* saved family looks */
+.ensemble-pics { display: flex; gap: 10px; align-items: flex-end; }
+.ensemble-pics .lineup { flex: 1; justify-content: flex-start; }
+.ensemble-ai { width: 120px; aspect-ratio: 4 / 5; object-fit: cover; border: 1px solid var(--line); }
+.person-chip.great, .person-chip.good { border-color: #9CC9B2; }
+.person-chip.no { border-color: var(--accent); }
+
+/* Each person's closet: their mannequin in their latest outfit */
+.latest-look { display: flex; gap: 16px; align-items: center; border: 1px solid var(--line); background: #FAF9F7; padding: 8px 16px 8px 8px; margin: 4px 0 14px; }
+.latest-fig { width: 112px; flex: none; background: #F3F1ED; }
+.latest-text { display: grid; gap: 4px; min-width: 0; }
+.latest-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+@media (max-width: 760px) { .latest-fig { width: 92px; } .latest-look { gap: 12px; } }
+
+/* Optional preview with sample clothes (adds nothing) */
+.demo-preview { display: grid; gap: 14px; }
+.demo-preview-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+.demo-pieces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.demo-piece { display: grid; gap: 4px; text-align: center; }
+.demo-piece .garment-svg, .demo-piece img { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; background: #F6F4F1; }
+.demo-outfit { margin-top: 8px; max-width: 260px; }
+.demo-note { background: #FAF9F7; border: 1px solid var(--line); padding: 10px 12px; }
+@media (max-width: 760px) { .demo-preview-grid { grid-template-columns: 1fr; } .demo-pieces { grid-template-columns: repeat(4, 1fr); } }
+
 
 ====================================================================================================
  FILE: goyu/src/views/Calendar.jsx
@@ -8253,6 +8682,7 @@ import ItemForm, { STATUSES, LocationPicker, FIELD_LABEL } from '../components/I
 import { CATEGORIES, STYLES, OCCASIONS, slotOf } from '../data/closet.js';
 import { NAMED_COLORS } from '../ai/color.js';
 import { wearStats } from '../ai/insights.js';
+import { DemoPreviewButton } from '../components/DemoPreview.jsx';
 
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -8436,7 +8866,7 @@ export default function Closet({ go, initial = '', embedded = false }) {
           <p className="small">Add photos (several at once is fine) or add pieces by hand. Outfit suggestions only use what's in here.</p>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
             <button className="btn primary" data-tour="add-clothes" onClick={() => setUploading(true)}>+ Add clothes</button>
-            {!hasDemo && <button className="btn" onClick={() => { dispatch({ type: 'LOAD_DEMO' }); toast('Demo closet added'); }}>Try the demo closet</button>}
+            {!hasDemo && <DemoPreviewButton />}
           </div>
         </div>
       ) : list.length === 0 ? (
@@ -8477,6 +8907,7 @@ import DressingRoom from './DressingRoom.jsx';
 import Inspiration from './Inspiration.jsx';
 import { LookbookList } from './Lookbooks.jsx';
 import { ProfileManager, LocationManager, DemoCloset } from './Settings.jsx';
+import LatestLook from '../components/LatestLook.jsx';
 
 // route → [place, tab, sub]
 export const HUB = {
@@ -8529,6 +8960,7 @@ export default function ClosetHub({ go, route = 'closet', initial = '' }) {
           ))}
         </div>
       )}
+      {sub === 'all' && owned.length > 0 && <LatestLook profile={profile} go={go} />}
       {sub === 'all' && <Closet key={(initial || 'all') + profile.id} go={go} initial={initial} embedded />}
       {sub === 'insights' && <Insights go={go} embedded />}
       {sub === 'organize' && (
@@ -8564,6 +8996,7 @@ import { styleWithAI } from '../ai/stylist.js';
 import { isAvailable } from '../ai/generator.js';
 import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
 import { CATEGORY_LABEL } from '../data/closet.js';
+import { DemoPreviewButton } from '../components/DemoPreview.jsx';
 
 export function MissingNotice({ missing, go, name }) {
   const { dispatch, hasDemo } = useStore();
@@ -8573,7 +9006,7 @@ export function MissingNotice({ missing, go, name }) {
       <p className="small">To build a complete outfit, add at least: <b>{missing.join(', ')}</b>. Suggestions only ever use clothes that are really in the closet.</p>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
         <button className="btn primary" onClick={() => go('#/closet')}>Add clothes</button>
-        {!hasDemo && <button className="btn" onClick={() => dispatch({ type: 'LOAD_DEMO' })}>Try the demo closet</button>}
+        {!hasDemo && <DemoPreviewButton />}
       </div>
     </div>
   );
@@ -8982,35 +9415,247 @@ export default function DressingRoom({ go, embedded = false }) {
 ====================================================================================================
 
 // Family Looks: coordinated (not identical) outfits, each from that person's own closet.
+// See everyone together (mannequins sized by height, or an AI photo), read one review of how the family looks
+// together, tap a person to change just their outfit or how they wear it, then come back to the whole family.
 import { useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
-import Stage from '../components/Stage.jsx';
-import { PieceList, ScoreBadge, ConfirmButton, Verdict, useToast, useUndoableDelete, WhyDetails } from '../components/common.jsx';
+import GarmentArt from '../components/GarmentArt.jsx';
+import { ConfirmButton, Modal, Verdict, useToast, useUndoableDelete, useFeedback } from '../components/common.jsx';
 import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
-import { familyLook } from '../ai/generator.js';
+import { familyLook, reworkMember, familyVerdict, coordination, memberContext, isAvailable, coreKey } from '../ai/generator.js';
+import { critique, verdictOf } from '../ai/critic.js';
 import { FamilyStrip } from '../components/Members.jsx';
+import FamilyLineup from '../components/FamilyLineup.jsx';
+import { useAiMaker } from '../components/AiPhoto.jsx';
+import { makeImage, familyPrompt } from '../ai/imagine.js';
+import { describePerson } from '../data/body.js';
+import { BAG_ARTS } from '../data/closet.js';
+
+const SLOT_ORDER = ['outer', 'top', 'bottom', 'shoes', 'bag', 'accessory'];
+const piecesOf = (o) => SLOT_ORDER.map((k) => o?.[k]).filter(Boolean);
+const lookKey = (members) => JSON.stringify(members.map((m) => [m.profile.id, toSlots(m.outfit), m.styling || {}]));
+
+// What can go in each slot, from that person's own available clothes.
+const SLOTS = [
+  { id: 'top', label: 'Top or dress', fits: (g) => g.category === 'top' || g.category === 'dress' },
+  { id: 'bottom', label: 'Bottom', fits: (g) => g.category === 'bottom' },
+  { id: 'outer', label: 'Layer', fits: (g) => g.category === 'outer', optional: true },
+  { id: 'shoes', label: 'Shoes', fits: (g) => g.category === 'shoes' },
+  { id: 'bag', label: 'Bag', fits: (g) => g.category === 'accessory' && BAG_ARTS.includes(g.art), optional: true },
+  { id: 'accessory', label: 'Accessory', fits: (g) => g.category === 'accessory' && !BAG_ARTS.includes(g.art), optional: true },
+];
+
+// How each person wears it. Drawn on the mannequins (for drawn pieces) and described to the AI for photos.
+function stylingChoices(o = {}) {
+  const longSleeves = (it) => it && (it.category === 'outer' || (it.category === 'top' && it.art !== 'tee'));
+  const out = [];
+  if (longSleeves(o.outer) || longSleeves(o.top)) {
+    out.push({ id: 'sleeves', label: 'Sleeves', options: [['down', 'Down'], ['rolled', 'Both rolled up'], ['left', 'Left rolled'], ['right', 'Right rolled']] });
+  }
+  if (o.top && o.top.category !== 'dress' && o.bottom) out.push({ id: 'tuck', label: 'Top', options: [['out', 'Untucked'], ['in', 'Tucked in'], ['half', 'Front tuck']] });
+  if (o.outer) out.push({ id: 'jacket', label: o.outer.name || 'Layer', options: [['open', 'Worn open'], ['closed', 'Buttoned up'], ['waist', 'Tied around the waist']] });
+  return out;
+}
+
+const isMe = (p) => p.id === 'p-me' || p.name === 'Me';
+const possessive = (p) => (isMe(p) ? 'Your' : `${p.name}'s`);
+
+function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }) {
+  const o = member.outfit;
+  const them = isMe(member.profile) ? 'you' : member.profile.name;
+  const avail = pool.filter(isAvailable);
+  const styling = member.styling || {};
+  const choices = stylingChoices(o);
+  const isDress = o.top?.category === 'dress';
+  function pick(slot, item) {
+    const next = { ...o, [slot]: item };
+    if (slot === 'top' && item?.category === 'dress') next.bottom = null;
+    if (slot === 'top' && item && item.category !== 'dress' && !o.bottom) next.bottom = avail.find((g) => g.category === 'bottom') || null;
+    onChange({ outfit: next });
+  }
+  return (
+    <Modal title={`${possessive(member.profile)} outfit`} onClose={onClose} wide>
+      <div className="member-editor">
+        <div className="member-editor-look">
+          <FamilyLineup members={[member]} compact />
+          <Verdict critique={member.critique} />
+          <button className="btn sm" disabled={!canSuggest} onClick={onSuggest}>✦ Suggest something else for {them}</button>
+          {!canSuggest && <p className="tiny">No other outfit from {possessive(member.profile).toLowerCase()} closet suits this occasion.</p>}
+        </div>
+        <div className="member-editor-pick">
+          {SLOTS.map((s) => {
+            if (s.id === 'bottom' && isDress) return <div key={s.id} className="slot-row"><span className="label">{s.label}</span><span className="tiny">Not needed with a dress.</span></div>;
+            const opts = avail.filter(s.fits);
+            if (!opts.length && !o[s.id]) return null;
+            return (
+              <div key={s.id} className="slot-row">
+                <span className="label">{s.label}</span>
+                <div className="slot-options" role="group" aria-label={`${possessive(member.profile)} ${s.label.toLowerCase()}`}>
+                  {s.optional && <button type="button" className={'slot-opt none' + (!o[s.id] ? ' on' : '')} aria-pressed={!o[s.id]} onClick={() => pick(s.id, null)}>None</button>}
+                  {opts.map((g) => (
+                    <button key={g.id} type="button" className={'slot-opt' + (o[s.id]?.id === g.id ? ' on' : '')} aria-pressed={o[s.id]?.id === g.id} title={g.name} aria-label={g.name} onClick={() => pick(s.id, g)}>
+                      <GarmentArt item={g} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+          {choices.length > 0 && (
+            <div className="styling-box">
+              <span className="label">How it's worn</span>
+              {choices.map((c) => (
+                <div key={c.id} className="styling-row">
+                  <span className="small">{c.label}</span>
+                  <div className="chips">
+                    {c.options.map(([v, l]) => {
+                      const on = (styling[c.id] || c.options[0][0]) === v;
+                      return <button key={v} type="button" className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => onChange({ styling: { ...styling, [c.id]: v } })}>{l}</button>;
+                    })}
+                  </div>
+                </div>
+              ))}
+              <p className="tiny">Shown on the mannequin for drawn pieces (photos are placed as taken) and followed in AI photos.</p>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="member-editor-foot">
+        <button className="btn accent" onClick={onClose}>← Back to the family</button>
+      </div>
+    </Modal>
+  );
+}
+
+function FamilyAiPhoto({ members, look, onMade }) {
+  const { busy, run } = useAiMaker();
+  const key = lookKey(members);
+  const current = look?.key === key ? look : null;
+  const make = () => run(async () => {
+    const people = members.map((m) => ({ who: describePerson(m.profile), pieces: piecesOf(m.outfit), styling: m.styling || {} }));
+    const r = await makeImage(familyPrompt(people));
+    onMade({ key, image: r.image, model: r.model, at: Date.now() });
+  });
+  return (
+    <div className="family-ai">
+      {busy && <div className="ai-making">Making a photo of the family… (about 10–30 seconds)</div>}
+      {!busy && (current || look) && (
+        <figure className="ai-look">
+          <img src={(current || look).image} alt="AI-made photo of the family in these outfits" />
+          <span className="ai-tag">✦ AI impression</span>
+          <figcaption className="ai-look-note">
+            {current ? 'Made by AI from the details of everyone\'s clothes, ages and heights. Colors and fit can differ from the real clothes, and these aren\'t your family.' : 'Outfits have changed since this photo was made. Make a new one to see the current looks.'}
+          </figcaption>
+        </figure>
+      )}
+      {!busy && !look && <div className="family-ai-empty small">An AI-made photo of everyone together in these outfits, framed from the shoulders down (no faces). Uses your Puter account.</div>}
+      <button className="btn sm" disabled={busy} onClick={make}>✦ {look ? 'Make a new AI photo' : 'Make an AI photo of the family'}</button>
+    </div>
+  );
+}
+
+function FamilyReview({ members, onPick }) {
+  const feedback = useFeedback();
+  const co = coordination(members.map((m) => m.outfit));
+  const v = familyVerdict(members, co);
+  return (
+    <section className={'family-review verdict ' + v.tone} aria-label="How the family looks together">
+      <span className="label">How you look together</span>
+      <div className="family-review-head"><span className="verdict-label">{v.label}</span><span className="verdict-line">{v.line}</span></div>
+      {v.tip && <p className="small family-review-tip"><b>One thing to watch:</b> {v.tip}</p>}
+      <div className="family-review-people">
+        {members.map((m) => <button key={m.profile.id} type="button" className={'chip person-chip ' + verdictOf(m.critique).tone} onClick={() => onPick(m.profile.id)}><b>{m.profile.name}</b> · {verdictOf(m.critique).label}</button>)}
+      </div>
+      {feedback && (
+        <details className="score-details">
+          <summary><span className="more-title">Why &amp; scores</span><span className="tiny more-sum">Outfits {v.avg}/100 · together {v.together >= 0 ? '+' : ''}{v.together}</span></summary>
+          {v.pros.map((p) => <p key={p} className="small">✓ {p}</p>)}
+          {v.cons.map((p) => <p key={p} className="small">• {p}</p>)}
+        </details>
+      )}
+    </section>
+  );
+}
 
 export default function Family({ go }) {
   const undoDelete = useUndoableDelete();
-  const { state, dispatch, closetOf, get, resolve } = useStore();
+  const { state, dispatch, closetOf, resolve } = useStore();
   const toast = useToast();
   const [ids, setIds] = useState(() => state.profiles.map((p) => p.id));
   const [choice, setChoice] = useState({ ...DEFAULT_CHOICE, occasion: 'church' });
-  const [res, setRes] = useState(null);
+  const [res, setRes] = useState(null); // { members: [{ profile, outfit, ctx, critique, styling }], ctx, savedId, aiLook, missing }
+  const [view, setView] = useState('mannequins');
+  const [editing, setEditing] = useState(null);
+  const [tried, setTried] = useState({});
   const [savedKey, setSavedKey] = useState(null);
   const chosen = state.profiles.filter((p) => ids.includes(p.id));
 
   function run() {
     const ctx = contextOf(choice);
     const r = familyLook(chosen.map((p) => ({ profile: p, pool: closetOf(p.id) })), ctx);
-    setRes({ ...r, ctx }); setSavedKey(null);
+    setRes({ ...r, members: r.members.map((m) => ({ ...m, styling: {} })), ctx, savedId: null, aiLook: null });
+    setSavedKey(null); setTried({}); setEditing(null);
+  }
+  function openSaved(e) {
+    const members = e.members.map((m) => {
+      const profile = state.profiles.find((p) => p.id === m.profileId);
+      if (!profile) return null;
+      const outfit = resolve(m.slots);
+      const ctx = memberContext(profile, e.context);
+      return { profile, outfit, ctx, critique: critique(outfit, ctx), styling: m.styling || {} };
+    }).filter(Boolean);
+    setRes({ members, ctx: e.context, savedId: e.id, aiLook: e.aiLook || null, missing: [] });
+    setSavedKey(lookKey(members)); setTried({}); setEditing(null);
+    setTimeout(() => document.querySelector('.family-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }
+  function update(id, patch) {
+    setRes((r) => ({
+      ...r,
+      members: r.members.map((m) => {
+        if (m.profile.id !== id) return m;
+        const next = { ...m, ...patch };
+        if (patch.outfit) next.critique = critique(next.outfit, next.ctx);
+        // drop styling that no longer applies (e.g. no jacket any more)
+        const valid = new Set(stylingChoices(next.outfit).map((c) => c.id));
+        next.styling = Object.fromEntries(Object.entries(next.styling || {}).filter(([k]) => valid.has(k)));
+        return next;
+      }),
+    }));
+  }
+  function suggest(id) {
+    const i = res.members.findIndex((m) => m.profile.id === id);
+    const r = reworkMember(res.members, i, closetOf(id), res.ctx, tried[id] || []);
+    if (!r) { toast(`No other outfit from ${res.members[i].profile.name}'s closet suits this.`); return; }
+    // remember everything already shown for this person, so each tap brings something new
+    setTried((t) => ({ ...t, [id]: [...(t[id] || []), coreKey(res.members[i].outfit), r.key] }));
+    update(id, { outfit: r.outfit });
   }
   function save() {
-    const name = `${res.ctx.occasionLabel} · ${res.members.map((m) => m.profile.name).join(', ')}`;
-    dispatch({ type: 'SAVE_ENSEMBLE', ensemble: { name, context: res.ctx, why: res.why, members: res.members.map((m) => ({ profileId: m.profile.id, slots: toSlots(m.outfit) })) } });
-    setSavedKey(JSON.stringify(res.members.map((m) => toSlots(m.outfit))));
-    toast('Family look saved');
+    const v = familyVerdict(res.members);
+    const ensemble = {
+      name: `${res.ctx.occasionLabel} · ${res.members.map((m) => m.profile.name).join(', ')}`,
+      context: res.ctx, why: v.line,
+      members: res.members.map((m) => ({ profileId: m.profile.id, slots: toSlots(m.outfit), styling: m.styling || {} })),
+      ...(res.aiLook?.key === lookKey(res.members) ? { aiLook: res.aiLook } : {}),
+    };
+    if (res.savedId) dispatch({ type: 'UPDATE_ENSEMBLE', id: res.savedId, ensemble });
+    else dispatch({ type: 'SAVE_ENSEMBLE', ensemble });
+    setSavedKey(lookKey(res.members));
+    toast(res.savedId ? 'Family look updated' : 'Family look saved');
   }
+  // Opening someone's outfit: remember it, so "Suggest something else" never just brings it back.
+  function openEditor(id) {
+    const m = res?.members?.find((x) => x.profile.id === id);
+    if (m) setTried((t) => ({ ...t, [id]: [...new Set([...(t[id] || []), coreKey(m.outfit)])] }));
+    setEditing(id);
+  }
+  const current = res?.members?.length ? lookKey(res.members) : null;
+  const editingMember = res?.members?.find((m) => m.profile.id === editing);
+  const canSuggest = useMemo(() => {
+    if (!editingMember) return false;
+    const i = res.members.indexOf(editingMember);
+    return !!reworkMember(res.members, i, closetOf(editingMember.profile.id), res.ctx, tried[editingMember.profile.id] || []);
+  }, [editingMember, res, tried, closetOf]);
   const ensembles = state.ensembles;
 
   return (
@@ -9018,12 +9663,12 @@ export default function Family({ go }) {
       <div className="family-hero">
         <div className="label">Family Looks</div>
         <h1 className="h1">Dress the whole family</h1>
-        <p className="small" style={{ margin: '4px 0 0', maxWidth: 620 }}>Pick who's going and where. Everyone is dressed from <b>their own closet</b>, and the looks go together in color and formality without being matchy.</p>
+        <p className="small" style={{ margin: '4px 0 0', maxWidth: 620 }}>Pick who's going and where. Everyone is dressed from <b>their own closet</b>, and the looks go together in color and formality without being matchy. Tap anyone to change their outfit.</p>
       </div>
 
       <div className="create-form family-form">
         <div className="family-step"><span className="step-n">1</span><span className="label">Who's going?</span>
-          {state.profiles.length < 2 && <span className="tiny">Each family member gets their own closet. Tap <b>+ Add family</b> to add someone.</span>}
+          {state.profiles.length < 2 && <span className="tiny">Each family member gets their own closet. Tap <b>+ Family</b> to add someone.</span>}
         </div>
         <FamilyStrip mode="pick" picked={ids} onPick={(id) => setIds(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])} size={60} />
         <div className="family-step"><span className="step-n">2</span><span className="label">Where to?</span></div>
@@ -9041,46 +9686,50 @@ export default function Family({ go }) {
         </div>
       )}
       {res?.members?.length > 0 && (
-        <section>
+        <section className="family-result">
           <div className="results-head">
-            <p className="small" style={{ margin: 0 }}><b>Why it works together:</b> {res.why}</p>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button className="btn sm accent" onClick={save} disabled={savedKey === JSON.stringify(res.members.map((m) => toSlots(m.outfit)))}>♡ Save family look</button>
+            <div className="seg" role="tablist" aria-label="Show the family as">
+              <button role="tab" aria-selected={view === 'mannequins'} className={view === 'mannequins' ? 'on' : ''} onClick={() => setView('mannequins')}>Mannequins</button>
+              <button role="tab" aria-selected={view === 'ai'} className={view === 'ai' ? 'on' : ''} onClick={() => setView('ai')}>✦ AI photo</button>
             </div>
+            <button className="btn sm accent" onClick={save} disabled={savedKey === current}>{res.savedId ? (savedKey === current ? '✓ Saved' : 'Save changes') : (savedKey === current ? '✓ Saved' : '♡ Save family look')}</button>
           </div>
-          <div className="family-grid" style={{ gridTemplateColumns: `repeat(${res.members.length}, minmax(0, 1fr))` }}>
-            {res.members.map((m) => (
-              <div key={m.profile.id} className="family-col">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3 className="h3">{m.profile.name}</h3>
-                </div>
-                <Verdict critique={m.critique} />
-                <Stage outfit={m.outfit} mode="mannequin" compact child={m.profile.kind === 'child'} />
-                <PieceList outfit={m.outfit} />
-                <WhyDetails critique={m.critique} title="Scores" />
-              </div>
-            ))}
-          </div>
+          {view === 'mannequins'
+            ? <FamilyLineup members={res.members} onPick={openEditor} picked={editing} />
+            : <FamilyAiPhoto members={res.members} look={res.aiLook} onMade={(look) => setRes((r) => ({ ...r, aiLook: look }))} />}
+          <p className="tiny family-hint">Tap a person to change their outfit or how they wear it (rolled sleeves, tucked in, jacket tied around the waist…).</p>
+          <FamilyReview members={res.members} onPick={openEditor} />
         </section>
+      )}
+      {editingMember && (
+        <MemberEditor member={editingMember} pool={closetOf(editingMember.profile.id)} canSuggest={canSuggest}
+          onChange={(patch) => update(editingMember.profile.id, patch)} onSuggest={() => suggest(editingMember.profile.id)}
+          onClose={() => { setEditing(null); setTimeout(() => document.querySelector('.family-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }} />
       )}
 
       {ensembles.length > 0 && (
         <section style={{ marginTop: 36 }}>
           <h2 className="h2">Saved family looks</h2>
           <div className="ensemble-list">
-            {ensembles.map((e) => (
-              <div key={e.id} className="ensemble">
-                <div className="ensemble-head"><div><b>{e.name}</b><div className="tiny">{e.why}</div></div>
-                  <ConfirmButton label="Delete" confirmLabel="Click to delete" onConfirm={() => undoDelete({ type: 'DELETE_ENSEMBLE', id: e.id }, 'Family look deleted')} /></div>
-                <div className="ensemble-row">
-                  {e.members.map((m) => {
-                    const p = state.profiles.find((x) => x.id === m.profileId);
-                    const o = resolve(m.slots);
-                    return <div key={m.profileId} className="ensemble-member"><Stage outfit={o} mode="flatlay" compact child={p?.kind === 'child'} /><span className="tiny">{p?.name || 'Removed member'}</span></div>;
-                  })}
+            {ensembles.map((e) => {
+              const members = e.members.map((m) => {
+                const profile = state.profiles.find((x) => x.id === m.profileId);
+                return profile ? { profile, outfit: resolve(m.slots), styling: m.styling || {} } : null;
+              }).filter(Boolean);
+              return (
+                <div key={e.id} className="ensemble">
+                  <div className="ensemble-head"><div><b>{e.name}</b><div className="tiny">{e.why}</div></div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button className="btn sm" onClick={() => openSaved(e)}>Open</button>
+                      <ConfirmButton label="Delete" confirmLabel="Click to delete" onConfirm={() => undoDelete({ type: 'DELETE_ENSEMBLE', id: e.id }, 'Family look deleted')} />
+                    </div></div>
+                  <div className="ensemble-pics">
+                    <FamilyLineup members={members} compact />
+                    {e.aiLook && <img className="ensemble-ai" src={e.aiLook.image} alt="AI-made photo of this family look" />}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
@@ -9832,16 +10481,18 @@ import { startTour } from '../components/Tour.jsx';
 import { useAutoDemo, setAutoDemo } from '../components/AutoDemoPhotos.jsx';
 import { deleteCloudPhotos, forgetCaches, local as localPhotos } from '../photos.js';
 import { useClaudeStatus, puterUser, puterSignIn, puterSignOut } from '../ai/claude.js';
+import { kindForAge } from '../data/body.js';
 
 export function ProfileManager() {
   const { state, dispatch, closetOf } = useStore();
   const toast = useToast();
   const [name, setName] = useState('');
   const [kind, setKind] = useState('adult');
+  const [age, setAge] = useState('');
   return (
     <div className="profile-manager">
       <span className="label">Family members</span>
-      <p className="tiny" style={{ marginTop: 2 }}>Each member has a separate closet and saved outfits. Suggestions for one person never use another person's clothes.</p>
+      <p className="tiny" style={{ marginTop: 2 }}>Each member has a separate closet and saved outfits. Suggestions for one person never use another person's clothes. Age and height are optional: they size each person's mannequin and describe them in AI family photos.</p>
       <ul className="profile-rows">
         {state.profiles.map((p) => (
           <li key={p.id}>
@@ -9849,6 +10500,10 @@ export function ProfileManager() {
             <select className="select" value={p.kind} aria-label={`Age group of ${p.name}`} onChange={(e) => dispatch({ type: 'UPDATE_PROFILE', profile: { id: p.id, kind: e.target.value } })}>
               <option value="adult">Adult</option><option value="child">Child</option>
             </select>
+            <input className="input" type="number" min="0" max="110" inputMode="numeric" value={p.age ?? ''} placeholder="Age" aria-label={`Age of ${p.name} (optional)`}
+              onChange={(e) => { const age = e.target.value === '' ? null : Math.max(0, Math.min(110, Math.round(+e.target.value))); dispatch({ type: 'UPDATE_PROFILE', profile: { id: p.id, age, ...(age != null ? { kind: kindForAge(age) } : {}) } }); }} />
+            <span className="with-unit"><input className="input" type="number" min="50" max="230" inputMode="numeric" value={p.height ?? ''} placeholder="Height" aria-label={`Height of ${p.name} in cm (optional)`}
+              onChange={(e) => dispatch({ type: 'UPDATE_PROFILE', profile: { id: p.id, height: e.target.value === '' ? null : Math.round(+e.target.value) } })} /><span className="tiny">cm</span></span>
             <span className="tiny">{closetOf(p.id).length} pieces{p.demo ? ' · demo' : ''}</span>
             {p.id === 'p-me'
               ? <span className="tiny muted">Main profile</span>
@@ -9856,9 +10511,10 @@ export function ProfileManager() {
           </li>
         ))}
       </ul>
-      <form className="profile-add" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; dispatch({ type: 'ADD_PROFILE', name: name.trim(), kind }); toast(`${name.trim()} added. You're now viewing their closet.`); setName(''); }}>
+      <form className="profile-add" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; dispatch({ type: 'ADD_PROFILE', name: name.trim(), kind, age: age === '' ? null : Math.round(+age) }); toast(`${name.trim()} added. You're now viewing their closet.`); setName(''); setAge(''); }}>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Dad or Mia" aria-label="New member name" />
         <select className="select" value={kind} onChange={(e) => setKind(e.target.value)} aria-label="New member age group"><option value="adult">Adult</option><option value="child">Child</option></select>
+        <input className="input" type="number" min="0" max="110" inputMode="numeric" value={age} placeholder="Age (optional)" aria-label="New member age (optional)" onChange={(e) => { setAge(e.target.value); if (e.target.value !== '') setKind(kindForAge(e.target.value)); }} />
         <button className="btn primary" type="submit">Add member</button>
       </form>
     </div>
@@ -9969,6 +10625,12 @@ export default function Settings({ go }) {
           <input type="checkbox" checked={feedback} onChange={(e) => { setFeedbackOn(e.target.checked); toast(e.target.checked ? 'Reasons and scores will show under outfits' : 'Reasons and scores hidden'); }} />
           <span className="small">Show reasons and detailed scores under outfits</span>
         </label>
+      </section>
+
+      <section className="settings-sec">
+        <h2 className="h2">Feedback</h2>
+        <p className="small">Found something odd, or have an idea? Send a note straight to the people who make Goyu. Only your note and the page you're on are sent (and your email, if you choose to add it).</p>
+        <button className="btn" onClick={() => (window.SiteFeedback?.open ? window.SiteFeedback.open() : toast('Feedback isn\'t available right now. Please try again in a moment.'))}>Send feedback</button>
       </section>
 
       <section className="settings-sec">
@@ -10155,6 +10817,7 @@ function TodayCard({ go }) {
 const QUICK = [['work', 'Work'], ['date', 'Date night'], ['church', 'Church'], ['party', 'Party'], ['vacation', 'Vacation']];
 import { usePhotos } from '../data/photos.js';
 import { missingForOutfit } from '../ai/generator.js';
+import { DemoPreviewButton } from '../components/DemoPreview.jsx';
 
 
 export default function Welcome({ go }) {
@@ -10244,10 +10907,9 @@ export default function Welcome({ go }) {
         </ol>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button className="btn accent" onClick={() => setUploading(true)}>Add {who} clothes</button>
-          {!hasDemo && <button className="btn" onClick={() => { dispatch({ type: 'LOAD_DEMO' }); toast('Demo closet added. Remove it any time in Settings.'); go('#/home'); }}>Try the demo closet</button>}
+          {!hasDemo && <DemoPreviewButton />}
         </div>
         <NewHereLink />
-        <p className="tiny">The demo closet is sample data, clearly labelled, and removable in one click.</p>
       </div>
       {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} />}
     </div>

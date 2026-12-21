@@ -7,7 +7,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg=b.new_page()
     pg.goto('http://localhost:8765/goyu.html'); pg.wait_for_timeout(600); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(600)
-    pg.get_by_role('button', name='Try the demo closet').click(); pg.wait_for_timeout(700)
+    pg.evaluate("location.hash='#/organize'"); pg.wait_for_timeout(500); pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(500); pg.evaluate("location.hash='#/home'"); pg.wait_for_timeout(400); pg.wait_for_timeout(700)
     if not on:
         ok('tips off: no tip card, no footer link', pg.locator('.tip-card').count()==0 and pg.get_by_text('Treat the developer').count()==0)
     else:

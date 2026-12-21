@@ -5,7 +5,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     a=b.new_context().new_page()
     a.goto('http://localhost:8765/goyu.html'); a.wait_for_timeout(500); a.evaluate("localStorage.clear()"); a.reload(); a.wait_for_timeout(500)
-    a.get_by_role('button', name='Try the demo closet').click(); a.wait_for_timeout(500)
+    a.evaluate("location.hash='#/organize'"); a.wait_for_timeout(500); a.get_by_role('button', name='Add the demo closet').first.click(); a.wait_for_timeout(500); a.evaluate("location.hash='#/home'"); a.wait_for_timeout(400); a.wait_for_timeout(500)
     a.goto('http://localhost:8765/goyu.html#/lookbooks'); a.wait_for_timeout(500)
     a.get_by_text('Spring Rotation').first.click(); a.wait_for_timeout(500)
     btn=a.get_by_role('button', name='Share', exact=True)

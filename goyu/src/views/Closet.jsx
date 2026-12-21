@@ -11,6 +11,7 @@ import ItemForm, { STATUSES, LocationPicker, FIELD_LABEL } from '../components/I
 import { CATEGORIES, STYLES, OCCASIONS, slotOf } from '../data/closet.js';
 import { NAMED_COLORS } from '../ai/color.js';
 import { wearStats } from '../ai/insights.js';
+import { DemoPreviewButton } from '../components/DemoPreview.jsx';
 
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -194,7 +195,7 @@ export default function Closet({ go, initial = '', embedded = false }) {
           <p className="small">Add photos (several at once is fine) or add pieces by hand. Outfit suggestions only use what's in here.</p>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
             <button className="btn primary" data-tour="add-clothes" onClick={() => setUploading(true)}>+ Add clothes</button>
-            {!hasDemo && <button className="btn" onClick={() => { dispatch({ type: 'LOAD_DEMO' }); toast('Demo closet added'); }}>Try the demo closet</button>}
+            {!hasDemo && <DemoPreviewButton />}
           </div>
         </div>
       ) : list.length === 0 ? (

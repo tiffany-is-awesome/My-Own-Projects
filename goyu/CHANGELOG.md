@@ -18,6 +18,19 @@
 
 
 
+
+## 2026-12-21 — Family line-up, styling choices, member mannequins; optional preview; feedback in Settings
+- **Family Looks shows everyone together**: a line-up of mannequins on one floor, each sized by height, or an **AI photo** of the family (Puter; framed from the shoulders down so no faces are made up; labelled AI). A **"How you look together"** review gives one verdict for the group (Great together / Goes well together / Could go together better), what ties them together, and one thing to watch. Reasons and scores stay behind the Settings switch.
+- **Tap a person** to change just their outfit: pick each piece from their own closet, or "Suggest something else" (never repeats an outfit already shown for them, and still coordinates with everyone else). "← Back to the family" returns to the line-up.
+- **How it's worn**: sleeves down / both rolled / left or right only, untucked / tucked in / front tuck, jacket open / buttoned / tied around the waist. Drawn on the mannequins (for drawn pieces; photos are placed as taken) and described to the AI for photos. Saved with the family look.
+- Saved family looks show the line-up (and the AI photo, if made) and can be **reopened** to keep editing; "Save changes" updates them. Handy for trip planning.
+- **Age and height** (optional) for each family member in Closet → Organize. An age under 13 makes them a child. Mannequins are sized by height (or by typical height for a child's age), and AI family photos describe each person by age and height.
+- **Each member's closet shows their mannequin** wearing their latest outfit (last worn, else next planned, else latest saved), with "Wear it (again) today" and "Open in builder".
+- Fix found by the new tests: "Suggest something else" could bring back the outfit you started with.
+- **First visit stays empty**: the "Try the demo closet" buttons on Home, Create and the empty Closet are replaced by an optional **"Take a quick look"** preview showing sample pieces and an outfit, with a note about the sample photos. It adds nothing to the closet. (The demo closet can still be added from Closet → Organize.)
+- **Feedback moved into Settings**: the floating Feedback tab is off on Goyu; Settings → Feedback → "Send feedback" opens the same form.
+- Tests: `src/data/body.test.js`, `src/ai/family.test.js`, `tests/e2e/family.py`; older tests now add the demo closet from Organize.
+
 ## 2026-12-21 — Logo says Goyu, with a caption
 - The logo is now the word "Goyu" in brand red (the red "G" square is gone), with a small caption underneath explaining the name: "Goyu (고유) is Korean for “uniquely yours.” Go, you!" Tablets show "Korean for “uniquely yours.” Go, you!"; phones show it on three short lines so it fits beside the buttons (phones used to hide the logo's text). Tapping the logo flips the word.
 - Test fix: the tour test's "Back" button search also matched the new site-wide "Feedback" button; it now matches "Back" exactly.

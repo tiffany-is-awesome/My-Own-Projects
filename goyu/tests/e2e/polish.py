@@ -11,7 +11,7 @@ with sync_playwright() as p:
         pg.goto(URL); pg.wait_for_timeout(600); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(1500)
         pg.screenshot(path=f'/tmp/goyu-e2e/p-{tag}-landing.png')
         ok(f'[{tag}] landing hero animates examples', pg.locator('.hero-showcase .stage-item').count()>0)
-        pg.get_by_role('button', name='Try the demo closet').click(); pg.wait_for_timeout(900)
+        pg.evaluate("location.hash='#/organize'"); pg.wait_for_timeout(500); pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(500); pg.evaluate("location.hash='#/home'"); pg.wait_for_timeout(400); pg.wait_for_timeout(900)
         ok(f'[{tag}] home shows Today\'s outfit from the closet', pg.locator('.today-card .stage-item').count()>=3)
         before=pg.locator('.today-card h2').inner_text()
         pg.get_by_role('button', name='Another idea').click(); pg.wait_for_timeout(500)
