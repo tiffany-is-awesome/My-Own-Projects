@@ -6,6 +6,7 @@ import { ConfirmButton, useToast, useUndoableDelete, useFeedback, setFeedbackOn 
 import { forgetPlace } from '../data/weather.js';
 import TipJar, { tipsOn } from '../components/TipJar.jsx';
 import { startTour } from '../components/Tour.jsx';
+import WalkthroughVideoButton from '../components/WalkthroughVideo.jsx';
 import { useAutoDemo, setAutoDemo } from '../components/AutoDemoPhotos.jsx';
 import { deleteCloudPhotos, forgetCaches, local as localPhotos } from '../photos.js';
 import { useClaudeStatus, puterUser, puterSignIn, puterSignOut } from '../ai/claude.js';
@@ -127,7 +128,10 @@ export default function Settings({ go }) {
   return (
     <div className="page narrow">
       <div className="page-head"><div><div className="label">Settings</div><h1 className="h1">Settings</h1></div>
-        <button type="button" className="btn sm" onClick={startTour}>How to use Goyu</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <WalkthroughVideoButton className="btn sm accent" />
+          <button type="button" className="btn sm" onClick={startTour}>How to use Goyu</button>
+        </div>
       </div>
 
       <section className="settings-sec">

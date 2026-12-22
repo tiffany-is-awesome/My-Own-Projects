@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Goyu walkthrough stage</title>
+<style>
+  :root { --ink:#1B1B1B; --ink2:#5F5F5F; --accent:#D3121B; --line:#E3E3E3; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:1280px; height:720px; overflow:hidden; background:#fff; font-family: Inter, "Helvetica Neue", Arial, sans-serif; color:var(--ink); -webkit-font-smoothing:antialiased; }
+  #world { position:absolute; inset:0; background: radial-gradient(1200px 700px at 50% 40%, #ffffff 0%, #f4f4f4 100%); }
+  /* the camera: the site lives in #cam; moving/scaling #cam = panning/zooming */
+  #cam { position:absolute; left:0; top:0; width:1280px; height:720px; transform-origin:0 0; will-change:transform; transition: transform 1.1s cubic-bezier(.65,0,.25,1); }
+  #frame { position:absolute; left:0; top:0; width:1280px; height:720px; background:#fff; overflow:hidden; transition: all .9s cubic-bezier(.65,0,.25,1); }
+  #frame.phone { left:445px; top:-62px; width:390px; height:844px; border-radius:46px; box-shadow: 0 0 0 12px #111, 0 0 0 14px #333, 0 40px 80px rgba(0,0,0,.25); }
+  #site { border:0; width:100%; height:100%; display:block; background:#fff; }
+  /* pointer */
+  #ptr { position:absolute; left:0; top:0; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; background:rgba(27,27,27,.18); border:2px solid rgba(27,27,27,.75); z-index:40; opacity:0; transition: left .7s cubic-bezier(.5,0,.2,1), top .7s cubic-bezier(.5,0,.2,1), opacity .3s, transform .15s; pointer-events:none; }
+  #ptr.on { opacity:1; }
+  #ptr.tap { transform: scale(.7); background: rgba(211,18,27,.35); border-color: var(--accent); }
+  .ripple { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; border:2px solid var(--accent); z-index:39; pointer-events:none; animation: rip .6s ease-out forwards; }
+  @keyframes rip { to { transform: scale(4); opacity:0; } }
+  /* caption box */
+  #cap { position:absolute; left:40px; top:520px; width:max-content; max-width:520px; z-index:50; background:#fff; border-radius:20px; padding:18px 24px 20px 26px; border:2px solid #1B1B1B; border-left:8px solid var(--accent); box-shadow: 0 0 0 6px rgba(255,255,255,.85), 0 24px 60px rgba(0,0,0,.30); opacity:0; transform: translateY(24px) scale(.97); transition: opacity .45s ease, transform .55s cubic-bezier(.2,.9,.3,1.2), left .8s cubic-bezier(.45,0,.2,1), top .8s cubic-bezier(.45,0,.2,1); }
+  #cap.on { opacity:1; transform:none; animation: capPulse 1.1s .35s ease-out 1; }
+  @keyframes capPulse { 0% { box-shadow: 0 0 0 6px rgba(255,255,255,.85), 0 0 0 0 rgba(211,18,27,.55), 0 24px 60px rgba(0,0,0,.30); } 100% { box-shadow: 0 0 0 6px rgba(255,255,255,.85), 0 0 0 22px rgba(211,18,27,0), 0 24px 60px rgba(0,0,0,.30); } }
+  #cap .step { display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); }
+  #cap .step b { display:inline-grid; place-items:center; min-width:28px; height:28px; padding:0 7px; border-radius:99px; background:var(--accent); color:#fff; font-size:14px; letter-spacing:0; }
+  #cap h3 { margin:8px 0 6px; font-size:30px; font-weight:800; letter-spacing:-.015em; line-height:1.15; color:var(--ink); }
+  #cap p { margin:0; font-size:19px; line-height:1.45; color:#333; }
+  #cap p + p { margin-top:6px; }
+  #cap .tip { margin-top:12px; padding:9px 12px; border-radius:12px; background:#FFF1F1; font-size:16px; color:var(--ink); font-weight:600; }
+  #cap .tip::before { content:'TIP  '; font-weight:800; font-size:11px; letter-spacing:.1em; color:var(--accent); }
+  /* small sticker label (e.g. "Saved ✓") */
+  .sticker { position:absolute; z-index:45; background:var(--ink); color:#fff; font-size:14px; font-weight:700; padding:8px 13px; border-radius:99px; box-shadow:0 10px 30px rgba(0,0,0,.2); animation: pop .5s cubic-bezier(.2,.9,.3,1.4) both; pointer-events:none; }
+  .sticker.red { background:var(--accent); }
+  @keyframes pop { from { opacity:0; transform: scale(.6) translateY(10px); } to { opacity:1; transform:none; } }
+  /* full-screen cards */
+  #card { position:absolute; inset:0; z-index:60; background:#fff; display:grid; place-items:center; opacity:0; pointer-events:none; transition: opacity .6s ease; overflow:hidden; }
+  #card.on { opacity:1; }
+  #card .inner { position:relative; z-index:2; text-align:center; max-width:900px; padding:0 40px; }
+  #card .kicker { font-size:14px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
+  #card h1 { margin:14px 0 10px; font-size:72px; letter-spacing:-.03em; line-height:1.02; font-weight:800; }
+  #card h2 { margin:12px 0 8px; font-size:46px; letter-spacing:-.02em; line-height:1.12; font-weight:700; }
+  #card p { margin:10px auto 0; font-size:23px; line-height:1.45; color:var(--ink2); max-width:780px; }
+  #card .logo { font-size:120px; font-weight:900; color:var(--accent); letter-spacing:-.04em; line-height:1; }
+  #card .ko { font-size:30px; color:var(--ink2); font-weight:600; margin-top:6px; }
+  #card .boxes { display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:16px; margin-top:28px; text-align:left; }
+  #card .box { background:#fff; border-radius:18px; padding:16px 18px; box-shadow:0 2px 4px rgba(0,0,0,.05), 0 12px 34px rgba(0,0,0,.09); display:flex; gap:14px; align-items:center; opacity:0; transform: translateY(16px); animation: boxin .6s cubic-bezier(.2,.9,.3,1.2) forwards; }
+  #card .box .ic { width:58px; height:58px; flex:none; display:grid; place-items:center; }
+  #card .box .ic svg { max-width:100%; max-height:100%; }
+  #card .box b { font-size:18px; display:block; }
+  #card .box span { font-size:15px; color:var(--ink2); }
+  @keyframes boxin { to { opacity:1; transform:none; } }
+  .line-in > * { opacity:0; transform: translateY(18px); animation: boxin .7s cubic-bezier(.2,.9,.3,1.1) forwards; }
+  .line-in > *:nth-child(2) { animation-delay:.25s; } .line-in > *:nth-child(3) { animation-delay:.5s; } .line-in > *:nth-child(4) { animation-delay:.75s; } .line-in > *:nth-child(5) { animation-delay:1s; }
+  /* floating clothes (Goyu's own drawings) */
+  .float { position:absolute; z-index:1; width:140px; height:160px; display:grid; place-items:center; opacity:0; animation: floatin 1s ease forwards, drift 9s ease-in-out infinite alternate; filter: drop-shadow(0 14px 18px rgba(0,0,0,.10)); }
+  .float svg { width:100%; height:100%; }
+  @keyframes floatin { to { opacity:1; } }
+  @keyframes drift { from { transform: translate(0,0) rotate(var(--r0)) scale(var(--s)); } to { transform: translate(var(--dx), var(--dy)) rotate(var(--r1)) scale(var(--s)); } }
+  .burst { animation: burst 1.4s cubic-bezier(.15,.9,.25,1) forwards, drift 9s 1.4s ease-in-out infinite alternate; }
+  @keyframes burst { from { opacity:0; transform: translate(var(--bx), var(--by)) scale(.2) rotate(0deg); } to { opacity:1; transform: translate(0,0) rotate(var(--r0)) scale(var(--s)); } }
+  #progress { position:absolute; left:0; bottom:0; height:4px; background:var(--accent); z-index:70; width:0; transition: width .8s ease; }
+  #chapter { position:absolute; right:34px; top:26px; z-index:55; font-size:12px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--ink2); background:rgba(255,255,255,.92); padding:7px 12px; border-radius:99px; box-shadow:0 4px 16px rgba(0,0,0,.08); opacity:0; transition: opacity .4s; }
+  #chapter.on { opacity:1; }
+</style></head>
+<body>
+<div id="world">
+  <div id="cam"><div id="frame"><iframe id="site" src="about:blank"></iframe></div></div>
+</div>
+<div id="ptr"></div>
+<div id="cap"></div>
+<div id="chapter"></div>
+<div id="card"></div>
+<div id="progress"></div>
+<script>
+const W = 1280, H = 720;
+const cam = document.getElementById('cam'), frame = document.getElementById('frame'), site = document.getElementById('site');
+const ptr = document.getElementById('ptr'), cap = document.getElementById('cap'), card = document.getElementById('card');
+let view = { x: 0, y: 0, s: 1 };
+let lastPtr = null, capPos = '';
+/** Put the caption in its home corner, or next to the pointer (on the side away from what's being tapped). */
+function placeCap() {
+  const w = cap.offsetWidth, h = cap.offsetHeight;
+  let x, y;
+  if (lastPtr) {
+    // just above the tap (or below it near the top), leaning toward the middle of the screen
+    x = lastPtr.x - w / 2 + (lastPtr.x < 640 ? w * 0.25 : -w * 0.25);
+    y = lastPtr.y > 300 ? lastPtr.y - 52 - h : lastPtr.y + 52;
+  } else {
+    x = capPos === 'right' ? W - 40 - w : 40;
+    y = capPos === 'top' ? 30 : H - 34 - h;
+  }
+  cap.style.left = Math.round(Math.min(Math.max(x, 24), W - 24 - w)) + 'px';
+  cap.style.top = Math.round(Math.min(Math.max(y, 24), H - 24 - h)) + 'px';
+}   // camera: screen = (site - (x,y)) * s
+window.ART = [];                    // Goyu clothing SVGs, filled in from the site
+function frameOrigin() { return frame.classList.contains('phone') ? { x: 445, y: -62 } : { x: 0, y: 0 }; }
+/** Centre the camera on site point (cx, cy) at zoom s. Keeps the frame inside the screen where possible. */
+window.camTo = (cx, cy, s = 1, ms = 1100) => {
+  const o = frameOrigin();
+  const fx = cx + o.x, fy = cy + o.y;
+  let x = fx - W / (2 * s), y = fy - H / (2 * s);
+  if (!frame.classList.contains('phone')) { x = Math.max(0, Math.min(x, 1280 - W / s)); y = Math.max(0, Math.min(y, 720 - H / s)); }
+  if (s <= 1) { x = 0; y = 0; }
+  view = { x, y, s };
+  if (lastPtr) { ptr.classList.remove('on'); lastPtr = null; if (cap.classList.contains('on')) placeCap(); }
+  cam.style.transition = `transform ${ms}ms cubic-bezier(.65,0,.25,1)`;
+  cam.style.transform = `scale(${s}) translate(${-x}px, ${-y}px)`;
+};
+window.camReset = (ms = 1100) => camTo(640, 360, 1, ms);
+/** site point → screen point (after the camera) */
+window.toScreen = (sx, sy) => { const o = frameOrigin(); return { x: (sx + o.x - view.x) * view.s, y: (sy + o.y - view.y) * view.s }; };
+window.pointer = (sx, sy, show = true) => { const p = toScreen(sx, sy); ptr.style.left = p.x + 'px'; ptr.style.top = p.y + 'px'; ptr.classList.toggle('on', show); lastPtr = show ? p : null; if (cap.classList.contains('on')) placeCap(); };
+window.tap = () => { ptr.classList.add('tap'); const r = document.createElement('div'); r.className = 'ripple'; r.style.left = ptr.style.left; r.style.top = ptr.style.top; document.body.appendChild(r); setTimeout(() => ptr.classList.remove('tap'), 180); setTimeout(() => r.remove(), 700); };
+window.hidePointer = () => { ptr.classList.remove('on'); lastPtr = null; if (cap.classList.contains('on')) placeCap(); };
+window.caption = (o) => {
+  if (!o) { cap.classList.remove('on'); return; }
+  const set = () => {
+    capPos = o.pos || ''; cap.className = '';
+    cap.innerHTML = (o.step ? `<div class="step"><b>${o.n}</b>${o.step}</div>` : '') + (o.title ? `<h3>${o.title}</h3>` : '') + (o.text || []).map((t) => `<p>${t}</p>`).join('') + (o.tip ? `<div class="tip">${o.tip}</div>` : '');
+    const keep = cap.style.transition; cap.style.transition = 'none'; placeCap(); void cap.offsetWidth; cap.style.transition = keep;
+    requestAnimationFrame(() => requestAnimationFrame(() => cap.classList.add('on')));
+  };
+  if (cap.classList.contains('on')) { cap.classList.remove('on'); setTimeout(set, 420); } else set();
+};
+window.chapter = (t) => { const c = document.getElementById('chapter'); if (!t) return c.classList.remove('on'); c.textContent = t; c.classList.add('on'); };
+window.sticker = (sx, sy, text, red = false, ms = 1800) => { const p = toScreen(sx, sy); const d = document.createElement('div'); d.className = 'sticker' + (red ? ' red' : ''); d.textContent = text; d.style.left = p.x + 'px'; d.style.top = p.y + 'px'; document.body.appendChild(d); setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = 0; }, ms); setTimeout(() => d.remove(), ms + 500); };
+window.progress = (f) => { document.getElementById('progress').style.width = (f * 100) + '%'; };
+window.phone = (on) => frame.classList.toggle('phone', on);
+// cards: html + floating clothes
+const rnd = (a, b) => a + Math.random() * (b - a);
+window.showCard = (html, opts = {}) => {
+  card.innerHTML = `<div class="inner">${html}</div>`;
+  const n = opts.clothes || 0;
+  const art = window.ART.slice().sort(() => Math.random() - .5);
+  for (let i = 0; i < n && art.length; i++) {
+    const d = document.createElement('div'); d.className = 'float' + (opts.burst ? ' burst' : '');
+    // place around the edges, keep the middle clear for words
+    const ang = (i / n) * Math.PI * 2 + rnd(-.2, .2);
+    const rx = rnd(460, 560), ry = rnd(210, 255);
+    const x = 640 + Math.cos(ang) * rx - 70, y = 360 + Math.sin(ang) * ry - 80;
+    d.style.left = x + 'px'; d.style.top = y + 'px';
+    const s = opts.big ? rnd(.95, 1.35) : rnd(.7, 1.05);
+    d.style.setProperty('--s', s); d.style.setProperty('--r0', rnd(-14, 14) + 'deg'); d.style.setProperty('--r1', rnd(-14, 14) + 'deg');
+    d.style.setProperty('--dx', rnd(-26, 26) + 'px'); d.style.setProperty('--dy', rnd(-22, 22) + 'px');
+    d.style.setProperty('--bx', (640 - x - 70) + 'px'); d.style.setProperty('--by', (360 - y - 80) + 'px');
+    d.style.animationDelay = opts.burst ? `${i * 0.03}s, ${1.4 + i * 0.03}s` : `${i * 0.06}s, ${i * 0.06}s`;
+    d.innerHTML = art[i % art.length];
+    card.appendChild(d);
+  }
+  card.classList.add('on');
+};
+window.hideCard = () => card.classList.remove('on');
+window.artHtml = (i) => window.ART[i % Math.max(1, window.ART.length)] || '';
+</script>
+</body></html>
