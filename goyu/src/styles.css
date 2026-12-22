@@ -1066,3 +1066,4 @@ button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset:
 /* calendar captions: one quiet line under the picture on bigger screens; phones keep the dots */
 .cal-cap { font-size: 10px; line-height: 1.25; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; padding: 0 1px; }
 @media (max-width: 760px) { .cal-cap { display: none; } }
+.walkthrough-video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; }

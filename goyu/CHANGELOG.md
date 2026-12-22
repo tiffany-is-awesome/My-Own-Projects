@@ -27,6 +27,20 @@
 
 
 
+
+## 2026-12-22 · Walkthrough video
+
+**Why:** the owner asked for an organized, animated walkthrough video to show people: what Goyu is for, each feature and how to make the most of it. Words in boxes instead of a voice, a relaxing piano, lively camera moves, Goyu's own clothing drawings. It lives in Settings, next to the tour.
+
+**What changed:**
+- `goyu-walkthrough.mp4` (5 min 25 s, 1920×1080, 30 fps, about 33 MB) and its poster `goyu-walkthrough.jpg`, next to `goyu.html`. **Settings → ▶ Watch the video** opens it in a window; it only loads when opened. If it can't play, there's a direct link.
+- The video: title cards built from Goyu's own clothing drawings (bursting in, floating), then the real site filmed in a camera that pans and zooms, with a pointer that shows each tap and numbered caption boxes that move next to it. Chapters: first visit, adding clothes, the morning burst, Home with today's weather, closets per person, "haven't worn in a while", Create, the builder, Family Looks (restyling, saving), the AI stylist, Travel (family packing list, calendar), phone, privacy, six tips, and the end card.
+- Music: an original piano piece synthesized from scratch for this video (no samples, nothing borrowed).
+- **Honest notes in the video and under it:** it was recorded with the demo closet; the weather shown is an example; the AI features are described, not shown, because the recording machine can't reach the AI service. No made-up AI results.
+- `goyu/video/`: the stage page, the filming script and the music script, so the video can be re-recorded after the site changes (see its README).
+
+**Files:** `src/components/WalkthroughVideo.jsx` (new), `src/views/Settings.jsx`, `src/styles.css`, `goyu-walkthrough.mp4`, `goyu-walkthrough.jpg`, `goyu/video/*`, `tests/e2e/video.py` (new, 4 checks).
+
 ## 2026-12-22 · Calendar captions
 
 **Why:** the owner asked whether the calendar could have captions, or whether dots only would be neater.
