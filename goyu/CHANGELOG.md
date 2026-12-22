@@ -28,6 +28,13 @@
 
 
 
+
+## 2026-12-22 · Lighter, cheerful piano for the video
+
+**Why:** the owner found the first piano track too echo-y and wobbly, and asked for something light and cheerful.
+
+**What changed:** a new original piece in G major at 104 bpm: a bouncy left hand (bass plus light off-beat chord taps) and a singable tune that comes back with small changes, a brighter bridge, and a happy rolled G chord at the end. The tone is one clean string per note (no detuned pair, so no wobble), notes are short and stop cleanly, and there is only a touch of small-room reverb (was a long 2.6 s hall). The video picture is unchanged; only the sound track was replaced. **Files:** `goyu/video/piano.py`, `goyu-walkthrough.mp4`.
+
 ## 2026-12-22 · Walkthrough video
 
 **Why:** the owner asked for an organized, animated walkthrough video to show people: what Goyu is for, each feature and how to make the most of it. Words in boxes instead of a voice, a relaxing piano, lively camera moves, Goyu's own clothing drawings. It lives in Settings, next to the tour.
