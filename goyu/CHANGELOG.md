@@ -25,6 +25,21 @@
 
 
 
+
+## 2026-12-22 · Calm homepage, weather credit, last polish
+
+**Why:** the owner asked for a clean, relaxing homepage, a credit line for the weather data, and a final polish.
+
+**What changed:**
+- **Homepage (with clothes):** a soft greeting ("Good afternoon"), one big question, and round occasion pills. Today's outfit is shown as one soft card: picture, name, verdict, and the three actions. The weather is one line ("For 29°C in Manila. Change weather"). Today's real weather is used when known. The piece list and the reasons are behind "What's in it, and why". The family banner is softened, and the four boxed tiles became one quiet row of links. Gentle fade-in, turned off for people who prefer reduced motion. Save / I'll wear this now show **Saved** / **✓ Wearing it today** when that's already true.
+- **First visit:** one headline ("Look your best with what you already own."), one sentence, the main button, and the optional quick look. The three numbered steps became one quiet line. The example picture sits in a soft rounded card; the blurry blobs are gone.
+- **Open-Meteo credit:** "Weather data by Open-Meteo.com" under the live weather chip, and "Weather data by Open-Meteo.com (CC BY 4.0)" in the site footer, as their free terms require.
+- **Privacy:** Settings now says exactly what goes to Open-Meteo, with a "Forget my weather place" link. "Delete all my Goyu data" also forgets the weather place and the nudge setting.
+- **Family:** saving a look that's already saved now says "Already in saved family looks".
+- **Checked:** every main page on a phone (390 px) and a laptop (1280 px): no console errors, nothing spilling off the screen.
+
+**Files:** `src/views/Welcome.jsx`, `src/App.jsx`, `src/components/Choose.jsx` (`LiveWeather` exported, credit), `src/views/Settings.jsx`, `src/views/Family.jsx`, `src/styles.css`, `tests/e2e/polish.py` (updated, 29 checks).
+
 ## 2026-12-22 · Packing lists, "haven't worn in a while", today's weather
 
 **Why:** the owner picked these from a list of suggestions (not laundry mode, not export/backup).

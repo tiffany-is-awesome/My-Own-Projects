@@ -2,7 +2,7 @@
 // See everyone together (mannequins sized by height, or an AI photo), read one review of how the family looks
 // together, tap a person to change just their outfit or how they wear it, then come back to the whole family.
 import { useEffect, useMemo, useState } from 'react';
-import { useStore } from '../store.jsx';
+import { useStore, slotSig } from '../store.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { ConfirmButton, Modal, Verdict, useToast, useUndoableDelete, useFeedback } from '../components/common.jsx';
 import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
@@ -266,10 +266,12 @@ export default function Family({ go }) {
       members: res.members.map((m) => ({ profileId: m.profile.id, slots: toSlots(m.outfit), styling: m.styling || {} })),
       ...(res.aiLook?.key === lookKey(res.members) ? { aiLook: res.aiLook } : {}),
     };
+    const sig = (e) => e.members.map((m) => m.profileId + ':' + slotSig(m.slots)).join(' ');
+    const already = !res.savedId && state.ensembles.some((e) => sig(e) === sig(ensemble));
     if (res.savedId) dispatch({ type: 'UPDATE_ENSEMBLE', id: res.savedId, ensemble });
     else dispatch({ type: 'SAVE_ENSEMBLE', ensemble });
     setSavedKey(lookKey(res.members));
-    toast(res.savedId ? 'Family look updated' : 'Family look saved');
+    toast(res.savedId ? 'Family look updated' : already ? 'Already in saved family looks' : 'Family look saved');
   }
   // Opening someone's outfit: remember it, so "Suggest something else" never just brings it back.
   function openEditor(id) {
