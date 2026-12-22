@@ -1,6 +1,6 @@
 import { OutfitAiLook, outfitPieces } from '../components/AiPhoto.jsx';
 import { useMemo, useRef, useState } from 'react';
-import { useStore } from '../store.jsx';
+import { useStore, findSavedOutfit } from '../store.jsx';
 import Stage from '../components/Stage.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import SaveModal from '../components/SaveModal.jsx';
@@ -58,8 +58,9 @@ export default function DressingRoom({ go, embedded = false }) {
     dispatch({ type: 'SET_CONTEXT', context: contextOf(c), choice: c });
   }
   function saveOutfit() {
+    const twin = findSavedOutfit(state.outfits, draft.slots, state.activeProfile);
     dispatch({ type: 'SAVE_OUTFIT', name: draft.name || 'Untitled look' });
-    toast('Saved to Saved Outfits');
+    toast(twin ? 'Already in Saved Outfits (kept once)' : 'Saved to Saved Outfits');
   }
 
   function uploadBg(file) {

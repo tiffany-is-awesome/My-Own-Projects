@@ -98,6 +98,12 @@ function demoBundle(state) {
   return { garments: [...garments, ...familyGarments], outfits, catalogs, inspirations, profiles };
 }
 
+// The same pieces (ignoring order and styling) = the same outfit. Used to stop accidental copies.
+const SIG_KEYS = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
+export const slotSig = (slots) => SIG_KEYS.map((k) => slots?.[k] || '-').join('|');
+export const findSavedOutfit = (outfits, slots, profileId) => outfits.find((o) => o.profileId === profileId && slotSig(o.slots) === slotSig(slots));
+export const wornToday = (history, slots, profileId, date = new Date().toISOString().slice(0, 10)) => history.some((h) => h.profileId === profileId && h.date === date && slotSig(h.slots) === slotSig(slots));
+
 function reducer(state, a) {
   const me = state.activeProfile;
   switch (a.type) {
@@ -196,10 +202,19 @@ function reducer(state, a) {
         stage: { ...(src.stage || { mode: 'flatlay' }), mode: src.stage?.mode === 'person' ? 'flatlay' : (src.stage?.mode || 'flatlay'), customBg: null, personPhoto: null },
         createdAt: Date.now(),
       };
+      // The same pieces saved again for the same person: keep the one saved outfit (moved to the top), no copy.
+      const twin = state.outfits.find((x) => x.id !== outfit.id && x.profileId === outfit.profileId && slotSig(x.slots) === slotSig(outfit.slots));
+      if (twin) {
+        const kept = { ...twin, ...(a.name ? { name: a.name } : {}), favorite: twin.favorite || outfit.favorite };
+        let cats = state.catalogs;
+        if (a.newCatalog) cats = [{ id: uid('c'), outfitIds: [kept.id], profileId: me, createdAt: Date.now(), ...a.newCatalog }, ...cats];
+        else if (a.catalogId) cats = cats.map((c) => (c.id === a.catalogId && !c.outfitIds.includes(kept.id) ? { ...c, outfitIds: [...c.outfitIds, kept.id] } : c));
+        return { ...state, outfits: [kept, ...state.outfits.filter((x) => x.id !== twin.id)], catalogs: cats, lastSavedId: kept.id, lastSaveWasDuplicate: true };
+      }
       let catalogs = state.catalogs;
       if (a.newCatalog) catalogs = [{ id: uid('c'), outfitIds: [outfit.id], profileId: me, createdAt: Date.now(), ...a.newCatalog }, ...catalogs];
       else if (a.catalogId) catalogs = catalogs.map((c) => (c.id === a.catalogId ? { ...c, outfitIds: [...c.outfitIds, outfit.id] } : c));
-      return { ...state, outfits: [outfit, ...state.outfits], catalogs, lastSavedId: outfit.id };
+      return { ...state, outfits: [outfit, ...state.outfits.filter((x) => x.id !== outfit.id)], catalogs, lastSavedId: outfit.id, lastSaveWasDuplicate: false };
     }
     case 'SET_OUTFIT_LOOK': return { ...state, outfits: state.outfits.map((o) => (o.id === a.id ? { ...o, aiLook: a.look || undefined } : o)) };
     case 'TOGGLE_FAVORITE': return { ...state, outfits: state.outfits.map((o) => (o.id === a.id ? { ...o, favorite: !o.favorite } : o)) };
@@ -215,7 +230,13 @@ function reducer(state, a) {
     case 'REMOVE_FROM_CATALOG': return { ...state, catalogs: state.catalogs.map((c) => (c.id === a.catalogId ? { ...c, outfitIds: c.outfitIds.filter((x) => x !== a.outfitId) } : c)) };
 
     // ── family looks
-    case 'SAVE_ENSEMBLE': return { ...state, ensembles: [{ id: uid('e'), createdAt: Date.now(), ...a.ensemble }, ...state.ensembles] };
+    case 'SAVE_ENSEMBLE': {
+      // the same family look saved again: no copy (the saved one moves to the top)
+      const sig = (e) => (e.members || []).map((m) => m.profileId + ':' + slotSig(m.slots)).join(' ');
+      const twin = state.ensembles.find((e) => sig(e) === sig(a.ensemble));
+      if (twin) return { ...state, ensembles: [{ ...twin, ...a.ensemble, id: twin.id }, ...state.ensembles.filter((e) => e.id !== twin.id)] };
+      return { ...state, ensembles: [{ id: uid('e'), createdAt: Date.now(), ...a.ensemble }, ...state.ensembles] };
+    }
     case 'UPDATE_ENSEMBLE': return { ...state, ensembles: state.ensembles.map((e) => (e.id === a.id ? { ...e, ...a.ensemble, aiLook: a.ensemble.aiLook || null } : e)) };
     case 'DELETE_ENSEMBLE': return { ...state, ensembles: state.ensembles.filter((e) => e.id !== a.id) };
 
@@ -231,7 +252,12 @@ function reducer(state, a) {
     case 'DELETE_LOCATION': return { ...state, locations: state.locations.filter((l) => l.id !== a.id), garments: state.garments.map((g) => (g.location === a.id ? { ...g, location: null } : g)) };
 
     // ── outfit history & feedback
-    case 'LOG_WEAR': return { ...state, history: [{ id: uid('w'), profileId: a.entry.profileId || me, date: a.entry.date || new Date().toISOString().slice(0, 10), slots: { ...emptySlots(), ...a.entry.slots }, context: a.entry.context || null, outfitId: a.entry.outfitId || null, createdAt: Date.now() }, ...state.history] };
+    case 'LOG_WEAR': {
+      // the same outfit logged twice for the same person on the same day (a double tap): log it once
+      const date = a.entry.date || new Date().toISOString().slice(0, 10), who = a.entry.profileId || me;
+      if (wornToday(state.history, a.entry.slots, who, date)) return state;
+      return { ...state, history: [{ id: uid('w'), profileId: a.entry.profileId || me, date: a.entry.date || new Date().toISOString().slice(0, 10), slots: { ...emptySlots(), ...a.entry.slots }, context: a.entry.context || null, outfitId: a.entry.outfitId || null, createdAt: Date.now() }, ...state.history] };
+    }
     case 'RATE_WEAR': return { ...state, history: state.history.map((h) => (h.id === a.id ? { ...h, rating: a.rating ?? h.rating, tags: a.tags ?? h.tags, note: a.note ?? h.note } : h)) };
     case 'UPDATE_WEAR_DATE': return { ...state, history: state.history.map((h) => (h.id === a.id ? { ...h, date: a.date } : h)).sort((x, y) => (y.date || '').localeCompare(x.date || '')) };
     case 'DELETE_WEAR': return { ...state, history: state.history.filter((h) => h.id !== a.id) };

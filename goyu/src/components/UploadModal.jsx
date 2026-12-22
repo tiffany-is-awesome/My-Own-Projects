@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
-import { Modal } from './common.jsx';
+import { Modal, useToast } from './common.jsx';
+import { useStore } from '../store.jsx';
+import { fingerprint } from '../photos.js';
 import GarmentArt from './GarmentArt.jsx';
 import { processUpload } from '../ai/tagger.js';
 import { tagGarment } from '../ai/stylist.js';
@@ -24,7 +26,9 @@ async function samplePhoto() {
   return new File([blob], 'green-knit-sweater-on-bed.jpg', { type: 'image/jpeg' });
 }
 
-export default function UploadModal({ onClose, onSaved, ownerName }) {
+export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
+  const { state } = useStore();
+  const toast = useToast();
   const [phase, setPhase] = useState('pick'); // pick | working | review
   const [queue, setQueue] = useState([]);     // [{ key, file, state: 'waiting'|'working'|'done'|'failed', step, item, taggedBy, error }]
   const [sel, setSel] = useState(0);
@@ -77,10 +81,25 @@ export default function UploadModal({ onClose, onSaved, ownerName }) {
 
   const ready = queue.filter((x) => x.state === 'done' && x.item);
   const current = queue[sel];
-  function addAll() {
+  async function addAll() {
     // Nothing is required: a piece with no name gets one from its color and type.
     const items = ready.map((x) => ({ ...x.item, name: (x.item.name || '').trim() || nameFor(x.item) }));
-    onSaved(items);
+    // The same photo twice (already in this closet, or picked twice now) is almost always an accident: skip it, and
+    // offer "Add it anyway" for the rare real double (two identical shirts). Pieces added by hand are never skipped.
+    const owner = ownerId || state.activeProfile;
+    const fp = async (img) => (!img ? null : img.startsWith('wwphoto:') ? img.slice(8) : fingerprint(img).catch(() => null));
+    const have = new Set((await Promise.all(state.garments.filter((g) => g.ownerId === owner && g.image).map((g) => fp(g.image)))).filter(Boolean));
+    const keep = [], dup = [];
+    for (const it of items) {
+      const f = await fp(it.image);
+      if (f && have.has(f)) dup.push(it);
+      else { if (f) have.add(f); keep.push(it); }
+    }
+    if (keep.length) onSaved(keep); else onClose();
+    if (dup.length) {
+      const text = `${keep.length ? `Added ${keep.length}. ` : ''}Skipped ${dup.length} piece${dup.length > 1 ? 's' : ''} already in the closet (same photo).`;
+      setTimeout(() => toast({ text, action: { label: 'Add it anyway', run: () => onSaved(dup) } }), 0);
+    }
   }
 
   return (
