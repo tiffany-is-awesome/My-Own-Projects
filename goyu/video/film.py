@@ -6,7 +6,7 @@ import asyncio, json, os, sys, time, base64, datetime, re
 from playwright.async_api import async_playwright
 
 OUT = sys.argv[1]
-ONLY = {0, 1, 2, 3, 4, 5, 6, 8, 9, 12, 13}   # the 2-minute cut (7 builder and 10 phone are kept but skipped)
+ONLY = {0, 1, 2, 3, 4, 5, 6, 8, 9, 11, 12, 13}   # the cut on the site (7 builder and 10 phone are kept but skipped)
 if '--only' in sys.argv: ONLY = set(int(x) for x in sys.argv[sys.argv.index('--only') + 1].split(','))
 STILLS = '--stills' in sys.argv       # save a few full-size stills instead of a full film
 BASE = 'http://localhost:8765/'
@@ -157,8 +157,8 @@ async def main():
         # ═══ 0 · Title (≈8 s)
         if on(0):
             await prog(0)
-            await card('<div class="line-in"><div class="logo">Goyu</div><div class="ko">고유 · Korean for “uniquely yours.”</div><p style="font-size:26px;margin-top:22px">Your personal stylist, for the whole family. <b style="color:#D3121B">Go, you!</b></p></div>', clothes=16, burst=True, big=True, hold=3.4)
-            await card('<div class="line-in"><div class="kicker">The idea</div><h2>A full closet and<br>“nothing to wear”?</h2><p>Goyu builds outfits from clothes you already own: for the day, the weather and the whole family.</p></div>', clothes=12, hold=3.0)
+            await card('<div class="line-in"><div class="logo">Goyu</div><div class="ko">고유 · Korean for “uniquely yours.”</div><p style="font-size:26px;margin-top:22px">Your personal stylist, for the whole family. <b style="color:#D3121B">Go, you!</b></p></div>', clothes=16, burst=True, big=True, hold=3.0)
+            await card('<div class="line-in"><div class="kicker">The idea</div><h2>A full closet and<br>“nothing to wear”?</h2><p>Goyu builds outfits from clothes you already own: for the day, the weather and the whole family.</p></div>', clothes=12, hold=2.6)
 
         # ═══ 1 · First visit (≈5 s)
         if on(1):
@@ -186,7 +186,7 @@ async def main():
         if on(3):
             await prog(3 / TOTAL)
             await nocap()
-            await card('<div class="line-in"><div class="kicker">For this tour</div><h2>Meet the demo family</h2><p>Me, Dad and Mia, each with their own closet. Everything next is the real site.</p></div>', clothes=12, hold=2.0)
+            await card('<div class="line-in"><div class="kicker">For this tour</div><h2>Meet the demo family</h2><p>Me, Dad and Mia, each with their own closet. Everything next is the real site.</p></div>', clothes=12, hold=1.6)
             cut()
             await go('#/organize', 0.8)
             await F.get_by_role('button', name='Add the demo closet').first.evaluate('e => e.click()'); await wait(0.8)
@@ -282,11 +282,19 @@ async def main():
             await reset()
             await click(F.get_by_role('tab', name='Mannequins'), after=0.3)
 
-        # ═══ 9 · Travel (≈16 s)
+        # ═══ 9 · Travel: a day, a family trip, the packing list (≈24 s)
         if on(9):
             await prog(9 / TOTAL)
             await click(F.locator('nav.nav a[href="#/travel"]'), after=1.0)
-            await cap(9, 'Travel', ['Pick dates and who’s going. Goyu plans every day.'], hold=0.1)
+            await cap(9, 'Travel: plan ahead', ['Tap any day to plan what to wear: from your saved outfits, or let Goyu suggest one.'], hold=0.2)
+            day = F.locator('.cal-cell:not(.out):not(.past)').nth(7)
+            await click(day, after=1.0)
+            await look(F.locator('.modal .pick-grid').first, s=1.25, after=0.6)
+            await click(F.locator('.modal .pick-outfit').first, after=0.8)
+            await reset()
+            if await F.locator('.modal .close').count():
+                await click(F.locator('.modal .close'), after=0.5)
+            await cap(9, 'Whole trips, too', ['Pick the dates and who’s going: Goyu plans every day for everyone, re-using pieces to keep bags light.'], hold=0.1)
             await click(F.get_by_role('button', name='✈ Plan a trip'), after=0.5)
             await type_in(F.get_by_placeholder('e.g. Baguio weekend'), 'Baguio')
             grp = F.get_by_role('group', name="Who's going")
@@ -294,18 +302,39 @@ async def main():
                 bt = grp.get_by_role('button', name=name, exact=True)
                 if await bt.get_attribute('aria-pressed') != 'true':
                     await click(bt, after=0.3)
-            await click(F.locator('.trip-form .btn.accent'), after=1.2)
+            await click(F.locator('.trip-form .btn.accent'), after=1.4)
             await F.locator('.modal').first.evaluate("m => { const s = m.querySelector('.modal-body') || m; const t = m.querySelector('.packing-list'); s.scrollTo({ top: t.offsetTop - 120, behavior: 'smooth' }); }")
             await wait(0.8)
-            await cap(9, 'One packing list', ['Each piece once, for the whole family. Tick as you pack.'], hold=0.1)
+            await cap(9, 'One packing list', ['Each piece once, sorted by person. Tick as you pack: ticks are kept for later.'], hold=0.1)
             boxes = F.locator('.trip-result .packing input')
             for i in range(3):
                 await click(boxes.nth(i), after=0.3)
             await look(F.locator('.trip-result .pack-progress').first, s=1.7, after=0.8)
             await reset()
             await click(F.get_by_role('button', name='Add to calendar'), after=1.2)
-            await look(F.locator('.cal-cell.has-plan').first, s=1.6, dx=200, after=1.4)
+            await cap(9, 'On the calendar', ['Every day planned, with a picture and the outfit’s name.'], hold=0.1)
+            await look(F.locator('.cal-cell.today').first, s=1.6, dx=260, after=1.6)
             await reset()
+
+        # ═══ 11 · Lookbooks (≈20 s)
+        if on(11):
+            await prog(11 / TOTAL)
+            await click(F.locator('a.hub-tab[data-tab="lookbooks"]'), after=1.2)
+            await cap(11, 'Lookbooks', ['Saved outfits grouped your way: a collection like “Spring Rotation”, or a trip.'], hold=0.6)
+            await click(F.locator('.lb-card', has_text='Kyoto'), after=1.4)
+            await cap(11, 'Pack light', ['See how many looks you get from how few pieces: the versatility score.'], hold=0.1)
+            await scroll_to(0, 0.6)
+            await look(F.locator('.stat', has_text='Versatility score').first, s=1.8, dx=-100, after=1.8)
+            await reset()
+            await F.locator('.packing-list').first.evaluate("e => e.scrollIntoView({ behavior: 'smooth', block: 'center' })")
+            await wait(1.0)
+            await cap(11, 'Trip lookbooks pack themselves', ['Every piece the looks need, listed once, with its own ticks.'], hold=2.8)
+            await scroll_to(0, 0.8)
+            await click(F.get_by_role('button', name='Share', exact=True), after=0.8)
+            await cap(11, 'Share it', ['One link: names and colors of the looks, drawn for the viewer. Never your photos.'], hold=0.1)
+            await look(F.locator('.modal').first, s=1.4, after=1.8)
+            await reset()
+            await click(F.locator('.modal .close'), after=0.4)
 
         # ═══ 10 · Phone (≈6 s)
         if on(10):

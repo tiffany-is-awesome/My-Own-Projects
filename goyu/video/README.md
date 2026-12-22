@@ -1,6 +1,6 @@
 # The Goyu walkthrough video
 
-`goyu-walkthrough.mp4` (repo root, next to `goyu.html`) is the 2-minute, silent video behind **Settings → ▶ Watch the video**.
+`goyu-walkthrough.mp4` (repo root, next to `goyu.html`) is the 2½-minute, silent video behind **Settings → ▶ Watch the video**.
 
 How it was made, so it can be re-recorded after the site changes:
 

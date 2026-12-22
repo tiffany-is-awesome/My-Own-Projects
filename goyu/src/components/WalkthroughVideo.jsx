@@ -1,4 +1,4 @@
-// "Watch the video": a 2-minute walkthrough of Goyu (filmed on the real site, captions in boxes, no sound).
+// "Watch the video": a 2½-minute walkthrough of Goyu (filmed on the real site, captions in boxes, no sound).
 // The video file sits next to goyu.html on the site, so it isn't packed into the page and only loads when played.
 // Big on every screen: the window uses nearly the whole screen, and "Full screen" turns a phone sideways where it can.
 import { useRef, useState } from 'react';
@@ -34,7 +34,7 @@ export default function WalkthroughVideoButton({ className = 'btn sm' }) {
               </video>
               <div className="video-bar">
                 <button type="button" className="btn sm accent" onClick={fullScreen}>⛶ Full screen</button>
-                <span className="tiny">2 minutes · no sound. On a phone, turn it sideways for the biggest picture.</span>
+                <span className="tiny">2½ minutes · no sound. On a phone, turn it sideways for the biggest picture.</span>
               </div>
             </>
           )}
