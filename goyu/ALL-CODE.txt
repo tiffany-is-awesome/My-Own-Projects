@@ -8919,6 +8919,9 @@ button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .live-wrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .live-credit { color: var(--ink-3); text-decoration: none; font-size: 10px; padding-left: 4px; }
 .live-credit:hover { text-decoration: underline; }
+/* calendar captions: one quiet line under the picture on bigger screens; phones keep the dots */
+.cal-cap { font-size: 10px; line-height: 1.25; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; padding: 0 1px; }
+@media (max-width: 760px) { .cal-cap { display: none; } }
 
 
 ====================================================================================================
@@ -9212,6 +9215,7 @@ export default function Calendar({ go, embedded = false }) {
                 <span className="cal-num">{c.day}</span>
                 {trip && <span className="cal-trip" title={trip.name}>{c.date === trip.start || c.day === 1 ? trip.name : ''}</span>}
                 {p && <span className="cal-thumb"><Stage outfit={resolve(p.slots)} mode="flatlay" compact child={profile.kind === 'child'} /></span>}
+                {p && <span className="cal-cap" title={p.name}>{p.name}</span>}
                 {p && <span className="cal-dot" aria-hidden="true" />}
                 {worn.has(c.date) && <span className="cal-worn" title="Worn">✓</span>}
               </button>
