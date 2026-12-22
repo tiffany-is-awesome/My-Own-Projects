@@ -345,6 +345,7 @@ function dailyAct(act, t) {
     case "out-skip": S.ranOut = (S.ranOut || []).filter(x => x.k !== t.dataset.k); persist(); renderRanOut($("#homeOut")); if ($("#ciOut")) renderRanOut($("#ciOut")); return true;
     case "find-shop": { const n = $("#findText").value.trim(); if (n) { addShopItemQuiet(n); renderFind(); toast(`${n} is on the shopping list.`); } return true; }
     case "find-add": { const n = $("#findText").value.trim(); setTab("kitchen"); requestAnimationFrame(() => { const i = $("#qaText"); if (i) { i.value = n; i.focus(); } }); return true; }
+    case "video": openVideo(); return true;
     case "install-guide": openInstallGuide(); return true;
     case "guide": openInstallGuide(t.dataset.v); return true;
     case "install-hide": S.prefs.hideInstall = true; persist(); renderInstallNudge(); return true;
@@ -383,3 +384,13 @@ if ("serviceWorker" in navigator && location.protocol === "https:") window.addEv
 document.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target && e.target.id === "firstText") { e.preventDefault(); $("#firstAdd").requestSubmit(); }
 });
+
+/* The 2-minute walkthrough video (no sound: everything is in words on screen). */
+function openVideo() {
+  openModal(`<h2 id="authTitle">Koken in 2 minutes</h2>
+    <video class="walk-video" src="video/koken-walkthrough.mp4" poster="video/poster.jpg" controls playsinline preload="metadata" aria-label="Video: how Koken works. No sound; all the words are on screen."></video>
+    <p class="small muted">No sound needed: everything is written on screen. Tap the video for full screen.</p>
+    <div class="form-actions"><button class="btn primary" data-act="auth-close">Close</button><button class="linkbtn" data-act="tour">Try the tour instead</button></div>`, ".walk-video");
+  const v = document.querySelector(".walk-video");
+  if (v) v.addEventListener("error", () => { const p = v.nextElementSibling; if (p) p.textContent = "The video couldn't load here. Open Koken from its web address to watch it."; }, { once: true });
+}

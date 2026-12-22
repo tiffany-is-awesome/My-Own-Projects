@@ -1390,6 +1390,9 @@ body:not(.first-run) #view-home .daily{margin-top:18px}
   #homePick .pick-hero canvas{width:100%!important;height:auto!important;max-height:220px;aspect-ratio:16/10;object-fit:cover;border-radius:14px}
 }
 
+.walk-video{display:block;width:100%;max-width:420px;max-height:70vh;margin:10px auto;border-radius:18px;background:#16221A;aspect-ratio:9/16;object-fit:contain}
+.howto{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center}
+
 </style>
 </head>
 <body>
@@ -4404,7 +4407,8 @@ function loadUi() {
 }
 function openModal(html, focusSel) { $("#authBox").innerHTML = html; $("#authModal").hidden = false; const f = focusSel ? $(
   "#authBox " + focusSel) : $("#authBox input, #authBox button"); if (f) f.focus(); }
-function closeAuth() { $("#authModal").hidden = true; S.ui.afterCommit = null; S.ui.slotPick = null; if (S.ui.photoDraft) { if (S.ui.photoDraft.url) URL.revokeObjectURL(S.ui.photoDraft.url); S.ui.photoDraft = null; } }
+function closeAuth() { document.querySelectorAll("#authBox video").forEach(v => { try { v.pause(); } catch (e) {} }); $(
+  "#authModal").hidden = true; S.ui.afterCommit = null; S.ui.slotPick = null; if (S.ui.photoDraft) { if (S.ui.photoDraft.url) URL.revokeObjectURL(S.ui.photoDraft.url); S.ui.photoDraft = null; } }
 
 /* ---------- Tabs ---------- */
 const TABS = ["home", "kitchen", "cook"];
@@ -5009,7 +5013,6 @@ function renderDetail() {
         <div class="actions-row">
           <button class="btn primary" data-act="gc-start">${icon("play")}Start cooking</button>
           <button class="btn" data-act="cooked">${icon("check")}I made this</button>
-          <button class="btn" data-act="feedback">${icon("star")}How did it go?</button>
           <div class="save-wrap">${isSaved(r) ? `<button class="btn saved" data-act="save-open">✓ Saved</button>` : `<button class="btn" data-act="save-quick">Save recipe</button>`}
             <div class="pop" id="savePop" hidden><span class="label">Put it in a cookbook</span>
               ${S.collections.map(cn => `<button class="opt" data-act="save-to" data-col="${esc(cn)}">${esc(cn)}</button>`).join("")}
@@ -5456,7 +5459,8 @@ document.addEventListener("click", e => {
         <button class="btn" data-act="reminders">${icon("clock")}Reminders${Push.on() ? ` <small class="muted">(${fmtTime(Push.settings().morning)} and ${fmtTime(Push.settings().evening)})</small>` : ""}</button>
         <button class="btn" data-act="install-guide">${icon("home")}Put Koken on your Home Screen</button>
         <button class="btn" data-act="prefs">${icon("leaf")}Diet & equipment</button>
-        <button class="btn" data-act="tour">${icon("info")}How to use Koken</button>
+        <button class="btn" data-act="tour">${icon("info")}How to use Koken (tour)</button>
+        <button class="btn" data-act="video">${icon("play")}Watch the 2-minute video</button>
         <button class="btn" data-act="send-feedback">${icon("chat")}Send feedback</button>
       </div>
       <div class="form-actions"><button class="linkbtn" data-act="auth-close">Close</button></div>`, "[data-act=prefs]"); break;
@@ -6576,7 +6580,8 @@ const Tour = (() => {
     const box = $("#howToUse"); if (!box) return;
     box.innerHTML = (seen()
       ? `<button class="linkbtn howto-quiet" data-act="tour">${icon("info")}How to use Koken</button>`
-      : `<button class="linkbtn howto-new" data-act="tour">${icon("spark")}New here? See how Koken works →</button>`);
+      : `<button class="linkbtn howto-new" data-act="tour">${icon("spark")}New here? See how Koken works →</button>`)
+      + `<button class="linkbtn howto-video" data-act="video">${icon("play")}Watch the 2-minute video</button>`;
   }
   return { open, close, move, renderLink, steps: STEPS };
 })();
@@ -7906,6 +7911,7 @@ function dailyAct(act, t) {
     case "find-shop": { const n = $("#findText").value.trim(); if (n) { addShopItemQuiet(n); renderFind(); toast(`${n} is on the shopping list.`); } return true; }
     case "find-add": { const n = $("#findText").value.trim(); setTab("kitchen"); requestAnimationFrame(() => { const i = $(
       "#qaText"); if (i) { i.value = n; i.focus(); } }); return true; }
+    case "video": openVideo(); return true;
     case "install-guide": openInstallGuide(); return true;
     case "guide": openInstallGuide(t.dataset.v); return true;
     case "install-hide": S.prefs.hideInstall = true; persist(); renderInstallNudge(); return true;
@@ -7950,6 +7956,18 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target && e.target.id === "firstText") { e.preventDefault(); $(
     "#firstAdd").requestSubmit(); }
 });
+
+/* The 2-minute walkthrough video (no sound: everything is in words on screen). */
+function openVideo() {
+  openModal(`<h2 id="authTitle">Koken in 2 minutes</h2>
+    <video class="walk-video" src="video/koken-walkthrough.mp4" poster="video/poster.jpg" controls playsinline preload="metadata" aria-label="Video: how Koken works. No sound; all the words are on screen."></video>
+    <p class="small muted">No sound needed: everything is written on screen. Tap the video for full screen.</p>
+    <div class="form-actions"><button class="btn primary" data-act="auth-close">Close</button><button class="linkbtn" data-act="tour">Try the tour instead</button></div>`, 
+      ".walk-video");
+  const v = document.querySelector(".walk-video");
+  if (v) v.addEventListener("error", () => { const p = v.nextElementSibling; if (p) p.textContent = 
+    "The video couldn't load here. Open Koken from its web address to watch it."; }, { once: true });
+}
 
 /* ---------- Boot ---------- */
 load();

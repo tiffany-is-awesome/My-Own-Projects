@@ -1055,3 +1055,6 @@ body:not(.first-run) #view-home .daily{margin-top:18px}
   #homePick .pick-hero{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px}
   #homePick .pick-hero canvas{width:100%!important;height:auto!important;max-height:220px;aspect-ratio:16/10;object-fit:cover;border-radius:14px}
 }
+
+.walk-video{display:block;width:100%;max-width:420px;max-height:70vh;margin:10px auto;border-radius:18px;background:#16221A;aspect-ratio:9/16;object-fit:contain}
+.howto{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center}

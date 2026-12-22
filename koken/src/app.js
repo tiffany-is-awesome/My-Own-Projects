@@ -247,7 +247,7 @@ function loadUi() {
   } catch (e) {}
 }
 function openModal(html, focusSel) { $("#authBox").innerHTML = html; $("#authModal").hidden = false; const f = focusSel ? $("#authBox " + focusSel) : $("#authBox input, #authBox button"); if (f) f.focus(); }
-function closeAuth() { $("#authModal").hidden = true; S.ui.afterCommit = null; S.ui.slotPick = null; if (S.ui.photoDraft) { if (S.ui.photoDraft.url) URL.revokeObjectURL(S.ui.photoDraft.url); S.ui.photoDraft = null; } }
+function closeAuth() { document.querySelectorAll("#authBox video").forEach(v => { try { v.pause(); } catch (e) {} }); $("#authModal").hidden = true; S.ui.afterCommit = null; S.ui.slotPick = null; if (S.ui.photoDraft) { if (S.ui.photoDraft.url) URL.revokeObjectURL(S.ui.photoDraft.url); S.ui.photoDraft = null; } }
 
 /* ---------- Tabs ---------- */
 const TABS = ["home", "kitchen", "cook"];
@@ -763,7 +763,6 @@ function renderDetail() {
         <div class="actions-row">
           <button class="btn primary" data-act="gc-start">${icon("play")}Start cooking</button>
           <button class="btn" data-act="cooked">${icon("check")}I made this</button>
-          <button class="btn" data-act="feedback">${icon("star")}How did it go?</button>
           <div class="save-wrap">${isSaved(r) ? `<button class="btn saved" data-act="save-open">✓ Saved</button>` : `<button class="btn" data-act="save-quick">Save recipe</button>`}
             <div class="pop" id="savePop" hidden><span class="label">Put it in a cookbook</span>
               ${S.collections.map(cn => `<button class="opt" data-act="save-to" data-col="${esc(cn)}">${esc(cn)}</button>`).join("")}
@@ -1149,7 +1148,8 @@ document.addEventListener("click", e => {
         <button class="btn" data-act="reminders">${icon("clock")}Reminders${Push.on() ? ` <small class="muted">(${fmtTime(Push.settings().morning)} and ${fmtTime(Push.settings().evening)})</small>` : ""}</button>
         <button class="btn" data-act="install-guide">${icon("home")}Put Koken on your Home Screen</button>
         <button class="btn" data-act="prefs">${icon("leaf")}Diet & equipment</button>
-        <button class="btn" data-act="tour">${icon("info")}How to use Koken</button>
+        <button class="btn" data-act="tour">${icon("info")}How to use Koken (tour)</button>
+        <button class="btn" data-act="video">${icon("play")}Watch the 2-minute video</button>
         <button class="btn" data-act="send-feedback">${icon("chat")}Send feedback</button>
       </div>
       <div class="form-actions"><button class="linkbtn" data-act="auth-close">Close</button></div>`, "[data-act=prefs]"); break;
