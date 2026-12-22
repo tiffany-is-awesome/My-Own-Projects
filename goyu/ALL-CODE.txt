@@ -6417,7 +6417,7 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
  FILE: goyu/src/components/WalkthroughVideo.jsx
 ====================================================================================================
 
-// "Watch the video": a 5-minute walkthrough of Goyu (filmed on the real site, captions in boxes, calm piano).
+// "Watch the video": a 5-minute walkthrough of Goyu (filmed on the real site, captions in boxes, light piano).
 // The video file sits next to goyu.html on the site, so it isn't packed into the page and only loads when played.
 import { useState } from 'react';
 import { Modal } from './common.jsx';
@@ -6440,7 +6440,7 @@ export default function WalkthroughVideoButton({ className = 'btn sm' }) {
               Your browser can't play this video. <a href={VIDEO_SRC}>Download it</a> instead.
             </video>
           )}
-          <p className="tiny" style={{ marginTop: 8 }}>Filmed on the real site with the demo closet. Music: an original piano piece made for Goyu. AI features are described, not shown, because the recording ran without AI.</p>
+          <p className="tiny" style={{ marginTop: 8 }}>Filmed on the real site with the demo closet. Music: an original, cheerful piano piece made for Goyu. AI features are described, not shown, because the recording ran without AI.</p>
         </Modal>
       )}
     </>
