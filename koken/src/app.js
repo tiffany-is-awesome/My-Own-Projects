@@ -345,7 +345,17 @@ function renderHome() {
       : urgent.length || check.length ? "Start with the foods below: they need using soon."
       : plannedToday ? "Your meals for today are planned. Check them in the Planner."
       : pick ? "You have enough ingredients to start cooking." : "Add a few more foods to unlock recipes."; } }
-  document.body.classList.toggle("first-run", !S.pantry.length && !S.sample);
+  const firstRun = !S.pantry.length && !S.sample;
+  document.body.classList.toggle("first-run", firstRun);
+  { const h1 = $("#view-home .hero h1"), lead = $("#view-home .hero .lead");
+    if (firstRun) { h1.textContent = "Good food starts with what you have."; lead.textContent = "Recipes made from what's already in your kitchen."; }
+    else {
+      const hr = new Date().getHours(), n = urgent.length + moreUrgent;
+      h1.textContent = hr < 5 ? "Good evening" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+      const today = (S.plan && S.plan.days && S.plan.days[E.todayISO()]) || {}, plannedToday = ["b", "l", "d", "s"].some(k => (today[k] || []).length);
+      lead.textContent = check.length ? `${check.length} food${check.length > 1 ? "s need" : " needs"} checking${n ? `, and ${n} to use soon` : ""}.`
+        : n ? `${n} food${n > 1 ? "s" : ""} to use soon.` : plannedToday ? "Your meals for today are planned." : pick ? "Nothing needs using today. Here's an idea for what to cook." : "Add a few more foods to unlock recipes.";
+    } }
   $("#homeSample").innerHTML = S.sample ? `<div class="note-bar"><span>You're looking at an <b>example kitchen</b>, so you can try everything right away.</span><button class="btn small" data-act="clear-sample">Start with my own food</button></div>` : "";
   renderDaily();
 }

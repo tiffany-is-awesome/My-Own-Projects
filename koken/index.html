@@ -1370,6 +1370,26 @@ body.first-run #view-home .hero-art{display:none!important}
 .install-nudge.safe-warn b{display:inline-flex;gap:8px;align-items:center}
 .install-nudge.safe-warn b .ic{width:24px;height:24px;color:#F2C46D}
 
+/* ---- Clean Home for every day (first visit has its own screen) ---- */
+body:not(.first-run) #view-home .hero{grid-template-columns:minmax(0,1fr)!important;min-height:0!important;padding-bottom:6px}
+body:not(.first-run) #view-home .hero-art, body:not(.first-run) #view-home .hero-actions, body:not(.first-run) #homeGuide{display:none!important}
+body:not(.first-run) #view-home .hero h1{font-size:clamp(30px,5vw,44px);margin-bottom:6px}
+body:not(.first-run) #view-home .hero .lead{margin:0;font-weight:600;color:var(--ink)}
+body:not(.first-run) #view-home .daily{margin-top:18px}
+#view-home .hero-text, #view-home .daily{max-width:760px}
+#homeSample:not(:empty){margin-top:14px}
+.home-foot{display:grid;gap:12px;margin:22px 0 6px;max-width:760px}
+.home-foot .install-nudge{margin-top:0}
+/* Home on phones: food names get the full width, the badge sits under them; the pick's photo goes on top */
+@media (max-width:600px){
+  .uselist .rowbtn{display:grid!important;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"art txt" "art badge";align-items:center;column-gap:12px;row-gap:6px}
+  .uselist .rowbtn > :first-child{grid-area:art}
+  .uselist .rowbtn > .ul-t{grid-area:txt}
+  .uselist .rowbtn > :last-child:not(.ul-t){grid-area:badge;justify-self:start}
+  #homePick .pick-hero{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px}
+  #homePick .pick-hero canvas{width:100%!important;height:auto!important;max-height:220px;aspect-ratio:16/10;object-fit:cover;border-radius:14px}
+}
+
 </style>
 </head>
 <body>
@@ -1415,8 +1435,6 @@ body.first-run #view-home .hero-art{display:none!important}
         <div id="findResults" class="find-results" aria-live="polite" hidden></div>
         <button class="btn big checkin-btn" id="checkinBtn" data-act="checkin" hidden></button>
       </div>
-      <div id="installNudge" class="install-nudge" hidden></div>
-      <div id="howToUse" class="howto"></div>
       <div id="homeSample"></div>
       <div id="homeAlert"></div>
       <div id="homeResume"></div>
@@ -1466,6 +1484,10 @@ body.first-run #view-home .hero-art{display:none!important}
       <section class="card" aria-labelledby="hUse"><div class="card-head"><h2 id="hUse">Use these first</h2><button class="linkbtn" data-act="tab" data-tab="rescue">See what to do →</button></div><div id="homeUse"></div></section>
       <section class="card" aria-labelledby="hPick"><div class="card-head"><h2 id="hPick">Today's pick</h2><button class="linkbtn" data-act="cook-today">More ideas →</button></div><div id="homePick"></div></section>
       <section class="card" aria-labelledby="hProg" id="homeProgCard" hidden><div class="card-head"><h2 id="hProg">How it works</h2></div><div id="homeProgress"></div></section>
+    </div>
+    <div class="home-foot">
+      <div id="installNudge" class="install-nudge" hidden></div>
+      <div id="howToUse" class="howto"></div>
     </div>
     <div class="tipjar-slot"></div>
   </section>
@@ -4494,7 +4516,20 @@ function renderHome() {
       : plannedToday ? "Your meals for today are planned. Check them in the Planner."
       : pick ? "You have enough ingredients to start cooking." : 
         "Add a few more foods to unlock recipes."; } }
-  document.body.classList.toggle("first-run", !S.pantry.length && !S.sample);
+  const firstRun = !S.pantry.length && !S.sample;
+  document.body.classList.toggle("first-run", firstRun);
+  { const h1 = $("#view-home .hero h1"), lead = $("#view-home .hero .lead");
+    if (firstRun) { h1.textContent = "Good food starts with what you have."; lead.textContent = 
+      "Recipes made from what's already in your kitchen."; }
+    else {
+      const hr = new Date().getHours(), n = urgent.length + moreUrgent;
+      h1.textContent = hr < 5 ? "Good evening" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+      const today = (S.plan && S.plan.days && S.plan.days[E.todayISO()]) || {}, plannedToday = ["b", "l", "d", "s"].some(k => (today[k] || []).length);
+      lead.textContent = check.length ? `${check.length} food${check.length > 1 ? "s need" : " needs"} checking${n ? `, and ${n} to use soon` : ""}.`
+        : n ? `${n} food${n > 1 ? "s" : ""} to use soon.` : plannedToday ? "Your meals for today are planned." : pick ? 
+          "Nothing needs using today. Here's an idea for what to cook." : 
+          "Add a few more foods to unlock recipes.";
+    } }
   $("#homeSample").innerHTML = S.sample ? `<div class="note-bar"><span>You're looking at an <b>example kitchen</b>, so you can try everything right away.</span><button class="btn small" data-act="clear-sample">Start with my own food</button></div>` : "";
   renderDaily();
 }
@@ -6429,9 +6464,9 @@ const Greet = (() => {
 /* ---------- How to use: a short tour that spotlights the real buttons (like Tiffo's) ---------- */
 const Tour = (() => {
   const STEPS = [
-    { tab: "home", el: ".hero-actions [data-tab=kitchen]", title: "Start with your kitchen", text: 
-      ("Koken only suggests recipes you can make with food you actually have. So first, " +
-      "tell it what's in your kitchen.") },
+    { tab: "home", el: "nav[aria-label=Sections] [data-tab=kitchen]", title: "Start with your kitchen", text: 
+      ("Koken only suggests recipes you can make with food you actually have. Your kitchen " +
+      "list lives here.") },
     { tab: "kitchen", el: "#quickAdd", title: "Type what you have", text: 
       ("Write it the way you'd say it: “6 eggs, 1 kg rice, half a cabbage”. No dates " +
       "needed: Koken works out how long fresh food usually keeps.") },
@@ -6506,7 +6541,8 @@ const Tour = (() => {
     $("#tourTitle").textContent = st.title; $("#tourText").textContent = st.text;
     $("#tourBack").style.visibility = i === 0 ? "hidden" : "visible";
     $("#tourNext").textContent = st.last ? "Start typing" : "Next";
-    if (el) { // put the highlight high enough that the card fits underneath it
+    const inNav = el && el.closest("nav[aria-label=Sections]");
+    if (el && !inNav) { // put the highlight high enough that the card fits underneath it
       const r = el.getBoundingClientRect(), H = usableH(), th = $("#tourTip").offsetHeight || 190;
       const want = Math.max(topBar() + 14, (H - Math.min(r.height, H) - th - 20) / 2);
       window.scrollBy(0, r.top - want);
@@ -6521,7 +6557,7 @@ const Tour = (() => {
     "fixed" && r.top > innerHeight / 2) return r.top; } return innerHeight; }
   function place() {
     const spot = $("#tourSpot"), tip = $("#tourTip"); if (!spot || $("#tour").hidden) return;
-    const W = innerWidth, H = usableH(), tw = tip.offsetWidth, th = tip.offsetHeight, gap = 12;
+    const W = innerWidth, H = el && el.closest("nav[aria-label=Sections]") ? innerHeight : usableH(), tw = tip.offsetWidth, th = tip.offsetHeight, gap = 12;
     if (!el) { Object.assign(spot.style, { left: W / 2 + "px", top: H / 2 + "px", width: "0px", height: "0px" }); Object.assign(tip.style, { left: (W - tw) / 2 + "px", top: (H - th) / 2 + "px" }); return; }
     const r = el.getBoundingClientRect(), pad = 6;
     const top0 = Math.max(4, r.top - pad); let h = Math.min(r.height + pad * 2, H - 8 - top0);

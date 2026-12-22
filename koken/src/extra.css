@@ -1035,3 +1035,23 @@ body.first-run #view-home .hero-art{display:none!important}
 .install-nudge.safe-warn{border:2px solid #F2C46D;border-style:solid;background:color-mix(in srgb,#F2C46D 10%,transparent)}
 .install-nudge.safe-warn b{display:inline-flex;gap:8px;align-items:center}
 .install-nudge.safe-warn b .ic{width:24px;height:24px;color:#F2C46D}
+
+/* ---- Clean Home for every day (first visit has its own screen) ---- */
+body:not(.first-run) #view-home .hero{grid-template-columns:minmax(0,1fr)!important;min-height:0!important;padding-bottom:6px}
+body:not(.first-run) #view-home .hero-art, body:not(.first-run) #view-home .hero-actions, body:not(.first-run) #homeGuide{display:none!important}
+body:not(.first-run) #view-home .hero h1{font-size:clamp(30px,5vw,44px);margin-bottom:6px}
+body:not(.first-run) #view-home .hero .lead{margin:0;font-weight:600;color:var(--ink)}
+body:not(.first-run) #view-home .daily{margin-top:18px}
+#view-home .hero-text, #view-home .daily{max-width:760px}
+#homeSample:not(:empty){margin-top:14px}
+.home-foot{display:grid;gap:12px;margin:22px 0 6px;max-width:760px}
+.home-foot .install-nudge{margin-top:0}
+/* Home on phones: food names get the full width, the badge sits under them; the pick's photo goes on top */
+@media (max-width:600px){
+  .uselist .rowbtn{display:grid!important;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"art txt" "art badge";align-items:center;column-gap:12px;row-gap:6px}
+  .uselist .rowbtn > :first-child{grid-area:art}
+  .uselist .rowbtn > .ul-t{grid-area:txt}
+  .uselist .rowbtn > :last-child:not(.ul-t){grid-area:badge;justify-self:start}
+  #homePick .pick-hero{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px}
+  #homePick .pick-hero canvas{width:100%!important;height:auto!important;max-height:220px;aspect-ratio:16/10;object-fit:cover;border-radius:14px}
+}

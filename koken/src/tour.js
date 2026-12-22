@@ -1,7 +1,7 @@
 /* ---------- How to use: a short tour that spotlights the real buttons (like Tiffo's) ---------- */
 const Tour = (() => {
   const STEPS = [
-    { tab: "home", el: ".hero-actions [data-tab=kitchen]", title: "Start with your kitchen", text: "Koken only suggests recipes you can make with food you actually have. So first, tell it what's in your kitchen." },
+    { tab: "home", el: "nav[aria-label=Sections] [data-tab=kitchen]", title: "Start with your kitchen", text: "Koken only suggests recipes you can make with food you actually have. Your kitchen list lives here." },
     { tab: "kitchen", el: "#quickAdd", title: "Type what you have", text: "Write it the way you'd say it: “6 eggs, 1 kg rice, half a cabbage”. No dates needed: Koken works out how long fresh food usually keeps." },
     { tab: "kitchen", el: ".add-more", title: "Or scan it", text: "Take a photo of your fridge or a receipt, or add one food with all its details. Nothing is added until you've checked the list." },
     { tab: "kitchen", el: "#kitchenList", title: "Everything you have", text: "Food to use first is at the top. Tap − or + to change an amount, or tap a food to edit it, mark it used up or throw it out." },
@@ -45,7 +45,8 @@ const Tour = (() => {
     $("#tourTitle").textContent = st.title; $("#tourText").textContent = st.text;
     $("#tourBack").style.visibility = i === 0 ? "hidden" : "visible";
     $("#tourNext").textContent = st.last ? "Start typing" : "Next";
-    if (el) { // put the highlight high enough that the card fits underneath it
+    const inNav = el && el.closest("nav[aria-label=Sections]");
+    if (el && !inNav) { // put the highlight high enough that the card fits underneath it
       const r = el.getBoundingClientRect(), H = usableH(), th = $("#tourTip").offsetHeight || 190;
       const want = Math.max(topBar() + 14, (H - Math.min(r.height, H) - th - 20) / 2);
       window.scrollBy(0, r.top - want);
@@ -58,7 +59,7 @@ const Tour = (() => {
   function usableH() { const n = document.querySelector("nav[aria-label=Sections]"); if (n) { const r = n.getBoundingClientRect(), s = getComputedStyle(n); if (s.position === "fixed" && r.top > innerHeight / 2) return r.top; } return innerHeight; }
   function place() {
     const spot = $("#tourSpot"), tip = $("#tourTip"); if (!spot || $("#tour").hidden) return;
-    const W = innerWidth, H = usableH(), tw = tip.offsetWidth, th = tip.offsetHeight, gap = 12;
+    const W = innerWidth, H = el && el.closest("nav[aria-label=Sections]") ? innerHeight : usableH(), tw = tip.offsetWidth, th = tip.offsetHeight, gap = 12;
     if (!el) { Object.assign(spot.style, { left: W / 2 + "px", top: H / 2 + "px", width: "0px", height: "0px" }); Object.assign(tip.style, { left: (W - tw) / 2 + "px", top: (H - th) / 2 + "px" }); return; }
     const r = el.getBoundingClientRect(), pad = 6;
     const top0 = Math.max(4, r.top - pad); let h = Math.min(r.height + pad * 2, H - 8 - top0);
