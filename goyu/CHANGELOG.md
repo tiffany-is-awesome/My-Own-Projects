@@ -22,6 +22,14 @@
 
 
 
+
+## 2026-12-22 — Styling shows on every piece; trousers; faceless mannequins
+- **Mannequins always show fitted drawings** of each piece (its own colors, pattern and fabric, shaped to the body), instead of pasting photos onto the body, which never fit well. Every styling choice (rolled sleeves, tucking, jackets) now shows on every piece, including demo and uploaded ones. Photos still show everywhere else: closet, lists and outfit cards.
+- **Trouser styling**: full length, cuffed (turn-up at the ankle), rolled to mid-calf, or tucked into boots (when wearing boots). Drawn on the mannequin and described to the AI for family photos.
+- **Faceless mannequins**: the nose, eye shading, mouth and ears are gone; a smooth head.
+- The "+ Add someone" figure is gone from the family line-up; add family members under "Change who & where" (the + Family button). People without clothes still show their own "Add their clothes" mannequin.
+- Renaming and removing family members is easier to find: the family button says "Edit family" (add, rename, remove), and the manager says you can tap a name to rename.
+
 ## 2026-12-21 — More realistic mannequins
 - The mannequin is redrawn like a real store mannequin: a sculpted head (jaw, ears, nose ridge, soft brow and cheek shading), a shaped neck, rounded sloping shoulders, collarbones, chest, waist and hips that flow into the legs, arms that hang in front with elbows and relaxed hands, legs with knees, calves and slim ankles, sculpted feet, a satin finish lit from the upper left, and a glass display base with a thin metal rod.
 - Children get proportionally larger heads for their size, so a child's mannequin looks like a child rather than a shrunken adult.

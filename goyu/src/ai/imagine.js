@@ -111,6 +111,13 @@ export function describeStyling(st = {}, pieces = []) {
     if (st.tuck === 'in') bits.push('top fully tucked in');
     else if (st.tuck === 'half') bits.push('top loosely tucked in at the front only (a front tuck)');
   }
+  const bottom = pieces.find((p) => p.category === 'bottom');
+  if (bottom) {
+    const b = bottom.name.toLowerCase();
+    if (st.legs === 'cuffed') bits.push(`the ${b} cuffed with a neat turn-up at the ankle`);
+    if (st.legs === 'rolled') bits.push(`the ${b} rolled up to mid-calf`);
+    if (st.legs === 'boots' && pieces.some((p) => p.art === 'boot')) bits.push(`the ${b} tucked into the boots`);
+  }
   return bits.join('; ');
 }
 

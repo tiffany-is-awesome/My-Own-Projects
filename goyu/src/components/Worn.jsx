@@ -11,7 +11,7 @@ import { Body, Defs, fabricFor } from './GarmentArt.jsx';
 const mirror = (d) => d.replace(/(-?\d+(?:\.\d+)?)[ ,](-?\d+(?:\.\d+)?)/g, (_, x, y) => `${+(400 - x).toFixed(2)} ${y}`);
 
 // ── Mannequin (matte, faceless) ──────────────────────────────────────────────
-// A store mannequin: sculpted head, shaped limbs with elbows, knees and hands, a satin finish with light from the
+// A store mannequin (faceless): smooth head, shaped limbs with elbows, knees and hands, a satin finish with light from the
 // upper left, and a glass display base. Its outline matches the shapes the clothes are drawn to.
 const LEG = 'M150 294 L200 296 L199 312 C198 338 196 360 193 382 C192 392 193 402 195 414 C197 432 194 450 190 466 L190 476 C190 480 187 482 183 482 L175 482 C171 482 168 480 168 476 L168 466 C163 450 159 432 159 414 C159 401 162 392 161 382 C158 358 153 330 150 294 Z';
 const ARM = 'M152 110 C142 118 137 140 136 160 C135 170 134 176 133 184 C131 200 128 218 127 232 C126 236 128 239 131 239 L139 239 C141 238 142 236 142 233 L146 200 C148 186 150 176 152 166 C155 150 159 136 160 124 Z';
@@ -74,11 +74,7 @@ function Mannequin({ headScale = 1 }) {
       <g transform={headScale !== 1 ? `translate(200 102) scale(${headScale.toFixed(3)}) translate(-200 -102)` : undefined}>
         <path d="M189 78 C190 90 188 98 184 104 L216 104 C212 98 210 90 211 78 Z" fill="url(#mq-limb)" />
         <ellipse cx="200" cy="90" rx="11" ry="5" fill="#8F8579" opacity=".18" filter="url(#mq-ao)" />
-        <ellipse cx="174.5" cy="53" rx="3.2" ry="7.5" fill="url(#mq-limb)" /><ellipse cx="225.5" cy="53" rx="3.2" ry="7.5" fill="url(#mq-limb)" />
         <path d={HEAD} fill="url(#mq-head)" />
-        <g fill="#8F8579" opacity=".1"><ellipse cx="191" cy="50" rx="6" ry="3" /><ellipse cx="209" cy="50" rx="6" ry="3" /></g>
-        <path d="M200 44 C199 52 197 58 196.5 62 C198 64 202 64 203.5 62" fill="none" stroke="#A89F93" strokeOpacity=".5" strokeWidth="1" strokeLinecap="round" />
-        <path d="M195 72 C198 73.5 202 73.5 205 72" fill="none" stroke="#A89F93" strokeOpacity=".35" strokeWidth="1" strokeLinecap="round" />
         <ellipse cx="193" cy="34" rx="10" ry="6" fill="#FFFFFF" opacity=".4" filter="url(#mq-ao)" />
       </g>
     </g>
@@ -163,7 +159,19 @@ function WornTop({ item, sleeves = 'down', hemAt }) {
   );
 }
 
-function WornBottom({ item }) {
+/** Trouser outline with its hem at y = H; `taper` narrows the hems (to slip into boots). */
+function trouserPath(wide, H = 476, taper = 0) {
+  const t = (H - 330) / 146;
+  const oR = (wide ? 258 - 2 * t : 252 - 7 * t) - taper, iR = (wide ? 202 : 203) + taper / 2;
+  const oL = 400 - oR, iL = 400 - iR;
+  const top = wide ? 'M148 238 L252 238 C256 262 258 292 258 330' : 'M150 238 L250 238 C253 262 255 292 252 330';
+  const back = wide ? 'L142 330 C142 292 144 262 148 238 Z' : 'L148 330 C145 292 147 262 150 238 Z';
+  const crotch = wide ? 304 : 302;
+  return `${top} L${oR} ${H - 6} C${oR} ${H - 2} ${oR - 3} ${H} ${oR - 7} ${H} L${iR + 5} ${H} C${iR + 2} ${H} ${iR} ${H - 2} ${iR} ${H - 6} L201 ${crotch} L199 ${crotch} L${iL} ${H - 6} C${iL} ${H - 2} ${iL - 2} ${H} ${iL - 5} ${H} L${oL + 7} ${H} C${oL + 3} ${H} ${oL} ${H - 2} ${oL} ${H - 6} ${back}`;
+}
+const LEG_HEM = { full: 476, cuffed: 462, rolled: 414, boots: 446 };
+
+function WornBottom({ item, legs = 'full' }) {
   const id = 'w' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const c = item.colors?.[0]?.hex || '#999';
   const fab = fabricFor(item);
@@ -173,23 +181,33 @@ function WornBottom({ item }) {
     ? 'M152 238 L248 238 C258 290 270 350 280 404 C281 408 278 411 274 411 C226 416 174 416 126 411 C122 411 119 408 120 404 C130 350 142 290 152 238 Z'
     : art === 'shorts'
       ? 'M148 238 L252 238 C255 262 258 292 260 334 C260 338 257 340 253 340 L208 340 C205 340 203 338 203 334 L201 300 L199 300 L197 334 C197 338 195 340 192 340 L147 340 C143 340 140 338 140 334 C142 292 145 262 148 238 Z'
-      : wide
-        ? 'M148 238 L252 238 C256 262 258 292 258 330 L256 470 C256 474 253 476 249 476 L207 476 C204 476 202 474 202 470 L201 304 L199 304 L198 470 C198 474 196 476 193 476 L151 476 C147 476 144 474 144 470 L142 330 C142 292 144 262 148 238 Z'
-        : 'M150 238 L250 238 C253 262 255 292 252 330 L245 470 C245 474 242 476 238 476 L208 476 C205 476 203 474 203 470 L201 302 L199 302 L197 470 C197 474 195 476 192 476 L162 476 C158 476 155 474 155 470 L148 330 C145 292 147 262 150 238 Z';
+      : trouserPath(wide, LEG_HEM[legs] || 476, legs === 'boots' ? 8 : 0);
+  const trouser = art !== 'skirt' && art !== 'shorts';
+  const H = trouser ? LEG_HEM[legs] || 476 : 476;
+  // the turned-up cuff on each leg (cuffed: a neat turn-up; rolled: a few rolls up the calf)
+  const band = legs === 'cuffed' ? 10 : legs === 'rolled' ? 15 : 0;
+  const t = (H - 330) / 146, oR = (wide ? 258 - 2 * t : 252 - 7 * t), iR = wide ? 202 : 203;
   return (
     <g>
       <Defs id={id} c={c} fab={fab} />
       <Body id={id} d={d} c={c} fab={fab}
-        folds={art === 'skirt' ? [] : ['M176 300 Q180 380 174 470', 'M224 300 Q220 380 226 470', 'M160 440 Q176 448 192 440', 'M208 440 Q224 448 240 440']}
-        lights={art === 'skirt' ? [] : ['M164 260 Q160 360 162 460', 'M236 260 Q240 360 238 460']}>
+        folds={art === 'skirt' ? [] : [`M176 300 Q180 ${(300 + H) / 2} 174 ${H - 6}`, `M224 300 Q220 ${(300 + H) / 2} 226 ${H - 6}`, `M160 ${H - 36} Q176 ${H - 28} 192 ${H - 36}`, `M208 ${H - 36} Q224 ${H - 28} 240 ${H - 36}`]}
+        lights={art === 'skirt' ? [] : ['M164 260 Q160 360 162 ' + (H - 16), 'M236 260 Q240 360 238 ' + (H - 16)]}>
         {art === 'skirt' && [130, 146, 162, 178, 194, 210, 226, 242, 258, 274].map((x, i) => (
           <path key={x} d={`M${200 + (x - 200) * 0.4} 248 L${x} 412`} stroke={i % 2 ? '#fff' : shade(c, -0.5)} strokeOpacity={i % 2 ? 0.14 : 0.3} strokeWidth="2.2" />
         ))}
         <rect x="140" y="238" width="120" height="10" fill={shade(c, -0.07)} />
         {art !== 'skirt' && <line x1="200" y1="248" x2="200" y2="290" stroke={shade(c, -0.4)} strokeOpacity=".5" />}
         {art === 'jeans' && <path d="M160 250 Q166 270 184 268 M240 250 Q234 270 216 268" fill="none" stroke="#C99A4B" strokeOpacity=".85" strokeDasharray="2 1.4" />}
-        {art === 'trousers' && <g stroke="#fff" strokeOpacity=".16" strokeWidth="1.2"><line x1="176" y1="250" x2="174" y2="474" /><line x1="224" y1="250" x2="226" y2="474" /></g>}
+        {art === 'trousers' && <g stroke="#fff" strokeOpacity=".16" strokeWidth="1.2"><line x1="176" y1="250" x2="174" y2={H - 2} /><line x1="224" y1="250" x2="226" y2={H - 2} /></g>}
       </Body>
+      {trouser && band > 0 && (
+        <g fill={shade(c, -0.14)} stroke={shade(c, -0.5)} strokeOpacity=".45" strokeWidth=".8">
+          <path d={`M${400 - oR - 1} ${H - band} L${400 - iR + 1} ${H - band} L${400 - iR + 1} ${H} L${400 - oR - 1} ${H} Z`} />
+          <path d={`M${iR - 1} ${H - band} L${oR + 1} ${H - band} L${oR + 1} ${H} L${iR - 1} ${H} Z`} />
+          {legs === 'rolled' && <g fill="none" strokeOpacity=".35"><line x1={400 - oR} y1={H - band / 2} x2={400 - iR} y2={H - band / 2} /><line x1={iR} y1={H - band / 2} x2={oR} y2={H - band / 2} /></g>}
+        </g>
+      )}
     </g>
   );
 }
@@ -389,23 +407,18 @@ function WornAccessory({ item }) {
 }
 
 // Fallback placement for pieces that only have a photo (box: left, top, width, height in %).
-const PHOTO_BOX = { shoes: [36, 86, 28, 9], bottom: [34, 44, 32, 46], top: [29, 19.5, 42, 36], outer: [27, 19, 46, 60], bag: [60, 48, 18, 20], accessory: [42, 18, 16, 14] };
-const PHOTO_ANCHOR = { shoes: 'center bottom', bottom: 'center top', top: 'center top', outer: 'center top', bag: 'center', accessory: 'center top' };
 // The mannequin is drawn at scale 0.9 for a standard adult. Smaller people are drawn smaller, standing on the same floor.
 const FLOOR = 466;
 const placeFor = (s) => ({ tx: (400 - 400 * s) / 2, ty: FLOOR - 500 * s });
-/** Moves a photo box (in % of the stage, set for the standard adult) to match a mannequin drawn at scale s. */
-const scaleBox = ([l, t, w, h], s) => {
-  const { tx, ty } = placeFor(s), k = s / 0.9;
-  return [(tx + ((l * 4 - 20) / 0.9) * s) / 4, (ty + ((t * 5 - 16) / 0.9) * s) / 5, w * k, h * k];
-};
 
 /** size: 1 = a standard adult (175 cm); a child is drawn smaller. Defaults to a typical child size when child is set. */
 export default function Worn({ outfit, photoFor, child = false, size, styling = {} }) {
   const s = 0.9 * (size || (child ? 0.711 : 1));
   const { tx, ty } = placeFor(s);
   const o = outfit || {};
-  const drawable = (k) => o[k] && !photoFor(o[k]);
+  // Every piece is drawn on the mannequin, shaped to the body in its own colors, pattern and fabric, so it always fits
+  // and every styling choice shows. (Photos are shown everywhere else: closet, lists, outfit cards.)
+  const drawable = (k) => !!o[k];
   const acc = drawable('accessory') ? o.accessory : null;
   const under = acc && ['necklace', 'belt'].includes(acc.art); // worn under an open coat
   const isDressTop = o.top?.category === 'dress';
@@ -415,15 +428,18 @@ export default function Worn({ outfit, photoFor, child = false, size, styling = 
   const tuck = !isDressTop && drawable('top') && drawable('bottom') ? styling.tuck || 'out' : 'out';
   const topSleeves = outerOn ? 'down' : styling.sleeves || 'down';
   const top = drawable('top') && (isDressTop ? <WornDress item={o.top} /> : <WornTop item={o.top} sleeves={topSleeves} hemAt={tuck === 'in' ? 246 : undefined} />);
-  const bottom = drawable('bottom') && !isDressTop && <WornBottom item={o.bottom} />;
+  const legs = styling.legs === 'boots' && o.shoes?.art !== 'boot' ? 'full' : styling.legs || 'full';
+  const bottom = drawable('bottom') && !isDressTop && <WornBottom item={o.bottom} legs={legs} />;
+  const shoes = drawable('shoes') && <WornShoes item={o.shoes} />;
   return (
     <>
       <svg className="stage-layer" viewBox="0 0 400 500" aria-label={child ? "Outfit on a child's mannequin" : 'Outfit on a studio mannequin'} role="img">
         <g transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(3)})`}>
         {tied && <TiedBack item={o.outer} />}
         <Mannequin headScale={s < 0.85 ? Math.min(1.32, 1 + (0.85 - s) * 0.9) : 1} />
-        {drawable('shoes') && <WornShoes item={o.shoes} />}
+        {legs !== 'boots' && shoes}
         {tuck === 'in' ? <>{top}{bottom}</> : <>{bottom}{top}</>}
+        {legs === 'boots' && shoes}
         {tuck === 'half' && <g clipPath="url(#front-tuck)">{bottom}</g>}
         {tuck === 'half' && <defs><clipPath id="front-tuck"><path d="M200 236 L262 236 L262 278 L200 262 Z" /></clipPath></defs>}
         {tied && <TiedFront item={o.outer} />}
@@ -433,10 +449,6 @@ export default function Worn({ outfit, photoFor, child = false, size, styling = 
         {acc && !under && <WornAccessory item={acc} />}
         </g>
       </svg>
-      {['shoes', 'bottom', 'top', 'outer', 'bag', 'accessory'].filter((k) => o[k] && photoFor(o[k])).map((k) => {
-        const [l, t, w, h] = scaleBox(PHOTO_BOX[k], s);
-        return <img key={k} className="stage-photo-piece" src={photoFor(o[k])} alt={o[k].name} style={{ left: l + '%', top: t + '%', width: w + '%', height: h + '%', objectPosition: PHOTO_ANCHOR[k] }} />;
-      })}
     </>
   );
 }
