@@ -27,7 +27,7 @@ export function startChoice(extra = {}) {
 }
 
 /** The "Today" weather chip: real weather for a saved place, or a small finder the first time. */
-function LiveWeather({ value, onChange }) {
+export function LiveWeather({ value, onChange }) {
   const [live, setLive] = useState(() => cachedToday());
   const [finding, setFinding] = useState(false);
   const [city, setCity] = useState('');
@@ -53,7 +53,12 @@ function LiveWeather({ value, onChange }) {
     } finally { setBusy(false); }
   }
   if (live) {
-    return <button className={'chip live-chip' + (value.weather === 'live' ? ' on' : '')} onClick={() => use(live)} title={`${live.place}: high ${live.highC}°C, low ${live.lowC}°C, ${Math.round(live.rain * 100)}% chance of rain`}>📍 {liveLabel(live)}</button>;
+    return (
+      <span className="live-wrap">
+        <button className={'chip live-chip' + (value.weather === 'live' ? ' on' : '')} onClick={() => use(live)} title={`${live.place}: high ${live.highC}°C, low ${live.lowC}°C, ${Math.round(live.rain * 100)}% chance of rain`}>📍 {liveLabel(live)}</button>
+        <a className="tiny live-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>
+      </span>
+    );
   }
   if (!finding) return <button className="chip live-chip" onClick={() => setFinding(true)}>📍 Use today's weather</button>;
   return (

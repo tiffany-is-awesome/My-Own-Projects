@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { useAuth, supabase, cloudTable, syncControl } from '../auth.jsx';
 import { ConfirmButton, useToast, useUndoableDelete, useFeedback, setFeedbackOn } from '../components/common.jsx';
+import { forgetPlace } from '../data/weather.js';
 import TipJar, { tipsOn } from '../components/TipJar.jsx';
 import { startTour } from '../components/Tour.jsx';
 import { useAutoDemo, setAutoDemo } from '../components/AutoDemoPhotos.jsx';
@@ -113,6 +114,8 @@ export default function Settings({ go }) {
     }
     dispatch({ type: 'DELETE_ALL' });
     try { await localPhotos.clear(); } catch { /* none stored */ }
+    forgetPlace(); // the weather place too
+    try { localStorage.removeItem('goyu.nudge'); } catch { /* private mode */ }
     forgetCaches();
     for (const k of ['goyu.v1', 'wearwise.v1', 'unique-ava.v1']) { try { localStorage.removeItem(k); } catch { /* ignore */ } }
     syncControl.paused = false;
@@ -169,6 +172,7 @@ export default function Settings({ go }) {
           <li><b>Sent to an AI image model</b> (through Puter, only when you tap "Make a realistic AI photo" or "Realistic photo (AI)"): the text details of the piece or outfit, and for an outfit, your own photos of those pieces (so the AI can copy them). The picture that comes back is labelled AI and kept separately; it never replaces your photos.</li>
           <li><b>Saved to your account</b> (Supabase, only when you're signed in): your whole Goyu data. Clothing and inspiration photos are kept as private files in your own account folder. Each account can only read its own data and photos.</li>
           <li><b>Saved in this browser:</b> the same data, so it works offline. "Delete all my data" below removes both copies.</li>
+          <li><b>Sent to Open-Meteo</b> (a free weather service, only when you use "📍 Use today's weather"): the city you type, or your rough location (about 10 km) if you tap "Use my location". No name, no clothes. The place and today's forecast are kept on this device so it doesn't ask again. <button type="button" className="linklike plain" onClick={() => { forgetPlace(); toast('Weather place forgotten'); }}>Forget my weather place</button></li>
           <li><b>Shared lookbook links</b> contain the outfit names and each piece's name, type and colors, <i>no photos</i>. Anyone you send the link to can see those, as illustrations.</li>
         </ul>
       </section>

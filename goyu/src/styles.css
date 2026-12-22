@@ -1010,3 +1010,56 @@ button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .live-find .input { flex: 1; min-width: 160px; height: 34px; }
 .live-err { width: 100%; color: var(--danger, #b3261e); }
 .live-note { width: 100%; }
+
+/* ── Calm homepage ─────────────────────────────────────────────── */
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; cursor: pointer; }
+.link-btn:hover { text-decoration-color: currentColor; }
+.home.calm { max-width: 1080px; margin: 0 auto; }
+.calm-head { display: grid; gap: 6px; margin: 18px 0 26px; animation: calmIn .7s ease both; }
+.calm-hello { font-size: 14px; color: var(--ink-3, #777); }
+.calm-head .h1 { font-size: clamp(30px, 4.2vw, 44px); font-weight: 600; letter-spacing: -.02em; margin: 0; }
+.calm-occasions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.calm .chip { border-radius: 999px; }
+.calm .today-card { border: 0; border-radius: 22px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 12px 40px rgba(0,0,0,.06); animation: calmIn .8s .08s ease both; }
+.calm .today-body { padding: 32px; gap: 14px; align-content: center; }
+.calm .today-body .h2 { font-size: 26px; font-weight: 600; line-height: 1.2; margin: 0; }
+.today-weather { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.today-more summary { cursor: pointer; color: var(--ink-3, #777); list-style: none; }
+.today-more summary::-webkit-details-marker { display: none; }
+.today-more summary::after { content: ' ＋'; font-size: 11px; }
+.today-more[open] summary::after { content: ' −'; }
+.today-more[open] { display: grid; gap: 12px; }
+.calm .family-banner { border: 0; border-radius: 22px; background: #fff; margin: 22px 0 0; padding: 20px 24px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 28px rgba(0,0,0,.05); animation: calmIn .8s .16s ease both; }
+.calm .family-banner:hover { transform: translateY(-1px); box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 12px 32px rgba(0,0,0,.08); }
+.calm .family-banner-text b { font-size: 17px; font-weight: 600; }
+.calm-links { display: flex; flex-wrap: wrap; gap: 10px 26px; justify-content: center; margin: 30px 0 8px; font-size: 14px; animation: calmIn .8s .24s ease both; }
+.calm-recent { margin-top: 36px; }
+.calm-recent .h3 { font-size: 17px; font-weight: 600; margin: 0; }
+.calm .recent-row .card { border: 0; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 20px rgba(0,0,0,.05); }
+.calm-count { text-align: center; margin: 36px 0 0; }
+.calm-count a, .calm-count button { font-size: inherit; }
+.calm-tip { margin-top: 18px; }
+.calm-empty { border-radius: 22px; }
+@keyframes calmIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .calm-head, .calm .today-card, .calm .family-banner, .calm-links { animation: none; } }
+@media (max-width: 720px) {
+  .calm .today-body { padding: 22px; }
+  .calm-head { margin: 8px 0 18px; }
+  .calm-links { justify-content: flex-start; gap: 10px 20px; }
+}
+/* first visit */
+.welcome-copy .hero-title { font-size: clamp(32px, 4.4vw, 48px); font-weight: 600; letter-spacing: -.02em; }
+.calm-lede { margin: 0; font-size: 17px; line-height: 1.6; max-width: 460px; }
+.calm-cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.calm-steps { margin: 4px 0 0; letter-spacing: .01em; }
+.welcome-copy { gap: 20px; }
+/* calm first visit: one soft card, no blurry blobs */
+.welcome .welcome-art { background: var(--paper); }
+.welcome .hero-blob { display: none; }
+.welcome .hero-frame { border-radius: 24px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 16px 48px rgba(0,0,0,.07); animation: calmIn .8s ease both; }
+.welcome .hero-dots { margin-top: 14px; }
+.welcome-copy { animation: calmIn .8s .1s ease both; }
+@media (prefers-reduced-motion: reduce) { .welcome .hero-frame, .welcome-copy { animation: none; } }
+.live-wrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.live-credit { color: var(--ink-3); text-decoration: none; font-size: 10px; padding-left: 4px; }
+.live-credit:hover { text-decoration: underline; }
