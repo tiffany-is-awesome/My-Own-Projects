@@ -30,6 +30,20 @@
 
 
 
+
+## 2026-12-22 · Walkthrough video: captions beside the dot, bigger player
+
+**Why:** the owner said the video was too small, and that captions in a separate band meant looking at two places at once. Captions may cover things, just not the important ones, and they must not blend in with the site.
+
+**What changed:**
+- **The site fills the whole video again** (no inner frame).
+- **Captions sit right next to the dot.** Each time, the caption tries both sides and above and below, at a few shapes (wide and short to narrow and tall), and picks the spot that keeps the dot and the thing being tapped or zoomed into visible. It re-checks after every camera move.
+- **Captions can't blend in:** dark charcoal boxes with white text, a red stripe, a red number and a white-and-red outline, unlike anything on Goyu's white pages.
+- **Bigger player:** the video window uses nearly the whole screen (edge to edge on phones), with a **⛶ Full screen** button that also turns Android phones sideways where allowed. `Modal` takes an optional `className`.
+- Still 1:58, silent, about 12 MB.
+
+**Files:** `goyu-walkthrough.mp4`, `goyu-walkthrough.jpg`, `goyu/video/stage.html`, `goyu/video/film.py`, `goyu/video/README.md`, `src/components/WalkthroughVideo.jsx`, `src/components/common.jsx`, `src/styles.css`.
+
 ## 2026-12-22 · Walkthrough video: 2 minutes, captions never in the way, a clear dot, no music
 
 **Why:** the owner asked for a two-minute video, captions that don't block anything, a dot that's always clearly visible, and then no music at all.

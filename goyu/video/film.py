@@ -77,7 +77,7 @@ async def main():
         async def point(loc, show=True):
             await into_view(loc)
             r = await rect(loc)
-            await S('([x, y]) => pointer(x, y)', [r['x'], r['y']])
+            await S('([x, y, rc]) => pointer(x, y, rc)', [r['x'], r['y'], {'x': r['x'] - r['w'] / 2, 'y': r['y'] - r['h'] / 2, 'w': r['w'], 'h': r['h']}])
             await wait(0.6)
             return r
         async def click(loc, after=0.8, move=True):
@@ -92,6 +92,7 @@ async def main():
             await into_view(loc)
             r = await rect(loc)
             await S('([x, y, s, ms]) => camTo(x, y, s, ms)', [r['x'] + dx, r['y'] + dy, s, ms])
+            await S('([rc, ms]) => focusOn(rc, ms)', [{'x': r['x'] - r['w'] / 2, 'y': r['y'] - r['h'] / 2, 'w': r['w'], 'h': r['h']}, ms])
             await wait(ms / 1000 + after)
         async def look_at(x, y, s=1.5, ms=1100, after=0.6):
             await S('([x, y, s, ms]) => camTo(x, y, s, ms)', [x, y, s, ms]); await wait(ms / 1000 + after)

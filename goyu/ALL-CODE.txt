@@ -4423,7 +4423,7 @@ export function Meter({ value, max = 5 }) {
   return <span className="meter" role="img" aria-label={`${value} of ${max}`}>{Array.from({ length: max }, (_, i) => <i key={i} className={i < value ? 'on' : ''} />)}</span>;
 }
 
-export function Modal({ title, onClose, children, wide }) {
+export function Modal({ title, onClose, children, wide, className = '' }) {
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
@@ -4431,7 +4431,7 @@ export function Modal({ title, onClose, children, wide }) {
   }, [onClose]);
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={'modal' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={'modal' + (wide ? ' wide' : '') + (className ? ' ' + className : '')} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head"><h2 className="h2">{title}</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
         {children}
       </div>
@@ -6419,7 +6419,8 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
 
 // "Watch the video": a 2-minute walkthrough of Goyu (filmed on the real site, captions in boxes, no sound).
 // The video file sits next to goyu.html on the site, so it isn't packed into the page and only loads when played.
-import { useState } from 'react';
+// Big on every screen: the window uses nearly the whole screen, and "Full screen" turns a phone sideways where it can.
+import { useRef, useState } from 'react';
 import { Modal } from './common.jsx';
 
 export const VIDEO_SRC = 'goyu-walkthrough.mp4';
@@ -6428,19 +6429,35 @@ export const POSTER_SRC = 'goyu-walkthrough.jpg';
 export default function WalkthroughVideoButton({ className = 'btn sm' }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  const ref = useRef(null);
+  async function fullScreen() {
+    const v = ref.current;
+    if (!v) return;
+    try {
+      if (v.requestFullscreen) await v.requestFullscreen();
+      else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();   // iPhone
+      await screen.orientation?.lock?.('landscape');                  // Android: turn sideways (ignored where not allowed)
+    } catch { /* the browser said no: the video still plays in the window */ }
+  }
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>▶ Watch the video</button>
       {open && (
-        <Modal title="How Goyu works · 2-minute video" onClose={() => setOpen(false)} wide>
+        <Modal title="How Goyu works" onClose={() => setOpen(false)} className="video-modal">
           {failed ? (
             <p className="small">The video couldn't load here. You can open it directly: <a href={VIDEO_SRC} target="_blank" rel="noopener noreferrer">goyu-walkthrough.mp4</a></p>
           ) : (
-            <video className="walkthrough-video" src={VIDEO_SRC} poster={POSTER_SRC} controls autoPlay playsInline preload="metadata" onError={() => setFailed(true)}>
-              Your browser can't play this video. <a href={VIDEO_SRC}>Download it</a> instead.
-            </video>
+            <>
+              <video ref={ref} className="walkthrough-video" src={VIDEO_SRC} poster={POSTER_SRC} controls autoPlay playsInline preload="metadata" onError={() => setFailed(true)}>
+                Your browser can't play this video. <a href={VIDEO_SRC}>Download it</a> instead.
+              </video>
+              <div className="video-bar">
+                <button type="button" className="btn sm accent" onClick={fullScreen}>⛶ Full screen</button>
+                <span className="tiny">2 minutes · no sound. On a phone, turn it sideways for the biggest picture.</span>
+              </div>
+            </>
           )}
-          <p className="tiny" style={{ marginTop: 8 }}>Filmed on the real site with the demo closet. No sound: the captions tell the story. AI features are described, not shown, because the recording ran without AI.</p>
+          <p className="tiny" style={{ marginTop: 8 }}>Filmed on the real site with the demo closet. AI features are described, not shown, because the recording ran without AI.</p>
         </Modal>
       )}
     </>
@@ -8959,6 +8976,16 @@ button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .cal-cap { font-size: 10px; line-height: 1.25; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; padding: 0 1px; }
 @media (max-width: 760px) { .cal-cap { display: none; } }
 .walkthrough-video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; }
+/* the walkthrough video: as big as the screen allows */
+.modal.video-modal { width: min(1280px, 100%); padding: 16px 18px 14px; }
+.modal.video-modal .modal-head { margin-bottom: 10px; }
+.video-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.overlay:has(.video-modal) { padding: 10px; }
+@media (max-width: 600px) {
+  .overlay:has(.video-modal) { padding: 0; place-items: center stretch; }
+  .modal.video-modal { width: 100%; max-height: 100vh; padding: 12px 10px; }
+  .modal.video-modal .walkthrough-video { border-radius: 6px; }
+}
 
 
 ====================================================================================================
