@@ -385,11 +385,11 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target && e.target.id === "firstText") { e.preventDefault(); $("#firstAdd").requestSubmit(); }
 });
 
-/* The 4-minute walkthrough video. It opens full screen, with no sound: every word is on screen. */
+/* The 2-minute walkthrough video. It opens full screen, with no sound: every word is on screen. */
 function openVideo() {
   openModal(`<div class="walk-top"><h2 id="authTitle">How Koken works</h2><button class="btn primary walk-close" data-act="auth-close">Close</button></div>
     <video class="walk-video" src="video/koken-walkthrough.mp4" poster="video/poster.jpg" controls playsinline preload="metadata" aria-label="Video: how Koken works. No sound; all the words are on screen."></video>
-    <p class="small muted walk-note">No sound: everything is written on screen. Follow the gold arrow to see what to tap.</p>`, ".walk-close");
+    <p class="small muted walk-note">No sound: everything is written on screen. The gold outline shows what to tap.</p>`, ".walk-close");
   $("#authModal").classList.add("video-open");
   const v = document.querySelector(".walk-video");
   if (v) {

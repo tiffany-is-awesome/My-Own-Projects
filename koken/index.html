@@ -5468,7 +5468,7 @@ document.addEventListener("click", e => {
         <button class="btn" data-act="install-guide">${icon("home")}Put Koken on your Home Screen</button>
         <button class="btn" data-act="prefs">${icon("leaf")}Diet & equipment</button>
         <button class="btn" data-act="tour">${icon("info")}How to use Koken (tour)</button>
-        <button class="btn" data-act="video">${icon("play")}Watch the 4-minute video</button>
+        <button class="btn" data-act="video">${icon("play")}Watch the 2-minute video</button>
         <button class="btn" data-act="send-feedback">${icon("chat")}Send feedback</button>
       </div>
       <div class="form-actions"><button class="linkbtn" data-act="auth-close">Close</button></div>`, "[data-act=prefs]"); break;
@@ -6589,7 +6589,7 @@ const Tour = (() => {
     box.innerHTML = (seen()
       ? `<button class="linkbtn howto-quiet" data-act="tour">${icon("info")}How to use Koken</button>`
       : `<button class="linkbtn howto-new" data-act="tour">${icon("spark")}New here? See how Koken works →</button>`)
-      + `<button class="linkbtn howto-video" data-act="video">${icon("play")}Watch the 4-minute video</button>`;
+      + `<button class="linkbtn howto-video" data-act="video">${icon("play")}Watch the 2-minute video</button>`;
   }
   return { open, close, move, renderLink, steps: STEPS };
 })();
@@ -7965,11 +7965,11 @@ document.addEventListener("keydown", e => {
     "#firstAdd").requestSubmit(); }
 });
 
-/* The 4-minute walkthrough video. It opens full screen, with no sound: every word is on screen. */
+/* The 2-minute walkthrough video. It opens full screen, with no sound: every word is on screen. */
 function openVideo() {
   openModal(`<div class="walk-top"><h2 id="authTitle">How Koken works</h2><button class="btn primary walk-close" data-act="auth-close">Close</button></div>
     <video class="walk-video" src="video/koken-walkthrough.mp4" poster="video/poster.jpg" controls playsinline preload="metadata" aria-label="Video: how Koken works. No sound; all the words are on screen."></video>
-    <p class="small muted walk-note">No sound: everything is written on screen. Follow the gold arrow to see what to tap.</p>`, 
+    <p class="small muted walk-note">No sound: everything is written on screen. The gold outline shows what to tap.</p>`, 
       ".walk-close");
   $("#authModal").classList.add("video-open");
   const v = document.querySelector(".walk-video");
