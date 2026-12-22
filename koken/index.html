@@ -5460,7 +5460,7 @@ document.addEventListener("click", e => {
         <button class="btn" data-act="install-guide">${icon("home")}Put Koken on your Home Screen</button>
         <button class="btn" data-act="prefs">${icon("leaf")}Diet & equipment</button>
         <button class="btn" data-act="tour">${icon("info")}How to use Koken (tour)</button>
-        <button class="btn" data-act="video">${icon("play")}Watch the 2-minute video</button>
+        <button class="btn" data-act="video">${icon("play")}Watch the 3-minute video</button>
         <button class="btn" data-act="send-feedback">${icon("chat")}Send feedback</button>
       </div>
       <div class="form-actions"><button class="linkbtn" data-act="auth-close">Close</button></div>`, "[data-act=prefs]"); break;
@@ -6581,7 +6581,7 @@ const Tour = (() => {
     box.innerHTML = (seen()
       ? `<button class="linkbtn howto-quiet" data-act="tour">${icon("info")}How to use Koken</button>`
       : `<button class="linkbtn howto-new" data-act="tour">${icon("spark")}New here? See how Koken works →</button>`)
-      + `<button class="linkbtn howto-video" data-act="video">${icon("play")}Watch the 2-minute video</button>`;
+      + `<button class="linkbtn howto-video" data-act="video">${icon("play")}Watch the 3-minute video</button>`;
   }
   return { open, close, move, renderLink, steps: STEPS };
 })();
@@ -7957,11 +7957,11 @@ document.addEventListener("keydown", e => {
     "#firstAdd").requestSubmit(); }
 });
 
-/* The 2-minute walkthrough video (no sound: everything is in words on screen). */
+/* The 3-minute walkthrough video (gentle music; every word is on screen too). */
 function openVideo() {
-  openModal(`<h2 id="authTitle">Koken in 2 minutes</h2>
-    <video class="walk-video" src="video/koken-walkthrough.mp4" poster="video/poster.jpg" controls playsinline preload="metadata" aria-label="Video: how Koken works. No sound; all the words are on screen."></video>
-    <p class="small muted">No sound needed: everything is written on screen. Tap the video for full screen.</p>
+  openModal(`<h2 id="authTitle">Koken in 3 minutes</h2>
+    <video class="walk-video" src="video/koken-walkthrough.mp4" poster="video/poster.jpg" controls playsinline preload="metadata" aria-label="Video: how Koken works, with gentle music. All the words are on screen."></video>
+    <p class="small muted">It has gentle music, and every word is written on screen, so you can watch it with the sound off too. Tap the video for full screen.</p>
     <div class="form-actions"><button class="btn primary" data-act="auth-close">Close</button><button class="linkbtn" data-act="tour">Try the tour instead</button></div>`, 
       ".walk-video");
   const v = document.querySelector(".walk-video");
