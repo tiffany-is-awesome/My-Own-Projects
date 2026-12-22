@@ -1,4 +1,4 @@
-# Settings → ▶ Watch the video: the walkthrough loads, plays (5+ minutes, 1920 wide) and closes with Escape, on laptop and phone.
+# Settings → ▶ Watch the video: the walkthrough loads, plays (about 2 minutes, 1920 wide) and closes with Escape, on laptop and phone.
 import sys
 res = []
 def ok(n, c, d=''): res.append(bool(c)); print('PASS' if c else 'FAIL', n, d)
@@ -12,7 +12,7 @@ with sync_playwright() as p:
         pg.get_by_role('button', name='▶ Watch the video').click(); pg.wait_for_timeout(3000)
         v=pg.locator('video.walkthrough-video')
         info = pg.evaluate("(() => { const v = document.querySelector('video.walkthrough-video'); return v && [Math.round(v.duration), v.videoWidth, v.readyState, v.paused ? 'paused' : 'playing', v.error && v.error.code]; })()")
-        ok(f"[{vp['width']}] the walkthrough video loads and plays", v.count() == 1 and info[0] >= 300 and info[1] == 1920 and info[4] is None, str(info))
+        ok(f"[{vp['width']}] the walkthrough video loads and plays", v.count() == 1 and 100 <= info[0] <= 130 and info[1] == 1920 and info[4] is None, str(info))
         pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
         ok(f"[{vp['width']}] Escape closes it", pg.locator('video.walkthrough-video').count() == 0)
 print('SUMMARY', sum(res), '/', len(res))

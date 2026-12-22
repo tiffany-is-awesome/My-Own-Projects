@@ -29,6 +29,21 @@
 
 
 
+
+## 2026-12-22 · Walkthrough video: 2 minutes, captions never in the way, a clear dot, no music
+
+**Why:** the owner asked for a two-minute video, captions that don't block anything, a dot that's always clearly visible, and then no music at all.
+
+**What changed:**
+- **1:57 long** (was 5:25): tighter scenes and one-line captions. The builder and phone scenes are skipped (the end card mentions phones; a tip mentions the builder). The film plays ×1.2.
+- **Captions never cover the site:** the site now sits in a rounded frame, and the caption boxes live in a band underneath it, sliding sideways to stay under the dot.
+- **The dot:** big, solid red with a white ring and a dark outline, a soft pulsing halo, and a ripple on every tap. It stays on screen the whole time.
+- **No music:** the video has no sound track. `goyu/video/piano.py` was removed.
+- The end card keeps the floating clothes away from the small print, with a soft white glow behind the words.
+- 9 MB (was 33 MB).
+
+**Files:** `goyu-walkthrough.mp4`, `goyu-walkthrough.jpg`, `goyu/video/stage.html`, `goyu/video/film.py`, `goyu/video/README.md`, `src/components/WalkthroughVideo.jsx`, `tests/e2e/video.py`.
+
 ## 2026-12-22 · Lighter, cheerful piano for the video
 
 **Why:** the owner found the first piano track too echo-y and wobbly, and asked for something light and cheerful.
