@@ -1034,6 +1034,29 @@ footer::before{background:#e9c27a}
 .rulesbox .rr-busy{display:inline-block;width:14px;height:14px;border:2px solid #e3cfa6;border-top-color:var(--main);border-radius:50%;animation:rrspin .8s linear infinite;vertical-align:-2px;margin-right:6px}
 @keyframes rrspin{to{transform:rotate(360deg)}}
 </style>
+<style id="moveSecCss">/*MOVESECTIONS*/
+.secbar{display:flex;align-items:center;gap:6px;margin:0 0 8px;font:600 13px 'Nunito Sans',sans-serif;color:var(--soft)}
+.secbar span{margin-right:auto}
+.secbar .edi,.edtools .edi{flex:none}
+.secbar .edi{width:36px;height:36px}
+.edi:disabled{opacity:.35;cursor:default;color:var(--soft);border-color:var(--line)}
+#aboutRoot .sec>.steps,#aboutRoot .sec>h2,#aboutRoot .sec>.panel,#aboutRoot .sec>.policy,.memside .sec>.policy{margin-top:0;margin-bottom:0}
+#aboutRoot .aboutgrid>div>.sec{margin-top:30px}
+#aboutRoot aside>.sec+.sec,#aboutRoot aside>.rulesbox+.sec,.memside>.sec+.sec,.memside>.rulesbox+.sec{margin-top:20px}
+.memcard>.sec{margin-top:18px}
+.memcard>.secprice:not(.moved){margin-top:0}
+.memcard .sec .memlist{margin-top:0}
+.memcard>.secprice:not(.moved),.memcard>.secconds.moved{padding-right:200px}
+@media (max-width:1180px){.memcard>.secprice:not(.moved),.memcard>.secconds.moved{padding-right:0}}
+#aboutRoot .pickbox{background:var(--j1);color:#fff8ec;border:0}
+#aboutRoot .pickbox h3,#aboutRoot .pickbox b{color:#fff8ec}
+#aboutRoot .pickbox .sub{color:rgba(255,248,236,.85)}
+#aboutRoot .sec .panel .ed:focus{color:var(--ink)}
+.editing .faqed{padding-right:112px}
+.secmoved{animation:secmoved 1.2s ease-out}
+@keyframes secmoved{from{outline:3px solid var(--gold);outline-offset:6px}to{outline:3px solid transparent;outline-offset:6px}}
+@media (prefers-reduced-motion:reduce){.secmoved{animation:none}}
+</style>
 </head>
 <body>
 
@@ -1941,40 +1964,78 @@ function renderFoot() {
     <span class="footlinks">${abEditing ? `<span class="footlink">${ed(a.foot_link, { p: "foot_link", ph: "Link name" })}</span>` : `<a href="#about">${esc(a.foot_link)}</a>`} <a href="#account" id="footAcct"${isAdmin ? ' class="hidden"' : ""}>My account</a></span>`;
   if (abEditing) wireEditable(box);
 }
-const tools = (list, i, n) => abEditing ? `<span class="edtools">${list === "faq" && i > 0 ? `<button class="edi" data-mv="${list}:${i}:-1" title="Move up" aria-label="Move up">↑</button>` : ""}${list === "faq" && i < n - 1 ? `<button class="edi" data-mv="${list}:${i}:1" title="Move down" aria-label="Move down">↓</button>` : ""}<button class="edi" data-rm="${list}:${i}" title="Remove" aria-label="Remove">×</button></span>` : "";
+/* --- moving sections and lines --- */
+const SEC_DEF = { main: ["steps", "faq"], side: ["pick", "fees", "mem", "hello", "priv"], card: ["price", "conds"], mside: ["join", "fees"] };
+function secOrder(area) {
+  const def = SEC_DEF[area], o = settings.page_order, saved = o && Array.isArray(o[area]) ? o[area] : [];
+  const keep = [...new Set(saved)].filter(k => def.includes(k));
+  return [...keep, ...def.filter(k => !keep.includes(k))];
+}
+/* parts = { key: [name shown to the owner, html] }; empty parts are left out */
+function secsHTML(area, parts) {
+  const keys = secOrder(area).filter(k => parts[k] && parts[k][1]);
+  return keys.map((k, i) => {
+    const [name, html] = parts[k], btn = (d, w, ar, off) => `<button type="button" class="edi" data-sec="${area}:${k}:${d}" title="Move ${w}" aria-label="Move ${esc(name)} ${w}"${off ? " disabled" : ""}>${ar}</button>`;
+    return `<div class="sec sec${k}${k !== SEC_DEF[area][i] ? " moved" : ""}">${abEditing ? `<div class="secbar"><span>${esc(name)}</span>${btn(-1, "up", "↑", i === 0)}${btn(1, "down", "↓", i === keys.length - 1)}</div>` : ""}${html}</div>`;
+  }).join("");
+}
+/* redraw after a move, keeping the moved piece under the finger */
+function keepSpot(root, btn, redraw, sels, box) {
+  const top = btn.getBoundingClientRect().top; redraw();
+  const el = sels.map(q => root.querySelector(q + ":not(:disabled)")).find(Boolean); if (!el) return;
+  scrollBy({ top: el.getBoundingClientRect().top - top, behavior: "instant" });
+  el.focus({ preventScroll: true }); const b = el.closest(box); if (b) b.classList.add("secmoved");
+}
+function wireSecs(root, redraw) {
+  root.querySelectorAll("[data-sec]").forEach(b => b.onclick = () => {
+    const [area, k, ds] = b.dataset.sec.split(":"), d = Number(ds);
+    /* swap with the neighbour on screen, so hidden parts never swallow a tap */
+    const shown = [...root.querySelectorAll(`[data-sec^="${area}:"][data-sec$=":1"]`)].map(x => x.dataset.sec.split(":")[1]);
+    const other = shown[shown.indexOf(k) + d]; if (!other) return;
+    const arr = secOrder(area), i = arr.indexOf(k), j = arr.indexOf(other); [arr[i], arr[j]] = [arr[j], arr[i]];
+    settings.page_order = { ...(settings.page_order || {}), [area]: arr };
+    abQueue("page_order", true);
+    keepSpot(root, b, redraw, [`[data-sec="${area}:${k}:${d}"]`, `[data-sec="${area}:${k}:${-d}"]`], ".sec");
+  });
+}
+const tools = (list, i, n) => abEditing ? `<span class="edtools">${i > 0 ? `<button class="edi" data-mv="${list}:${i}:-1" title="Move up" aria-label="Move up">↑</button>` : ""}${i < n - 1 ? `<button class="edi" data-mv="${list}:${i}:1" title="Move down" aria-label="Move down">↓</button>` : ""}<button class="edi" data-rm="${list}:${i}" title="Remove" aria-label="Remove">×</button></span>` : "";
 function renderAbout() {
   abEditing = isAdmin && !abPreview;
   const a = ap(), E = abEditing, mem = subOn();
   const late = Number(settings.late_fee_per_day) || 0;
   const bar = !isAdmin ? "" : E
-    ? `<div class="edbar"><span><b>Editing mode.</b> Click any text to change it. Your changes save on their own.</span><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
+    ? `<div class="edbar"><span><b>Editing mode.</b> Click any text to change it, or use the arrows to move things. Your changes save on their own.</span><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
     : `<div class="edbar"><span>This is what your customers see.</span><button class="btn small" id="edPrev">Back to editing</button></div>`;
   $("aboutRoot").innerHTML = `${bar}<div class="aboutgrid${E ? " editing" : ""}">
     <div>
       ${ed(a.tag, { p: "tag", cls: "hand", ph: "Small heading" })}<h1>${ed(a.title, { p: "title", ph: "Page title" })}</h1>
       ${ed(settings.about_text || (E ? "" : "A little lending shelf in our neighborhood."), { k: "about_text", tag: "p", cls: "lead", line: false, ph: "A few words about Lib'row" })}
-      <div class="steps" style="margin-top:22px">
+      ${secsHTML("main", {
+        steps: ["Steps", `<div class="steps">
         ${(E ? a.steps : a.steps.filter(s => s.t || s.p)).map((s, i) => `<div class="step"><b>${i + 1}.</b>${tools("steps", i, a.steps.length)}${ed(s.t, { p: `steps.${i}.t`, tag: "h3", ph: "Step title" })}${ed(s.p, { p: `steps.${i}.p`, tag: "p", line: false, ph: "What happens in this step" })}</div>`).join("")}
         ${E ? `<button class="edadd" id="addStep">+ Add a step</button>` : ""}
-      </div>
-      ${a.faq.length || E ? `<h2 style="margin-top:36px">${ed(a.faq_title, { p: "faq_title", ph: "Section title" })}</h2>
+      </div>`],
+        faq: ["Questions", a.faq.length || E ? `<h2>${ed(a.faq_title, { p: "faq_title", ph: "Section title" })}</h2>
       <div class="faq">${E ? a.faq.map((x, i) => `<div class="faqed">${tools("faq", i, a.faq.length)}${ed(x.q, { p: `faq.${i}.q`, tag: "div", cls: "q", ph: "Type a question" })}${ed(x.a, { p: `faq.${i}.a`, tag: "div", cls: "ans", line: false, ph: "Type the answer" })}</div>`).join("") + `<button class="edadd" id="addFaq">+ Add a question</button>`
-        : a.faq.filter(x => x.q).map(x => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`).join("")}</div>` : ""}
+        : a.faq.filter(x => x.q).map(x => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`).join("")}</div>` : ""]
+      })}
     </div>
     <aside>${E ? rulesBoxHTML() : ""}
-      <div class="panel"><h3 style="font-size:24px">${ed(a.pick_title, { p: "pick_title", ph: "Box title" })}</h3>
+      ${secsHTML("side", {
+        pick: ["Pickup box", `<div class="panel pickbox"><h3 style="font-size:24px">${ed(a.pick_title, { p: "pick_title", ph: "Box title" })}</h3>
         ${settings.pickup_spot || E ? `<p><b>${ed(a.where_lbl, { p: "where_lbl" })}</b> ${ed(settings.pickup_spot || "", { k: "pickup_spot", ph: "Like: Blue gate, near the corner store" })}</p>` : ""}
         ${settings.pickup_hours || E ? `<p><b>${ed(a.when_lbl, { p: "when_lbl" })}</b> ${ed(settings.pickup_hours || "", { k: "pickup_hours", ph: "Like: Weekdays 4 to 7 PM" })}</p>` : ""}
         ${ed(settings.pickup_info || (E ? "" : "Pick up and return at our door."), { k: "pickup_info", tag: "p", cls: "sub", line: false, ph: "How pickup and returns work" })}
-        ${ed(a.pick_note, { p: "pick_note", tag: "p", cls: "sub small14", line: false, ph: "A small note" })}</div>
-      ${E ? `<div class="policy"><p class="carenote"><span class="ci" aria-hidden="true">📖</span>${ed(settings.care_note || "", { k: "care_note", line: false, ph: "Book care note (leave empty to hide it)" })}</p><b>${ed(a.fees_title, { p: "fees_title" })}</b><ul>
+        ${ed(a.pick_note, { p: "pick_note", tag: "p", cls: "sub small14", line: false, ph: "A small note" })}</div>`],
+        fees: ["Fees box", E ? `<div class="policy"><p class="carenote"><span class="ci" aria-hidden="true">📖</span>${ed(settings.care_note || "", { k: "care_note", line: false, ph: "Book care note (leave empty to hide it)" })}</p><b>${ed(a.fees_title, { p: "fees_title" })}</b><ul>
           <li>${ed(a.late_before, { p: "late_before" })}<span class="money">${esc(settings.currency || "₱")}${edNum("late_fee_per_day", late)}</span>${ed(a.late_after, { p: "late_after" })}<span class="edhint">${late ? "" : " (a fee of 0 hides this line)"}</span></li>
           <li>${ed(settings.damage_policy || "", { k: "damage_policy", line: false, ph: "What happens if a book comes back damaged or lost" })}</li>
           ${a.fees_extra.map((t, i) => `<li>${ed(t, { p: `fees_extra.${i}`, line: false, ph: "Something good to know" })}${tools("fees_extra", i, a.fees_extra.length)}</li>`).join("")}
-        </ul><button class="edadd" id="addFee">+ Add a line</button></div>` : feesHTML()}
-      ${mem || E ? `<div class="panel${mem ? "" : " faded"}" style="margin-top:18px">${mem ? "" : `<p class="edhint" style="margin:0 0 6px">Hidden from customers. Turn it on in Business → Members.</p>`}<h3 style="font-size:22px">${ed(settings.sub_name || "Membership", { k: "sub_name", ph: "Membership name" })}</h3><p class="sub">${E ? `<span class="money">${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price || 0))}</span>` : money(settings.sub_price || 0)} ${esc(perTxt())}</p>${E ? `<span class="btn light small">${ed(a.mem_btn, { p: "mem_btn" })}</span> <a class="edhint" href="#membership" style="margin-left:8px">Edit the membership page →</a>` : `<a class="btn light small" href="#membership">${esc(a.mem_btn)}</a>`}</div>` : ""}
-      <div class="panel" style="margin-top:18px"><h3 style="font-size:22px">${ed(a.hello_title, { p: "hello_title" })}</h3>${ed(a.hello_text, { p: "hello_text", tag: "p", cls: "sub", line: false })}<div class="rowbtns">${E ? `<span class="btn small">${ed(a.hello_fb, { p: "hello_fb" })}</span>` : `<button class="btn small" id="abFb">${esc(a.hello_fb)}</button>`}</div></div>
-      <div class="panel privacy" style="margin-top:18px"><h3 style="font-size:20px">${ed(a.priv_title, { p: "priv_title" })}</h3>${ed(a.priv_text, { p: "priv_text", tag: "p", cls: "sub", line: false, ph: "What you collect and why" })}</div>
+        </ul><button class="edadd" id="addFee">+ Add a line</button></div>` : feesHTML()],
+        mem: ["Membership box", mem || E ? `<div class="panel${mem ? "" : " faded"}">${mem ? "" : `<p class="edhint" style="margin:0 0 6px">Hidden from customers. Turn it on in Business → Members.</p>`}<h3 style="font-size:22px">${ed(settings.sub_name || "Membership", { k: "sub_name", ph: "Membership name" })}</h3><p class="sub">${E ? `<span class="money">${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price || 0))}</span>` : money(settings.sub_price || 0)} ${esc(perTxt())}</p>${E ? `<span class="btn light small">${ed(a.mem_btn, { p: "mem_btn" })}</span> <a class="edhint" href="#membership" style="margin-left:8px">Edit the membership page →</a>` : `<a class="btn light small" href="#membership">${esc(a.mem_btn)}</a>`}</div>` : ""],
+        hello: ["Say hello box", `<div class="panel"><h3 style="font-size:22px">${ed(a.hello_title, { p: "hello_title" })}</h3>${ed(a.hello_text, { p: "hello_text", tag: "p", cls: "sub", line: false })}<div class="rowbtns">${E ? `<span class="btn small">${ed(a.hello_fb, { p: "hello_fb" })}</span>` : `<button class="btn small" id="abFb">${esc(a.hello_fb)}</button>`}</div></div>`],
+        priv: ["Privacy box", `<div class="panel privacy"><h3 style="font-size:20px">${ed(a.priv_title, { p: "priv_title" })}</h3>${ed(a.priv_text, { p: "priv_text", tag: "p", cls: "sub", line: false, ph: "What you collect and why" })}</div>`]
+      })}
     </aside></div>`;
   if ($("abFb")) $("abFb").onclick = feedbackModal;
   if ($("edPrev")) $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; renderAbout(); renderFoot(); };
@@ -1991,8 +2052,10 @@ function renderAbout() {
   });
   root.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => {
     const [list, i, d] = b.dataset.mv.split(":").map((x, j) => j ? Number(x) : x);
-    apEdit(o => { const arr = [...o[list]]; [arr[i], arr[i + d]] = [arr[i + d], arr[i]]; o[list] = arr; });
+    keepSpot(root, b, () => apEdit(o => { const arr = [...o[list]]; [arr[i], arr[i + d]] = [arr[i + d], arr[i]]; o[list] = arr; }),
+      [`[data-mv="${list}:${i + d}:${d}"]`, `[data-mv="${list}:${i + d}:${-d}"]`], ".step,.faqed,li");
   });
+  wireSecs(root, renderAbout);
 }
 
 /* --- Waiting lists (owner, inside On loan) --- */
@@ -2071,8 +2134,10 @@ function subCardHTML() {
   return `<div class="memcard">
     ${ed(a.mem_tag, { p: "mem_tag", cls: "hand", ph: "Small heading" })}
     <h2>${ed(settings.sub_name || "Membership", { k: "sub_name", ph: "Membership name" })}</h2>
-    <div class="memprice">${E ? `${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price || 0))}` : money(settings.sub_price || 0)} <small>${per}</small></div>
-    ${lines.length || E ? `<ul class="memlist">${lines.map((l, i) => `<li>${E ? `<span class="ed" contenteditable="${CE}" data-cond="${i}" data-line="1" data-ph="What members get">${esc(l)}</span><span class="edtools" style="position:static;display:inline-flex;margin-left:8px;vertical-align:middle"><button class="edi" data-crm="${i}" title="Remove" aria-label="Remove">×</button></span>` : esc(l)}</li>`).join("")}</ul>${E ? `<button class="edadd" id="addCond">+ Add a line</button>` : ""}` : ""}
+    ${secsHTML("card", {
+      price: ["Price", `<div class="memprice">${E ? `${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price || 0))}` : money(settings.sub_price || 0)} <small>${per}</small></div>`],
+      conds: ["Membership conditions", lines.length || E ? `<ul class="memlist">${lines.map((l, i) => `<li>${E ? `<span class="ed" contenteditable="${CE}" data-cond="${i}" data-line="1" data-ph="What members get">${esc(l)}</span><span class="edtools" style="position:static;display:inline-flex;margin-left:8px;white-space:nowrap;vertical-align:middle">${i > 0 ? `<button class="edi" data-cmv="${i}:-1" title="Move up" aria-label="Move up">↑</button>` : ""}${i < lines.length - 1 ? `<button class="edi" data-cmv="${i}:1" title="Move down" aria-label="Move down">↓</button>` : ""}<button class="edi" data-crm="${i}" title="Remove" aria-label="Remove">×</button></span>` : esc(l)}</li>`).join("")}</ul>${E ? `<button class="edadd" id="addCond">+ Add a line</button>` : ""}` : ""]
+    })}
   </div>`;
 }
 function renderHomeMember() {
@@ -2090,7 +2155,7 @@ function renderMembership() {
   else if (isMember()) action = `<p><span class="pill available">You're a member${mySub.ends_at ? " until " + esc(fmtDay(new Date(mySub.ends_at))) : ""}</span></p><div class="rowbtns"><a class="btn" href="#books">Pick your books</a></div>`;
   else if (mySub && mySub.status === "requested") action = `<p><span class="pill requested">Request sent. Pay at pickup and I'll switch it on.</span></p><div class="rowbtns"><button class="btn light small" id="mCancel">Cancel my request</button></div>`;
   else action = `<div class="rowbtns"><button class="btn" id="mJoin">Join for ${money(settings.sub_price || 0)}</button></div><p class="sub" style="font-size:14px">No payment online yet. You pay at pickup, then your membership starts.</p>`;
-  root.innerHTML = `<div class="mempage">${subCardHTML()}<div class="memside">${action}${feesHTML()}</div></div>`;
+  root.innerHTML = `<div class="mempage">${subCardHTML()}<div class="memside">${secsHTML("mside", { join: ["Join button", action], fees: ["Fees box", feesHTML()] })}</div></div>`;
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on("toMembers", () => { ownerTab = "members"; });
   on("mJoinUp", () => authModal("signup", "Make a free account, then join the membership."));
@@ -2111,9 +2176,9 @@ function renderMembership() {
 }
 function renderMembershipOwner(root) {
   const E = abEditing;
-  root.innerHTML = `${E ? `<div class="edbar"><span><b>Editing mode.</b> Click any text to change it. Your changes save on their own.</span><label class="check" style="margin:0"><input type="checkbox" id="memOn" ${subOn() ? "checked" : ""}> Show it to customers</label><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
+  root.innerHTML = `${E ? `<div class="edbar"><span><b>Editing mode.</b> Click any text to change it, or use the arrows to move things. Your changes save on their own.</span><label class="check" style="margin:0"><input type="checkbox" id="memOn" ${subOn() ? "checked" : ""}> Show it to customers</label><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
     : `<div class="edbar"><span>This is what your customers see.</span><button class="btn small" id="edPrev">Back to editing</button></div>`}
-    <div class="mempage">${subCardHTML()}<div class="memside">${E ? rulesBoxHTML() : ""}${E && !subOn() ? `<p class="sub"><b>Hidden right now.</b> Customers can't see or join it until you tick "Show it to customers".</p>` : ""}${E ? `<p class="sub">Members and payments are in <a href="#business" id="toMembers">Business → Members</a>.</p>` : `<div class="rowbtns"><span class="btn">Join for ${money(settings.sub_price || 0)}</span></div>`}${feesHTML()}</div></div>`;
+    <div class="mempage">${subCardHTML()}<div class="memside">${E ? rulesBoxHTML() : ""}${E && !subOn() ? `<p class="sub"><b>Hidden right now.</b> Customers can't see or join it until you tick "Show it to customers".</p>` : ""}${E ? `<p class="sub">Members and payments are in <a href="#business" id="toMembers">Business → Members</a>.</p>` : ""}${secsHTML("mside", { join: ["Join button", `<div class="rowbtns"><span class="btn">Join for ${money(settings.sub_price || 0)}</span></div>`], fees: ["Fees box", feesHTML()] })}</div></div>`;
   $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; renderMembership(); renderFoot(); };
   if ($("toMembers")) $("toMembers").onclick = () => { ownerTab = "members"; };
   if (abPending.size) abState("Saving…");
@@ -2124,6 +2189,12 @@ function renderMembershipOwner(root) {
   root.querySelectorAll(".edsel").forEach(el => el.onchange = () => { settings[el.dataset.k] = el.value; abQueue(el.dataset.k, true); rulesSoon(); });
   $("memOn").onchange = e => { settings.sub_enabled = e.target.checked; abQueue("sub_enabled", true); renderMembership(); renderHomeMember(); };
   $("addCond").onclick = () => { settings.sub_conditions = String(settings.sub_conditions || "").replace(/\n+$/, "") + "\n"; abQueue("sub_conditions", true); renderMembership(); const l = root.querySelectorAll("[data-cond]"); l[l.length - 1].focus(); };
+  root.querySelectorAll("[data-cmv]").forEach(b => b.onclick = () => {
+    const [i, d] = b.dataset.cmv.split(":").map(Number), arr = String(settings.sub_conditions || "").split("\n");
+    [arr[i], arr[i + d]] = [arr[i + d], arr[i]]; settings.sub_conditions = arr.join("\n"); abQueue("sub_conditions", true);
+    keepSpot(root, b, renderMembership, [`[data-cmv="${i + d}:${d}"]`, `[data-cmv="${i + d}:${-d}"]`], "li");
+  });
+  wireSecs(root, renderMembership);
   root.querySelectorAll("[data-crm]").forEach(b => b.onclick = () => { if (!armed(b, "Remove?")) return; const arr = String(settings.sub_conditions || "").split("\n"); arr.splice(Number(b.dataset.crm), 1); settings.sub_conditions = arr.join("\n"); abQueue("sub_conditions", true); renderMembership(); });
 }
 function memAccountHTML() {
