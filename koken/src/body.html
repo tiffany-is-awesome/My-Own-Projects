@@ -20,6 +20,14 @@
       <div class="hero-text">
       <h1 class="rise" style="--d:.04s">Good food starts with what you have.</h1>
       <p class="lead rise" style="--d:.1s">Recipes made from what's already in your kitchen.</p>
+      <div id="firstRun" class="first-run-box rise" style="--d:.18s">
+        <form id="firstAdd" novalidate>
+          <label for="firstText"><span class="fr-q">What's in your fridge?</span><span class="fr-hint">Type a few foods the way you'd say them. No dates needed.</span></label>
+          <textarea id="firstText" rows="2" maxlength="600" placeholder="3 eggs, milk, half a cabbage, leftover rice" enterkeyhint="done"></textarea>
+          <button class="btn primary big" type="submit">Add to my kitchen</button>
+        </form>
+        <div class="fr-more"><button class="linkbtn" data-act="scan-photo">Scan a photo</button><button class="linkbtn" data-act="scan-receipt">Scan a receipt</button><button class="linkbtn" data-act="load-sample">Just looking? Try an example kitchen</button></div>
+      </div>
       <div class="hero-actions rise" style="--d:.22s">
         <button class="btn primary big" data-act="tab" data-tab="kitchen" data-focus="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M6 10h12M9 6v2M9 13v3"/></svg>Open my kitchen</button>
         <button class="btn big" data-act="cook-today"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 10h2M20 10h2M9 6.5c0-1.2 1-1.2 1-2.5M14 6.5c0-1.2 1-1.2 1-2.5"/></svg>Find something to cook</button>

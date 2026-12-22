@@ -214,9 +214,20 @@ function openInstallGuide(which) {
     <div class="form-actions"><button class="btn primary" data-act="auth-close">Got it</button></div>`, ".guide-tabs button.on");
   const box = $("#authBox"); if (box) box.scrollTop = 0;
 }
+/* Safari clears what a website saved if it isn't opened for about a week, unless it's on the Home Screen.
+   For someone who forgets to open Koken, that could wipe the kitchen list, so say so plainly (once a week at most). */
+const isSafari = () => isIOS() || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg|Android/.test(navigator.userAgent));
+function atRisk() { return S.pantry.length > 0 && !S.sample && !isStandalone() && !(typeof Cloud !== "undefined" && Cloud.user) && isSafari(); }
 function renderInstallNudge() {
   const el = $("#installNudge"); if (!el) return;
   const phone = matchMedia("(pointer: coarse)").matches && innerWidth < 900;
+  if (atRisk() && !((S.prefs && S.prefs.safeHideUntil || "") > E.todayISO())) {
+    el.hidden = false; el.classList.add("safe-warn");
+    el.innerHTML = `<div class="nudge-txt"><b>${icon("info")}Keep your kitchen list safe</b><span>Right now it's saved only in this browser. Safari can clear it if Koken isn't opened for about a week. Putting Koken on your Home Screen${$("#acctBtn") && !$("#acctBtn").hidden ? ", or signing in," : ""} keeps it.</span></div>
+      <span class="nudge-btns"><button class="btn small primary" data-act="install-guide">Show me how</button>${$("#acctBtn") && !$("#acctBtn").hidden ? `<button class="btn small" data-act="account">Sign in</button>` : ""}<button class="iconbtn" data-act="safe-hide" aria-label="Remind me next week" title="Remind me next week">${icon("close")}</button></span>`;
+    return;
+  }
+  el.classList.remove("safe-warn");
   el.hidden = !phone || isStandalone() || (S.prefs && S.prefs.hideInstall);
   if (!el.hidden) el.innerHTML = `<div class="nudge-txt"><b>Get reminders on your phone</b><span>Put Koken on your Home Screen. It takes a minute.</span></div>
     <span class="nudge-btns"><button class="btn small primary" data-act="install-guide">Show me how</button><button class="iconbtn" data-act="install-hide" aria-label="Hide this" title="Hide">${icon("close")}</button></span>`;
@@ -337,6 +348,7 @@ function dailyAct(act, t) {
     case "install-guide": openInstallGuide(); return true;
     case "guide": openInstallGuide(t.dataset.v); return true;
     case "install-hide": S.prefs.hideInstall = true; persist(); renderInstallNudge(); return true;
+    case "safe-hide": S.prefs.safeHideUntil = E.addDays(E.todayISO(), 7); persist(); renderInstallNudge(); toast("OK. I'll remind you next week."); return true;
     case "reminders": openReminders(); return true;
     case "rem-off": Push.disable().then(() => { closeAuth(); toast("Reminders are off on this phone."); }); return true;
     case "rem-test": t.disabled = true; Push.call({ action: "test", ...Push.payload() }).then(() => toast("Sent. It should arrive in a few seconds."), () => toast("Couldn't send the test. Check the internet connection and try again.")).finally(() => { t.disabled = false; }); return true;
@@ -366,3 +378,8 @@ document.addEventListener("input", e => { if (e.target && e.target.id === "findT
 
 /* Offline: register the background helper on every visit, so Koken opens even with no internet. */
 if ("serviceWorker" in navigator && location.protocol === "https:") window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {}); });
+
+/* First visit box: Enter adds the food (Shift+Enter for a new line). */
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target && e.target.id === "firstText") { e.preventDefault(); $("#firstAdd").requestSubmit(); }
+});

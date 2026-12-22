@@ -1010,3 +1010,28 @@ nav button .ic{width:26px;height:26px}
 .checkin-btn .ci-txt b{font-size:max(22px,1.05em);line-height:1.2}
 .checkin-btn .ci-txt small{font-size:17px;color:var(--muted);font-weight:500}
 .add-more .linkbtn .ic,#authBox .linkbtn .ic{width:24px;height:24px}
+
+.still-fine{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin:10px 0 14px;padding:12px 14px;border:1px dashed var(--line);border-radius:14px}
+.still-fine p{margin:0}
+.rv-unsure{border:2px solid #F2C46D!important;border-radius:14px;padding:12px!important}
+.rv-flag{display:inline-flex;gap:8px;align-items:center;font-weight:700;color:#F2C46D;margin-bottom:6px}
+.rv-flag .ic{width:24px;height:24px}
+.rv-line{display:block;color:var(--muted);margin-bottom:6px;overflow-wrap:anywhere}
+
+/* ---- First visit: one question, nothing else ---- */
+#firstRun{display:none}
+body.first-run #firstRun{display:block}
+body.first-run #view-home .hero-actions, body.first-run #homeGuide, body.first-run #view-home .daily, body.first-run #installNudge,
+body.first-run #homeSample, body.first-run #homeAlert, body.first-run #homeResume, body.first-run #homeOut, body.first-run #view-home .home-grid,
+body.first-run #view-home .hero-art{display:none!important}
+.first-run-box{margin-top:22px;max-width:640px;padding:20px;border-radius:20px;border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.first-run-box label{display:grid;gap:4px;margin-bottom:12px}
+.first-run-box .fr-q{font-family:Fraunces,Georgia,serif;font-size:max(28px,1.4em);font-weight:700;line-height:1.15;color:var(--ink)}
+.first-run-box .fr-hint{color:var(--muted)}
+#firstText{width:100%;font-size:max(20px,1em);padding:14px;border-radius:14px;border:1.5px solid var(--line);background:color-mix(in srgb,var(--card) 92%,#fff 8%);color:var(--ink);resize:vertical;min-height:96px;margin-bottom:12px}
+#firstAdd .btn{width:100%;justify-content:center}
+.fr-more{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}
+
+.install-nudge.safe-warn{border:2px solid #F2C46D;border-style:solid;background:color-mix(in srgb,#F2C46D 10%,transparent)}
+.install-nudge.safe-warn b{display:inline-flex;gap:8px;align-items:center}
+.install-nudge.safe-warn b .ic{width:24px;height:24px;color:#F2C46D}

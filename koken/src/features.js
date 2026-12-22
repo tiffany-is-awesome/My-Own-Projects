@@ -218,8 +218,9 @@ function rescuePanel(p, f) {
       <p class="small muted">Next time: cool leftovers within 2 hours, label them with the date, and freeze what you won't eat within 3 days.</p>`;
   }
   const opts = rescueOptions(p).filter(o => !(o[0] === "freeze" && p.loc === "freezer"));
+  const fine = stillFineOk(p) ? `<div class="still-fine"><p><b>Still looks and smells fine?</b> Koken's date is only an estimate.</p><button class="btn small" data-act="rs-still-fine" data-id="${p.id}">${icon("check")}Still fine: remind me in 2 days</button></div>` : "";
   const canMake = id => { const r = getRecipe(id); return r && match(r).ok ? r : null; };
-  return head + `<p class="rs-lead">Here's how to use it before it spoils. Pick whatever suits you:</p><div class="rs-options">${opts.map(([kind, title, how, extra = {}], i) => {
+  return head + fine + `<p class="rs-lead">Here's how to use it before it spoils. Pick whatever suits you:</p><div class="rs-options">${opts.map(([kind, title, how, extra = {}], i) => {
     const [ic, label] = RESCUE_KIND[kind];
     const recs = (extra.recipes || []).map(canMake).filter(Boolean).slice(0, 3);
     let act = "";
@@ -237,6 +238,9 @@ function rescueAct(act, t) {
   switch (act) {
     case "rs-pick": S.ui.rescueId = t.dataset.id; renderRescue(); afterRescuePaint(); if (innerWidth < 820) $("#rescuePanel").scrollIntoView({ behavior: "smooth", block: "start" }); return true;
     case "rs-toss": if (!p) return true; takeOut(p, `${p.name} removed from your kitchen.`); refreshRescue(); renderNavCounts(); return true;
+    case "rs-still-fine": if (!p || !stillFineOk(p)) return true; {
+      const old = p.est; p.est = E.addDays(E.todayISO(), 2); persist(); refreshRescue(); renderNavCounts(); if (S.tab === "home") renderHome();
+      undoable(`OK, ${p.name.toLowerCase()} won't be flagged again for 2 days.`, () => { if (old === undefined) delete p.est; else p.est = old; }); return true; }
     case "rs-freeze": if (!p) return true;
       { const i = S.pantry.indexOf(p); S.pantry[i] = E.newItem({ ...p, loc: "freezer", thawedOn: null }); }
       persist(); toast(`${p.name} moved to the freezer. Write today's date on it.`); refreshRescue(); sparkle("#rescuePanel .rp-head", 6); return true;
@@ -645,8 +649,8 @@ async function runScan(file, kind) {
   openModal(`<div class="scan-wait">${ill("scan", "scanning")}<h2 id="authTitle">${kind === "receipt" ? "Reading your receipt…" : "Looking at your photo…"}</h2><p class="muted">This usually takes 5–20 seconds. Nothing is added until you check it.</p></div>
     <div class="form-actions"><button class="linkbtn" data-act="scan-cancel">Cancel</button></div>`);
   const prompt = kind === "receipt"
-    ? `This is a photo of a grocery receipt. List only the FOOD and DRINK items bought (skip bags, cleaning products, toiletries, discounts, totals). Expand abbreviations into plain food names. Use the quantity bought when shown (for weighed items use the weight). Also give the purchase date if printed (YYYY-MM-DD).
-JSON only: {"date":"YYYY-MM-DD or empty","items":[{"name":"plain food name","qty":number or null,"unit":"pcs|g|kg|ml|l|pack|can|bunch or empty","where":"fridge|freezer|pantry"}]}`
+    ? `This is a photo of a grocery receipt. List only the FOOD and DRINK items bought (skip bags, cleaning products, toiletries, discounts, totals). Receipts shorten names (e.g. "BNLS CHKN BRST" = boneless chicken breast, "EVAP MLK" = evaporated milk): expand each into a plain food name. Copy the line exactly as printed into "line". Set "sure" to false whenever you are guessing what an abbreviation, brand or code means, or can't read the line clearly; never invent an item to fill a gap. Use the quantity bought when shown (for weighed items use the weight). Also give the purchase date if printed (YYYY-MM-DD).
+JSON only: {"date":"YYYY-MM-DD or empty","items":[{"line":"text as printed","name":"plain food name","qty":number or null,"unit":"pcs|g|kg|ml|l|pack|can|bunch or empty","where":"fridge|freezer|pantry","sure":true|false}]}`
     : `Identify the food items clearly visible in this photo of a kitchen, fridge, counter or grocery bag. Only list items you can actually see; do not guess hidden items. Estimate counts only when they are clearly countable. Say if something looks like cooked leftovers.
 JSON only: {"items":[{"name":"plain food name","qty":number or null,"unit":"pcs|g|kg|ml|l|pack|can|bunch or empty","where":"fridge|freezer|pantry","cooked":true|false,"sure":true|false}]}`;
   let res = null, lastErr = null;
@@ -668,12 +672,15 @@ JSON only: {"items":[{"name":"plain food name","qty":number or null,"unit":"pcs|
     const qty = typeof x.qty === "number" && x.qty > 0 ? x.qty : null;
     const unit = qty == null ? null : (E.UNITS.includes(x.unit) ? x.unit : (E.ING[key] || {}).u || "pcs");
     const cooked = !!x.cooked || !!(E.ING[key] || {}).isCooked;
-    return { name, key, qty, unit, loc: ["fridge", "freezer", "pantry"].includes(x.where) ? x.where : (E.ING[key] || {}).loc || "fridge", cooked, added: date || E.todayISO(), uncertain: true, vague: qty == null };
-  });
+    const line = kind === "receipt" && x.line ? String(x.line).replace(/\s+/g, " ").trim().slice(0, 60) : "";
+    return { name, key, qty, unit, loc: ["fridge", "freezer", "pantry"].includes(x.where) ? x.where : (E.ING[key] || {}).loc || "fridge", cooked, added: date || E.todayISO(), uncertain: true, vague: qty == null,
+      line, unsure: x.sure === false || (kind === "receipt" && !key) };
+  }).sort((a, b) => (b.unsure ? 1 : 0) - (a.unsure ? 1 : 0)); // the ones to double-check come first
   if (!items.length) { openModal(`${ill("scan")}<h2 id="authTitle">No food found</h2><p>I couldn't spot any food in that ${kind}. Try a closer photo, or type what you have.</p><div class="form-actions"><button class="btn primary" data-act="auth-close">OK</button></div>`); return; }
   openReview(items);
   const h = $("#authBox h2"); if (h) h.textContent = `I found ${items.length} item${items.length > 1 ? "s" : ""}: check before adding`;
-  const p = $("#authBox h2 + p"); if (p) p.textContent = "AI can make mistakes. Remove anything wrong and fix amounts. Nothing is added until you tap “Add to my kitchen”." + (date ? ` Bought on ${E.prettyDate(date)} (from the receipt).` : "");
+  const nUnsure = items.filter(x => x.unsure).length;
+  const p = $("#authBox h2 + p"); if (p) p.textContent = (nUnsure ? `${nUnsure} item${nUnsure > 1 ? "s are" : " is"} marked “Please check”: the AI wasn't sure what ${nUnsure > 1 ? "they are" : "it is"}. ` : "") + "AI can make mistakes. Remove anything wrong and fix amounts. Nothing is added until you tap “Add to my kitchen”." + (date ? ` Bought on ${E.prettyDate(date)} (from the receipt).` : "");
 }
 
 /* ---------- small helpers ---------- */
@@ -736,3 +743,12 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("submit", e => { if (e.target.id === "rsMadeForm") { e.preventDefault(); submitRsMade(e.target); } });
 document.addEventListener("change", e => { if (e.target.id === "scanFile") runScan(e.target.files && e.target.files[0], e.target.dataset.kind); });
+
+/* "Still fine": only for low-risk food (fruit, veg, bread, dry and packaged goods) whose date is an estimate.
+   Never for meat, fish, dairy, eggs, cooked food or a printed use-by date: eyes and nose can't tell those are safe. */
+function stillFineOk(p) {
+  const v = E.ING[p.key] || {}, f = fr(p);
+  if (!p || p.cooked || v.isCooked || (v.r || "med") !== "low" || p.loc === "freezer") return false;
+  if (!(f.basis === "estimate" || f.basis === "own" || f.basis === "bestbefore")) return false;
+  return f.safe !== false && f.daysLeft != null && f.daysLeft <= 2 && f.group !== "check";
+}

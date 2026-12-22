@@ -113,7 +113,11 @@ function load() {
   try { d = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
   let migrated = false;
   if (!d) { try { const old = JSON.parse(localStorage.getItem("p2p.v2") || "null"); if (old && Array.isArray(old.pantry)) { d = migrateV2(old); migrated = true; } } catch (e) {} }
-  if (d) applySnapshot(d); else seedKitchen();
+  if (d) applySnapshot(d);
+  else { // first visit: an empty kitchen and one simple question; the example kitchen is optional
+    let demo = false; try { demo = localStorage.getItem("p2p.wantExample") === "1"; } catch (e) {}
+    if (demo) seedKitchen(); else { seedKitchen(); S.pantry = []; S.staples = []; S.sample = false; wasSample = false; }
+  }
   if (migrated) saveLocal(); // convert old data once, so its dates don't move forward on every visit
   loadUi(); seedKeys();
 }
@@ -341,6 +345,7 @@ function renderHome() {
       : urgent.length || check.length ? "Start with the foods below: they need using soon."
       : plannedToday ? "Your meals for today are planned. Check them in the Planner."
       : pick ? "You have enough ingredients to start cooking." : "Add a few more foods to unlock recipes."; } }
+  document.body.classList.toggle("first-run", !S.pantry.length && !S.sample);
   $("#homeSample").innerHTML = S.sample ? `<div class="note-bar"><span>You're looking at an <b>example kitchen</b>, so you can try everything right away.</span><button class="btn small" data-act="clear-sample">Start with my own food</button></div>` : "";
   renderDaily();
 }
@@ -456,7 +461,8 @@ function openReview(items, title, intro) {
   const unitOpts = u => E.UNITS.map(x => `<option value="${x}"${(u || "pcs") === x ? " selected" : ""}>${x === "pcs" ? "pieces" : x}</option>`).join("");
   const why = x => [x.cooked ? "When was it cooked?" : "", x.vague || x.qty == null ? "How much is there?" : "", !x.key ? "I don't know this food yet: I'll use a cautious estimate." : ""].filter(Boolean).join(" ");
   openModal(`<h2 id="authTitle">${esc(title || "Check before adding")}</h2><p>${esc(intro || "A few details make the freshness and recipes accurate.")}</p>
-    <form id="reviewForm">${items.map((x, i) => `<div class="rv" data-i="${i}">
+    <form id="reviewForm">${items.map((x, i) => `<div class="rv${x.unsure ? " rv-unsure" : ""}" data-i="${i}">
+      ${x.unsure ? `<span class="rv-flag">${icon("info")}Please check: is this right?</span>` : ""}${x.line ? `<small class="rv-line">On the receipt: “${esc(x.line)}”</small>` : ""}
       <div class="rv-head"><input type="text" id="rvName${i}" value="${esc(x.name)}" aria-label="Food name"><button type="button" class="linkbtn" data-act="rv-remove" data-i="${i}" aria-label="Don't add ${esc(x.name)}">Remove</button></div>
       <small class="muted">${esc(why(x))}</small>
       <div class="row3"><label>Amount<input type="number" id="rvQty${i}" min="0" step="any" value="${x.qty ?? ""}" placeholder="Not sure"></label>
@@ -1119,7 +1125,7 @@ document.addEventListener("click", e => {
     case "tick-basics": { const ks = (t.dataset.k || "").split(",").filter(k => E.ING[k]); ks.forEach(k => { if (!S.staples.includes(k)) S.staples.push(k); }); S.prefs.staplesChosen = true; persist(); rerender(); toast(`Added ${ks.map(k => E.ingName(k).toLowerCase()).join(" and ")} to your basics. You can change basics in My kitchen.`); break; }
     case "go-basics": setTab("kitchen"); requestAnimationFrame(() => { const el = $("#basicsAsk .basics") || $("#staples"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }); break;
     case "welcome-done": S.ui.welcomeDone = true; renderKitchen(); break;
-    case "load-sample": seedKitchen(); persist(); S.ui.welcomeDone = true; renderKitchen(); renderNavCounts(); toast("Example kitchen loaded. Empty it any time to add your own food."); break;
+    case "load-sample": seedKitchen(); persist(); S.ui.welcomeDone = true; rerender(); renderNavCounts(); toast("Example kitchen loaded. Empty it any time to add your own food."); break;
     case "one-mode": S.ui.mode = "one"; S.ui.oneId = null; S.ui.focus = []; S.ui.currentId = null; setTab("cook"); break;
     case "kind": S.prefs.kind = t.dataset.k; S.ui.currentId = null; persist(); renderCook(); break;
     case "serv": { let n; if (!S.prefs.servings) n = +t.dataset.d > 0 ? 2 : 1; else { n = S.prefs.servings + +t.dataset.d; if (n < 1) n = null; if (n > 12) n = 12; } S.prefs.servings = n; S.ui.servingsOverride = {}; persist(); renderCook(); break; }
@@ -1194,6 +1200,7 @@ document.addEventListener("submit", e => {
     return;
   }
   if (id === "authForm") { submitAuth(); return; }
+  if (id === "firstAdd") { const t = $("#firstText"); if (t.value.trim()) { const v = t.value; t.value = ""; addFromText(v); } else t.focus(); return; }
   if (id === "quickAdd" || id === "homeAdd") { const inp = id === "quickAdd" ? $("#qaText") : $("#homeAddText"); if (inp.value.trim()) { addFromText(inp.value); inp.value = ""; inp.focus(); } return; }
   if (id === "itemForm") { submitItemForm(e.target); return; }
   if (id === "cookedForm") { submitCooked(); return; }

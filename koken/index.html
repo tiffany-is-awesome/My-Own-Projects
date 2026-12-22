@@ -1345,6 +1345,31 @@ nav button .ic{width:26px;height:26px}
 .checkin-btn .ci-txt small{font-size:17px;color:var(--muted);font-weight:500}
 .add-more .linkbtn .ic,#authBox .linkbtn .ic{width:24px;height:24px}
 
+.still-fine{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin:10px 0 14px;padding:12px 14px;border:1px dashed var(--line);border-radius:14px}
+.still-fine p{margin:0}
+.rv-unsure{border:2px solid #F2C46D!important;border-radius:14px;padding:12px!important}
+.rv-flag{display:inline-flex;gap:8px;align-items:center;font-weight:700;color:#F2C46D;margin-bottom:6px}
+.rv-flag .ic{width:24px;height:24px}
+.rv-line{display:block;color:var(--muted);margin-bottom:6px;overflow-wrap:anywhere}
+
+/* ---- First visit: one question, nothing else ---- */
+#firstRun{display:none}
+body.first-run #firstRun{display:block}
+body.first-run #view-home .hero-actions, body.first-run #homeGuide, body.first-run #view-home .daily, body.first-run #installNudge,
+body.first-run #homeSample, body.first-run #homeAlert, body.first-run #homeResume, body.first-run #homeOut, body.first-run #view-home .home-grid,
+body.first-run #view-home .hero-art{display:none!important}
+.first-run-box{margin-top:22px;max-width:640px;padding:20px;border-radius:20px;border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.first-run-box label{display:grid;gap:4px;margin-bottom:12px}
+.first-run-box .fr-q{font-family:Fraunces,Georgia,serif;font-size:max(28px,1.4em);font-weight:700;line-height:1.15;color:var(--ink)}
+.first-run-box .fr-hint{color:var(--muted)}
+#firstText{width:100%;font-size:max(20px,1em);padding:14px;border-radius:14px;border:1.5px solid var(--line);background:color-mix(in srgb,var(--card) 92%,#fff 8%);color:var(--ink);resize:vertical;min-height:96px;margin-bottom:12px}
+#firstAdd .btn{width:100%;justify-content:center}
+.fr-more{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}
+
+.install-nudge.safe-warn{border:2px solid #F2C46D;border-style:solid;background:color-mix(in srgb,#F2C46D 10%,transparent)}
+.install-nudge.safe-warn b{display:inline-flex;gap:8px;align-items:center}
+.install-nudge.safe-warn b .ic{width:24px;height:24px;color:#F2C46D}
+
 </style>
 </head>
 <body>
@@ -1370,6 +1395,14 @@ nav button .ic{width:26px;height:26px}
       <div class="hero-text">
       <h1 class="rise" style="--d:.04s">Good food starts with what you have.</h1>
       <p class="lead rise" style="--d:.1s">Recipes made from what's already in your kitchen.</p>
+      <div id="firstRun" class="first-run-box rise" style="--d:.18s">
+        <form id="firstAdd" novalidate>
+          <label for="firstText"><span class="fr-q">What's in your fridge?</span><span class="fr-hint">Type a few foods the way you'd say them. No dates needed.</span></label>
+          <textarea id="firstText" rows="2" maxlength="600" placeholder="3 eggs, milk, half a cabbage, leftover rice" enterkeyhint="done"></textarea>
+          <button class="btn primary big" type="submit">Add to my kitchen</button>
+        </form>
+        <div class="fr-more"><button class="linkbtn" data-act="scan-photo">Scan a photo</button><button class="linkbtn" data-act="scan-receipt">Scan a receipt</button><button class="linkbtn" data-act="load-sample">Just looking? Try an example kitchen</button></div>
+      </div>
       <div class="hero-actions rise" style="--d:.22s">
         <button class="btn primary big" data-act="tab" data-tab="kitchen" data-focus="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M6 10h12M9 6v2M9 13v3"/></svg>Open my kitchen</button>
         <button class="btn big" data-act="cook-today"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 10h2M20 10h2M9 6.5c0-1.2 1-1.2 1-2.5M14 6.5c0-1.2 1-1.2 1-2.5"/></svg>Find something to cook</button>
@@ -4208,7 +4241,11 @@ function load() {
   try { d = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
   let migrated = false;
   if (!d) { try { const old = JSON.parse(localStorage.getItem("p2p.v2") || "null"); if (old && Array.isArray(old.pantry)) { d = migrateV2(old); migrated = true; } } catch (e) {} }
-  if (d) applySnapshot(d); else seedKitchen();
+  if (d) applySnapshot(d);
+  else { // first visit: an empty kitchen and one simple question; the example kitchen is optional
+    let demo = false; try { demo = localStorage.getItem("p2p.wantExample") === "1"; } catch (e) {}
+    if (demo) seedKitchen(); else { seedKitchen(); S.pantry = []; S.staples = []; S.sample = false; wasSample = false; }
+  }
   if (migrated) saveLocal(); // convert old data once, so its dates don't move forward on every visit
   loadUi(); seedKeys();
 }
@@ -4457,6 +4494,7 @@ function renderHome() {
       : plannedToday ? "Your meals for today are planned. Check them in the Planner."
       : pick ? "You have enough ingredients to start cooking." : 
         "Add a few more foods to unlock recipes."; } }
+  document.body.classList.toggle("first-run", !S.pantry.length && !S.sample);
   $("#homeSample").innerHTML = S.sample ? `<div class="note-bar"><span>You're looking at an <b>example kitchen</b>, so you can try everything right away.</span><button class="btn small" data-act="clear-sample">Start with my own food</button></div>` : "";
   renderDaily();
 }
@@ -4595,7 +4633,8 @@ function openReview(items, title, intro) {
     "I don't know this food yet: I'll use a cautious estimate." : ""].filter(Boolean).join(" ");
   openModal(`<h2 id="authTitle">${esc(title || "Check before adding")}</h2><p>${esc(intro || 
     "A few details make the freshness and recipes accurate.")}</p>
-    <form id="reviewForm">${items.map((x, i) => `<div class="rv" data-i="${i}">
+    <form id="reviewForm">${items.map((x, i) => `<div class="rv${x.unsure ? " rv-unsure" : ""}" data-i="${i}">
+      ${x.unsure ? `<span class="rv-flag">${icon("info")}Please check: is this right?</span>` : ""}${x.line ? `<small class="rv-line">On the receipt: “${esc(x.line)}”</small>` : ""}
       <div class="rv-head"><input type="text" id="rvName${i}" value="${esc(x.name)}" aria-label="Food name"><button type="button" class="linkbtn" data-act="rv-remove" data-i="${i}" aria-label="Don't add ${esc(x.name)}">Remove</button></div>
       <small class="muted">${esc(why(x))}</small>
       <div class="row3"><label>Amount<input type="number" id="rvQty${i}" min="0" step="any" value="${x.qty ?? ""}" placeholder="Not sure"></label>
@@ -5367,7 +5406,7 @@ document.addEventListener("click", e => {
     case "go-basics": setTab("kitchen"); requestAnimationFrame(() => { const el = $("#basicsAsk .basics") || $(
       "#staples"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }); break;
     case "welcome-done": S.ui.welcomeDone = true; renderKitchen(); break;
-    case "load-sample": seedKitchen(); persist(); S.ui.welcomeDone = true; renderKitchen(); renderNavCounts(); toast(
+    case "load-sample": seedKitchen(); persist(); S.ui.welcomeDone = true; rerender(); renderNavCounts(); toast(
       "Example kitchen loaded. Empty it any time to add your own food."); break;
     case "one-mode": S.ui.mode = "one"; S.ui.oneId = null; S.ui.focus = []; S.ui.currentId = null; setTab("cook"); break;
     case "kind": S.prefs.kind = t.dataset.k; S.ui.currentId = null; persist(); renderCook(); break;
@@ -5449,6 +5488,7 @@ document.addEventListener("submit", e => {
     return;
   }
   if (id === "authForm") { submitAuth(); return; }
+  if (id === "firstAdd") { const t = $("#firstText"); if (t.value.trim()) { const v = t.value; t.value = ""; addFromText(v); } else t.focus(); return; }
   if (id === "quickAdd" || id === "homeAdd") { const inp = id === "quickAdd" ? $("#qaText") : $("#homeAddText"); if (inp.value.trim()) { addFromText(inp.value); inp.value = ""; inp.focus(); } return; }
   if (id === "itemForm") { submitItemForm(e.target); return; }
   if (id === "cookedForm") { submitCooked(); return; }
@@ -6852,8 +6892,10 @@ function rescuePanel(p, f) {
       <p class="small muted">Next time: cool leftovers within 2 hours, label them with the date, and freeze what you won't eat within 3 days.</p>`;
   }
   const opts = rescueOptions(p).filter(o => !(o[0] === "freeze" && p.loc === "freezer"));
+  const fine = stillFineOk(p) ? `<div class="still-fine"><p><b>Still looks and smells fine?</b> Koken's date is only an estimate.</p><button class="btn small" data-act="rs-still-fine" data-id="${p.id}">${icon(
+    "check")}Still fine: remind me in 2 days</button></div>` : "";
   const canMake = id => { const r = getRecipe(id); return r && match(r).ok ? r : null; };
-  return head + `<p class="rs-lead">Here's how to use it before it spoils. Pick whatever suits you:</p><div class="rs-options">${opts.map(([kind, title, how, extra = {}], i) => {
+  return head + fine + `<p class="rs-lead">Here's how to use it before it spoils. Pick whatever suits you:</p><div class="rs-options">${opts.map(([kind, title, how, extra = {}], i) => {
     const [ic, label] = RESCUE_KIND[kind];
     const recs = (extra.recipes || []).map(canMake).filter(Boolean).slice(0, 3);
     let act = "";
@@ -6873,6 +6915,9 @@ function rescueAct(act, t) {
     case "rs-pick": S.ui.rescueId = t.dataset.id; renderRescue(); afterRescuePaint(); if (innerWidth < 820) $(
       "#rescuePanel").scrollIntoView({ behavior: "smooth", block: "start" }); return true;
     case "rs-toss": if (!p) return true; takeOut(p, `${p.name} removed from your kitchen.`); refreshRescue(); renderNavCounts(); return true;
+    case "rs-still-fine": if (!p || !stillFineOk(p)) return true; {
+      const old = p.est; p.est = E.addDays(E.todayISO(), 2); persist(); refreshRescue(); renderNavCounts(); if (S.tab === "home") renderHome();
+      undoable(`OK, ${p.name.toLowerCase()} won't be flagged again for 2 days.`, () => { if (old === undefined) delete p.est; else p.est = old; }); return true; }
     case "rs-freeze": if (!p) return true;
       { const i = S.pantry.indexOf(p); S.pantry[i] = E.newItem({ ...p, loc: "freezer", thawedOn: null }); }
       persist(); toast(`${p.name} moved to the freezer. Write today's date on it.`); refreshRescue(); sparkle(
@@ -7328,8 +7373,8 @@ async function runScan(file, kind) {
     "Reading your receipt…" : "Looking at your photo…"}</h2><p class="muted">This usually takes 5–20 seconds. Nothing is added until you check it.</p></div>
     <div class="form-actions"><button class="linkbtn" data-act="scan-cancel">Cancel</button></div>`);
   const prompt = kind === "receipt"
-    ? `This is a photo of a grocery receipt. List only the FOOD and DRINK items bought (skip bags, cleaning products, toiletries, discounts, totals). Expand abbreviations into plain food names. Use the quantity bought when shown (for weighed items use the weight). Also give the purchase date if printed (YYYY-MM-DD).
-JSON only: {"date":"YYYY-MM-DD or empty","items":[{"name":"plain food name","qty":number or null,"unit":"pcs|g|kg|ml|l|pack|can|bunch or empty","where":"fridge|freezer|pantry"}]}`
+    ? `This is a photo of a grocery receipt. List only the FOOD and DRINK items bought (skip bags, cleaning products, toiletries, discounts, totals). Receipts shorten names (e.g. "BNLS CHKN BRST" = boneless chicken breast, "EVAP MLK" = evaporated milk): expand each into a plain food name. Copy the line exactly as printed into "line". Set "sure" to false whenever you are guessing what an abbreviation, brand or code means, or can't read the line clearly; never invent an item to fill a gap. Use the quantity bought when shown (for weighed items use the weight). Also give the purchase date if printed (YYYY-MM-DD).
+JSON only: {"date":"YYYY-MM-DD or empty","items":[{"line":"text as printed","name":"plain food name","qty":number or null,"unit":"pcs|g|kg|ml|l|pack|can|bunch or empty","where":"fridge|freezer|pantry","sure":true|false}]}`
     : `Identify the food items clearly visible in this photo of a kitchen, fridge, counter or grocery bag. Only list items you can actually see; do not guess hidden items. Estimate counts only when they are clearly countable. Say if something looks like cooked leftovers.
 JSON only: {"items":[{"name":"plain food name","qty":number or null,"unit":"pcs|g|kg|ml|l|pack|can|bunch or empty","where":"fridge|freezer|pantry","cooked":true|false,"sure":true|false}]}`;
   let res = null, lastErr = null;
@@ -7353,13 +7398,17 @@ JSON only: {"items":[{"name":"plain food name","qty":number or null,"unit":"pcs|
     const qty = typeof x.qty === "number" && x.qty > 0 ? x.qty : null;
     const unit = qty == null ? null : (E.UNITS.includes(x.unit) ? x.unit : (E.ING[key] || {}).u || "pcs");
     const cooked = !!x.cooked || !!(E.ING[key] || {}).isCooked;
+    const line = kind === "receipt" && x.line ? String(x.line).replace(/\s+/g, " ").trim().slice(0, 60) : "";
     return { name, key, qty, unit, loc: ["fridge", "freezer", "pantry"].includes(x.where) ? x.where : (E.ING[key] || {}).loc || 
-      "fridge", cooked, added: date || E.todayISO(), uncertain: true, vague: qty == null };
-  });
+      "fridge", cooked, added: date || E.todayISO(), uncertain: true, vague: qty == null,
+      line, unsure: x.sure === false || (kind === "receipt" && !key) };
+  }).sort((a, b) => (b.unsure ? 1 : 0) - (a.unsure ? 1 : 0)); // the ones to double-check come first
   if (!items.length) { openModal(`${ill("scan")}<h2 id="authTitle">No food found</h2><p>I couldn't spot any food in that ${kind}. Try a closer photo, or type what you have.</p><div class="form-actions"><button class="btn primary" data-act="auth-close">OK</button></div>`); return; }
   openReview(items);
   const h = $("#authBox h2"); if (h) h.textContent = `I found ${items.length} item${items.length > 1 ? "s" : ""}: check before adding`;
-  const p = $("#authBox h2 + p"); if (p) p.textContent = 
+  const nUnsure = items.filter(x => x.unsure).length;
+  const p = $("#authBox h2 + p"); if (p) p.textContent = (nUnsure ? `${nUnsure} item${nUnsure > 1 ? "s are" : " is"} marked “Please check”: the AI wasn't sure what ${nUnsure > 1 ? 
+    "they are" : "it is"}. ` : "") + 
     ("AI can make mistakes. Remove anything wrong and fix amounts. Nothing is added until " +
     "you tap “Add to my kitchen”.") + (date ? ` Bought on ${E.prettyDate(date)} (from the receipt).` : "");
 }
@@ -7425,6 +7474,15 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("submit", e => { if (e.target.id === "rsMadeForm") { e.preventDefault(); submitRsMade(e.target); } });
 document.addEventListener("change", e => { if (e.target.id === "scanFile") runScan(e.target.files && e.target.files[0], e.target.dataset.kind); });
+
+/* "Still fine": only for low-risk food (fruit, veg, bread, dry and packaged goods) whose date is an estimate.
+   Never for meat, fish, dairy, eggs, cooked food or a printed use-by date: eyes and nose can't tell those are safe. */
+function stillFineOk(p) {
+  const v = E.ING[p.key] || {}, f = fr(p);
+  if (!p || p.cooked || v.isCooked || (v.r || "med") !== "low" || p.loc === "freezer") return false;
+  if (!(f.basis === "estimate" || f.basis === "own" || f.basis === "bestbefore")) return false;
+  return f.safe !== false && f.daysLeft != null && f.daysLeft <= 2 && f.group !== "check";
+}
 
 /* ---------- Koken without much Koken: the daily helpers ----------
    1. Evening check-in: "What did you use today?" in one line, a short check of anything unclear,
@@ -7658,9 +7716,23 @@ function openInstallGuide(which) {
       ".guide-tabs button.on");
   const box = $("#authBox"); if (box) box.scrollTop = 0;
 }
+/* Safari clears what a website saved if it isn't opened for about a week, unless it's on the Home Screen.
+   For someone who forgets to open Koken, that could wipe the kitchen list, so say so plainly (once a week at most). */
+const isSafari = () => isIOS() || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg|Android/.test(navigator.userAgent));
+function atRisk() { return S.pantry.length > 0 && !S.sample && !isStandalone() && !(typeof Cloud !== "undefined" && Cloud.user) && isSafari(); }
 function renderInstallNudge() {
   const el = $("#installNudge"); if (!el) return;
   const phone = matchMedia("(pointer: coarse)").matches && innerWidth < 900;
+  if (atRisk() && !((S.prefs && S.prefs.safeHideUntil || "") > E.todayISO())) {
+    el.hidden = false; el.classList.add("safe-warn");
+    el.innerHTML = `<div class="nudge-txt"><b>${icon("info")}Keep your kitchen list safe</b><span>Right now it's saved only in this browser. Safari can clear it if Koken isn't opened for about a week. Putting Koken on your Home Screen${$(
+      "#acctBtn") && !$("#acctBtn").hidden ? ", or signing in," : ""} keeps it.</span></div>
+      <span class="nudge-btns"><button class="btn small primary" data-act="install-guide">Show me how</button>${$(
+        "#acctBtn") && !$("#acctBtn").hidden ? `<button class="btn small" data-act="account">Sign in</button>` : ""}<button class="iconbtn" data-act="safe-hide" aria-label="Remind me next week" title="Remind me next week">${icon(
+        "close")}</button></span>`;
+    return;
+  }
+  el.classList.remove("safe-warn");
   el.hidden = !phone || isStandalone() || (S.prefs && S.prefs.hideInstall);
   if (!el.hidden) el.innerHTML = `<div class="nudge-txt"><b>Get reminders on your phone</b><span>Put Koken on your Home Screen. It takes a minute.</span></div>
     <span class="nudge-btns"><button class="btn small primary" data-act="install-guide">Show me how</button><button class="iconbtn" data-act="install-hide" aria-label="Hide this" title="Hide">${icon(
@@ -7801,6 +7873,8 @@ function dailyAct(act, t) {
     case "install-guide": openInstallGuide(); return true;
     case "guide": openInstallGuide(t.dataset.v); return true;
     case "install-hide": S.prefs.hideInstall = true; persist(); renderInstallNudge(); return true;
+    case "safe-hide": S.prefs.safeHideUntil = E.addDays(E.todayISO(), 7); persist(); renderInstallNudge(); toast(
+      "OK. I'll remind you next week."); return true;
     case "reminders": openReminders(); return true;
     case "rem-off": Push.disable().then(() => { closeAuth(); toast("Reminders are off on this phone."); }); return true;
     case "rem-test": t.disabled = true; Push.call({ action: "test", ...Push.payload() }).then(() => toast(
@@ -7834,6 +7908,12 @@ document.addEventListener("input", e => { if (e.target && e.target.id === "findT
 /* Offline: register the background helper on every visit, so Koken opens even with no internet. */
 if ("serviceWorker" in navigator && location.protocol === "https:") window.addEventListener("load", () => { navigator.serviceWorker.register(
   "sw.js", { scope: "./" }).catch(() => {}); });
+
+/* First visit box: Enter adds the food (Shift+Enter for a new line). */
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target && e.target.id === "firstText") { e.preventDefault(); $(
+    "#firstAdd").requestSubmit(); }
+});
 
 /* ---------- Boot ---------- */
 load();
