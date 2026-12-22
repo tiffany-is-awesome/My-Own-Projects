@@ -4,29 +4,30 @@
   :root { --ink:#1B1B1B; --ink2:#5F5F5F; --accent:#D3121B; --line:#E3E3E3; }
   * { box-sizing: border-box; }
   html, body { margin:0; width:1280px; height:720px; overflow:hidden; background:#fff; font-family: Inter, "Helvetica Neue", Arial, sans-serif; color:var(--ink); -webkit-font-smoothing:antialiased; }
-  #world { position:absolute; inset:0; background: radial-gradient(1200px 700px at 50% 40%, #ffffff 0%, #f4f4f4 100%); }
+  #world { position:absolute; inset:0; background: linear-gradient(160deg, #FFF7F4 0%, #F3F1EF 55%, #EFEDEB 100%); }
+  #viewport { position:absolute; left:141px; top:14px; width:998.4px; height:561.6px; overflow:hidden; border-radius:18px; background:#fff; box-shadow: 0 2px 6px rgba(0,0,0,.06), 0 22px 60px rgba(0,0,0,.14); }
   /* the camera: the site lives in #cam; moving/scaling #cam = panning/zooming */
-  #cam { position:absolute; left:0; top:0; width:1280px; height:720px; transform-origin:0 0; will-change:transform; transition: transform 1.1s cubic-bezier(.65,0,.25,1); }
+  #cam { position:absolute; left:0; top:0; width:1280px; height:720px; transform-origin:0 0; transform: scale(.78); will-change:transform; transition: transform 1.1s cubic-bezier(.65,0,.25,1); }
   #frame { position:absolute; left:0; top:0; width:1280px; height:720px; background:#fff; overflow:hidden; transition: all .9s cubic-bezier(.65,0,.25,1); }
   #frame.phone { left:445px; top:-62px; width:390px; height:844px; border-radius:46px; box-shadow: 0 0 0 12px #111, 0 0 0 14px #333, 0 40px 80px rgba(0,0,0,.25); }
   #site { border:0; width:100%; height:100%; display:block; background:#fff; }
   /* pointer */
-  #ptr { position:absolute; left:0; top:0; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; background:rgba(27,27,27,.18); border:2px solid rgba(27,27,27,.75); z-index:40; opacity:0; transition: left .7s cubic-bezier(.5,0,.2,1), top .7s cubic-bezier(.5,0,.2,1), opacity .3s, transform .15s; pointer-events:none; }
+  #ptr { position:absolute; left:640px; top:300px; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; background:var(--accent); border:4px solid #fff; z-index:58; opacity:0; box-shadow: 0 0 0 2px rgba(0,0,0,.55), 0 6px 16px rgba(0,0,0,.35); transition: left .55s cubic-bezier(.5,0,.2,1), top .55s cubic-bezier(.5,0,.2,1), opacity .3s, transform .15s; pointer-events:none; }
+  #ptr::after { content:''; position:absolute; inset:-12px; border-radius:50%; border:3px solid rgba(211,18,27,.55); animation: halo 1.6s ease-out infinite; }
+  @keyframes halo { 0% { transform: scale(.6); opacity:1; } 100% { transform: scale(1.5); opacity:0; } }
   #ptr.on { opacity:1; }
-  #ptr.tap { transform: scale(.7); background: rgba(211,18,27,.35); border-color: var(--accent); }
-  .ripple { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; border:2px solid var(--accent); z-index:39; pointer-events:none; animation: rip .6s ease-out forwards; }
-  @keyframes rip { to { transform: scale(4); opacity:0; } }
+  #ptr.tap { transform: scale(.72); }
+  .ripple { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; border:4px solid var(--accent); z-index:57; pointer-events:none; animation: rip .65s ease-out forwards; }
+  @keyframes rip { to { transform: scale(3.6); opacity:0; } }
   /* caption box */
-  #cap { position:absolute; left:40px; top:520px; width:max-content; max-width:520px; z-index:50; background:#fff; border-radius:20px; padding:18px 24px 20px 26px; border:2px solid #1B1B1B; border-left:8px solid var(--accent); box-shadow: 0 0 0 6px rgba(255,255,255,.85), 0 24px 60px rgba(0,0,0,.30); opacity:0; transform: translateY(24px) scale(.97); transition: opacity .45s ease, transform .55s cubic-bezier(.2,.9,.3,1.2), left .8s cubic-bezier(.45,0,.2,1), top .8s cubic-bezier(.45,0,.2,1); }
-  #cap.on { opacity:1; transform:none; animation: capPulse 1.1s .35s ease-out 1; }
-  @keyframes capPulse { 0% { box-shadow: 0 0 0 6px rgba(255,255,255,.85), 0 0 0 0 rgba(211,18,27,.55), 0 24px 60px rgba(0,0,0,.30); } 100% { box-shadow: 0 0 0 6px rgba(255,255,255,.85), 0 0 0 22px rgba(211,18,27,0), 0 24px 60px rgba(0,0,0,.30); } }
-  #cap .step { display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); }
-  #cap .step b { display:inline-grid; place-items:center; min-width:28px; height:28px; padding:0 7px; border-radius:99px; background:var(--accent); color:#fff; font-size:14px; letter-spacing:0; }
-  #cap h3 { margin:8px 0 6px; font-size:30px; font-weight:800; letter-spacing:-.015em; line-height:1.15; color:var(--ink); }
-  #cap p { margin:0; font-size:19px; line-height:1.45; color:#333; }
-  #cap p + p { margin-top:6px; }
-  #cap .tip { margin-top:12px; padding:9px 12px; border-radius:12px; background:#FFF1F1; font-size:16px; color:var(--ink); font-weight:600; }
-  #cap .tip::before { content:'TIP  '; font-weight:800; font-size:11px; letter-spacing:.1em; color:var(--accent); }
+  #cap { position:absolute; left:40px; top:588px; width:max-content; max-width:1000px; z-index:50; background:#fff; border-radius:18px; padding:12px 22px 13px 20px; border:2px solid #1B1B1B; border-left:8px solid var(--accent); box-shadow: 0 14px 34px rgba(0,0,0,.18); opacity:0; transform: translateY(14px); transition: opacity .4s ease, transform .5s cubic-bezier(.2,.9,.3,1.2), left .6s cubic-bezier(.45,0,.2,1); }
+  #cap.on { opacity:1; transform:none; animation: capPulse 1s .3s ease-out 1; }
+  @keyframes capPulse { 0% { box-shadow: 0 0 0 0 rgba(211,18,27,.5), 0 14px 34px rgba(0,0,0,.18); } 100% { box-shadow: 0 0 0 18px rgba(211,18,27,0), 0 14px 34px rgba(0,0,0,.18); } }
+  #cap .head { display:flex; align-items:center; gap:12px; }
+  #cap .step b { display:inline-grid; place-items:center; min-width:32px; height:32px; padding:0 8px; border-radius:99px; background:var(--accent); color:#fff; font-size:16px; font-weight:800; }
+  #cap h3 { margin:0; font-size:28px; font-weight:800; letter-spacing:-.015em; line-height:1.15; color:var(--ink); }
+  #cap p { margin:5px 0 0; font-size:19px; line-height:1.35; color:#333; max-width:960px; }
+  #cap .tip { display:inline-block; margin-left:8px; padding:2px 10px; border-radius:99px; background:#FFF1F1; color:var(--accent); font-size:16px; font-weight:700; }
   /* small sticker label (e.g. "Saved ✓") */
   .sticker { position:absolute; z-index:45; background:var(--ink); color:#fff; font-size:14px; font-weight:700; padding:8px 13px; border-radius:99px; box-shadow:0 10px 30px rgba(0,0,0,.2); animation: pop .5s cubic-bezier(.2,.9,.3,1.4) both; pointer-events:none; }
   .sticker.red { background:var(--accent); }
@@ -34,7 +35,7 @@
   /* full-screen cards */
   #card { position:absolute; inset:0; z-index:60; background:#fff; display:grid; place-items:center; opacity:0; pointer-events:none; transition: opacity .6s ease; overflow:hidden; }
   #card.on { opacity:1; }
-  #card .inner { position:relative; z-index:2; text-align:center; max-width:900px; padding:0 40px; }
+  #card .inner { position:relative; z-index:2; text-align:center; max-width:900px; padding:30px 60px; border-radius:50%; background: radial-gradient(closest-side, rgba(255,255,255,.96), rgba(255,255,255,.9) 70%, rgba(255,255,255,0)); }
   #card .kicker { font-size:14px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
   #card h1 { margin:14px 0 10px; font-size:72px; letter-spacing:-.03em; line-height:1.02; font-weight:800; }
   #card h2 { margin:12px 0 8px; font-size:46px; letter-spacing:-.02em; line-height:1.12; font-weight:700; }
@@ -63,7 +64,7 @@
 </style></head>
 <body>
 <div id="world">
-  <div id="cam"><div id="frame"><iframe id="site" src="about:blank"></iframe></div></div>
+  <div id="viewport"><div id="cam"><div id="frame"><iframe id="site" src="about:blank"></iframe></div></div></div>
 </div>
 <div id="ptr"></div>
 <div id="cap"></div>
@@ -71,7 +72,7 @@
 <div id="card"></div>
 <div id="progress"></div>
 <script>
-const W = 1280, H = 720;
+const W = 1280, H = 720, K = 0.78, OX = 141, OY = 14, BAND_TOP = OY + 720 * K;
 const cam = document.getElementById('cam'), frame = document.getElementById('frame'), site = document.getElementById('site');
 const ptr = document.getElementById('ptr'), cap = document.getElementById('cap'), card = document.getElementById('card');
 let view = { x: 0, y: 0, s: 1 };
@@ -79,19 +80,10 @@ let lastPtr = null, capPos = '';
 /** Put the caption in its home corner, or next to the pointer (on the side away from what's being tapped). */
 function placeCap() {
   const w = cap.offsetWidth, h = cap.offsetHeight;
-  let x, y;
-  if (lastPtr) {
-    // just above the tap (or below it near the top), leaning toward the middle of the screen
-    x = lastPtr.x - w / 2 + (lastPtr.x < 640 ? w * 0.25 : -w * 0.25);
-    y = lastPtr.y > 300 ? lastPtr.y - 52 - h : lastPtr.y + 52;
-  } else {
-    x = capPos === 'right' ? W - 40 - w : 40;
-    y = capPos === 'top' ? 30 : H - 34 - h;
-  }
-  cap.style.left = Math.round(Math.min(Math.max(x, 24), W - 24 - w)) + 'px';
-  cap.style.top = Math.round(Math.min(Math.max(y, 24), H - 24 - h)) + 'px';
-}   // camera: screen = (site - (x,y)) * s
-window.ART = [];                    // Goyu clothing SVGs, filled in from the site
+  const cx = lastPtr ? lastPtr.x : W / 2;
+  cap.style.left = Math.round(Math.min(Math.max(cx - w / 2, 24), W - 24 - w)) + 'px';
+  cap.style.top = Math.round(BAND_TOP + (H - BAND_TOP - h) / 2) + 'px';
+}
 function frameOrigin() { return frame.classList.contains('phone') ? { x: 445, y: -62 } : { x: 0, y: 0 }; }
 /** Centre the camera on site point (cx, cy) at zoom s. Keeps the frame inside the screen where possible. */
 window.camTo = (cx, cy, s = 1, ms = 1100) => {
@@ -101,21 +93,21 @@ window.camTo = (cx, cy, s = 1, ms = 1100) => {
   if (!frame.classList.contains('phone')) { x = Math.max(0, Math.min(x, 1280 - W / s)); y = Math.max(0, Math.min(y, 720 - H / s)); }
   if (s <= 1) { x = 0; y = 0; }
   view = { x, y, s };
-  if (lastPtr) { ptr.classList.remove('on'); lastPtr = null; if (cap.classList.contains('on')) placeCap(); }
+
   cam.style.transition = `transform ${ms}ms cubic-bezier(.65,0,.25,1)`;
-  cam.style.transform = `scale(${s}) translate(${-x}px, ${-y}px)`;
+  cam.style.transform = `scale(${s * K}) translate(${-x}px, ${-y}px)`;
 };
 window.camReset = (ms = 1100) => camTo(640, 360, 1, ms);
 /** site point → screen point (after the camera) */
-window.toScreen = (sx, sy) => { const o = frameOrigin(); return { x: (sx + o.x - view.x) * view.s, y: (sy + o.y - view.y) * view.s }; };
-window.pointer = (sx, sy, show = true) => { const p = toScreen(sx, sy); ptr.style.left = p.x + 'px'; ptr.style.top = p.y + 'px'; ptr.classList.toggle('on', show); lastPtr = show ? p : null; if (cap.classList.contains('on')) placeCap(); };
+window.toScreen = (sx, sy) => { const o = frameOrigin(); return { x: OX + (sx + o.x - view.x) * view.s * K, y: OY + (sy + o.y - view.y) * view.s * K }; };
+window.pointer = (sx, sy) => { const p = toScreen(sx, sy); ptr.style.left = p.x + 'px'; ptr.style.top = p.y + 'px'; ptr.classList.add('on'); lastPtr = p; if (cap.classList.contains('on')) placeCap(); };
 window.tap = () => { ptr.classList.add('tap'); const r = document.createElement('div'); r.className = 'ripple'; r.style.left = ptr.style.left; r.style.top = ptr.style.top; document.body.appendChild(r); setTimeout(() => ptr.classList.remove('tap'), 180); setTimeout(() => r.remove(), 700); };
-window.hidePointer = () => { ptr.classList.remove('on'); lastPtr = null; if (cap.classList.contains('on')) placeCap(); };
+window.hidePointer = () => {};
 window.caption = (o) => {
   if (!o) { cap.classList.remove('on'); return; }
   const set = () => {
     capPos = o.pos || ''; cap.className = '';
-    cap.innerHTML = (o.step ? `<div class="step"><b>${o.n}</b>${o.step}</div>` : '') + (o.title ? `<h3>${o.title}</h3>` : '') + (o.text || []).map((t) => `<p>${t}</p>`).join('') + (o.tip ? `<div class="tip">${o.tip}</div>` : '');
+    cap.innerHTML = `<div class="head">${o.n ? `<span class="step"><b>${o.n}</b></span>` : ''}<h3>${o.title || ''}</h3></div>` + (o.text || []).map((t, i, a) => `<p>${t}${i === a.length - 1 && o.tip ? `<span class="tip">${o.tip}</span>` : ''}</p>`).join('');
     const keep = cap.style.transition; cap.style.transition = 'none'; placeCap(); void cap.offsetWidth; cap.style.transition = keep;
     requestAnimationFrame(() => requestAnimationFrame(() => cap.classList.add('on')));
   };
@@ -134,7 +126,9 @@ window.showCard = (html, opts = {}) => {
   for (let i = 0; i < n && art.length; i++) {
     const d = document.createElement('div'); d.className = 'float' + (opts.burst ? ' burst' : '');
     // place around the edges, keep the middle clear for words
-    const ang = (i / n) * Math.PI * 2 + rnd(-.2, .2);
+    // spread around the ring, but leave the bottom middle (where the small print is) clear
+    const gap = Math.PI * 0.42, start = Math.PI / 2 + gap / 2;
+    const ang = start + (i / n) * (Math.PI * 2 - gap) + rnd(-.12, .12);
     const rx = rnd(460, 560), ry = rnd(210, 255);
     const x = 640 + Math.cos(ang) * rx - 70, y = 360 + Math.sin(ang) * ry - 80;
     d.style.left = x + 'px'; d.style.top = y + 'px';
