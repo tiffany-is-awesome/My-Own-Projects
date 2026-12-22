@@ -79,7 +79,7 @@ const Tour = (() => {
     box.innerHTML = (seen()
       ? `<button class="linkbtn howto-quiet" data-act="tour">${icon("info")}How to use Koken</button>`
       : `<button class="linkbtn howto-new" data-act="tour">${icon("spark")}New here? See how Koken works →</button>`)
-      + `<button class="linkbtn howto-video" data-act="video">${icon("play")}Watch the 3-minute video</button>`;
+      + `<button class="linkbtn howto-video" data-act="video">${icon("play")}Watch the 4-minute video</button>`;
   }
   return { open, close, move, renderLink, steps: STEPS };
 })();

@@ -1057,4 +1057,12 @@ body:not(.first-run) #view-home .daily{margin-top:18px}
 }
 
 .walk-video{display:block;width:100%;max-width:420px;max-height:70vh;margin:10px auto;border-radius:18px;background:#16221A;aspect-ratio:9/16;object-fit:contain}
+/* The video fills the whole screen */
+#authModal.video-open{padding:0;background:#16221A}
+#authModal.video-open .box{max-width:none;width:100%;height:100%;max-height:100%;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border:0;box-shadow:none;gap:8px;overflow:hidden;background:#16221A}
+#authModal.video-open .walk-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:env(safe-area-inset-top)}
+#authModal.video-open .walk-top h2{font-size:24px}
+#authModal.video-open .walk-close{min-height:52px;padding:0 22px;font-size:20px}
+#authModal.video-open .walk-video{flex:1;min-height:0;width:100%;max-width:none;max-height:none;height:auto;aspect-ratio:auto;margin:0;border-radius:12px}
+#authModal.video-open .walk-note{text-align:center;font-size:18px}
 .howto{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center}

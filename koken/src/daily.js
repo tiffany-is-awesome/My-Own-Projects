@@ -385,12 +385,15 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target && e.target.id === "firstText") { e.preventDefault(); $("#firstAdd").requestSubmit(); }
 });
 
-/* The 3-minute walkthrough video (gentle music; every word is on screen too). */
+/* The 4-minute walkthrough video. It opens full screen, with no sound: every word is on screen. */
 function openVideo() {
-  openModal(`<h2 id="authTitle">Koken in 3 minutes</h2>
-    <video class="walk-video" src="video/koken-walkthrough.mp4" poster="video/poster.jpg" controls playsinline preload="metadata" aria-label="Video: how Koken works, with gentle music. All the words are on screen."></video>
-    <p class="small muted">It has gentle music, and every word is written on screen, so you can watch it with the sound off too. Tap the video for full screen.</p>
-    <div class="form-actions"><button class="btn primary" data-act="auth-close">Close</button><button class="linkbtn" data-act="tour">Try the tour instead</button></div>`, ".walk-video");
+  openModal(`<div class="walk-top"><h2 id="authTitle">How Koken works</h2><button class="btn primary walk-close" data-act="auth-close">Close</button></div>
+    <video class="walk-video" src="video/koken-walkthrough.mp4" poster="video/poster.jpg" controls playsinline preload="metadata" aria-label="Video: how Koken works. No sound; all the words are on screen."></video>
+    <p class="small muted walk-note">No sound: everything is written on screen. Follow the gold arrow to see what to tap.</p>`, ".walk-close");
+  $("#authModal").classList.add("video-open");
   const v = document.querySelector(".walk-video");
-  if (v) v.addEventListener("error", () => { const p = v.nextElementSibling; if (p) p.textContent = "The video couldn't load here. Open Koken from its web address to watch it."; }, { once: true });
+  if (v) {
+    v.addEventListener("error", () => { const p = document.querySelector(".walk-note"); if (p) p.textContent = "The video couldn't load here. Open Koken from its web address to watch it."; }, { once: true });
+    try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+  }
 }

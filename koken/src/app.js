@@ -246,8 +246,8 @@ function loadUi() {
     if (["new", "ready", "quick", "az"].includes(o.savedSort)) S.ui.savedSort = o.savedSort;
   } catch (e) {}
 }
-function openModal(html, focusSel) { $("#authBox").innerHTML = html; $("#authModal").hidden = false; const f = focusSel ? $("#authBox " + focusSel) : $("#authBox input, #authBox button"); if (f) f.focus(); }
-function closeAuth() { document.querySelectorAll("#authBox video").forEach(v => { try { v.pause(); } catch (e) {} }); $("#authModal").hidden = true; S.ui.afterCommit = null; S.ui.slotPick = null; if (S.ui.photoDraft) { if (S.ui.photoDraft.url) URL.revokeObjectURL(S.ui.photoDraft.url); S.ui.photoDraft = null; } }
+function openModal(html, focusSel) { $("#authModal").classList.remove("video-open"); $("#authBox").innerHTML = html; $("#authModal").hidden = false; const f = focusSel ? $("#authBox " + focusSel) : $("#authBox input, #authBox button"); if (f) f.focus(); }
+function closeAuth() { document.querySelectorAll("#authBox video").forEach(v => { try { v.pause(); } catch (e) {} }); $("#authModal").classList.remove("video-open"); $("#authModal").hidden = true; S.ui.afterCommit = null; S.ui.slotPick = null; if (S.ui.photoDraft) { if (S.ui.photoDraft.url) URL.revokeObjectURL(S.ui.photoDraft.url); S.ui.photoDraft = null; } }
 
 /* ---------- Tabs ---------- */
 const TABS = ["home", "kitchen", "cook"];
@@ -1149,7 +1149,7 @@ document.addEventListener("click", e => {
         <button class="btn" data-act="install-guide">${icon("home")}Put Koken on your Home Screen</button>
         <button class="btn" data-act="prefs">${icon("leaf")}Diet & equipment</button>
         <button class="btn" data-act="tour">${icon("info")}How to use Koken (tour)</button>
-        <button class="btn" data-act="video">${icon("play")}Watch the 3-minute video</button>
+        <button class="btn" data-act="video">${icon("play")}Watch the 4-minute video</button>
         <button class="btn" data-act="send-feedback">${icon("chat")}Send feedback</button>
       </div>
       <div class="form-actions"><button class="linkbtn" data-act="auth-close">Close</button></div>`, "[data-act=prefs]"); break;
