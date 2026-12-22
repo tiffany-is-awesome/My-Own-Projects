@@ -26,6 +26,13 @@
 
 
 
+
+## 2026-12-22 · Calendar captions
+
+**Why:** the owner asked whether the calendar could have captions, or whether dots only would be neater.
+
+**What changed:** on bigger screens each planned day now shows one quiet line under its picture: the outfit's name, cut short with "…" if it's long; the full name shows on hover. Phones keep the dots, because a caption there would be a few unreadable letters. **File:** `src/views/Calendar.jsx`, `src/styles.css`.
+
 ## 2026-12-22 · Calm homepage, weather credit, last polish
 
 **Why:** the owner asked for a clean, relaxing homepage, a credit line for the weather data, and a final polish.
