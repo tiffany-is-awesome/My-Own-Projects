@@ -31,6 +31,18 @@
 
 
 
+
+## 2026-12-22 · Walkthrough video: more on Travel and Lookbooks
+
+**Why:** the owner asked for a bit more explanation of Lookbooks and Travel.
+
+**What changed (video is now 2:26):**
+- **Travel** now shows planning a single day (tap a date, pick from saved outfits, or let Goyu suggest one), then a whole family trip, the packing list (ticks are kept), and the trip on the calendar.
+- **Lookbooks** (new part): what they are (saved outfits grouped your way: a collection like "Spring Rotation", or a trip); the versatility score (how many looks from how few pieces); trip lookbooks with their own packing list; and sharing as a link (names and colors drawn for the viewer, never your photos).
+- The opening cards are a little shorter to make room.
+
+**Files:** `goyu-walkthrough.mp4`, `goyu-walkthrough.jpg`, `goyu/video/film.py`, `goyu/video/README.md`, `src/components/WalkthroughVideo.jsx`, `tests/e2e/video.py`.
+
 ## 2026-12-22 · Walkthrough video: captions beside the dot, bigger player
 
 **Why:** the owner said the video was too small, and that captions in a separate band meant looking at two places at once. Captions may cover things, just not the important ones, and they must not blend in with the site.
