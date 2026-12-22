@@ -23,6 +23,19 @@
 
 
 
+
+## 2026-12-22 · No accidental duplicates
+
+**Why:** the owner asked what happens if someone sends the same outfit twice. Before this, every save, log and upload made a new copy.
+
+**What changed:**
+- **Same photo uploaded again** (already in that person's closet, or picked twice in one go): it is skipped, and a pop-up says so with **Add it anyway** for real twins. Photos are compared by their SHA-256 fingerprint. Pieces added by hand without a photo are never skipped.
+- **Same outfit saved again** (same pieces for the same person, from Create, Style me or the builder): kept once. The saved one moves to the top. The Save button already shows **Saved** after a reload, and the builder says "Already in Saved Outfits".
+- **Same outfit logged as worn twice on the same day:** counted once, and the button shows **✓ Logged today**.
+- **Same family look saved again:** kept once. Pieces are compared slot by slot, not by text order.
+
+**Files:** `src/store.jsx` (`slotSig`, `findSavedOutfit`, `wornToday`, plus the guards in SAVE_OUTFIT, SAVE_ENSEMBLE and LOG_WEAR), `src/components/UploadModal.jsx`, `src/components/Choose.jsx`, `src/views/Create.jsx`, `src/views/StyleMe.jsx`, `src/views/DressingRoom.jsx`, `src/views/Family.jsx`, `tests/e2e/dupes.py` (new, 11 checks).
+
 ## 2026-12-22 — Styling shows on every piece; trousers; faceless mannequins
 - **Mannequins always show fitted drawings** of each piece (its own colors, pattern and fabric, shaped to the body), instead of pasting photos onto the body, which never fit well. Every styling choice (rolled sleeves, tucking, jackets) now shows on every piece, including demo and uploaded ones. Photos still show everywhere else: closet, lists and outfit cards.
 - **Trouser styling**: full length, cuffed (turn-up at the ankle), rolled to mid-calf, or tucked into boots (when wearing boots). Drawn on the mannequin and described to the AI for family photos.

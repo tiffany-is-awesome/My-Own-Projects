@@ -65,7 +65,7 @@ export function suitability(c, ctx) {
 const SOURCE = { ai: 'Picked by Gemini · checked by the rules engine', rules: 'Picked by the rules engine' };
 
 /** One suggested outfit with explanation, alternatives and save. */
-export function OutfitCard({ result, ctx, pool, index, child = false, onReplace, onSave, onOpen, onWore, saved, savedId }) {
+export function OutfitCard({ result, ctx, pool, index, child = false, onReplace, onSave, onOpen, onWore, woreToday = false, saved, savedId }) {
   const savedLook = useStore().state.outfits.find((o) => o.id === savedId)?.aiLook || null;
   const [wore, setWore] = useState(false);
   const [mode, setMode] = useState('flatlay');
@@ -120,7 +120,7 @@ export function OutfitCard({ result, ctx, pool, index, child = false, onReplace,
         <div className="outfit-card-actions">
           <HeartButton saved={saved} onSave={onSave} />
           <button className="btn sm" onClick={() => setShowAlts(!showAlts)} aria-expanded={showAlts}>{showAlts ? 'Hide changes' : 'Improve or change'}</button>
-          {onWore && <button className="btn sm ghost" disabled={wore} onClick={() => { onWore(); setWore(true); }}>{wore ? '✓ Logged' : 'I wore this'}</button>}
+          {onWore && <button className="btn sm ghost" disabled={wore || woreToday} onClick={() => { onWore(); setWore(true); }}>{wore || woreToday ? '✓ Logged today' : 'I wore this'}</button>}
           {onOpen && <button className="btn sm ghost" onClick={onOpen}>Open in builder</button>}
         </div>
         {uncertain && !feedback && <p className="tiny unchecked-note">Less certain: uses pieces whose details you haven't checked yet.</p>}

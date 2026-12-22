@@ -371,6 +371,12 @@ function demoBundle(state) {
   return { garments: [...garments, ...familyGarments], outfits, catalogs, inspirations, profiles };
 }
 
+// The same pieces (ignoring order and styling) = the same outfit. Used to stop accidental copies.
+const SIG_KEYS = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
+export const slotSig = (slots) => SIG_KEYS.map((k) => slots?.[k] || '-').join('|');
+export const findSavedOutfit = (outfits, slots, profileId) => outfits.find((o) => o.profileId === profileId && slotSig(o.slots) === slotSig(slots));
+export const wornToday = (history, slots, profileId, date = new Date().toISOString().slice(0, 10)) => history.some((h) => h.profileId === profileId && h.date === date && slotSig(h.slots) === slotSig(slots));
+
 function reducer(state, a) {
   const me = state.activeProfile;
   switch (a.type) {
@@ -469,10 +475,19 @@ function reducer(state, a) {
         stage: { ...(src.stage || { mode: 'flatlay' }), mode: src.stage?.mode === 'person' ? 'flatlay' : (src.stage?.mode || 'flatlay'), customBg: null, personPhoto: null },
         createdAt: Date.now(),
       };
+      // The same pieces saved again for the same person: keep the one saved outfit (moved to the top), no copy.
+      const twin = state.outfits.find((x) => x.id !== outfit.id && x.profileId === outfit.profileId && slotSig(x.slots) === slotSig(outfit.slots));
+      if (twin) {
+        const kept = { ...twin, ...(a.name ? { name: a.name } : {}), favorite: twin.favorite || outfit.favorite };
+        let cats = state.catalogs;
+        if (a.newCatalog) cats = [{ id: uid('c'), outfitIds: [kept.id], profileId: me, createdAt: Date.now(), ...a.newCatalog }, ...cats];
+        else if (a.catalogId) cats = cats.map((c) => (c.id === a.catalogId && !c.outfitIds.includes(kept.id) ? { ...c, outfitIds: [...c.outfitIds, kept.id] } : c));
+        return { ...state, outfits: [kept, ...state.outfits.filter((x) => x.id !== twin.id)], catalogs: cats, lastSavedId: kept.id, lastSaveWasDuplicate: true };
+      }
       let catalogs = state.catalogs;
       if (a.newCatalog) catalogs = [{ id: uid('c'), outfitIds: [outfit.id], profileId: me, createdAt: Date.now(), ...a.newCatalog }, ...catalogs];
       else if (a.catalogId) catalogs = catalogs.map((c) => (c.id === a.catalogId ? { ...c, outfitIds: [...c.outfitIds, outfit.id] } : c));
-      return { ...state, outfits: [outfit, ...state.outfits], catalogs, lastSavedId: outfit.id };
+      return { ...state, outfits: [outfit, ...state.outfits.filter((x) => x.id !== outfit.id)], catalogs, lastSavedId: outfit.id, lastSaveWasDuplicate: false };
     }
     case 'SET_OUTFIT_LOOK': return { ...state, outfits: state.outfits.map((o) => (o.id === a.id ? { ...o, aiLook: a.look || undefined } : o)) };
     case 'TOGGLE_FAVORITE': return { ...state, outfits: state.outfits.map((o) => (o.id === a.id ? { ...o, favorite: !o.favorite } : o)) };
@@ -488,7 +503,13 @@ function reducer(state, a) {
     case 'REMOVE_FROM_CATALOG': return { ...state, catalogs: state.catalogs.map((c) => (c.id === a.catalogId ? { ...c, outfitIds: c.outfitIds.filter((x) => x !== a.outfitId) } : c)) };
 
     // ── family looks
-    case 'SAVE_ENSEMBLE': return { ...state, ensembles: [{ id: uid('e'), createdAt: Date.now(), ...a.ensemble }, ...state.ensembles] };
+    case 'SAVE_ENSEMBLE': {
+      // the same family look saved again: no copy (the saved one moves to the top)
+      const sig = (e) => (e.members || []).map((m) => m.profileId + ':' + slotSig(m.slots)).join(' ');
+      const twin = state.ensembles.find((e) => sig(e) === sig(a.ensemble));
+      if (twin) return { ...state, ensembles: [{ ...twin, ...a.ensemble, id: twin.id }, ...state.ensembles.filter((e) => e.id !== twin.id)] };
+      return { ...state, ensembles: [{ id: uid('e'), createdAt: Date.now(), ...a.ensemble }, ...state.ensembles] };
+    }
     case 'UPDATE_ENSEMBLE': return { ...state, ensembles: state.ensembles.map((e) => (e.id === a.id ? { ...e, ...a.ensemble, aiLook: a.ensemble.aiLook || null } : e)) };
     case 'DELETE_ENSEMBLE': return { ...state, ensembles: state.ensembles.filter((e) => e.id !== a.id) };
 
@@ -504,7 +525,12 @@ function reducer(state, a) {
     case 'DELETE_LOCATION': return { ...state, locations: state.locations.filter((l) => l.id !== a.id), garments: state.garments.map((g) => (g.location === a.id ? { ...g, location: null } : g)) };
 
     // ── outfit history & feedback
-    case 'LOG_WEAR': return { ...state, history: [{ id: uid('w'), profileId: a.entry.profileId || me, date: a.entry.date || new Date().toISOString().slice(0, 10), slots: { ...emptySlots(), ...a.entry.slots }, context: a.entry.context || null, outfitId: a.entry.outfitId || null, createdAt: Date.now() }, ...state.history] };
+    case 'LOG_WEAR': {
+      // the same outfit logged twice for the same person on the same day (a double tap): log it once
+      const date = a.entry.date || new Date().toISOString().slice(0, 10), who = a.entry.profileId || me;
+      if (wornToday(state.history, a.entry.slots, who, date)) return state;
+      return { ...state, history: [{ id: uid('w'), profileId: a.entry.profileId || me, date: a.entry.date || new Date().toISOString().slice(0, 10), slots: { ...emptySlots(), ...a.entry.slots }, context: a.entry.context || null, outfitId: a.entry.outfitId || null, createdAt: Date.now() }, ...state.history] };
+    }
     case 'RATE_WEAR': return { ...state, history: state.history.map((h) => (h.id === a.id ? { ...h, rating: a.rating ?? h.rating, tags: a.tags ?? h.tags, note: a.note ?? h.note } : h)) };
     case 'UPDATE_WEAR_DATE': return { ...state, history: state.history.map((h) => (h.id === a.id ? { ...h, date: a.date } : h)).sort((x, y) => (y.date || '').localeCompare(x.date || '')) };
     case 'DELETE_WEAR': return { ...state, history: state.history.filter((h) => h.id !== a.id) };
@@ -4060,7 +4086,7 @@ export function suitability(c, ctx) {
 const SOURCE = { ai: 'Picked by Gemini · checked by the rules engine', rules: 'Picked by the rules engine' };
 
 /** One suggested outfit with explanation, alternatives and save. */
-export function OutfitCard({ result, ctx, pool, index, child = false, onReplace, onSave, onOpen, onWore, saved, savedId }) {
+export function OutfitCard({ result, ctx, pool, index, child = false, onReplace, onSave, onOpen, onWore, woreToday = false, saved, savedId }) {
   const savedLook = useStore().state.outfits.find((o) => o.id === savedId)?.aiLook || null;
   const [wore, setWore] = useState(false);
   const [mode, setMode] = useState('flatlay');
@@ -4115,7 +4141,7 @@ export function OutfitCard({ result, ctx, pool, index, child = false, onReplace,
         <div className="outfit-card-actions">
           <HeartButton saved={saved} onSave={onSave} />
           <button className="btn sm" onClick={() => setShowAlts(!showAlts)} aria-expanded={showAlts}>{showAlts ? 'Hide changes' : 'Improve or change'}</button>
-          {onWore && <button className="btn sm ghost" disabled={wore} onClick={() => { onWore(); setWore(true); }}>{wore ? '✓ Logged' : 'I wore this'}</button>}
+          {onWore && <button className="btn sm ghost" disabled={wore || woreToday} onClick={() => { onWore(); setWore(true); }}>{wore || woreToday ? '✓ Logged today' : 'I wore this'}</button>}
           {onOpen && <button className="btn sm ghost" onClick={onOpen}>Open in builder</button>}
         </div>
         {uncertain && !feedback && <p className="tiny unchecked-note">Less certain: uses pieces whose details you haven't checked yet.</p>}
@@ -5980,7 +6006,9 @@ export function NewHereLink({ className = '' }) {
 ====================================================================================================
 
 import { useRef, useState } from 'react';
-import { Modal } from './common.jsx';
+import { Modal, useToast } from './common.jsx';
+import { useStore } from '../store.jsx';
+import { fingerprint } from '../photos.js';
 import GarmentArt from './GarmentArt.jsx';
 import { processUpload } from '../ai/tagger.js';
 import { tagGarment } from '../ai/stylist.js';
@@ -6005,7 +6033,9 @@ async function samplePhoto() {
   return new File([blob], 'green-knit-sweater-on-bed.jpg', { type: 'image/jpeg' });
 }
 
-export default function UploadModal({ onClose, onSaved, ownerName }) {
+export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
+  const { state } = useStore();
+  const toast = useToast();
   const [phase, setPhase] = useState('pick'); // pick | working | review
   const [queue, setQueue] = useState([]);     // [{ key, file, state: 'waiting'|'working'|'done'|'failed', step, item, taggedBy, error }]
   const [sel, setSel] = useState(0);
@@ -6058,10 +6088,25 @@ export default function UploadModal({ onClose, onSaved, ownerName }) {
 
   const ready = queue.filter((x) => x.state === 'done' && x.item);
   const current = queue[sel];
-  function addAll() {
+  async function addAll() {
     // Nothing is required: a piece with no name gets one from its color and type.
     const items = ready.map((x) => ({ ...x.item, name: (x.item.name || '').trim() || nameFor(x.item) }));
-    onSaved(items);
+    // The same photo twice (already in this closet, or picked twice now) is almost always an accident: skip it, and
+    // offer "Add it anyway" for the rare real double (two identical shirts). Pieces added by hand are never skipped.
+    const owner = ownerId || state.activeProfile;
+    const fp = async (img) => (!img ? null : img.startsWith('wwphoto:') ? img.slice(8) : fingerprint(img).catch(() => null));
+    const have = new Set((await Promise.all(state.garments.filter((g) => g.ownerId === owner && g.image).map((g) => fp(g.image)))).filter(Boolean));
+    const keep = [], dup = [];
+    for (const it of items) {
+      const f = await fp(it.image);
+      if (f && have.has(f)) dup.push(it);
+      else { if (f) have.add(f); keep.push(it); }
+    }
+    if (keep.length) onSaved(keep); else onClose();
+    if (dup.length) {
+      const text = `${keep.length ? `Added ${keep.length}. ` : ''}Skipped ${dup.length} piece${dup.length > 1 ? 's' : ''} already in the closet (same photo).`;
+      setTimeout(() => toast({ text, action: { label: 'Add it anyway', run: () => onSaved(dup) } }), 0);
+    }
   }
 
   return (
@@ -9121,7 +9166,7 @@ export default function ClosetHub({ go, route = 'closet', initial = '' }) {
 
 // Create an Outfit: choose → get 3 outfits → compare → save.
 import { useEffect, useRef, useState } from 'react';
-import { useStore } from '../store.jsx';
+import { useStore, findSavedOutfit, wornToday } from '../store.jsx';
 import { useToast } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { StylistLoader } from '../components/Motion.jsx';
@@ -9185,8 +9230,12 @@ export default function Create({ go, autoRun = false }) {
     }
   }
 
+  const savedOf = (i, r) => saved[i] || findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile)?.id;
+
   function save(i, favorite = false) {
     const r = res.outfits[i];
+    const twin = findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile);
+    if (twin) { setSaved((s) => ({ ...s, [i]: twin.id })); if (favorite && !twin.favorite) dispatch({ type: 'TOGGLE_FAVORITE', id: twin.id }); toast('Already in Saved Outfits'); return; }
     const id = 'o-' + Date.now().toString(36) + i;
     dispatch({ type: 'SAVE_OUTFIT', outfit: { id, name: r.name, slots: toSlots(r.outfit), context: res.ctx, stage: { mode: 'flatlay' }, favorite, why: r.why, source: r.source || 'rules' } });
     setSaved((s) => ({ ...s, [i]: id }));
@@ -9260,7 +9309,7 @@ export default function Create({ go, autoRun = false }) {
               ) : (
                 <div className="outfit-grid">
                   {res.outfits.map((r, i) => (
-                    <OutfitCard key={i} index={i} result={r} ctx={res.ctx} pool={owned} child={child} saved={!!saved[i]} savedId={saved[i]}
+                    <OutfitCard key={i} index={i} result={r} ctx={res.ctx} pool={owned} child={child} woreToday={wornToday(state.history, toSlots(r.outfit), state.activeProfile)} saved={!!savedOf(i, r)} savedId={savedOf(i, r)}
                       onReplace={(n) => { replace(i, n); setSaved((s) => { const x = { ...s }; delete x[i]; return x; }); }}
                       onSave={() => save(i)} onOpen={() => open(i)}
                       onWore={() => { dispatch({ type: 'LOG_WEAR', entry: { slots: toSlots(r.outfit), context: res.ctx } }); toast('Added to Outfit History. Rate it there later.'); }} />
@@ -9282,7 +9331,7 @@ export default function Create({ go, autoRun = false }) {
 
 import { OutfitAiLook, outfitPieces } from '../components/AiPhoto.jsx';
 import { useMemo, useRef, useState } from 'react';
-import { useStore } from '../store.jsx';
+import { useStore, findSavedOutfit } from '../store.jsx';
 import Stage from '../components/Stage.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import SaveModal from '../components/SaveModal.jsx';
@@ -9340,8 +9389,9 @@ export default function DressingRoom({ go, embedded = false }) {
     dispatch({ type: 'SET_CONTEXT', context: contextOf(c), choice: c });
   }
   function saveOutfit() {
+    const twin = findSavedOutfit(state.outfits, draft.slots, state.activeProfile);
     dispatch({ type: 'SAVE_OUTFIT', name: draft.name || 'Untitled look' });
-    toast('Saved to Saved Outfits');
+    toast(twin ? 'Already in Saved Outfits (kept once)' : 'Saved to Saved Outfits');
   }
 
   function uploadBg(file) {
@@ -9883,7 +9933,7 @@ export default function Family({ go }) {
         </section>
       )}
       {addingFor && (
-        <UploadModal ownerName={addingFor.name} onClose={() => setAddingFor(null)}
+        <UploadModal ownerName={addingFor.name} ownerId={addingFor.id} onClose={() => setAddingFor(null)}
           onSaved={(items) => { dispatch({ type: 'ADD_GARMENTS', garments: items.map((g) => ({ ...g, ownerId: addingFor.id })) }); toast(`Added to ${addingFor.name === 'Me' ? 'your' : `${addingFor.name}'s`} closet`); setAddingFor(null); }} />
       )}
       {editingMember && (
@@ -10863,7 +10913,7 @@ export default function Settings({ go }) {
 
 // "Style Me With This": several styling directions around one piece she owns.
 import { Fragment, useMemo, useState } from 'react';
-import { useStore } from '../store.jsx';
+import { useStore, findSavedOutfit, wornToday } from '../store.jsx';
 import { useToast } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
@@ -10889,8 +10939,12 @@ export default function StyleMe({ id, go }) {
   const outfits = (res?.outfits || []).map((r, i) => { const cur = edits[i] || r; return { ...cur, label: r.name, name: describe(cur.outfit), ctx: r.ctx, alternative: r.alternative }; });
   const strongCount = outfits.filter((r) => !r.alternative).length;
 
+  const savedOf = (i, r) => saved[i] || findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile)?.id;
+
   function save(i, favorite = false) {
     const r = outfits[i];
+    const twin = findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile);
+    if (twin) { setSaved((s) => ({ ...s, [i]: twin.id })); if (favorite && !twin.favorite) dispatch({ type: 'TOGGLE_FAVORITE', id: twin.id }); toast('Already in Saved Outfits'); return; }
     const id = 'o-' + Date.now().toString(36) + i;
     dispatch({ type: 'SAVE_OUTFIT', outfit: { id, name: `${item.name} · ${r.label}`, slots: toSlots(r.outfit), context: r.ctx || ctx, stage: { mode: 'flatlay' }, favorite, why: r.why, source: 'rules' } });
     setSaved((s) => ({ ...s, [i]: id }));
@@ -10930,7 +10984,7 @@ export default function StyleMe({ id, go }) {
                     <span className="tiny">{strongCount ? 'Weaker matches, shown for inspiration, not as recommendations.' : 'Nothing with this piece reaches our "good outfit" bar for this occasion, so these are ideas, not recommendations.'}</span>
                   </div>
                 )}
-                <OutfitCard key={i} index={i} result={r} ctx={r.ctx || ctx} pool={owned} child={child} saved={!!saved[i]} savedId={saved[i]}
+                <OutfitCard key={i} index={i} result={r} ctx={r.ctx || ctx} pool={owned} child={child} woreToday={wornToday(state.history, toSlots(r.outfit), state.activeProfile)} saved={!!savedOf(i, r)} savedId={savedOf(i, r)}
                   onReplace={(n) => { if (Object.values(n.outfit).some((g) => g?.id === item.id)) setEdits((e) => ({ ...e, [i]: n })); else toast('That change would drop this piece, so it was skipped.'); }}
                   onSave={() => save(i)}
                   onWore={() => { dispatch({ type: 'LOG_WEAR', entry: { slots: toSlots(r.outfit), context: r.ctx || ctx } }); toast('Added to Outfit History'); }}

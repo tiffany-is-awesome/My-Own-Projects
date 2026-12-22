@@ -1,6 +1,6 @@
 // Create an Outfit: choose → get 3 outfits → compare → save.
 import { useEffect, useRef, useState } from 'react';
-import { useStore } from '../store.jsx';
+import { useStore, findSavedOutfit, wornToday } from '../store.jsx';
 import { useToast } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { StylistLoader } from '../components/Motion.jsx';
@@ -64,8 +64,12 @@ export default function Create({ go, autoRun = false }) {
     }
   }
 
+  const savedOf = (i, r) => saved[i] || findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile)?.id;
+
   function save(i, favorite = false) {
     const r = res.outfits[i];
+    const twin = findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile);
+    if (twin) { setSaved((s) => ({ ...s, [i]: twin.id })); if (favorite && !twin.favorite) dispatch({ type: 'TOGGLE_FAVORITE', id: twin.id }); toast('Already in Saved Outfits'); return; }
     const id = 'o-' + Date.now().toString(36) + i;
     dispatch({ type: 'SAVE_OUTFIT', outfit: { id, name: r.name, slots: toSlots(r.outfit), context: res.ctx, stage: { mode: 'flatlay' }, favorite, why: r.why, source: r.source || 'rules' } });
     setSaved((s) => ({ ...s, [i]: id }));
@@ -139,7 +143,7 @@ export default function Create({ go, autoRun = false }) {
               ) : (
                 <div className="outfit-grid">
                   {res.outfits.map((r, i) => (
-                    <OutfitCard key={i} index={i} result={r} ctx={res.ctx} pool={owned} child={child} saved={!!saved[i]} savedId={saved[i]}
+                    <OutfitCard key={i} index={i} result={r} ctx={res.ctx} pool={owned} child={child} woreToday={wornToday(state.history, toSlots(r.outfit), state.activeProfile)} saved={!!savedOf(i, r)} savedId={savedOf(i, r)}
                       onReplace={(n) => { replace(i, n); setSaved((s) => { const x = { ...s }; delete x[i]; return x; }); }}
                       onSave={() => save(i)} onOpen={() => open(i)}
                       onWore={() => { dispatch({ type: 'LOG_WEAR', entry: { slots: toSlots(r.outfit), context: res.ctx } }); toast('Added to Outfit History. Rate it there later.'); }} />

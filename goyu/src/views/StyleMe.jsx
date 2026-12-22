@@ -1,6 +1,6 @@
 // "Style Me With This": several styling directions around one piece she owns.
 import { Fragment, useMemo, useState } from 'react';
-import { useStore } from '../store.jsx';
+import { useStore, findSavedOutfit, wornToday } from '../store.jsx';
 import { useToast } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
@@ -26,8 +26,12 @@ export default function StyleMe({ id, go }) {
   const outfits = (res?.outfits || []).map((r, i) => { const cur = edits[i] || r; return { ...cur, label: r.name, name: describe(cur.outfit), ctx: r.ctx, alternative: r.alternative }; });
   const strongCount = outfits.filter((r) => !r.alternative).length;
 
+  const savedOf = (i, r) => saved[i] || findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile)?.id;
+
   function save(i, favorite = false) {
     const r = outfits[i];
+    const twin = findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile);
+    if (twin) { setSaved((s) => ({ ...s, [i]: twin.id })); if (favorite && !twin.favorite) dispatch({ type: 'TOGGLE_FAVORITE', id: twin.id }); toast('Already in Saved Outfits'); return; }
     const id = 'o-' + Date.now().toString(36) + i;
     dispatch({ type: 'SAVE_OUTFIT', outfit: { id, name: `${item.name} · ${r.label}`, slots: toSlots(r.outfit), context: r.ctx || ctx, stage: { mode: 'flatlay' }, favorite, why: r.why, source: 'rules' } });
     setSaved((s) => ({ ...s, [i]: id }));
@@ -67,7 +71,7 @@ export default function StyleMe({ id, go }) {
                     <span className="tiny">{strongCount ? 'Weaker matches, shown for inspiration, not as recommendations.' : 'Nothing with this piece reaches our "good outfit" bar for this occasion, so these are ideas, not recommendations.'}</span>
                   </div>
                 )}
-                <OutfitCard key={i} index={i} result={r} ctx={r.ctx || ctx} pool={owned} child={child} saved={!!saved[i]} savedId={saved[i]}
+                <OutfitCard key={i} index={i} result={r} ctx={r.ctx || ctx} pool={owned} child={child} woreToday={wornToday(state.history, toSlots(r.outfit), state.activeProfile)} saved={!!savedOf(i, r)} savedId={savedOf(i, r)}
                   onReplace={(n) => { if (Object.values(n.outfit).some((g) => g?.id === item.id)) setEdits((e) => ({ ...e, [i]: n })); else toast('That change would drop this piece, so it was skipped.'); }}
                   onSave={() => save(i)}
                   onWore={() => { dispatch({ type: 'LOG_WEAR', entry: { slots: toSlots(r.outfit), context: r.ctx || ctx } }); toast('Added to Outfit History'); }}

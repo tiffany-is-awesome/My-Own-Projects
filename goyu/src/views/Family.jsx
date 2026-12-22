@@ -329,7 +329,7 @@ export default function Family({ go }) {
         </section>
       )}
       {addingFor && (
-        <UploadModal ownerName={addingFor.name} onClose={() => setAddingFor(null)}
+        <UploadModal ownerName={addingFor.name} ownerId={addingFor.id} onClose={() => setAddingFor(null)}
           onSaved={(items) => { dispatch({ type: 'ADD_GARMENTS', garments: items.map((g) => ({ ...g, ownerId: addingFor.id })) }); toast(`Added to ${addingFor.name === 'Me' ? 'your' : `${addingFor.name}'s`} closet`); setAddingFor(null); }} />
       )}
       {editingMember && (
