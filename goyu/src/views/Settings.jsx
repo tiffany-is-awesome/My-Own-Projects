@@ -19,7 +19,7 @@ export function ProfileManager() {
   return (
     <div className="profile-manager">
       <span className="label">Family members</span>
-      <p className="tiny" style={{ marginTop: 2 }}>Each member has a separate closet and saved outfits. Suggestions for one person never use another person's clothes. Age and height are optional: they size each person's mannequin and describe them in AI family photos.</p>
+      <p className="tiny" style={{ marginTop: 2 }}>Each member has a separate closet and saved outfits. Suggestions for one person never use another person's clothes. Tap a name to rename someone; Remove deletes them and their clothes. Age and height are optional: they size each person's mannequin and describe them in AI family photos.</p>
       <ul className="profile-rows">
         {state.profiles.map((p) => (
           <li key={p.id}>

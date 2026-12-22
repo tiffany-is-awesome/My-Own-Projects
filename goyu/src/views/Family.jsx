@@ -11,7 +11,6 @@ import { critique, verdictOf } from '../ai/critic.js';
 import { FamilyStrip } from '../components/Members.jsx';
 import FamilyLineup, { GhostFigure } from '../components/FamilyLineup.jsx';
 import UploadModal from '../components/UploadModal.jsx';
-import { ProfileManager } from './Settings.jsx';
 import { useAiMaker } from '../components/AiPhoto.jsx';
 import { makeImage, familyPrompt, describeStyling } from '../ai/imagine.js';
 import { describePerson } from '../data/body.js';
@@ -42,6 +41,9 @@ function stylingChoices(o = {}) {
   }
   if (o.top && o.top.category !== 'dress' && o.bottom) out.push({ id: 'tuck', label: 'Top', options: [['out', 'Untucked'], ['in', 'Tucked in'], ['half', 'Front tuck']] });
   if (o.outer) out.push({ id: 'jacket', label: o.outer.name || 'Layer', options: [['open', 'Worn open'], ['closed', 'Buttoned up'], ['waist', 'Tied around the waist']] });
+  if (o.bottom && o.top?.category !== 'dress' && !['skirt', 'shorts'].includes(o.bottom.art)) {
+    out.push({ id: 'legs', label: o.bottom.name || 'Trousers', options: [['full', 'Full length'], ['cuffed', 'Cuffed'], ['rolled', 'Rolled to mid-calf'], ...(o.shoes?.art === 'boot' ? [['boots', 'Tucked into boots']] : [])] });
+  }
   return out;
 }
 
@@ -103,7 +105,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
                   </div>
                 </div>
               ))}
-              <p className="tiny">Shown on the mannequin for drawn pieces (photos are placed as taken) and followed in AI photos.</p>
+              <p className="tiny">Shown on the mannequin and followed in AI photos. A piece with a photo switches to a drawing of it while restyled, so you can see the change.</p>
             </div>
           )}
         </div>
@@ -207,7 +209,6 @@ export default function Family({ go }) {
   const [tried, setTried] = useState({});
   const [savedKey, setSavedKey] = useState(null);
   const [addingFor, setAddingFor] = useState(null); // a family member to add clothes for, right here
-  const [addingPerson, setAddingPerson] = useState(false);
   const chosen = state.profiles.filter((p) => !left.includes(p.id));
   const [showForm, setShowForm] = useState(false);
   const summaryCtx = contextOf(choice);
@@ -319,7 +320,6 @@ export default function Family({ go }) {
                   const p = state.profiles.find((x) => x.id === m.id);
                   return <GhostFigure key={m.id} name={m.name} action={`Add ${p && (p.id === 'p-me' || p.name === 'Me') ? 'your' : `${m.name}'s`} clothes`} onClick={() => setAddingFor(p)} />;
                 })}
-                <GhostFigure name="Someone else?" action="+ Add someone" onClick={() => setAddingPerson(true)} />
               </>} />
             : <FamilyAiPhoto members={res.members} look={res.aiLook} onMade={(look) => setRes((r) => ({ ...r, aiLook: look }))} />}
           {(res.missing || []).length > 0 && <p className="tiny family-hint">{res.missing.map((m) => `${m.name} needs ${m.missing.join(', ')}`).join(' · ')} before they can be dressed.</p>}
@@ -332,7 +332,6 @@ export default function Family({ go }) {
         <UploadModal ownerName={addingFor.name} onClose={() => setAddingFor(null)}
           onSaved={(items) => { dispatch({ type: 'ADD_GARMENTS', garments: items.map((g) => ({ ...g, ownerId: addingFor.id })) }); toast(`Added to ${addingFor.name === 'Me' ? 'your' : `${addingFor.name}'s`} closet`); setAddingFor(null); }} />
       )}
-      {addingPerson && <Modal title="Family members" onClose={() => setAddingPerson(false)}><ProfileManager /><div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}><button className="btn accent" onClick={() => setAddingPerson(false)}>Done</button></div></Modal>}
       {editingMember && (
         <MemberEditor member={editingMember} pool={closetOf(editingMember.profile.id)} canSuggest={canSuggest}
           onChange={(patch) => update(editingMember.profile.id, patch)} onSuggest={() => suggest(editingMember.profile.id)}

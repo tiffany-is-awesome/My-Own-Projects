@@ -40,8 +40,8 @@ export function FamilyStrip({ mode = 'switch', picked = [], onPick, size = 52, s
         })}
         <button type="button" className="member add" onClick={() => setManaging(true)} aria-label="Add or edit family members">
           <span className="avatar-badge plus" style={{ width: size, height: size, fontSize: size * 0.5 }} aria-hidden="true">+</span>
-          <span className="member-name">{state.profiles.length > 1 ? 'Family' : 'Add family'}</span>
-          {showCounts && <span className="member-count">{state.profiles.length > 1 ? 'add or edit' : 'own closets'}</span>}
+          <span className="member-name">{state.profiles.length > 1 ? 'Edit family' : 'Add family'}</span>
+          {showCounts && <span className="member-count">{state.profiles.length > 1 ? 'add, rename, remove' : 'own closets'}</span>}
         </button>
       </div>
       {managing && <Modal title="Family members" onClose={() => setManaging(false)}><ProfileManager /></Modal>}

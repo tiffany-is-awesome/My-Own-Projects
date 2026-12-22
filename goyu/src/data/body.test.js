@@ -38,6 +38,13 @@ describe('AI family photo description', () => {
     expect(describeStyling({ jacket: 'waist', sleeves: 'rolled' }, [shirt, jeans, coat])).toMatch(/tied around the waist.*both top sleeves rolled/);
     expect(describeStyling({ jacket: 'closed' }, [shirt, coat])).toMatch(/buttoned or zipped closed/);
   });
+  it('describes how trousers are worn', () => {
+    const boot = { id: 'b', name: 'Chelsea Boots', category: 'shoes', art: 'boot', colors: [{ name: 'brown' }] };
+    expect(describeStyling({ legs: 'cuffed' }, [shirt, jeans])).toMatch(/jeans cuffed/);
+    expect(describeStyling({ legs: 'rolled' }, [shirt, jeans])).toMatch(/rolled up to mid-calf/);
+    expect(describeStyling({ legs: 'boots' }, [shirt, jeans, boot])).toMatch(/tucked into the boots/);
+    expect(describeStyling({ legs: 'boots' }, [shirt, jeans])).not.toMatch(/boots/);
+  });
   it('lists everyone in order, with no faces', () => {
     const p = familyPrompt([{ who: 'an adult about 40', pieces: [shirt, jeans], styling: {} }, { who: 'a child about 6 years old', pieces: [shirt], styling: { sleeves: 'rolled' } }]);
     expect(p).toMatch(/no faces/);
