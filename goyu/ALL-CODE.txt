@@ -6,7 +6,7 @@ Stack: React 18 + Vite, built into one self-contained HTML file. No backend of i
   styling logic = rules engine (src/ai/critic.js scores outfits, src/ai/generator.js builds them), data = src/store.jsx.
 Unit tests live in src/**/*.test.js (not included here). Change history: CHANGELOG.md.
 
-FILES (64):
+FILES (67):
   src/main.jsx
   src/App.jsx
   src/store.jsx
@@ -35,11 +35,13 @@ FILES (64):
   src/components/DayIntro.jsx
   src/components/DemoPreview.jsx
   src/components/FamilyLineup.jsx
+  src/components/ForgottenNudge.jsx
   src/components/GarmentArt.jsx
   src/components/ItemForm.jsx
   src/components/LatestLook.jsx
   src/components/Members.jsx
   src/components/Motion.jsx
+  src/components/PackingList.jsx
   src/components/QuickActions.jsx
   src/components/SaveModal.jsx
   src/components/Stage.jsx
@@ -54,6 +56,7 @@ FILES (64):
   src/data/family.js
   src/data/photos.js
   src/data/scenes.jsx
+  src/data/weather.js
   src/photos.js
   src/styles.css
   src/views/Calendar.jsx
@@ -548,13 +551,26 @@ function reducer(state, a) {
     }
     case 'UNPLAN_DAY': return { ...state, plans: state.plans.filter((p) => !(p.profileId === (a.profileId || me) && p.date === a.date)) };
     case 'SAVE_TRIP': {
-      const trip = { id: a.trip.id || uid('tr'), profileId: a.trip.profileId || me, name: a.trip.name, start: a.trip.start, end: a.trip.end, occasion: a.trip.occasion, weather: a.trip.weather };
+      const trip = { id: a.trip.id || uid('tr'), profileId: a.trip.profileId || me, name: a.trip.name, start: a.trip.start, end: a.trip.end, occasion: a.trip.occasion, weather: a.trip.weather, ...(a.trip.groupId ? { groupId: a.trip.groupId } : {}), packed: a.trip.packed || [] };
       const days = new Set(a.days.map((d) => d.date));
       const kept = state.plans.filter((p) => !(p.profileId === trip.profileId && days.has(p.date)));
       const plans = a.days.map((d) => ({ id: uid('pl'), profileId: trip.profileId, date: d.date, slots: { ...emptySlots(), ...d.slots }, name: d.name, tripId: trip.id, context: d.context || null }));
       return { ...state, trips: [...state.trips.filter((t) => t.id !== trip.id), trip], plans: [...kept, ...plans] };
     }
-    case 'DELETE_TRIP': return { ...state, trips: state.trips.filter((t) => t.id !== a.id), plans: state.plans.filter((p) => p.tripId !== a.id) };
+    case 'DELETE_TRIP': {
+      const ids = new Set(a.ids || [a.id]); // a family trip is deleted for everyone on it
+      return { ...state, trips: state.trips.filter((t) => !ids.has(t.id)), plans: state.plans.filter((p) => !ids.has(p.tripId)) };
+    }
+    // packing ticks, kept on the trip or trip lookbook they belong to
+    case 'TOGGLE_PACKED': {
+      const key = a.kind === 'catalog' ? 'catalogs' : 'trips';
+      return { ...state, [key]: state[key].map((x) => (x.id !== a.id ? x : { ...x, packed: (x.packed || []).includes(a.itemId) ? x.packed.filter((i) => i !== a.itemId) : [...(x.packed || []), a.itemId] })) };
+    }
+    case 'CLEAR_PACKED': {
+      const key = a.kind === 'catalog' ? 'catalogs' : 'trips';
+      const ids = new Set(a.ids);
+      return { ...state, [key]: state[key].map((x) => (ids.has(x.id) ? { ...x, packed: [] } : x)) };
+    }
 
     case 'DELETE_ALL': return { ...initialState(), onboarded: true };
     case 'RESET': return { ...initialState(), onboarded: true };
@@ -1438,13 +1454,16 @@ export const PREF_CHOICES = [
  * Build a context from the quick choices. Free text (optional) can add details like a
  * city or an exact temperature; chips always win for the fields they set.
  */
-export function buildContext({ occasion = 'everyday', style = null, weather = 'warm', prefs = [], text = '' }, occasions) {
+export function buildContext({ occasion = 'everyday', style = null, weather = 'warm', prefs = [], text = '', live = null }, occasions) {
   const base = parseContext(text || '');
   const occ = occasions.find((o) => o.id === occasion) || occasions[0];
-  const w = WEATHER_CHOICES.find((x) => x.id === weather) || WEATHER_CHOICES[1];
+  // 'live' = today's real weather (fetched in the browser); falls back to Warm if it's missing
+  const w = weather === 'live' && live ? { id: 'live', label: `today ${live.tempC}°C`, tempC: live.tempC, rain: live.rain }
+    : WEATHER_CHOICES.find((x) => x.id === weather) || WEATHER_CHOICES[1];
   const exactTemp = /-?\d+\s*°?\s*[cf]\b|\d+\s*°/i.test(text || '');
   const tempC = exactTemp ? base.tempC : w.tempC;
   const rain = weather === 'rainy' ? 0.8 : exactTemp && base.rain >= 0.6 ? base.rain : w.rain;
+  const place = w.id === 'live' ? live.place : null;
   const formality = Math.min(5, occ.formality + (prefs.includes('formal') ? 1 : 0));
   const label = [occ.label, w.label.toLowerCase(), style ? STYLE_LABEL[style] : null].filter(Boolean).join(' · ');
   return {
@@ -1455,6 +1474,7 @@ export function buildContext({ occasion = 'everyday', style = null, weather = 'w
     season: seasonForTemp(tempC),
     weather: rain >= 0.6 ? 'Rainy' : tempC >= 27 ? 'Hot' : tempC >= 20 ? 'Warm' : tempC >= 12 ? 'Cool' : 'Cold',
     style: style || base.style, prefs,
+    ...(place ? { liveWeather: { place, date: live.date } } : {}),
   };
 }
 const STYLE_LABEL = { casual: 'casual', minimalist: 'minimalist', elegant: 'elegant', classic: 'classic', streetwear: 'streetwear', preppy: 'preppy', sporty: 'sporty', feminine: 'feminine', edgy: 'edgy', business: 'business casual' };
@@ -2730,19 +2750,28 @@ export function whyHardToStyle(item, pool) {
 }
 
 /**
+ * The quick part of Rediscover: main pieces (tops, bottoms, layers, shoes) not worn in minDays or more, longest first.
+ * Pieces added in the last 14 days are new, not forgotten. Returns [{ item, last, wears, daysSince }].
+ */
+export function forgottenPieces(pool, history, { now = today(), minDays = 30 } = {}) {
+  const stats = wearStats(history);
+  return pool.filter(isAvailable)
+    .filter((g) => ['top', 'bottom', 'outer', 'shoes'].includes(slotOf(g)))
+    .filter((g) => !g.addedAt || daysBetween(g.addedAt, now) >= 14)
+    .map((g) => ({ item: g, last: stats[g.id]?.last || null, wears: stats[g.id]?.wears || 0 }))
+    .filter((x) => !x.last || daysBetween(x.last, now) >= minDays)
+    .map((x) => ({ ...x, daysSince: x.last ? daysBetween(x.last, now) : null }))
+    .sort((a, b) => (a.last || '0000').localeCompare(b.last || '0000'));
+}
+
+/**
  * Rediscover My Closet: available pieces she hasn't worn in a while (or ever), each with a strong outfit built around it.
  * Items added in the last 14 days are skipped (they're not forgotten, they're new).
  */
 export function rediscover(pool, history, { now = today(), ctx = null, contexts = null, limit = 4, minDays = 30 } = {}) {
   const ctxs = contexts || (ctx ? [ctx] : VERSATILITY_CONTEXTS.slice(0, 2));
-  const stats = wearStats(history);
   const avail = pool.filter(isAvailable);
-  const forgotten = avail
-    .filter((g) => ['top', 'bottom', 'outer', 'shoes'].includes(slotOf(g)))
-    .filter((g) => !g.addedAt || daysBetween(g.addedAt, now) >= 14)
-    .map((g) => ({ item: g, last: stats[g.id]?.last || null, wears: stats[g.id]?.wears || 0 }))
-    .filter((x) => !x.last || daysBetween(x.last, now) >= minDays)
-    .sort((a, b) => (a.last || '0000') .localeCompare(b.last || '0000'));
+  const forgotten = forgottenPieces(pool, history, { now, minDays });
   const out = [];
   const usedPartners = new Map(); // keep the suggestions varied: penalise partners already shown
   for (const f of forgotten) {
@@ -4027,12 +4056,68 @@ import Stage from './Stage.jsx';
 import { PieceList, ScoreBadge, HeartButton, Verdict, WardrobePicker, useFeedback } from './common.jsx';
 import { OCCASIONS, STYLES, SLOTS } from '../data/closet.js';
 import { WEATHER_CHOICES, PREF_CHOICES, buildContext } from '../ai/context.js';
+import { cachedToday, readWeather, findPlace, myLocation, fetchToday, liveLabel, forgetPlace } from '../data/weather.js';
 import { alternatives } from '../ai/generator.js';
 import { critique } from '../ai/critic.js';
 import { explain, describe, vibeOf } from '../ai/generator.js';
 
 export const DEFAULT_CHOICE = { occasion: 'everyday', style: null, weather: 'warm', prefs: [], text: '' };
 export const contextOf = (choice) => buildContext(choice, OCCASIONS);
+/** A choice whose "today's weather" is from today; otherwise today's (if known) or the usual default. */
+export function freshen(choice) {
+  if (!choice || choice.weather !== 'live') return choice;
+  const t = cachedToday();
+  if (t) return { ...choice, live: t };
+  return { ...choice, weather: DEFAULT_CHOICE.weather, live: null };
+}
+/** Where a page starts: today's real weather when it's known on this device, else the usual default. */
+export function startChoice(extra = {}) {
+  const t = cachedToday();
+  return { ...DEFAULT_CHOICE, ...(t ? { weather: 'live', live: t } : {}), ...extra };
+}
+
+/** The "Today" weather chip: real weather for a saved place, or a small finder the first time. */
+function LiveWeather({ value, onChange }) {
+  const [live, setLive] = useState(() => cachedToday());
+  const [finding, setFinding] = useState(false);
+  const [city, setCity] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const place = readWeather().place;
+  // a saved place whose weather is from an earlier day: refresh quietly
+  useEffect(() => {
+    if (live || !place) return;
+    let off = false;
+    fetchToday(place).then((t) => { if (!off) { setLive(t); if (value.weather === 'live') onChange({ ...value, live: t }); } }).catch(() => {});
+    return () => { off = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const use = (t) => { setLive(t); setFinding(false); setErr(''); onChange({ ...value, weather: 'live', live: t }); };
+  async function lookup(getPlace) {
+    setBusy(true); setErr('');
+    try {
+      const pl = await getPlace();
+      if (!pl) { setErr("Couldn't find that place. Try a nearby city."); return; }
+      use(await fetchToday(pl));
+    } catch (e) {
+      setErr(/location/.test(e.message) ? 'Location is off for this site. Type a city instead.' : "Couldn't reach the weather service right now. Pick one of the other options.");
+    } finally { setBusy(false); }
+  }
+  if (live) {
+    return <button className={'chip live-chip' + (value.weather === 'live' ? ' on' : '')} onClick={() => use(live)} title={`${live.place}: high ${live.highC}°C, low ${live.lowC}°C, ${Math.round(live.rain * 100)}% chance of rain`}>📍 {liveLabel(live)}</button>;
+  }
+  if (!finding) return <button className="chip live-chip" onClick={() => setFinding(true)}>📍 Use today's weather</button>;
+  return (
+    <div className="live-find" role="group" aria-label="Today's weather">
+      <input className="input sm" value={city} onChange={(e) => setCity(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && city.trim() && lookup(() => findPlace(city))} placeholder="Your city, e.g. Manila" aria-label="Your city" autoFocus />
+      <button className="btn sm accent" disabled={busy || !city.trim()} onClick={() => lookup(() => findPlace(city))}>{busy ? 'Checking…' : 'Get weather'}</button>
+      <button className="btn sm ghost" disabled={busy} onClick={() => lookup(myLocation)}>Use my location</button>
+      <button className="btn sm ghost" onClick={() => { setFinding(false); setErr(''); }}>Cancel</button>
+      {err && <span className="tiny live-err" role="alert">{err}</span>}
+      <span className="tiny muted live-note">Only the city (or a rough location) is sent to Open-Meteo, a free weather service. It's saved on this device.</span>
+    </div>
+  );
+}
+export { forgetPlace };
 export const toSlots = (o) => Object.fromEntries(SLOTS.map((k) => [k, o[k]?.id || null]));
 
 /** Occasion, style, weather, preferences, optional note. Every choice has a sensible default. */
@@ -4047,7 +4132,8 @@ export function ContextPicker({ value, onChange, compact = false, showText = tru
         </div></div>
       <div className="ctx-row"><span className="label">Weather</span>
         <div className="chips" role="group" aria-label="Weather">
-          {WEATHER_CHOICES.map((w) => <button key={w.id} className={'chip' + (value.weather === w.id ? ' on' : '')} onClick={() => set('weather', w.id)}>{w.label}</button>)}
+          <LiveWeather value={value} onChange={onChange} />
+          {WEATHER_CHOICES.map((w) => <button key={w.id} className={'chip' + (value.weather === w.id ? ' on' : '')} onClick={() => onChange({ ...value, weather: w.id, live: null })}>{w.label}</button>)}
         </div></div>
       <div className="ctx-row"><span className="label">Style</span>
         <div className="chips" role="group" aria-label="Style">
@@ -4765,6 +4851,58 @@ export function GhostFigure({ name, action, onClick }) {
     <div className="lineup-fig ghost">
       <div className="lineup-stage"><Worn outfit={{}} photoFor={() => null} /><button type="button" className="btn sm ghost-action" onClick={onClick}>{action}</button></div>
       <span className="lineup-name">{name}</span>
+    </div>
+  );
+}
+
+
+====================================================================================================
+ FILE: goyu/src/components/ForgottenNudge.jsx
+====================================================================================================
+
+// "Haven't worn in a while": one forgotten piece at a time, with a one-tap way to build an outfit around it.
+// Shown only once something has been logged as worn (otherwise every piece would look "forgotten").
+// "Not today" hides it until tomorrow; the next day may suggest a different piece.
+import { useMemo, useState } from 'react';
+import { useStore } from '../store.jsx';
+import GarmentArt from './GarmentArt.jsx';
+import { forgottenPieces } from '../ai/insights.js';
+
+const KEY = 'goyu.nudge';
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const readSkip = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v?.date === todayStr() ? v : null; } catch { return null; } };
+
+export default function ForgottenNudge({ go }) {
+  const { owned, profile, historyOf } = useStore();
+  const history = useMemo(() => historyOf(profile.id), [historyOf, profile.id]);
+  const [skip, setSkip] = useState(readSkip);
+  const pick = useMemo(() => {
+    if (!history.length) return null;
+    const list = forgottenPieces(owned, history).slice(0, 3);
+    if (!list.length) return null;
+    // rotate daily between the three longest-forgotten pieces
+    const day = Math.floor(Date.now() / 86400000);
+    return list[day % list.length];
+  }, [owned, history]);
+  if (!pick || skip) return null;
+  const when = pick.daysSince !== null ? `Last worn ${pick.daysSince} days ago` : profile.name === 'Me' ? "You haven't worn it yet" : `${profile.name} hasn't worn it yet`;
+  function notToday() {
+    const v = { date: todayStr() };
+    try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private mode: hide for this visit only */ }
+    setSkip(v);
+  }
+  return (
+    <div className="nudge" role="note" aria-label="Haven't worn in a while">
+      <span className="nudge-art"><GarmentArt item={pick.item} /></span>
+      <div className="nudge-text">
+        <span className="label">Haven't worn in a while</span>
+        <b>{pick.item.name}</b>
+        <span className="tiny muted">{when}</span>
+      </div>
+      <div className="nudge-actions">
+        <button className="btn sm accent" onClick={() => go('#/style/' + encodeURIComponent(pick.item.id))}>Style it</button>
+        <button className="btn sm ghost" onClick={notToday}>Not today</button>
+      </div>
     </div>
   );
 }
@@ -5560,6 +5698,71 @@ export function HeroShowcase() {
       <div className="hero-dots" role="tablist" aria-label="Example looks">
         {EXAMPLES.map((e, k) => <button key={k} role="tab" aria-selected={k === i} aria-label={e.name} className={k === i ? 'on' : ''} onClick={() => setI(k)} />)}
       </div>
+    </div>
+  );
+}
+
+
+====================================================================================================
+ FILE: goyu/src/components/PackingList.jsx
+====================================================================================================
+
+// One packing list for trips and trip lookbooks: grouped by person (for a family trip), then by kind of piece,
+// with ticks that are kept and an "X of Y packed" line. Each piece is listed once, however many days it's worn.
+import GarmentArt from './GarmentArt.jsx';
+import { slotOf } from '../data/closet.js';
+
+const KINDS = [
+  ['top', 'Tops & dresses'], ['bottom', 'Bottoms'], ['outer', 'Layers'], ['shoes', 'Shoes'], ['bag', 'Bags'], ['accessory', 'Accessories'],
+];
+
+/** Count how often each piece is used across a set of slot maps: [{ g, n }], each piece once. */
+export function countPieces(slotMaps, get) {
+  const counts = new Map();
+  for (const s of slotMaps) for (const id of Object.values(s || {})) if (id) counts.set(id, (counts.get(id) || 0) + 1);
+  return [...counts.entries()].map(([id, n]) => ({ g: get(id), n })).filter((x) => x.g);
+}
+
+/**
+ * groups: [{ key, title?, items: [{ g, n }], packed: string[], onToggle(id) }]
+ * unit: what n counts ('day' or 'look').
+ */
+export default function PackingList({ groups, unit = 'day', onClear }) {
+  const all = groups.flatMap((gr) => gr.items.map((x) => ({ id: x.g.id, done: gr.packed.includes(x.g.id) })));
+  if (!all.length) return null;
+  const done = all.filter((x) => x.done).length;
+  return (
+    <div className="packing-list">
+      <div className="pack-progress" aria-live="polite">
+        <span className="small"><b>{done}</b> of {all.length} packed{done === all.length ? ' · all set!' : ''}</span>
+        <span className="pack-bar" aria-hidden="true"><i style={{ width: `${Math.round((done / all.length) * 100)}%` }} /></span>
+        {done > 0 && onClear && <button className="btn ghost sm" onClick={onClear}>Clear ticks</button>}
+      </div>
+      {groups.filter((gr) => gr.items.length).map((gr) => (
+        <section key={gr.key} className="pack-person">
+          {gr.title && <h4 className="pack-who">{gr.title} <span className="tiny muted">{gr.items.filter((x) => gr.packed.includes(x.g.id)).length}/{gr.items.length}</span></h4>}
+          {KINDS.map(([k, label]) => {
+            const items = gr.items.filter((x) => slotOf(x.g) === k).sort((a, b) => b.n - a.n);
+            if (!items.length) return null;
+            return (
+              <div key={k} className="pack-kind">
+                <div className="label">{label}</div>
+                <ul className="packing">
+                  {items.map(({ g, n }) => (
+                    <li key={g.id}>
+                      <label>
+                        <input type="checkbox" checked={gr.packed.includes(g.id)} onChange={() => gr.onToggle(g.id)} />
+                        <span className="pack-name"><span className="mini pack-art"><GarmentArt item={g} /></span>{g.name}</span>
+                        <span className="tiny">{n} {unit}{n > 1 ? 's' : ''}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </section>
+      ))}
     </div>
   );
 }
@@ -7313,6 +7516,84 @@ export function sceneForPrompt(prompt = '') {
 
 
 ====================================================================================================
+ FILE: goyu/src/data/weather.js
+====================================================================================================
+
+// Today's weather from Open-Meteo (free, no key, called from the visitor's own browser).
+// The place is saved on this device only (name + coordinates rounded to ~10 km). Nothing else is sent.
+// If the service can't be reached, the app says so and the usual weather chips still work.
+
+const KEY = 'goyu.weather';
+const todayStr = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const round1 = (n) => Math.round(n * 10) / 10;
+
+export function readWeather() {
+  try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch { return {}; }
+}
+function writeWeather(v) {
+  try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private mode: kept for this visit only */ }
+}
+export function forgetPlace() {
+  try { localStorage.removeItem(KEY); } catch { /* nothing saved */ }
+}
+
+/** Today's weather if it was fetched today (and less than 3 hours ago), else null. */
+export function cachedToday() {
+  const t = readWeather().today;
+  return t && t.date === todayStr() && Date.now() - (t.fetchedAt || 0) < 3 * 3600 * 1000 ? t : null;
+}
+
+/** "Manila" → { name, lat, lon } or null. */
+export async function findPlace(name, fetcher = fetch) {
+  const q = name.trim();
+  if (!q) return null;
+  const r = await fetcher(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=${encodeURIComponent(q)}`);
+  if (!r.ok) throw new Error('place lookup failed');
+  const hit = (await r.json()).results?.[0];
+  return hit ? { name: hit.name + (hit.country_code ? `, ${hit.country_code}` : ''), lat: round1(hit.latitude), lon: round1(hit.longitude) } : null;
+}
+
+/** The browser's location, rounded to ~10 km. Asks the visitor first (the browser shows its own prompt). */
+export function myLocation() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('no location on this device'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ name: 'My location', lat: round1(p.coords.latitude), lon: round1(p.coords.longitude) }),
+      () => reject(new Error('location not allowed')),
+      { maximumAge: 3600000, timeout: 10000 },
+    );
+  });
+}
+
+/** Turn a forecast into what outfits use: a daytime temperature and a chance of rain (0–1). */
+export function summarize(json, place) {
+  const d = json.daily || {};
+  const hi = d.temperature_2m_max?.[0], lo = d.temperature_2m_min?.[0];
+  const now = json.current?.temperature_2m;
+  if (hi == null && now == null) throw new Error('no forecast');
+  const tempC = Math.round(hi != null && lo != null ? 0.7 * hi + 0.3 * lo : hi ?? now);
+  const rain = Math.min(1, Math.max(0, (d.precipitation_probability_max?.[0] ?? 0) / 100));
+  return { date: todayStr(), place: place.name, tempC, highC: hi != null ? Math.round(hi) : null, lowC: lo != null ? Math.round(lo) : null, rain, fetchedAt: Date.now() };
+}
+
+/** Fetch today's weather for a place, save place + result on this device, and return the result. */
+export async function fetchToday(place, fetcher = fetch) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}`
+    + '&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1';
+  const r = await fetcher(url);
+  if (!r.ok) throw new Error('weather service error');
+  const today = summarize(await r.json(), place);
+  writeWeather({ place, today });
+  return today;
+}
+
+/** Short label for the chip, e.g. "Today · 29°C, rain likely". */
+export function liveLabel(t) {
+  return `Today · ${t.tempC}°C${t.rain >= 0.6 ? ', rain likely' : t.rain >= 0.3 ? ', maybe rain' : ''}`;
+}
+
+
+====================================================================================================
  FILE: goyu/src/photos.js
 ====================================================================================================
 
@@ -8551,6 +8832,36 @@ button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .family-ai-review { border-top: 1px dashed var(--line); padding-top: 10px; }
 @media (max-width: 760px) { .lineup-fig.ghost .ghost-action { white-space: normal; padding: 6px 8px; font-size: 11px; line-height: 1.2; max-width: 90%; min-height: 0; text-align: center; } }
 
+/* Packing list (trips and trip lookbooks): ticks are kept */
+.packing-list { margin-top: 6px; }
+.pack-progress { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 10px; }
+.pack-bar { flex: 1; min-width: 120px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.pack-bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .35s ease; }
+.pack-person + .pack-person { margin-top: 16px; }
+.pack-who { margin: 8px 0 4px; font-size: 15px; }
+.pack-kind { margin-top: 8px; }
+.pack-kind .label { margin-bottom: 2px; }
+.pack-name { display: flex; align-items: center; gap: 8px; }
+.pack-art { width: 28px; flex: none; }
+.packing input:checked + .pack-name { text-decoration: line-through; color: var(--ink-3); }
+.packing input:checked + .pack-name .pack-art { opacity: .5; }
+
+/* "Haven't worn in a while" nudge */
+.nudge { display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin: 0 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card, #fff); }
+.nudge-art { width: 52px; height: 52px; flex: none; display: grid; place-items: center; }
+.nudge-art svg, .nudge-art img { max-width: 100%; max-height: 100%; }
+.nudge-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nudge-text b { font-size: 15px; }
+.nudge-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 560px) { .nudge { flex-wrap: wrap; } .nudge-actions { width: 100%; } .nudge-actions .btn { flex: 1; } }
+
+/* Today's weather chip and finder */
+.live-chip { white-space: nowrap; }
+.live-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; margin-bottom: 4px; }
+.live-find .input { flex: 1; min-width: 160px; height: 34px; }
+.live-err { width: 100%; color: var(--danger, #b3261e); }
+.live-note { width: 100%; }
+
 
 ====================================================================================================
  FILE: goyu/src/views/Calendar.jsx
@@ -8568,6 +8879,7 @@ import { critique } from '../ai/critic.js';
 import { planTrip, daysBetween, iso } from '../ai/planner.js';
 import { OCCASIONS } from '../data/closet.js';
 import { WEATHER_CHOICES } from '../ai/context.js';
+import PackingList, { countPieces } from '../components/PackingList.jsx';
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const todayIso = () => iso(Date.now() - new Date().getTimezoneOffset() * 60000);
@@ -8672,7 +8984,7 @@ function DayPanel({ date, onClose }) {
 }
 
 function TripPlanner({ onClose }) {
-  const { dispatch, owned, profile } = useStore();
+  const { state, dispatch, closetOf, profile, get } = useStore();
   const toast = useToast();
   const t0 = todayIso();
   const [name, setName] = useState('');
@@ -8680,59 +8992,79 @@ function TripPlanner({ onClose }) {
   const [end, setEnd] = useState(iso(new Date(t0 + 'T12:00:00').getTime() + 3 * 86400000));
   const [occasion, setOccasion] = useState('vacation');
   const [weather, setWeather] = useState('warm');
-  const [plan, setPlan] = useState(null);
-  const [packedOff, setPackedOff] = useState({});
+  const [who, setWho] = useState([profile.id]);          // who's going: the person whose calendar this is, plus anyone added
+  const [plans, setPlans] = useState(null);              // [{ person, plan }]
+  const [packed, setPacked] = useState({});              // personId → ticked ids (kept once the trip is saved)
   const dates = end >= start ? daysBetween(start, end) : [];
   const ctx = useMemo(() => contextOf({ ...DEFAULT_CHOICE, occasion, weather }), [occasion, weather]);
-  const child = profile.kind === 'child';
+  const people = state.profiles.filter((p) => who.includes(p.id));
+  const family = state.profiles.length > 1;
+
+  const planAll = (prev) => setPlans(people.map((person) => ({ person, plan: planTrip(closetOf(person.id), ctx, dates, prev?.find((x) => x.person.id === person.id)?.plan.days || []) })));
+  const ready = plans?.filter((x) => !x.plan.missing.length && x.plan.days.length) || [];
+  const toggleWho = (id) => setWho((w) => (w.includes(id) ? (w.length > 1 ? w.filter((x) => x !== id) : w) : [...w, id]));
 
   function save() {
-    dispatch({ type: 'SAVE_TRIP', trip: { name: name.trim() || `Trip ${nice(start, { day: 'numeric', month: 'short' })}`, start, end, occasion, weather }, days: plan.days.map((d) => ({ date: d.date, slots: toSlots(d.outfit), name: d.name, context: ctx })) });
-    toast(`Trip planned: ${plan.days.length} outfits on your calendar`);
+    const groupId = ready.length > 1 ? 'tg-' + Date.now().toString(36) : null;
+    const title = name.trim() || `Trip ${nice(start, { day: 'numeric', month: 'short' })}`;
+    for (const { person, plan } of ready) {
+      dispatch({ type: 'SAVE_TRIP', trip: { name: title, start, end, occasion, weather, profileId: person.id, groupId, packed: packed[person.id] || [] }, days: plan.days.map((d) => ({ date: d.date, slots: toSlots(d.outfit), name: d.name, context: ctx })) });
+    }
+    toast(ready.length > 1 ? `Trip planned for ${ready.map((x) => x.person.name).join(', ')}` : `Trip planned: ${ready[0].plan.days.length} outfits on your calendar`);
     onClose();
   }
 
   return (
     <Modal title="Plan a trip" onClose={onClose} wide>
-      {!plan ? (
+      {!plans ? (
         <div className="trip-form">
           <div className="field"><label className="label">Trip name</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Baguio weekend" /></div>
           <div className="field-row">
             <div className="field"><label className="label">From</label><input type="date" className="input" value={start} onChange={(e) => setStart(e.target.value)} /></div>
             <div className="field"><label className="label">To</label><input type="date" className="input" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></div>
           </div>
+          {family && <div className="field"><label className="label">Who's going?</label>
+            <div className="chips" role="group" aria-label="Who's going">{state.profiles.map((p) => <button key={p.id} className={'chip sm' + (who.includes(p.id) ? ' on' : '')} aria-pressed={who.includes(p.id)} onClick={() => toggleWho(p.id)}>{p.name}</button>)}</div></div>}
           <div className="field"><label className="label">Mostly for</label>
             <div className="chips">{OCCASIONS.map((o) => <button key={o.id} className={'chip sm' + (occasion === o.id ? ' on' : '')} onClick={() => setOccasion(o.id)}>{o.label}</button>)}</div></div>
           <div className="field"><label className="label">Expected weather</label>
             <div className="chips">{WEATHER_CHOICES.map((w) => <button key={w.id} className={'chip sm' + (weather === w.id ? ' on' : '')} onClick={() => setWeather(w.id)}>{w.label}</button>)}</div></div>
-          <button className="btn accent" disabled={!dates.length} onClick={() => setPlan(planTrip(owned, ctx, dates))}>{dates.length ? `Plan ${dates.length} day${dates.length > 1 ? 's' : ''}` : 'Pick valid dates'}</button>
+          <button className="btn accent" disabled={!dates.length} onClick={() => planAll()}>{dates.length ? `Plan ${dates.length} day${dates.length > 1 ? 's' : ''}` : 'Pick valid dates'}</button>
           {dates.length >= 31 && <span className="tiny">Trips are planned up to 31 days.</span>}
         </div>
-      ) : plan.missing.length || !plan.days.length ? (
-        <div className="empty"><p className="small">{plan.missing.length ? `Add ${plan.missing.join(', ')} to the closet first.` : plan.note}</p><button className="btn" onClick={() => setPlan(null)}>Back</button></div>
+      ) : !ready.length ? (
+        <div className="empty">{plans.map(({ person, plan }) => <p key={person.id} className="small">{plans.length > 1 ? `${person.name}: ` : ''}{plan.missing.length ? `Add ${plan.missing.join(', ')} to the closet first.` : plan.note}</p>)}<button className="btn" onClick={() => setPlans(null)}>Back</button></div>
       ) : (
         <div className="trip-result">
-          {plan.note && <div className="notice">{plan.note}</div>}
-          <div className="trip-days">
-            {plan.days.map((d) => (
-              <div key={d.date} className="trip-day">
-                <span className="tiny">{nice(d.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                <Stage outfit={d.outfit} mode="flatlay" compact child={child} />
-                <span className="tiny trip-day-name">{d.name}</span>
-              </div>
-            ))}
-          </div>
-          <h3 className="h2" style={{ marginTop: 18 }}>Packing list · {plan.packing.length} pieces</h3>
-          <p className="tiny" style={{ marginTop: 0 }}>Pieces worn on several days are re-used on purpose to keep the bag light.</p>
-          <ul className="packing">
-            {plan.packing.map(({ item, days }) => (
-              <li key={item.id}><label><input type="checkbox" checked={!!packedOff[item.id]} onChange={() => setPackedOff((x) => ({ ...x, [item.id]: !x[item.id] }))} /> <span>{item.name}</span><span className="tiny">{days} day{days > 1 ? 's' : ''}</span></label></li>
-            ))}
-          </ul>
+          {plans.map(({ person, plan }) => (
+            <div key={person.id} className="trip-person">
+              {plans.length > 1 && <h3 className="h3">{person.name}</h3>}
+              {plan.missing.length || !plan.days.length ? <p className="small muted">{plan.missing.length ? `Not planned: add ${plan.missing.join(', ')} to ${person.name}'s closet first.` : plan.note}</p> : <>
+                {plan.note && <div className="notice">{plan.note}</div>}
+                <div className="trip-days">
+                  {plan.days.map((d) => (
+                    <div key={d.date} className="trip-day">
+                      <span className="tiny">{nice(d.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                      <Stage outfit={d.outfit} mode="flatlay" compact child={person.kind === 'child'} />
+                      <span className="tiny trip-day-name">{d.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </>}
+            </div>
+          ))}
+          <h3 className="h2" style={{ marginTop: 18 }}>Packing list · {ready.reduce((n, x) => n + x.plan.packing.length, 0)} pieces</h3>
+          <p className="tiny" style={{ marginTop: 0 }}>Each piece is listed once. Pieces worn on several days are re-used on purpose to keep the bag light.</p>
+          <PackingList groups={ready.map(({ person, plan }) => ({
+            key: person.id, title: ready.length > 1 ? person.name : null,
+            items: plan.packing.map(({ item, days }) => ({ g: item, n: days })),
+            packed: packed[person.id] || [],
+            onToggle: (id) => setPacked((x) => { const cur = x[person.id] || []; return { ...x, [person.id]: cur.includes(id) ? cur.filter((i) => i !== id) : [...cur, id] }; }),
+          }))} onClear={() => setPacked({})} />
           <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
             <button className="btn accent" onClick={save}>Add to calendar</button>
-            <button className="btn" onClick={() => setPlan(planTrip(owned, ctx, dates, plan.days))}>Try other outfits</button>
-            <button className="btn ghost" onClick={() => setPlan(null)}>Change trip details</button>
+            <button className="btn" onClick={() => planAll(plans)}>Try other outfits</button>
+            <button className="btn ghost" onClick={() => setPlans(null)}>Change trip details</button>
           </div>
         </div>
       )}
@@ -8742,25 +9074,33 @@ function TripPlanner({ onClose }) {
 
 export function TripCard({ trip }) {
   const undoDelete = useUndoableDelete();
-  const { state, dispatch, resolve, profile } = useStore();
+  const { state, dispatch, resolve, profile, get } = useStore();
   const [open, setOpen] = useState(false);
-  const plans = state.plans.filter((p) => p.tripId === trip.id).sort((a, b) => a.date.localeCompare(b.date));
-  const counts = new Map();
-  for (const p of plans) for (const id of Object.values(p.slots)) if (id) counts.set(id, (counts.get(id) || 0) + 1);
-  const items = [...counts.entries()].map(([id, n]) => ({ g: state.garments.find((x) => x.id === id), n })).filter((x) => x.g);
+  // a family trip: everyone's trip with the same group, so one list covers the whole family
+  const group = trip.groupId ? state.trips.filter((t) => t.groupId === trip.groupId) : [trip];
+  const plansOf = (t) => state.plans.filter((p) => p.tripId === t.id).sort((a, b) => a.date.localeCompare(b.date));
+  const plans = plansOf(trip);
+  const groups = group.map((t) => ({
+    key: t.id, title: group.length > 1 ? state.profiles.find((p) => p.id === t.profileId)?.name || 'Someone' : null,
+    items: countPieces(plansOf(t).map((p) => p.slots), get),
+    packed: t.packed || [],
+    onToggle: (itemId) => dispatch({ type: 'TOGGLE_PACKED', kind: 'trip', id: t.id, itemId }),
+  }));
+  const total = groups.reduce((n, g) => n + g.items.length, 0);
+  const done = groups.reduce((n, g) => n + g.items.filter((x) => g.packed.includes(x.g.id)).length, 0);
   return (
     <div className="trip-card">
       <div className="trip-card-head">
-        <div><b>{trip.name}</b><div className="tiny">{nice(trip.start, { day: 'numeric', month: 'short' })} – {nice(trip.end, { day: 'numeric', month: 'short', year: 'numeric' })} · {plans.length} outfits · {items.length} pieces to pack</div></div>
+        <div><b>{trip.name}</b><div className="tiny">{nice(trip.start, { day: 'numeric', month: 'short' })} – {nice(trip.end, { day: 'numeric', month: 'short', year: 'numeric' })} · {plans.length} outfits · {group.length > 1 ? `${total} pieces for ${group.length} people` : `${total} pieces to pack`}{done ? ` · ${done} packed` : ''}</div></div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide' : 'Packing list'}</button>
-          <ConfirmButton label="Delete" confirmLabel="Delete trip and its plans?" onConfirm={() => undoDelete({ type: 'DELETE_TRIP', id: trip.id }, 'Trip deleted')} />
+          <ConfirmButton label="Delete" confirmLabel={group.length > 1 ? 'Delete the trip for everyone?' : 'Delete trip and its plans?'} onConfirm={() => undoDelete({ type: 'DELETE_TRIP', ids: group.map((t) => t.id) }, 'Trip deleted')} />
         </div>
       </div>
       {open && (
         <>
           <div className="trip-days">{plans.map((p) => <div key={p.id} className="trip-day"><span className="tiny">{nice(p.date, { weekday: 'short', day: 'numeric' })}</span><Stage outfit={resolve(p.slots)} mode="flatlay" compact child={profile.kind === 'child'} /></div>)}</div>
-          <ul className="packing">{items.map(({ g, n }) => <li key={g.id}><label><input type="checkbox" /> <span>{g.name}</span><span className="tiny">{n} day{n > 1 ? 's' : ''}</span></label></li>)}</ul>
+          <PackingList groups={groups} onClear={() => dispatch({ type: 'CLEAR_PACKED', kind: 'trip', ids: group.map((t) => t.id) })} />
         </>
       )}
     </div>
@@ -9086,6 +9426,7 @@ import DressingRoom from './DressingRoom.jsx';
 import Inspiration from './Inspiration.jsx';
 import { LookbookList } from './Lookbooks.jsx';
 import { ProfileManager, LocationManager, DemoCloset } from './Settings.jsx';
+import ForgottenNudge from '../components/ForgottenNudge.jsx';
 import LatestLook from '../components/LatestLook.jsx';
 
 // route → [place, tab, sub]
@@ -9139,6 +9480,7 @@ export default function ClosetHub({ go, route = 'closet', initial = '' }) {
           ))}
         </div>
       )}
+      {sub === 'all' && owned.length > 0 && <ForgottenNudge go={go} />}
       {sub === 'all' && owned.length > 0 && <LatestLook profile={profile} go={go} />}
       {sub === 'all' && <Closet key={(initial || 'all') + profile.id} go={go} initial={initial} embedded />}
       {sub === 'insights' && <Insights go={go} embedded />}
@@ -9165,12 +9507,13 @@ export default function ClosetHub({ go, route = 'closet', initial = '' }) {
 ====================================================================================================
 
 // Create an Outfit: choose → get 3 outfits → compare → save.
+import ForgottenNudge from '../components/ForgottenNudge.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, findSavedOutfit, wornToday } from '../store.jsx';
 import { useToast } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { StylistLoader } from '../components/Motion.jsx';
-import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
+import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 import { styleWithAI } from '../ai/stylist.js';
 import { isAvailable, missingForOutfit } from '../ai/generator.js';
 import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
@@ -9195,7 +9538,7 @@ export default function Create({ go, autoRun = false }) {
   const { state, dispatch, owned, profile, personal } = useStore();
   const toast = useToast();
   const ai = useClaudeStatus();
-  const [choice, setChoice] = useState(() => state.draft.choice || DEFAULT_CHOICE);
+  const [choice, setChoice] = useState(() => freshen(state.draft.choice) || startChoice());
   const [anchorId, setAnchorId] = useState('');
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);       // { ctx, outfits, note, error, missing, unavailable }
@@ -9258,6 +9601,7 @@ export default function Create({ go, autoRun = false }) {
           <h1 className="h1">Create an Outfit</h1>
         </div>
       </div>
+      <ForgottenNudge go={go} />
 
       {!formOpen && res ? (
         <div className="ctx-summary" data-tour="create-form">
@@ -9342,7 +9686,7 @@ import { useClaudeStatus } from '../ai/claude.js';
 import { alternatives, isAvailable } from '../ai/generator.js';
 import { SCENES } from '../data/scenes.jsx';
 import { SLOTS, SLOT_LABEL, slotOf } from '../data/closet.js';
-import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
+import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -9356,7 +9700,7 @@ export default function DressingRoom({ go, embedded = false }) {
   const ctx = draft.context;
   const [openSlot, setOpenSlot] = useState(null);
   const [open, setOpen] = useState({ proportions: true, fabric: true, color: true, occasion: true, finish: true });
-  const [choice, setChoice] = useState(draft.choice || DEFAULT_CHOICE);
+  const [choice, setChoice] = useState(() => freshen(draft.choice) || startChoice());
   const [saving, setSaving] = useState(false);
   const [showCtx, setShowCtx] = useState(false);
   const bgRef = useRef();
@@ -9609,7 +9953,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { ConfirmButton, Modal, Verdict, useToast, useUndoableDelete, useFeedback } from '../components/common.jsx';
-import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
+import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 import { familyLook, reworkMember, familyVerdict, coordination, memberContext, isAvailable, coreKey, missingForOutfit } from '../ai/generator.js';
 import { critique, verdictOf } from '../ai/critic.js';
 import { FamilyStrip } from '../components/Members.jsx';
@@ -9806,7 +10150,7 @@ export default function Family({ go }) {
   const { state, dispatch, closetOf, resolve } = useStore();
   const toast = useToast();
   const [left, setLeft] = useState([]); // people left out of this look (everyone else, including new members, is in)
-  const [choice, setChoice] = useState({ ...DEFAULT_CHOICE, occasion: 'church' });
+  const [choice, setChoice] = useState(() => startChoice({ occasion: 'church' }));
   const [res, setRes] = useState(null); // { members: [{ profile, outfit, ctx, critique, styling }], ctx, savedId, aiLook, missing }
   const [view, setView] = useState('mannequins');
   const [editing, setEditing] = useState(null);
@@ -10357,6 +10701,7 @@ export default function Inspiration({ go, embedded = false }) {
  FILE: goyu/src/views/Lookbooks.jsx
 ====================================================================================================
 
+import PackingList from '../components/PackingList.jsx';
 import { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { ConfirmButton, Modal, OutfitThumb, ScoreBadge, useToast, useUndoableDelete, useFeedback } from '../components/common.jsx';
@@ -10535,14 +10880,8 @@ export function LookbookDetail({ id, go }) {
       {isTrip && packing.length > 0 && (
         <div style={{ marginTop: 40 }}>
           <div className="page-head" style={{ marginBottom: 8 }}><h2 className="h2">Packing list</h2><span className="small muted">{packing.length} pieces for {c.trip?.days} days</span></div>
-          <div className="pack-list">
-            {packing.map(({ g, n }) => (
-              <div key={g.id}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span className="mini" style={{ width: 34 }}><GarmentArt item={g} /></span>{g.name}</span>
-                <span className="muted">× {n} {n === 1 ? 'look' : 'looks'}</span>
-              </div>
-            ))}
-          </div>
+          <PackingList unit="look" groups={[{ key: c.id, items: packing, packed: c.packed || [], onToggle: (itemId) => dispatch({ type: 'TOGGLE_PACKED', kind: 'catalog', id: c.id, itemId }) }]}
+            onClear={() => dispatch({ type: 'CLEAR_PACKED', kind: 'catalog', ids: [c.id] })} />
           {(() => {
             const once = packing.filter((p) => p.n === 1);
             if (!once.length) return null;
@@ -10916,7 +11255,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { useStore, findSavedOutfit, wornToday } from '../store.jsx';
 import { useToast } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
-import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
+import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 import { styleWithThis, describe } from '../ai/generator.js';
 import { MissingNotice } from './Create.jsx';
 
@@ -10924,7 +11263,7 @@ export default function StyleMe({ id, go }) {
   const { state, dispatch, owned, get, profile, personal } = useStore();
   const toast = useToast();
   const item = get(id);
-  const [choice, setChoice] = useState(() => ({ ...(state.draft.choice || DEFAULT_CHOICE), style: null }));
+  const [choice, setChoice] = useState(() => ({ ...(freshen(state.draft.choice) || startChoice()), style: null }));
   const ctx = useMemo(() => ({ ...contextOf(choice), personal: personal.rated ? personal : null }), [choice, personal]);
   const mine = item && owned.some((g) => g.id === item.id);
   const res = useMemo(() => (mine ? styleWithThis(owned, item, ctx) : null), [mine, owned, item, ctx]);

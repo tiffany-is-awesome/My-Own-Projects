@@ -6,12 +6,68 @@ import Stage from './Stage.jsx';
 import { PieceList, ScoreBadge, HeartButton, Verdict, WardrobePicker, useFeedback } from './common.jsx';
 import { OCCASIONS, STYLES, SLOTS } from '../data/closet.js';
 import { WEATHER_CHOICES, PREF_CHOICES, buildContext } from '../ai/context.js';
+import { cachedToday, readWeather, findPlace, myLocation, fetchToday, liveLabel, forgetPlace } from '../data/weather.js';
 import { alternatives } from '../ai/generator.js';
 import { critique } from '../ai/critic.js';
 import { explain, describe, vibeOf } from '../ai/generator.js';
 
 export const DEFAULT_CHOICE = { occasion: 'everyday', style: null, weather: 'warm', prefs: [], text: '' };
 export const contextOf = (choice) => buildContext(choice, OCCASIONS);
+/** A choice whose "today's weather" is from today; otherwise today's (if known) or the usual default. */
+export function freshen(choice) {
+  if (!choice || choice.weather !== 'live') return choice;
+  const t = cachedToday();
+  if (t) return { ...choice, live: t };
+  return { ...choice, weather: DEFAULT_CHOICE.weather, live: null };
+}
+/** Where a page starts: today's real weather when it's known on this device, else the usual default. */
+export function startChoice(extra = {}) {
+  const t = cachedToday();
+  return { ...DEFAULT_CHOICE, ...(t ? { weather: 'live', live: t } : {}), ...extra };
+}
+
+/** The "Today" weather chip: real weather for a saved place, or a small finder the first time. */
+function LiveWeather({ value, onChange }) {
+  const [live, setLive] = useState(() => cachedToday());
+  const [finding, setFinding] = useState(false);
+  const [city, setCity] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const place = readWeather().place;
+  // a saved place whose weather is from an earlier day: refresh quietly
+  useEffect(() => {
+    if (live || !place) return;
+    let off = false;
+    fetchToday(place).then((t) => { if (!off) { setLive(t); if (value.weather === 'live') onChange({ ...value, live: t }); } }).catch(() => {});
+    return () => { off = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const use = (t) => { setLive(t); setFinding(false); setErr(''); onChange({ ...value, weather: 'live', live: t }); };
+  async function lookup(getPlace) {
+    setBusy(true); setErr('');
+    try {
+      const pl = await getPlace();
+      if (!pl) { setErr("Couldn't find that place. Try a nearby city."); return; }
+      use(await fetchToday(pl));
+    } catch (e) {
+      setErr(/location/.test(e.message) ? 'Location is off for this site. Type a city instead.' : "Couldn't reach the weather service right now. Pick one of the other options.");
+    } finally { setBusy(false); }
+  }
+  if (live) {
+    return <button className={'chip live-chip' + (value.weather === 'live' ? ' on' : '')} onClick={() => use(live)} title={`${live.place}: high ${live.highC}°C, low ${live.lowC}°C, ${Math.round(live.rain * 100)}% chance of rain`}>📍 {liveLabel(live)}</button>;
+  }
+  if (!finding) return <button className="chip live-chip" onClick={() => setFinding(true)}>📍 Use today's weather</button>;
+  return (
+    <div className="live-find" role="group" aria-label="Today's weather">
+      <input className="input sm" value={city} onChange={(e) => setCity(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && city.trim() && lookup(() => findPlace(city))} placeholder="Your city, e.g. Manila" aria-label="Your city" autoFocus />
+      <button className="btn sm accent" disabled={busy || !city.trim()} onClick={() => lookup(() => findPlace(city))}>{busy ? 'Checking…' : 'Get weather'}</button>
+      <button className="btn sm ghost" disabled={busy} onClick={() => lookup(myLocation)}>Use my location</button>
+      <button className="btn sm ghost" onClick={() => { setFinding(false); setErr(''); }}>Cancel</button>
+      {err && <span className="tiny live-err" role="alert">{err}</span>}
+      <span className="tiny muted live-note">Only the city (or a rough location) is sent to Open-Meteo, a free weather service. It's saved on this device.</span>
+    </div>
+  );
+}
+export { forgetPlace };
 export const toSlots = (o) => Object.fromEntries(SLOTS.map((k) => [k, o[k]?.id || null]));
 
 /** Occasion, style, weather, preferences, optional note. Every choice has a sensible default. */
@@ -26,7 +82,8 @@ export function ContextPicker({ value, onChange, compact = false, showText = tru
         </div></div>
       <div className="ctx-row"><span className="label">Weather</span>
         <div className="chips" role="group" aria-label="Weather">
-          {WEATHER_CHOICES.map((w) => <button key={w.id} className={'chip' + (value.weather === w.id ? ' on' : '')} onClick={() => set('weather', w.id)}>{w.label}</button>)}
+          <LiveWeather value={value} onChange={onChange} />
+          {WEATHER_CHOICES.map((w) => <button key={w.id} className={'chip' + (value.weather === w.id ? ' on' : '')} onClick={() => onChange({ ...value, weather: w.id, live: null })}>{w.label}</button>)}
         </div></div>
       <div className="ctx-row"><span className="label">Style</span>
         <div className="chips" role="group" aria-label="Style">

@@ -275,13 +275,26 @@ function reducer(state, a) {
     }
     case 'UNPLAN_DAY': return { ...state, plans: state.plans.filter((p) => !(p.profileId === (a.profileId || me) && p.date === a.date)) };
     case 'SAVE_TRIP': {
-      const trip = { id: a.trip.id || uid('tr'), profileId: a.trip.profileId || me, name: a.trip.name, start: a.trip.start, end: a.trip.end, occasion: a.trip.occasion, weather: a.trip.weather };
+      const trip = { id: a.trip.id || uid('tr'), profileId: a.trip.profileId || me, name: a.trip.name, start: a.trip.start, end: a.trip.end, occasion: a.trip.occasion, weather: a.trip.weather, ...(a.trip.groupId ? { groupId: a.trip.groupId } : {}), packed: a.trip.packed || [] };
       const days = new Set(a.days.map((d) => d.date));
       const kept = state.plans.filter((p) => !(p.profileId === trip.profileId && days.has(p.date)));
       const plans = a.days.map((d) => ({ id: uid('pl'), profileId: trip.profileId, date: d.date, slots: { ...emptySlots(), ...d.slots }, name: d.name, tripId: trip.id, context: d.context || null }));
       return { ...state, trips: [...state.trips.filter((t) => t.id !== trip.id), trip], plans: [...kept, ...plans] };
     }
-    case 'DELETE_TRIP': return { ...state, trips: state.trips.filter((t) => t.id !== a.id), plans: state.plans.filter((p) => p.tripId !== a.id) };
+    case 'DELETE_TRIP': {
+      const ids = new Set(a.ids || [a.id]); // a family trip is deleted for everyone on it
+      return { ...state, trips: state.trips.filter((t) => !ids.has(t.id)), plans: state.plans.filter((p) => !ids.has(p.tripId)) };
+    }
+    // packing ticks, kept on the trip or trip lookbook they belong to
+    case 'TOGGLE_PACKED': {
+      const key = a.kind === 'catalog' ? 'catalogs' : 'trips';
+      return { ...state, [key]: state[key].map((x) => (x.id !== a.id ? x : { ...x, packed: (x.packed || []).includes(a.itemId) ? x.packed.filter((i) => i !== a.itemId) : [...(x.packed || []), a.itemId] })) };
+    }
+    case 'CLEAR_PACKED': {
+      const key = a.kind === 'catalog' ? 'catalogs' : 'trips';
+      const ids = new Set(a.ids);
+      return { ...state, [key]: state[key].map((x) => (ids.has(x.id) ? { ...x, packed: [] } : x)) };
+    }
 
     case 'DELETE_ALL': return { ...initialState(), onboarded: true };
     case 'RESET': return { ...initialState(), onboarded: true };

@@ -1,3 +1,4 @@
+import PackingList from '../components/PackingList.jsx';
 import { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { ConfirmButton, Modal, OutfitThumb, ScoreBadge, useToast, useUndoableDelete, useFeedback } from '../components/common.jsx';
@@ -176,14 +177,8 @@ export function LookbookDetail({ id, go }) {
       {isTrip && packing.length > 0 && (
         <div style={{ marginTop: 40 }}>
           <div className="page-head" style={{ marginBottom: 8 }}><h2 className="h2">Packing list</h2><span className="small muted">{packing.length} pieces for {c.trip?.days} days</span></div>
-          <div className="pack-list">
-            {packing.map(({ g, n }) => (
-              <div key={g.id}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span className="mini" style={{ width: 34 }}><GarmentArt item={g} /></span>{g.name}</span>
-                <span className="muted">× {n} {n === 1 ? 'look' : 'looks'}</span>
-              </div>
-            ))}
-          </div>
+          <PackingList unit="look" groups={[{ key: c.id, items: packing, packed: c.packed || [], onToggle: (itemId) => dispatch({ type: 'TOGGLE_PACKED', kind: 'catalog', id: c.id, itemId }) }]}
+            onClear={() => dispatch({ type: 'CLEAR_PACKED', kind: 'catalog', ids: [c.id] })} />
           {(() => {
             const once = packing.filter((p) => p.n === 1);
             if (!once.length) return null;

@@ -10,6 +10,7 @@ import { critique } from '../ai/critic.js';
 import { planTrip, daysBetween, iso } from '../ai/planner.js';
 import { OCCASIONS } from '../data/closet.js';
 import { WEATHER_CHOICES } from '../ai/context.js';
+import PackingList, { countPieces } from '../components/PackingList.jsx';
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const todayIso = () => iso(Date.now() - new Date().getTimezoneOffset() * 60000);
@@ -114,7 +115,7 @@ function DayPanel({ date, onClose }) {
 }
 
 function TripPlanner({ onClose }) {
-  const { dispatch, owned, profile } = useStore();
+  const { state, dispatch, closetOf, profile, get } = useStore();
   const toast = useToast();
   const t0 = todayIso();
   const [name, setName] = useState('');
@@ -122,59 +123,79 @@ function TripPlanner({ onClose }) {
   const [end, setEnd] = useState(iso(new Date(t0 + 'T12:00:00').getTime() + 3 * 86400000));
   const [occasion, setOccasion] = useState('vacation');
   const [weather, setWeather] = useState('warm');
-  const [plan, setPlan] = useState(null);
-  const [packedOff, setPackedOff] = useState({});
+  const [who, setWho] = useState([profile.id]);          // who's going: the person whose calendar this is, plus anyone added
+  const [plans, setPlans] = useState(null);              // [{ person, plan }]
+  const [packed, setPacked] = useState({});              // personId → ticked ids (kept once the trip is saved)
   const dates = end >= start ? daysBetween(start, end) : [];
   const ctx = useMemo(() => contextOf({ ...DEFAULT_CHOICE, occasion, weather }), [occasion, weather]);
-  const child = profile.kind === 'child';
+  const people = state.profiles.filter((p) => who.includes(p.id));
+  const family = state.profiles.length > 1;
+
+  const planAll = (prev) => setPlans(people.map((person) => ({ person, plan: planTrip(closetOf(person.id), ctx, dates, prev?.find((x) => x.person.id === person.id)?.plan.days || []) })));
+  const ready = plans?.filter((x) => !x.plan.missing.length && x.plan.days.length) || [];
+  const toggleWho = (id) => setWho((w) => (w.includes(id) ? (w.length > 1 ? w.filter((x) => x !== id) : w) : [...w, id]));
 
   function save() {
-    dispatch({ type: 'SAVE_TRIP', trip: { name: name.trim() || `Trip ${nice(start, { day: 'numeric', month: 'short' })}`, start, end, occasion, weather }, days: plan.days.map((d) => ({ date: d.date, slots: toSlots(d.outfit), name: d.name, context: ctx })) });
-    toast(`Trip planned: ${plan.days.length} outfits on your calendar`);
+    const groupId = ready.length > 1 ? 'tg-' + Date.now().toString(36) : null;
+    const title = name.trim() || `Trip ${nice(start, { day: 'numeric', month: 'short' })}`;
+    for (const { person, plan } of ready) {
+      dispatch({ type: 'SAVE_TRIP', trip: { name: title, start, end, occasion, weather, profileId: person.id, groupId, packed: packed[person.id] || [] }, days: plan.days.map((d) => ({ date: d.date, slots: toSlots(d.outfit), name: d.name, context: ctx })) });
+    }
+    toast(ready.length > 1 ? `Trip planned for ${ready.map((x) => x.person.name).join(', ')}` : `Trip planned: ${ready[0].plan.days.length} outfits on your calendar`);
     onClose();
   }
 
   return (
     <Modal title="Plan a trip" onClose={onClose} wide>
-      {!plan ? (
+      {!plans ? (
         <div className="trip-form">
           <div className="field"><label className="label">Trip name</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Baguio weekend" /></div>
           <div className="field-row">
             <div className="field"><label className="label">From</label><input type="date" className="input" value={start} onChange={(e) => setStart(e.target.value)} /></div>
             <div className="field"><label className="label">To</label><input type="date" className="input" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></div>
           </div>
+          {family && <div className="field"><label className="label">Who's going?</label>
+            <div className="chips" role="group" aria-label="Who's going">{state.profiles.map((p) => <button key={p.id} className={'chip sm' + (who.includes(p.id) ? ' on' : '')} aria-pressed={who.includes(p.id)} onClick={() => toggleWho(p.id)}>{p.name}</button>)}</div></div>}
           <div className="field"><label className="label">Mostly for</label>
             <div className="chips">{OCCASIONS.map((o) => <button key={o.id} className={'chip sm' + (occasion === o.id ? ' on' : '')} onClick={() => setOccasion(o.id)}>{o.label}</button>)}</div></div>
           <div className="field"><label className="label">Expected weather</label>
             <div className="chips">{WEATHER_CHOICES.map((w) => <button key={w.id} className={'chip sm' + (weather === w.id ? ' on' : '')} onClick={() => setWeather(w.id)}>{w.label}</button>)}</div></div>
-          <button className="btn accent" disabled={!dates.length} onClick={() => setPlan(planTrip(owned, ctx, dates))}>{dates.length ? `Plan ${dates.length} day${dates.length > 1 ? 's' : ''}` : 'Pick valid dates'}</button>
+          <button className="btn accent" disabled={!dates.length} onClick={() => planAll()}>{dates.length ? `Plan ${dates.length} day${dates.length > 1 ? 's' : ''}` : 'Pick valid dates'}</button>
           {dates.length >= 31 && <span className="tiny">Trips are planned up to 31 days.</span>}
         </div>
-      ) : plan.missing.length || !plan.days.length ? (
-        <div className="empty"><p className="small">{plan.missing.length ? `Add ${plan.missing.join(', ')} to the closet first.` : plan.note}</p><button className="btn" onClick={() => setPlan(null)}>Back</button></div>
+      ) : !ready.length ? (
+        <div className="empty">{plans.map(({ person, plan }) => <p key={person.id} className="small">{plans.length > 1 ? `${person.name}: ` : ''}{plan.missing.length ? `Add ${plan.missing.join(', ')} to the closet first.` : plan.note}</p>)}<button className="btn" onClick={() => setPlans(null)}>Back</button></div>
       ) : (
         <div className="trip-result">
-          {plan.note && <div className="notice">{plan.note}</div>}
-          <div className="trip-days">
-            {plan.days.map((d) => (
-              <div key={d.date} className="trip-day">
-                <span className="tiny">{nice(d.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                <Stage outfit={d.outfit} mode="flatlay" compact child={child} />
-                <span className="tiny trip-day-name">{d.name}</span>
-              </div>
-            ))}
-          </div>
-          <h3 className="h2" style={{ marginTop: 18 }}>Packing list · {plan.packing.length} pieces</h3>
-          <p className="tiny" style={{ marginTop: 0 }}>Pieces worn on several days are re-used on purpose to keep the bag light.</p>
-          <ul className="packing">
-            {plan.packing.map(({ item, days }) => (
-              <li key={item.id}><label><input type="checkbox" checked={!!packedOff[item.id]} onChange={() => setPackedOff((x) => ({ ...x, [item.id]: !x[item.id] }))} /> <span>{item.name}</span><span className="tiny">{days} day{days > 1 ? 's' : ''}</span></label></li>
-            ))}
-          </ul>
+          {plans.map(({ person, plan }) => (
+            <div key={person.id} className="trip-person">
+              {plans.length > 1 && <h3 className="h3">{person.name}</h3>}
+              {plan.missing.length || !plan.days.length ? <p className="small muted">{plan.missing.length ? `Not planned: add ${plan.missing.join(', ')} to ${person.name}'s closet first.` : plan.note}</p> : <>
+                {plan.note && <div className="notice">{plan.note}</div>}
+                <div className="trip-days">
+                  {plan.days.map((d) => (
+                    <div key={d.date} className="trip-day">
+                      <span className="tiny">{nice(d.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                      <Stage outfit={d.outfit} mode="flatlay" compact child={person.kind === 'child'} />
+                      <span className="tiny trip-day-name">{d.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </>}
+            </div>
+          ))}
+          <h3 className="h2" style={{ marginTop: 18 }}>Packing list · {ready.reduce((n, x) => n + x.plan.packing.length, 0)} pieces</h3>
+          <p className="tiny" style={{ marginTop: 0 }}>Each piece is listed once. Pieces worn on several days are re-used on purpose to keep the bag light.</p>
+          <PackingList groups={ready.map(({ person, plan }) => ({
+            key: person.id, title: ready.length > 1 ? person.name : null,
+            items: plan.packing.map(({ item, days }) => ({ g: item, n: days })),
+            packed: packed[person.id] || [],
+            onToggle: (id) => setPacked((x) => { const cur = x[person.id] || []; return { ...x, [person.id]: cur.includes(id) ? cur.filter((i) => i !== id) : [...cur, id] }; }),
+          }))} onClear={() => setPacked({})} />
           <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
             <button className="btn accent" onClick={save}>Add to calendar</button>
-            <button className="btn" onClick={() => setPlan(planTrip(owned, ctx, dates, plan.days))}>Try other outfits</button>
-            <button className="btn ghost" onClick={() => setPlan(null)}>Change trip details</button>
+            <button className="btn" onClick={() => planAll(plans)}>Try other outfits</button>
+            <button className="btn ghost" onClick={() => setPlans(null)}>Change trip details</button>
           </div>
         </div>
       )}
@@ -184,25 +205,33 @@ function TripPlanner({ onClose }) {
 
 export function TripCard({ trip }) {
   const undoDelete = useUndoableDelete();
-  const { state, dispatch, resolve, profile } = useStore();
+  const { state, dispatch, resolve, profile, get } = useStore();
   const [open, setOpen] = useState(false);
-  const plans = state.plans.filter((p) => p.tripId === trip.id).sort((a, b) => a.date.localeCompare(b.date));
-  const counts = new Map();
-  for (const p of plans) for (const id of Object.values(p.slots)) if (id) counts.set(id, (counts.get(id) || 0) + 1);
-  const items = [...counts.entries()].map(([id, n]) => ({ g: state.garments.find((x) => x.id === id), n })).filter((x) => x.g);
+  // a family trip: everyone's trip with the same group, so one list covers the whole family
+  const group = trip.groupId ? state.trips.filter((t) => t.groupId === trip.groupId) : [trip];
+  const plansOf = (t) => state.plans.filter((p) => p.tripId === t.id).sort((a, b) => a.date.localeCompare(b.date));
+  const plans = plansOf(trip);
+  const groups = group.map((t) => ({
+    key: t.id, title: group.length > 1 ? state.profiles.find((p) => p.id === t.profileId)?.name || 'Someone' : null,
+    items: countPieces(plansOf(t).map((p) => p.slots), get),
+    packed: t.packed || [],
+    onToggle: (itemId) => dispatch({ type: 'TOGGLE_PACKED', kind: 'trip', id: t.id, itemId }),
+  }));
+  const total = groups.reduce((n, g) => n + g.items.length, 0);
+  const done = groups.reduce((n, g) => n + g.items.filter((x) => g.packed.includes(x.g.id)).length, 0);
   return (
     <div className="trip-card">
       <div className="trip-card-head">
-        <div><b>{trip.name}</b><div className="tiny">{nice(trip.start, { day: 'numeric', month: 'short' })} – {nice(trip.end, { day: 'numeric', month: 'short', year: 'numeric' })} · {plans.length} outfits · {items.length} pieces to pack</div></div>
+        <div><b>{trip.name}</b><div className="tiny">{nice(trip.start, { day: 'numeric', month: 'short' })} – {nice(trip.end, { day: 'numeric', month: 'short', year: 'numeric' })} · {plans.length} outfits · {group.length > 1 ? `${total} pieces for ${group.length} people` : `${total} pieces to pack`}{done ? ` · ${done} packed` : ''}</div></div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide' : 'Packing list'}</button>
-          <ConfirmButton label="Delete" confirmLabel="Delete trip and its plans?" onConfirm={() => undoDelete({ type: 'DELETE_TRIP', id: trip.id }, 'Trip deleted')} />
+          <ConfirmButton label="Delete" confirmLabel={group.length > 1 ? 'Delete the trip for everyone?' : 'Delete trip and its plans?'} onConfirm={() => undoDelete({ type: 'DELETE_TRIP', ids: group.map((t) => t.id) }, 'Trip deleted')} />
         </div>
       </div>
       {open && (
         <>
           <div className="trip-days">{plans.map((p) => <div key={p.id} className="trip-day"><span className="tiny">{nice(p.date, { weekday: 'short', day: 'numeric' })}</span><Stage outfit={resolve(p.slots)} mode="flatlay" compact child={profile.kind === 'child'} /></div>)}</div>
-          <ul className="packing">{items.map(({ g, n }) => <li key={g.id}><label><input type="checkbox" /> <span>{g.name}</span><span className="tiny">{n} day{n > 1 ? 's' : ''}</span></label></li>)}</ul>
+          <PackingList groups={groups} onClear={() => dispatch({ type: 'CLEAR_PACKED', kind: 'trip', ids: group.map((t) => t.id) })} />
         </>
       )}
     </div>
