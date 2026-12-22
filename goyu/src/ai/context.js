@@ -99,13 +99,16 @@ export const PREF_CHOICES = [
  * Build a context from the quick choices. Free text (optional) can add details like a
  * city or an exact temperature; chips always win for the fields they set.
  */
-export function buildContext({ occasion = 'everyday', style = null, weather = 'warm', prefs = [], text = '' }, occasions) {
+export function buildContext({ occasion = 'everyday', style = null, weather = 'warm', prefs = [], text = '', live = null }, occasions) {
   const base = parseContext(text || '');
   const occ = occasions.find((o) => o.id === occasion) || occasions[0];
-  const w = WEATHER_CHOICES.find((x) => x.id === weather) || WEATHER_CHOICES[1];
+  // 'live' = today's real weather (fetched in the browser); falls back to Warm if it's missing
+  const w = weather === 'live' && live ? { id: 'live', label: `today ${live.tempC}°C`, tempC: live.tempC, rain: live.rain }
+    : WEATHER_CHOICES.find((x) => x.id === weather) || WEATHER_CHOICES[1];
   const exactTemp = /-?\d+\s*°?\s*[cf]\b|\d+\s*°/i.test(text || '');
   const tempC = exactTemp ? base.tempC : w.tempC;
   const rain = weather === 'rainy' ? 0.8 : exactTemp && base.rain >= 0.6 ? base.rain : w.rain;
+  const place = w.id === 'live' ? live.place : null;
   const formality = Math.min(5, occ.formality + (prefs.includes('formal') ? 1 : 0));
   const label = [occ.label, w.label.toLowerCase(), style ? STYLE_LABEL[style] : null].filter(Boolean).join(' · ');
   return {
@@ -116,6 +119,7 @@ export function buildContext({ occasion = 'everyday', style = null, weather = 'w
     season: seasonForTemp(tempC),
     weather: rain >= 0.6 ? 'Rainy' : tempC >= 27 ? 'Hot' : tempC >= 20 ? 'Warm' : tempC >= 12 ? 'Cool' : 'Cold',
     style: style || base.style, prefs,
+    ...(place ? { liveWeather: { place, date: live.date } } : {}),
   };
 }
 const STYLE_LABEL = { casual: 'casual', minimalist: 'minimalist', elegant: 'elegant', classic: 'classic', streetwear: 'streetwear', preppy: 'preppy', sporty: 'sporty', feminine: 'feminine', edgy: 'edgy', business: 'business casual' };

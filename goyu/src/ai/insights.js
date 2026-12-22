@@ -95,19 +95,28 @@ export function whyHardToStyle(item, pool) {
 }
 
 /**
+ * The quick part of Rediscover: main pieces (tops, bottoms, layers, shoes) not worn in minDays or more, longest first.
+ * Pieces added in the last 14 days are new, not forgotten. Returns [{ item, last, wears, daysSince }].
+ */
+export function forgottenPieces(pool, history, { now = today(), minDays = 30 } = {}) {
+  const stats = wearStats(history);
+  return pool.filter(isAvailable)
+    .filter((g) => ['top', 'bottom', 'outer', 'shoes'].includes(slotOf(g)))
+    .filter((g) => !g.addedAt || daysBetween(g.addedAt, now) >= 14)
+    .map((g) => ({ item: g, last: stats[g.id]?.last || null, wears: stats[g.id]?.wears || 0 }))
+    .filter((x) => !x.last || daysBetween(x.last, now) >= minDays)
+    .map((x) => ({ ...x, daysSince: x.last ? daysBetween(x.last, now) : null }))
+    .sort((a, b) => (a.last || '0000').localeCompare(b.last || '0000'));
+}
+
+/**
  * Rediscover My Closet: available pieces she hasn't worn in a while (or ever), each with a strong outfit built around it.
  * Items added in the last 14 days are skipped (they're not forgotten, they're new).
  */
 export function rediscover(pool, history, { now = today(), ctx = null, contexts = null, limit = 4, minDays = 30 } = {}) {
   const ctxs = contexts || (ctx ? [ctx] : VERSATILITY_CONTEXTS.slice(0, 2));
-  const stats = wearStats(history);
   const avail = pool.filter(isAvailable);
-  const forgotten = avail
-    .filter((g) => ['top', 'bottom', 'outer', 'shoes'].includes(slotOf(g)))
-    .filter((g) => !g.addedAt || daysBetween(g.addedAt, now) >= 14)
-    .map((g) => ({ item: g, last: stats[g.id]?.last || null, wears: stats[g.id]?.wears || 0 }))
-    .filter((x) => !x.last || daysBetween(x.last, now) >= minDays)
-    .sort((a, b) => (a.last || '0000') .localeCompare(b.last || '0000'));
+  const forgotten = forgottenPieces(pool, history, { now, minDays });
   const out = [];
   const usedPartners = new Map(); // keep the suggestions varied: penalise partners already shown
   for (const f of forgotten) {

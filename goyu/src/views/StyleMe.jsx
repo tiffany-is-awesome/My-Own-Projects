@@ -3,7 +3,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { useStore, findSavedOutfit, wornToday } from '../store.jsx';
 import { useToast } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
-import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
+import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 import { styleWithThis, describe } from '../ai/generator.js';
 import { MissingNotice } from './Create.jsx';
 
@@ -11,7 +11,7 @@ export default function StyleMe({ id, go }) {
   const { state, dispatch, owned, get, profile, personal } = useStore();
   const toast = useToast();
   const item = get(id);
-  const [choice, setChoice] = useState(() => ({ ...(state.draft.choice || DEFAULT_CHOICE), style: null }));
+  const [choice, setChoice] = useState(() => ({ ...(freshen(state.draft.choice) || startChoice()), style: null }));
   const ctx = useMemo(() => ({ ...contextOf(choice), personal: personal.rated ? personal : null }), [choice, personal]);
   const mine = item && owned.some((g) => g.id === item.id);
   const res = useMemo(() => (mine ? styleWithThis(owned, item, ctx) : null), [mine, owned, item, ctx]);

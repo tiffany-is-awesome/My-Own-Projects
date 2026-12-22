@@ -13,6 +13,7 @@ import DressingRoom from './DressingRoom.jsx';
 import Inspiration from './Inspiration.jsx';
 import { LookbookList } from './Lookbooks.jsx';
 import { ProfileManager, LocationManager, DemoCloset } from './Settings.jsx';
+import ForgottenNudge from '../components/ForgottenNudge.jsx';
 import LatestLook from '../components/LatestLook.jsx';
 
 // route → [place, tab, sub]
@@ -66,6 +67,7 @@ export default function ClosetHub({ go, route = 'closet', initial = '' }) {
           ))}
         </div>
       )}
+      {sub === 'all' && owned.length > 0 && <ForgottenNudge go={go} />}
       {sub === 'all' && owned.length > 0 && <LatestLook profile={profile} go={go} />}
       {sub === 'all' && <Closet key={(initial || 'all') + profile.id} go={go} initial={initial} embedded />}
       {sub === 'insights' && <Insights go={go} embedded />}

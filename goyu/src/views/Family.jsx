@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { ConfirmButton, Modal, Verdict, useToast, useUndoableDelete, useFeedback } from '../components/common.jsx';
-import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
+import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 import { familyLook, reworkMember, familyVerdict, coordination, memberContext, isAvailable, coreKey, missingForOutfit } from '../ai/generator.js';
 import { critique, verdictOf } from '../ai/critic.js';
 import { FamilyStrip } from '../components/Members.jsx';
@@ -202,7 +202,7 @@ export default function Family({ go }) {
   const { state, dispatch, closetOf, resolve } = useStore();
   const toast = useToast();
   const [left, setLeft] = useState([]); // people left out of this look (everyone else, including new members, is in)
-  const [choice, setChoice] = useState({ ...DEFAULT_CHOICE, occasion: 'church' });
+  const [choice, setChoice] = useState(() => startChoice({ occasion: 'church' }));
   const [res, setRes] = useState(null); // { members: [{ profile, outfit, ctx, critique, styling }], ctx, savedId, aiLook, missing }
   const [view, setView] = useState('mannequins');
   const [editing, setEditing] = useState(null);

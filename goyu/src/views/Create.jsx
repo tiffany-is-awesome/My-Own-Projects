@@ -1,10 +1,11 @@
 // Create an Outfit: choose → get 3 outfits → compare → save.
+import ForgottenNudge from '../components/ForgottenNudge.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, findSavedOutfit, wornToday } from '../store.jsx';
 import { useToast } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { StylistLoader } from '../components/Motion.jsx';
-import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
+import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 import { styleWithAI } from '../ai/stylist.js';
 import { isAvailable, missingForOutfit } from '../ai/generator.js';
 import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
@@ -29,7 +30,7 @@ export default function Create({ go, autoRun = false }) {
   const { state, dispatch, owned, profile, personal } = useStore();
   const toast = useToast();
   const ai = useClaudeStatus();
-  const [choice, setChoice] = useState(() => state.draft.choice || DEFAULT_CHOICE);
+  const [choice, setChoice] = useState(() => freshen(state.draft.choice) || startChoice());
   const [anchorId, setAnchorId] = useState('');
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);       // { ctx, outfits, note, error, missing, unavailable }
@@ -92,6 +93,7 @@ export default function Create({ go, autoRun = false }) {
           <h1 className="h1">Create an Outfit</h1>
         </div>
       </div>
+      <ForgottenNudge go={go} />
 
       {!formOpen && res ? (
         <div className="ctx-summary" data-tour="create-form">

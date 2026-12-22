@@ -24,6 +24,20 @@
 
 
 
+
+## 2026-12-22 · Packing lists, "haven't worn in a while", today's weather
+
+**Why:** the owner picked these from a list of suggestions (not laundry mode, not export/backup).
+
+**What changed:**
+- **Packing lists.** Trips (Travel → Plan a trip) and trip lookbooks already had a basic list. Now there is one shared list (`PackingList.jsx`): each piece once, grouped by kind, an "X of Y packed" bar, ticks that are **kept** (on the trip or lookbook), and "Clear ticks". The trip planner asks **Who's going?** For a family trip it plans each person from their own closet, saves one trip per person under a shared `groupId`, and shows one packing list grouped by person. Deleting a family trip deletes it for everyone (with undo).
+- **"Haven't worn in a while."** A slim card on Create and in the closet shows one main piece not worn in 30+ days (rotating daily among the three longest-forgotten), with **Style it** (opens Style me with that piece) and **Not today** (hides it until tomorrow). It only appears once something has been logged as worn; otherwise every piece would look forgotten. It uses `forgottenPieces()`, split out of `rediscover()` in `insights.js`.
+- **Today's weather.** A **📍 Use today's weather** chip takes a city (or the browser's location, rounded to about 10 km) and gets today's forecast from **Open-Meteo** (free, no key, fetched in the visitor's own browser). The place and today's result are saved on this device (`goyu.weather`). Outfits then use the real temperature (0.7 × high + 0.3 × low) and chance of rain. Create, Style me, the builder and Family start with it when it is known for today. If the service can't be reached, the page says so and the usual chips still work; no weather is invented.
+
+**Not verified live:** this test machine can't reach Open-Meteo, so the browser test fakes its answers (`page.route`). That checks Goyu's side only. Open-Meteo's free tier is for non-commercial use; a commercial launch needs their paid plan.
+
+**Files:** `src/components/PackingList.jsx` (new), `src/components/ForgottenNudge.jsx` (new), `src/data/weather.js` (new), `src/views/Calendar.jsx`, `src/views/Lookbooks.jsx`, `src/views/Create.jsx`, `src/views/ClosetHub.jsx`, `src/views/StyleMe.jsx`, `src/views/DressingRoom.jsx`, `src/views/Family.jsx`, `src/components/Choose.jsx`, `src/ai/context.js`, `src/ai/insights.js`, `src/store.jsx` (`TOGGLE_PACKED`, `CLEAR_PACKED`, trip `groupId`/`packed`), `src/styles.css`. Tests: `src/data/weather.test.js` (6), `tests/e2e/extras.py` (17).
+
 ## 2026-12-22 · No accidental duplicates
 
 **Why:** the owner asked what happens if someone sends the same outfit twice. Before this, every save, log and upload made a new copy.

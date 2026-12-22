@@ -11,7 +11,7 @@ import { useClaudeStatus } from '../ai/claude.js';
 import { alternatives, isAvailable } from '../ai/generator.js';
 import { SCENES } from '../data/scenes.jsx';
 import { SLOTS, SLOT_LABEL, slotOf } from '../data/closet.js';
-import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
+import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -25,7 +25,7 @@ export default function DressingRoom({ go, embedded = false }) {
   const ctx = draft.context;
   const [openSlot, setOpenSlot] = useState(null);
   const [open, setOpen] = useState({ proportions: true, fabric: true, color: true, occasion: true, finish: true });
-  const [choice, setChoice] = useState(draft.choice || DEFAULT_CHOICE);
+  const [choice, setChoice] = useState(() => freshen(draft.choice) || startChoice());
   const [saving, setSaving] = useState(false);
   const [showCtx, setShowCtx] = useState(false);
   const bgRef = useRef();
