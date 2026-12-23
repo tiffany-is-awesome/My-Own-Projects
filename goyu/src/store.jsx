@@ -56,9 +56,11 @@ function fixSlots(slots, byId) {
 }
 export function migrate(raw) {
   if (!raw || typeof raw !== 'object') return initialState();
-  if (raw.version === VERSION) return { ...initialState(), ...raw };
+  // "In the laundry" was removed: those pieces count as available again
+  const unLaundry = (gs) => (gs || []).map((g) => (g.status === 'laundry' ? { ...g, status: 'available' } : g));
+  if (raw.version === VERSION) return { ...initialState(), ...raw, garments: unLaundry(raw.garments) };
   const base = initialState();
-  const garments = (raw.garments || []).filter((g) => !g.placeholder).map((g) => ({
+  const garments = unLaundry(raw.garments).filter((g) => !g.placeholder).map((g) => ({
     ...g, ownerId: g.ownerId || ME, demo: g.demo ?? (DEMO_IDS.has(g.id) && !g.uploaded),
   }));
   const byId = new Map(garments.map((g) => [g.id, g]));

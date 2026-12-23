@@ -177,7 +177,7 @@ function FamilyReview({ members, onPick, ctx }) {
   );
 }
 
-export default function Family({ go }) {
+export default function Family({ go, tab = '' }) {
   const undoDelete = useUndoableDelete();
   const { state, dispatch, closetOf, resolve } = useStore();
   const toast = useToast();
@@ -274,6 +274,11 @@ export default function Family({ go }) {
         <div className="label">Family Looks</div>
         <h1 className="h1">Dress the whole family</h1>
       </div>
+      <div className="hub-sub chips family-tabs" role="tablist" aria-label="Family Looks">
+        <a href="#/family" role="tab" aria-selected={tab !== 'saved'} className={'chip' + (tab !== 'saved' ? ' on' : '')}>Make a family look</a>
+        <a href="#/family/saved" role="tab" aria-selected={tab === 'saved'} className={'chip' + (tab === 'saved' ? ' on' : '')}>Saved family looks {ensembles.length}</a>
+      </div>
+      {tab !== 'saved' && (<>
       <div className="family-summary">
         <span className="small"><b>{summaryCtx.occasionLabel}</b> · {summaryCtx.weather} {summaryCtx.tempC}°C · {chosen.length ? chosen.map((p) => p.name).join(', ') : 'nobody yet'}</span>
         <button className="btn sm" onClick={() => setShowForm(!showForm)} aria-expanded={showForm}>{showForm ? 'Done' : 'Change who & where'}</button>
@@ -282,6 +287,7 @@ export default function Family({ go }) {
         <div className="create-form family-form">
           <div className="family-step"><span className="step-n">1</span><span className="label">Who's going?</span></div>
           <FamilyStrip mode="pick" picked={chosen.map((p) => p.id)} onPick={(id) => setLeft(left.includes(id) ? left.filter((x) => x !== id) : [...left, id])} size={60} />
+          <p className="tiny muted">Add or change family members in <a href="#/settings">Settings</a>.</p>
           <div className="family-step"><span className="step-n">2</span><span className="label">Where to?</span></div>
           <ContextPicker value={choice} onChange={setChoice} compact />
         </div>
@@ -320,9 +326,11 @@ export default function Family({ go }) {
           onClose={() => { setEditing(null); setTimeout(() => document.querySelector('.family-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }} />
       )}
 
-      {ensembles.length > 0 && (
-        <section style={{ marginTop: 36 }}>
-          <h2 className="h2">Saved family looks</h2>
+      </>)}
+      {tab === 'saved' && (ensembles.length === 0
+        ? <div className="empty"><p className="small">No saved family looks yet. Make one, then tap Save: it will be kept here.</p><a className="btn sm" href="#/family">Make a family look</a></div>
+        : (
+        <section style={{ marginTop: 8 }}>
           <div className="ensemble-list">
             {ensembles.map((e) => {
               const members = e.members.map((m) => {
@@ -333,7 +341,7 @@ export default function Family({ go }) {
                 <div key={e.id} className="ensemble">
                   <div className="ensemble-head"><div><b>{e.name}</b><div className="tiny">{e.why}</div></div>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button className="btn sm" onClick={() => openSaved(e)}>Open</button>
+                      <button className="btn sm" onClick={() => { openSaved(e); go('#/family'); }}>Open</button>
                       <ConfirmButton label="Delete" confirmLabel="Click to delete" onConfirm={() => undoDelete({ type: 'DELETE_ENSEMBLE', id: e.id }, 'Family look deleted')} />
                     </div></div>
                   <div className="ensemble-pics">
@@ -345,7 +353,7 @@ export default function Family({ go }) {
             })}
           </div>
         </section>
-      )}
+        ))}
     </div>
   );
 }

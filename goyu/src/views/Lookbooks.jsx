@@ -127,7 +127,7 @@ export function LookbookDetail({ id, go }) {
 
   function edit(o) {
     dispatch({ type: 'LOAD_DRAFT', draft: { slots: o.slots, context: o.context, name: o.name, styling: o.styling || {}, stage: { mode: o.stage?.mode || 'flatlay', scene: o.stage?.scene || 'studio', customBg: null } } });
-    go('#/builder');
+    go('#/lookbook-look/' + c.id);
   }
 
   return (

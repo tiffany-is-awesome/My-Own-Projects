@@ -1,5 +1,5 @@
 // Two places, both kept per family member (name badges at the top switch whose it is):
-//   Closet  · Clothes (All clothes · Insights · Organize) · Outfits (Saved · Builder · Inspiration · Worn)
+//   Closet  · Clothes (All clothes · Insights) · Outfits (Saved · Builder · Inspiration · Outfit history)
 //   Travel  · Calendar (plan days and trips, packing lists) · Lookbooks
 // Old addresses (#/saved, #/lookbooks, #/builder, #/inspiration, #/calendar, #/history, #/insights) open the right place.
 import { useStore } from '../store.jsx';
@@ -12,13 +12,12 @@ import Insights from './Insights.jsx';
 import DressingRoom from './DressingRoom.jsx';
 import Inspiration from './Inspiration.jsx';
 import { LookbookList } from './Lookbooks.jsx';
-import { ProfileManager, LocationManager, DemoCloset } from './Settings.jsx';
 import ForgottenNudge from '../components/ForgottenNudge.jsx';
 import LatestLook from '../components/LatestLook.jsx';
 
 // route → [place, tab, sub]
 export const HUB = {
-  closet: ['closet', 'clothes', 'all'], insights: ['closet', 'clothes', 'insights'], organize: ['closet', 'clothes', 'organize'],
+  closet: ['closet', 'clothes', 'all'], insights: ['closet', 'clothes', 'insights'],
   saved: ['closet', 'outfits', 'saved'], builder: ['closet', 'outfits', 'builder'], dressing: ['closet', 'outfits', 'builder'],
   inspiration: ['closet', 'outfits', 'inspiration'], history: ['closet', 'outfits', 'worn'],
   travel: ['travel', 'calendar', null], calendar: ['travel', 'calendar', null], lookbooks: ['travel', 'lookbooks', null],
@@ -42,8 +41,8 @@ export default function ClosetHub({ go, route = 'closet', initial = '' }) {
     ? [['clothes', '#/closet', 'Clothes', n.clothes], ['outfits', '#/saved', 'Outfits', n.saved]]
     : [['calendar', '#/calendar', 'Calendar', n.plan || null], ['lookbooks', '#/lookbooks', 'Lookbooks', n.lookbooks]];
   const SUBS = {
-    clothes: [['all', '#/closet', 'All clothes', n.clothes], ['insights', '#/insights', 'Insights'], ['organize', '#/organize', 'Organize']],
-    outfits: [['saved', '#/saved', 'Saved', n.saved], ['builder', '#/builder', 'Builder'], ['inspiration', '#/inspiration', 'Inspiration', n.inspiration], ['worn', '#/history', 'Worn', n.worn]],
+    clothes: [['all', '#/closet', 'All clothes', n.clothes], ['insights', '#/insights', 'Insights']],
+    outfits: [['saved', '#/saved', 'Saved', n.saved], ['builder', '#/builder', 'Builder'], ['inspiration', '#/inspiration', 'Inspiration', n.inspiration], ['worn', '#/history', 'Outfit history', n.worn]],
   };
   const who = profile.id === 'p-me' || profile.name === 'Me' ? 'My' : `${profile.name}'s`;
   return (
@@ -71,13 +70,6 @@ export default function ClosetHub({ go, route = 'closet', initial = '' }) {
       {sub === 'all' && owned.length > 0 && <LatestLook profile={profile} go={go} />}
       {sub === 'all' && <Closet key={(initial || 'all') + profile.id} go={go} initial={initial} embedded />}
       {sub === 'insights' && <Insights go={go} embedded />}
-      {sub === 'organize' && (
-        <div className="hub-body organize">
-          <section className="settings-sec"><ProfileManager /></section>
-          <section className="settings-sec"><LocationManager /></section>
-          <section className="settings-sec"><DemoCloset /></section>
-        </div>
-      )}
       {sub === 'saved' && <Saved go={go} embedded />}
       {sub === 'builder' && <DressingRoom go={go} embedded />}
       {sub === 'inspiration' && <Inspiration go={go} embedded />}

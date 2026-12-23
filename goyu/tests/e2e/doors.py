@@ -3,7 +3,7 @@
 import datetime, sys
 from playwright.sync_api import sync_playwright
 URL = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith('http') else 'http://localhost:8765/goyu.html'
-HUMAN = "Object.defineProperty(navigator,'webdriver',{get:()=>false})"
+HUMAN = "Object.defineProperty(navigator,'webdriver',{get:()=>false}); try { localStorage.setItem('goyu.welcomed','1'); localStorage.setItem('goyu.demoTools','1') } catch (e) {}"  # a returning visitor (the first-visit welcome is tested in welcome.py)
 res = []
 def ok(n, c, d=''): res.append(bool(c)); print('PASS' if c else 'FAIL', n, d)
 doors = lambda pg: pg.locator('.closet-doors').count()

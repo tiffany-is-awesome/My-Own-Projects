@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { Modal, ConfirmButton, useToast } from './common.jsx';
-import { Avatar } from './Members.jsx';
+import { Avatar, colorOf } from './Members.jsx';
 import Worn from './Worn.jsx';
 import { kindForAge, sizeOf, typicalHeight, heightOf } from '../data/body.js';
 
@@ -66,7 +66,7 @@ export function FamilyList() {
   const [open, setOpen] = useState(null);
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
-  const color = (pid) => state.profiles.findIndex((x) => x.id === pid);
+  const color = (pid) => colorOf(state.profiles, pid);
   function add(e) {
     e.preventDefault();
     if (!name.trim()) return;

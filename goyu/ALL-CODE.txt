@@ -115,7 +115,6 @@ createRoot(document.getElementById('root')).render(
 import DayIntro from './components/DayIntro.jsx';
 import FirstWelcome from './components/FirstWelcome.jsx';
 import Wiggles from './components/Wiggles.jsx';
-import QuickActions from './components/QuickActions.jsx';
 import Tour, { startTour } from './components/Tour.jsx';
 import AutoDemoPhotos from './components/AutoDemoPhotos.jsx';
 import { useEffect, useState } from 'react';
@@ -126,6 +125,7 @@ import Create from './views/Create.jsx';
 import StyleMe from './views/StyleMe.jsx';
 import Family from './views/Family.jsx';
 import Settings from './views/Settings.jsx';
+import DressingRoom from './views/DressingRoom.jsx';
 import { tipsOn } from './components/TipJar.jsx';
 import { useClaudeStatus, puterUser, puterSignIn, puterSignOut, loadPuter } from './ai/claude.js';
 import { useToast } from './components/common.jsx';
@@ -151,7 +151,10 @@ const TABS = [
 
 function MorePage() {
   const links = [
-    ['#/settings', 'Settings', 'Account, AI, places, delete data'],
+    ['#/history', 'Outfit history', 'What you wore, and how it went'],
+    ['#/family/saved', 'Saved family looks', 'Family outfits you kept'],
+    ['#/lookbooks', 'Lookbooks', 'Collections of your saved outfits'],
+    ['#/settings', 'Settings', 'Family profiles, account, AI, delete data'],
   ];
   return (
     <div className="page narrow">
@@ -218,14 +221,21 @@ export default function App() {
   else if (HUB[route] && !(route === 'lookbooks' && param)) view = <ClosetHub go={go} route={route} />;
   else if (route === 'create' || route === 'mix') view = <Create key={param || 'c'} go={go} autoRun={param === 'go'} />;
   else if (route === 'style' && param) view = <StyleMe key={param} id={decodeURIComponent(param)} go={go} />;
-  else if (route === 'family') view = <Family go={go} />;
-  else if (route === 'settings') view = <Settings go={go} />;
+  else if (route === 'family') view = <Family go={go} tab={param || ''} />;
+  else if (route === 'settings' || route === 'organize') view = <Settings go={go} />; // Organize's parts moved: profiles to Settings, places into each piece's editor
   else if (route === 'lookbooks' && param) view = <LookbookDetail id={param} go={go} />;
+  else if (route === 'lookbook-look' && param) view = (
+    // a look opened from a lookbook: just the builder, with the way back (no closet tabs around it)
+    <div className="page lookbook-look">
+      <button className="btn ghost sm" onClick={() => go('#/lookbooks/' + param)}>← Back to lookbook</button>
+      <DressingRoom go={go} embedded />
+    </div>
+  );
   else if (route === 'more') view = <MorePage />;
   else view = <Welcome go={go} />;
 
-  const ALIAS = { organize: 'closet', dressing: 'closet', builder: 'closet', mix: 'create', welcome: 'home', style: 'closet', saved: 'closet', lookbooks: 'travel', calendar: 'travel', insights: 'closet', history: 'closet', inspiration: 'closet' };
-  const MOBILE_ALIAS = { settings: 'more' };
+  const ALIAS = { 'lookbook-look': 'travel', organize: 'settings', dressing: 'closet', builder: 'closet', mix: 'create', welcome: 'home', style: 'closet', saved: 'closet', lookbooks: 'travel', calendar: 'travel', insights: 'closet', history: 'closet', inspiration: 'closet' };
+  const MOBILE_ALIAS = { settings: 'more', organize: 'more' };
   const active = route === 'share' ? '' : '#/' + (ALIAS[route] || route || 'home');
 
   return (
@@ -259,7 +269,6 @@ export default function App() {
       <FirstWelcome />
       <DayIntro />
       <Wiggles />
-      <QuickActions route={route} go={go} />
       <nav className="tabbar" aria-label="Main (mobile)">
         {TABS.map(([h, l, d]) => {
           const on = h === '#/more' ? (route === 'more' || MOBILE_ALIAS[route] === 'more') : active === h && !MOBILE_ALIAS[route];
@@ -341,9 +350,11 @@ function fixSlots(slots, byId) {
 }
 export function migrate(raw) {
   if (!raw || typeof raw !== 'object') return initialState();
-  if (raw.version === VERSION) return { ...initialState(), ...raw };
+  // "In the laundry" was removed: those pieces count as available again
+  const unLaundry = (gs) => (gs || []).map((g) => (g.status === 'laundry' ? { ...g, status: 'available' } : g));
+  if (raw.version === VERSION) return { ...initialState(), ...raw, garments: unLaundry(raw.garments) };
   const base = initialState();
-  const garments = (raw.garments || []).filter((g) => !g.placeholder).map((g) => ({
+  const garments = unLaundry(raw.garments).filter((g) => !g.placeholder).map((g) => ({
     ...g, ownerId: g.ownerId || ME, demo: g.demo ?? (DEMO_IDS.has(g.id) && !g.uploaded),
   }));
   const byId = new Map(garments.map((g) => [g.id, g]));
@@ -4700,7 +4711,7 @@ import { CATEGORY_LABEL } from '../data/closet.js';
 import { verdictOf } from '../ai/critic.js';
 import { useStore } from '../store.jsx';
 
-const STATUS_FLAG = { laundry: 'In laundry', repair: 'Needs repair', stored: 'Stored' };
+const STATUS_FLAG = { repair: 'Needs repair', stored: 'Stored' };
 
 export function ProductCard({ item, onClick, action, flag, place }) {
   const meta = [item.material, item.weight && `${item.weight[0].toUpperCase()}${item.weight.slice(1)} weight`].filter(Boolean).join(' · ');
@@ -5892,6 +5903,7 @@ export default function HowWorn({ outfit, styling = {}, onChange, note, ctx }) {
 ====================================================================================================
 
 // One form for every way an item is described: after an upload, when adding by hand, and when editing later.
+import { ConfirmButton, useUndoableDelete } from './common.jsx';
 import { useState } from 'react';
 import { NAMED_COLORS } from '../ai/color.js';
 import { useStore } from '../store.jsx';
@@ -5902,7 +5914,6 @@ export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 const PATTERNS = ['solid', 'stripe', 'check', 'floral', 'dots', 'graphic', 'other'];
 export const STATUSES = [
   { id: 'available', label: 'Available' },
-  { id: 'laundry', label: 'In the laundry' },
   { id: 'repair', label: 'Needs repair' },
   { id: 'stored', label: 'Stored away' },
 ];
@@ -5922,6 +5933,7 @@ export const LOCATION_IDEAS = ['Bedroom closet', 'Dresser', 'Under-bed box', 'Sh
 /** Pick where a piece is kept, or add a new place on the spot. */
 export function LocationPicker({ value, onChange }) {
   const { state, dispatch } = useStore();
+  const undoDelete = useUndoableDelete();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   function add(n) {
@@ -5945,11 +5957,27 @@ export function LocationPicker({ value, onChange }) {
     );
   }
   return (
-    <select className="select" value={value || ''} aria-label="Where it's kept" onChange={(e) => (e.target.value === '__new' ? setAdding(true) : onChange(e.target.value || null))}>
-      <option value="">Not set</option>
-      {state.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-      <option value="__new">+ Add a place…</option>
-    </select>
+    <div>
+      <select className="select" value={value || ''} aria-label="Where it's kept" onChange={(e) => (e.target.value === '__new' ? setAdding(true) : onChange(e.target.value || null))}>
+        <option value="">Not set</option>
+        {state.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        <option value="__new">+ Add a place…</option>
+      </select>
+      {state.locations.length > 0 && (
+        <details className="places-edit">
+          <summary className="tiny">Rename or remove places</summary>
+          <ul>
+            {state.locations.map((l) => (
+              <li key={l.id}>
+                <input className="input" value={l.name} aria-label={`Rename ${l.name}`} onChange={(e) => dispatch({ type: 'RENAME_LOCATION', id: l.id, name: e.target.value })} />
+                <span className="tiny">{state.garments.filter((g) => g.location === l.id).length} pieces</span>
+                <ConfirmButton className="btn sm ghost" label="Remove" confirmLabel="Remove?" onConfirm={() => { if (value === l.id) onChange(null); undoDelete({ type: 'DELETE_LOCATION', id: l.id }, 'Place removed'); }} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
 
@@ -6135,10 +6163,7 @@ export default function LatestLook({ profile, go }) {
 
 // Family members as round name badges. Each member is a "mini account" with their own closet, saved outfits and
 // lookbooks; tapping a badge switches whose closet you see (everywhere in Goyu).
-import { useState } from 'react';
 import { useStore } from '../store.jsx';
-import { Modal } from './common.jsx';
-import { FamilyList, ProfileCard } from './ProfileCard.jsx';
 
 const COLORS = ['#1B1B1B', '#D3121B', '#2F5D8A', '#2F7D4F', '#B5621B', '#6B3FA0', '#8A6D1E', '#3D7F86'];
 export const colorOf = (profiles, id) => COLORS[Math.max(0, profiles.findIndex((p) => p.id === id)) % COLORS.length];
@@ -6156,8 +6181,6 @@ export function Avatar({ profile, size = 44, color }) {
 /** Badges for every family member + "+" to add someone. mode "switch" (closet) or "pick" (family looks). */
 export function FamilyStrip({ mode = 'switch', picked = [], onPick, size = 52, showCounts = true }) {
   const { state, dispatch, profile, closetOf } = useStore();
-  const [managing, setManaging] = useState(false);
-  const [card, setCard] = useState(null);   // whose profile is open
   return (
     <>
       <div className="family-strip" role={mode === 'switch' ? 'tablist' : 'group'} aria-label={mode === 'switch' ? 'Whose closet' : "Who's going"}>
@@ -6166,25 +6189,16 @@ export function FamilyStrip({ mode = 'switch', picked = [], onPick, size = 52, s
           return (
             <button key={p.id} type="button" className={'member' + (on ? ' on' : '')} role={mode === 'switch' ? 'tab' : undefined}
               aria-selected={mode === 'switch' ? on : undefined} aria-pressed={mode === 'pick' ? on : undefined}
-              title={mode === 'switch' && on ? `Tap again for ${p.name === 'Me' ? 'your' : `${p.name}'s`} profile` : undefined}
-              aria-label={mode === 'switch' && on ? `${p.name}, open profile` : undefined}
-              onClick={() => (mode === 'switch' ? (on ? setCard(p.id) : dispatch({ type: 'SWITCH_PROFILE', id: p.id })) : onPick(p.id))}>
+              onClick={() => (mode === 'switch' ? (!on && dispatch({ type: 'SWITCH_PROFILE', id: p.id })) : onPick(p.id))}>
               <Avatar profile={p} size={size} color={colorOf(state.profiles, p.id)} />
               <span className="member-name">{p.name}</span>
               {showCounts && <span className="member-count">{closetOf(p.id).length} pieces</span>}
               {mode === 'pick' && <span className="member-check" aria-hidden="true">{on ? '✓' : ''}</span>}
-              {mode === 'switch' && on && <span className="member-edit" aria-hidden="true">✎</span>}
             </button>
           );
         })}
-        <button type="button" className="member add" onClick={() => setManaging(true)} aria-label="Add or edit family members">
-          <span className="avatar-badge plus" style={{ width: size, height: size, fontSize: size * 0.5 }} aria-hidden="true">+</span>
-          <span className="member-name">{state.profiles.length > 1 ? 'Edit family' : 'Add family'}</span>
-          {showCounts && <span className="member-count">{state.profiles.length > 1 ? 'profiles' : 'own closets'}</span>}
-        </button>
       </div>
-      {managing && <Modal title="Family members" onClose={() => setManaging(false)}><FamilyList /></Modal>}
-      {card && <ProfileCard id={card} onClose={() => setCard(null)} />}
+
     </>
   );
 }
@@ -6328,7 +6342,7 @@ export default function PackingList({ groups, unit = 'day', onClear }) {
 import { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { Modal, ConfirmButton, useToast } from './common.jsx';
-import { Avatar } from './Members.jsx';
+import { Avatar, colorOf } from './Members.jsx';
 import Worn from './Worn.jsx';
 import { kindForAge, sizeOf, typicalHeight, heightOf } from '../data/body.js';
 
@@ -6390,7 +6404,7 @@ export function FamilyList() {
   const [open, setOpen] = useState(null);
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
-  const color = (pid) => state.profiles.findIndex((x) => x.id === pid);
+  const color = (pid) => colorOf(state.profiles, pid);
   function add(e) {
     e.preventDefault();
     if (!name.trim()) return;
@@ -7151,7 +7165,7 @@ export default function WalkthroughVideoButton({ className = 'btn sm' }) {
               </div>
             </>
           )}
-          <p className="tiny" style={{ marginTop: 8 }}>Filmed on the real site with the demo closet. AI features are described, not shown, because the recording ran without AI.</p>
+          <p className="tiny" style={{ marginTop: 8 }}>Filmed on the real site, with sample clothes filled in for the tour. AI features are described, not shown, because the recording ran without AI.</p>
         </Modal>
       )}
     </>
@@ -7183,7 +7197,7 @@ export const MOVES = [
   ['.family-banner', '.family-faces > *', [{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)', offset: 0.3 }, { transform: 'translateY(0)' }], 950, 'jump', 90],
   ['.home-tile', null, [{ transform: 'scale(1)' }, { transform: 'scale(.98)', offset: 0.25 }, { transform: 'scale(1)' }], 800, 'bounce'],
   ['.chip, .hub-tab, .nav a', null, [{ transform: 'scale(1)' }, { transform: 'scale(.96)', offset: 0.25 }, { transform: 'scale(1)' }], 750, 'pop'],
-  ['.btn:not(.heart-btn)', null, [{ transform: 'scale(1)' }, { transform: 'scale(.97)', offset: 0.25 }, { transform: 'scale(1)' }], 750, 'squish'],
+  ['.btn:not(.heart-btn):not(.ghost-action)', null, [{ transform: 'scale(1)' }, { transform: 'scale(.97)', offset: 0.25 }, { transform: 'scale(1)' }], 750, 'squish'],
 ];
 
 // Multi-step moves: the first step (the lift) starts fast so it answers your touch straight away; the rest
@@ -9813,7 +9827,8 @@ button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .live-credit:hover { text-decoration: underline; }
 /* calendar captions: one quiet line under the picture on bigger screens; phones keep the dots */
 .cal-cap { font-size: 10px; line-height: 1.25; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; padding: 0 1px; }
-@media (max-width: 760px) { .cal-cap { display: none; } }
+@media (max-width: 760px) { .cal-cap { font-size: 8.5px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; word-break: break-word; } }
+.cal-cap-key { display: inline-block; width: 16px; height: 6px; border-radius: 2px; background: var(--ink-2, #555); opacity: .5; vertical-align: middle; margin-right: 4px; }
 .walkthrough-video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; }
 /* the walkthrough video: as big as the screen allows */
 .modal.video-modal { width: min(1280px, 100%); padding: 16px 18px 14px; }
@@ -9936,6 +9951,12 @@ body:has(.calm-sky) .topbar { background: rgba(255,255,255,.72); backdrop-filter
 }
 @media (prefers-reduced-motion: reduce) { .drift-cloth, .drift-star { animation: none !important; } }
 .fw-go:focus-visible, .start-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.places-edit { margin-top: 6px; }
+.places-edit summary { cursor: pointer; color: var(--ink-2, #555); }
+.places-edit ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.places-edit li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+/* the mannequin's "Add … clothes" button stays centred when pressed (the general 1px press would replace its centring) */
+.lineup-fig.ghost .ghost-action:active, .lineup-fig.ghost .ghost-action.wiggle, .lineup-fig.ghost .ghost-action[class*="jump"] { transform: translate(-50%, -50%) !important; animation: none !important; }
 
 
 ====================================================================================================
@@ -10230,13 +10251,12 @@ export default function Calendar({ go, embedded = false }) {
                 {trip && <span className="cal-trip" title={trip.name}>{c.date === trip.start || c.day === 1 ? trip.name : ''}</span>}
                 {p && <span className="cal-thumb"><Stage outfit={resolve(p.slots)} mode="flatlay" compact child={profile.kind === 'child'} /></span>}
                 {p && <span className="cal-cap" title={p.name}>{p.name}</span>}
-                {p && <span className="cal-dot" aria-hidden="true" />}
                 {worn.has(c.date) && <span className="cal-worn" title="Worn">✓</span>}
               </button>
             );
           })}
         </div>
-        <div className="cal-legend tiny"><span><i className="cal-dot" /> planned</span><span><b className="cal-worn">✓</b> worn</span><span><i className="cal-trip-key" /> trip</span></div>
+        <div className="cal-legend tiny"><span><i className="cal-cap-key" /> planned outfit (its name)</span><span><b className="cal-worn">✓</b> worn</span><span><i className="cal-trip-key" /> trip</span></div>
       </div>
 
       {upcoming.length > 0 && (
@@ -10488,7 +10508,7 @@ export default function Closet({ go, initial = '', embedded = false }) {
 ====================================================================================================
 
 // Two places, both kept per family member (name badges at the top switch whose it is):
-//   Closet  · Clothes (All clothes · Insights · Organize) · Outfits (Saved · Builder · Inspiration · Worn)
+//   Closet  · Clothes (All clothes · Insights) · Outfits (Saved · Builder · Inspiration · Outfit history)
 //   Travel  · Calendar (plan days and trips, packing lists) · Lookbooks
 // Old addresses (#/saved, #/lookbooks, #/builder, #/inspiration, #/calendar, #/history, #/insights) open the right place.
 import { useStore } from '../store.jsx';
@@ -10501,13 +10521,12 @@ import Insights from './Insights.jsx';
 import DressingRoom from './DressingRoom.jsx';
 import Inspiration from './Inspiration.jsx';
 import { LookbookList } from './Lookbooks.jsx';
-import { ProfileManager, LocationManager, DemoCloset } from './Settings.jsx';
 import ForgottenNudge from '../components/ForgottenNudge.jsx';
 import LatestLook from '../components/LatestLook.jsx';
 
 // route → [place, tab, sub]
 export const HUB = {
-  closet: ['closet', 'clothes', 'all'], insights: ['closet', 'clothes', 'insights'], organize: ['closet', 'clothes', 'organize'],
+  closet: ['closet', 'clothes', 'all'], insights: ['closet', 'clothes', 'insights'],
   saved: ['closet', 'outfits', 'saved'], builder: ['closet', 'outfits', 'builder'], dressing: ['closet', 'outfits', 'builder'],
   inspiration: ['closet', 'outfits', 'inspiration'], history: ['closet', 'outfits', 'worn'],
   travel: ['travel', 'calendar', null], calendar: ['travel', 'calendar', null], lookbooks: ['travel', 'lookbooks', null],
@@ -10531,8 +10550,8 @@ export default function ClosetHub({ go, route = 'closet', initial = '' }) {
     ? [['clothes', '#/closet', 'Clothes', n.clothes], ['outfits', '#/saved', 'Outfits', n.saved]]
     : [['calendar', '#/calendar', 'Calendar', n.plan || null], ['lookbooks', '#/lookbooks', 'Lookbooks', n.lookbooks]];
   const SUBS = {
-    clothes: [['all', '#/closet', 'All clothes', n.clothes], ['insights', '#/insights', 'Insights'], ['organize', '#/organize', 'Organize']],
-    outfits: [['saved', '#/saved', 'Saved', n.saved], ['builder', '#/builder', 'Builder'], ['inspiration', '#/inspiration', 'Inspiration', n.inspiration], ['worn', '#/history', 'Worn', n.worn]],
+    clothes: [['all', '#/closet', 'All clothes', n.clothes], ['insights', '#/insights', 'Insights']],
+    outfits: [['saved', '#/saved', 'Saved', n.saved], ['builder', '#/builder', 'Builder'], ['inspiration', '#/inspiration', 'Inspiration', n.inspiration], ['worn', '#/history', 'Outfit history', n.worn]],
   };
   const who = profile.id === 'p-me' || profile.name === 'Me' ? 'My' : `${profile.name}'s`;
   return (
@@ -10560,13 +10579,6 @@ export default function ClosetHub({ go, route = 'closet', initial = '' }) {
       {sub === 'all' && owned.length > 0 && <LatestLook profile={profile} go={go} />}
       {sub === 'all' && <Closet key={(initial || 'all') + profile.id} go={go} initial={initial} embedded />}
       {sub === 'insights' && <Insights go={go} embedded />}
-      {sub === 'organize' && (
-        <div className="hub-body organize">
-          <section className="settings-sec"><ProfileManager /></section>
-          <section className="settings-sec"><LocationManager /></section>
-          <section className="settings-sec"><DemoCloset /></section>
-        </div>
-      )}
       {sub === 'saved' && <Saved go={go} embedded />}
       {sub === 'builder' && <DressingRoom go={go} embedded />}
       {sub === 'inspiration' && <Inspiration go={go} embedded />}
@@ -11209,7 +11221,7 @@ function FamilyReview({ members, onPick, ctx }) {
   );
 }
 
-export default function Family({ go }) {
+export default function Family({ go, tab = '' }) {
   const undoDelete = useUndoableDelete();
   const { state, dispatch, closetOf, resolve } = useStore();
   const toast = useToast();
@@ -11306,6 +11318,11 @@ export default function Family({ go }) {
         <div className="label">Family Looks</div>
         <h1 className="h1">Dress the whole family</h1>
       </div>
+      <div className="hub-sub chips family-tabs" role="tablist" aria-label="Family Looks">
+        <a href="#/family" role="tab" aria-selected={tab !== 'saved'} className={'chip' + (tab !== 'saved' ? ' on' : '')}>Make a family look</a>
+        <a href="#/family/saved" role="tab" aria-selected={tab === 'saved'} className={'chip' + (tab === 'saved' ? ' on' : '')}>Saved family looks {ensembles.length}</a>
+      </div>
+      {tab !== 'saved' && (<>
       <div className="family-summary">
         <span className="small"><b>{summaryCtx.occasionLabel}</b> · {summaryCtx.weather} {summaryCtx.tempC}°C · {chosen.length ? chosen.map((p) => p.name).join(', ') : 'nobody yet'}</span>
         <button className="btn sm" onClick={() => setShowForm(!showForm)} aria-expanded={showForm}>{showForm ? 'Done' : 'Change who & where'}</button>
@@ -11314,6 +11331,7 @@ export default function Family({ go }) {
         <div className="create-form family-form">
           <div className="family-step"><span className="step-n">1</span><span className="label">Who's going?</span></div>
           <FamilyStrip mode="pick" picked={chosen.map((p) => p.id)} onPick={(id) => setLeft(left.includes(id) ? left.filter((x) => x !== id) : [...left, id])} size={60} />
+          <p className="tiny muted">Add or change family members in <a href="#/settings">Settings</a>.</p>
           <div className="family-step"><span className="step-n">2</span><span className="label">Where to?</span></div>
           <ContextPicker value={choice} onChange={setChoice} compact />
         </div>
@@ -11352,9 +11370,11 @@ export default function Family({ go }) {
           onClose={() => { setEditing(null); setTimeout(() => document.querySelector('.family-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }} />
       )}
 
-      {ensembles.length > 0 && (
-        <section style={{ marginTop: 36 }}>
-          <h2 className="h2">Saved family looks</h2>
+      </>)}
+      {tab === 'saved' && (ensembles.length === 0
+        ? <div className="empty"><p className="small">No saved family looks yet. Make one, then tap Save: it will be kept here.</p><a className="btn sm" href="#/family">Make a family look</a></div>
+        : (
+        <section style={{ marginTop: 8 }}>
           <div className="ensemble-list">
             {ensembles.map((e) => {
               const members = e.members.map((m) => {
@@ -11365,7 +11385,7 @@ export default function Family({ go }) {
                 <div key={e.id} className="ensemble">
                   <div className="ensemble-head"><div><b>{e.name}</b><div className="tiny">{e.why}</div></div>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button className="btn sm" onClick={() => openSaved(e)}>Open</button>
+                      <button className="btn sm" onClick={() => { openSaved(e); go('#/family'); }}>Open</button>
                       <ConfirmButton label="Delete" confirmLabel="Click to delete" onConfirm={() => undoDelete({ type: 'DELETE_ENSEMBLE', id: e.id }, 'Family look deleted')} />
                     </div></div>
                   <div className="ensemble-pics">
@@ -11377,7 +11397,7 @@ export default function Family({ go }) {
             })}
           </div>
         </section>
-      )}
+        ))}
     </div>
   );
 }
@@ -11896,7 +11916,7 @@ export function LookbookDetail({ id, go }) {
 
   function edit(o) {
     dispatch({ type: 'LOAD_DRAFT', draft: { slots: o.slots, context: o.context, name: o.name, styling: o.styling || {}, stage: { mode: o.stage?.mode || 'flatlay', scene: o.stage?.scene || 'studio', customBg: null } } });
-    go('#/builder');
+    go('#/lookbook-look/' + c.id);
   }
 
   return (
@@ -12126,7 +12146,8 @@ import { useClaudeStatus, puterUser, puterSignIn, puterSignOut } from '../ai/cla
 import { kindForAge } from '../data/body.js';
 
 // Family members live in one place now: the family list and each person's profile card.
-export { FamilyList as ProfileManager } from '../components/ProfileCard.jsx';
+import { FamilyList } from '../components/ProfileCard.jsx';
+export { FamilyList as ProfileManager };
 
 export function LocationManager() {
   const undoDelete = useUndoableDelete();
@@ -12155,17 +12176,22 @@ export function LocationManager() {
 }
 
 /** Demo closet on/off (shown in Closet → Organize). */
+/** The sample closet is switched off for visitors. It can still be loaded by the developer (localStorage
+ *  "goyu.demoTools" = "1") and by automated test browsers, to have clothes to test with. Anyone who already has
+ *  sample pieces from before can remove them here. */
+export const demoTools = () => { try { return !!navigator.webdriver || localStorage.getItem('goyu.demoTools') === '1'; } catch { return false; } };
 export function DemoCloset() {
   const { dispatch, hasDemo } = useStore();
   const toast = useToast();
+  if (!hasDemo && !demoTools()) return null;
   return (
-    <>
-      <h2 className="h2">Demo closet</h2>
-      <p className="small">A sample wardrobe (plus a sample Dad and Mia) for trying Goyu out. Demo pieces are labelled “Demo” and can be removed in one click; your own pieces are never touched.</p>
+    <section className="settings-sec">
+      <h2 className="h2">Sample clothes</h2>
       {hasDemo
-        ? <ConfirmButton className="btn" label="Remove all demo items" confirmLabel="Click again to remove demo items" onConfirm={() => { dispatch({ type: 'REMOVE_DEMO' }); toast('Demo items removed'); }} />
-        : <button className="btn" onClick={() => { dispatch({ type: 'LOAD_DEMO' }); toast('Demo closet added'); }}>Add the demo closet</button>}
-    </>
+        ? <><p className="small">Your closet still has sample pieces from an earlier version of Goyu (labelled “Demo”). Remove them in one click; your own pieces are never touched.</p>
+          <ConfirmButton className="btn" label="Remove all demo items" confirmLabel="Click again to remove demo items" onConfirm={() => { dispatch({ type: 'REMOVE_DEMO' }); toast('Demo items removed'); }} /></>
+        : <><p className="small">Developer tools: a sample closet for testing.</p><button className="btn" onClick={() => { dispatch({ type: 'LOAD_DEMO' }); toast('Demo closet added'); }}>Add the demo closet</button></>}
+    </section>
   );
 }
 
@@ -12212,6 +12238,10 @@ export default function Settings({ go }) {
         </div>
       </div>
 
+      <section className="settings-sec" id="profiles">
+        <FamilyList />
+      </section>
+
       <section className="settings-sec">
         <h2 className="h2">Account</h2>
         <p className="small">{user ? <>Signed in as <b>{user.email}</b>. Your closets, outfits and family members are saved to your account and load on any device where you sign in.</> : <>Not signed in. Everything is kept in this browser only. Sign in (top right) to save it to your account.</>}</p>
@@ -12224,10 +12254,10 @@ export default function Settings({ go }) {
           gem ? <p className="small">Signed in to Puter as <b>{gem.username}</b>. <button className="btn sm" onClick={() => { puterSignOut(); setGem(null); toast('Signed out of Puter'); }}>Sign out</button></p>
             : <button className="btn sm primary" onClick={async () => { try { await puterSignIn(); setGem((await puterUser()) || null); } catch { toast('Sign-in was closed'); } }}>Sign in to Puter to switch on Gemini</button>
         ) : <p className="tiny">Status here: {ai.status === 'ready' ? `${ai.name} connected` : 'not connected'}.</p>}
-        <label className="check-row" style={{ marginTop: 12 }}>
+        {(hasDemo || demoTools()) && <label className="check-row" style={{ marginTop: 12 }}>
           <input type="checkbox" checked={autoDemo.pref} onChange={(e) => setAutoDemo(e.target.checked)} />
           <span className="small">Make realistic photos for the demo pieces automatically when signed in to AI (uses your Puter account's free allowance; made once, then kept)</span>
-        </label>
+        </label>}
       </section>
 
       <section className="settings-sec">
@@ -12259,7 +12289,7 @@ export default function Settings({ go }) {
         </ul>
       </section>
 
-      <p className="small muted settings-sec">Family members, storage places and the demo closet are in <a href="#/organize">Closet → Organize</a>.</p>
+      <DemoCloset />
 
       {tipsOn() && <section className="settings-sec"><TipJar compact /></section>}
 

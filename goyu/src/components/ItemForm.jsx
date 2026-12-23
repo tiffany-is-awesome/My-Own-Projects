@@ -1,4 +1,5 @@
 // One form for every way an item is described: after an upload, when adding by hand, and when editing later.
+import { ConfirmButton, useUndoableDelete } from './common.jsx';
 import { useState } from 'react';
 import { NAMED_COLORS } from '../ai/color.js';
 import { useStore } from '../store.jsx';
@@ -9,7 +10,6 @@ export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 const PATTERNS = ['solid', 'stripe', 'check', 'floral', 'dots', 'graphic', 'other'];
 export const STATUSES = [
   { id: 'available', label: 'Available' },
-  { id: 'laundry', label: 'In the laundry' },
   { id: 'repair', label: 'Needs repair' },
   { id: 'stored', label: 'Stored away' },
 ];
@@ -29,6 +29,7 @@ export const LOCATION_IDEAS = ['Bedroom closet', 'Dresser', 'Under-bed box', 'Sh
 /** Pick where a piece is kept, or add a new place on the spot. */
 export function LocationPicker({ value, onChange }) {
   const { state, dispatch } = useStore();
+  const undoDelete = useUndoableDelete();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   function add(n) {
@@ -52,11 +53,27 @@ export function LocationPicker({ value, onChange }) {
     );
   }
   return (
-    <select className="select" value={value || ''} aria-label="Where it's kept" onChange={(e) => (e.target.value === '__new' ? setAdding(true) : onChange(e.target.value || null))}>
-      <option value="">Not set</option>
-      {state.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-      <option value="__new">+ Add a place…</option>
-    </select>
+    <div>
+      <select className="select" value={value || ''} aria-label="Where it's kept" onChange={(e) => (e.target.value === '__new' ? setAdding(true) : onChange(e.target.value || null))}>
+        <option value="">Not set</option>
+        {state.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        <option value="__new">+ Add a place…</option>
+      </select>
+      {state.locations.length > 0 && (
+        <details className="places-edit">
+          <summary className="tiny">Rename or remove places</summary>
+          <ul>
+            {state.locations.map((l) => (
+              <li key={l.id}>
+                <input className="input" value={l.name} aria-label={`Rename ${l.name}`} onChange={(e) => dispatch({ type: 'RENAME_LOCATION', id: l.id, name: e.target.value })} />
+                <span className="tiny">{state.garments.filter((g) => g.location === l.id).length} pieces</span>
+                <ConfirmButton className="btn sm ghost" label="Remove" confirmLabel="Remove?" onConfirm={() => { if (value === l.id) onChange(null); undoDelete({ type: 'DELETE_LOCATION', id: l.id }, 'Place removed'); }} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
 

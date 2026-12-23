@@ -1,7 +1,6 @@
 import DayIntro from './components/DayIntro.jsx';
 import FirstWelcome from './components/FirstWelcome.jsx';
 import Wiggles from './components/Wiggles.jsx';
-import QuickActions from './components/QuickActions.jsx';
 import Tour, { startTour } from './components/Tour.jsx';
 import AutoDemoPhotos from './components/AutoDemoPhotos.jsx';
 import { useEffect, useState } from 'react';
@@ -12,6 +11,7 @@ import Create from './views/Create.jsx';
 import StyleMe from './views/StyleMe.jsx';
 import Family from './views/Family.jsx';
 import Settings from './views/Settings.jsx';
+import DressingRoom from './views/DressingRoom.jsx';
 import { tipsOn } from './components/TipJar.jsx';
 import { useClaudeStatus, puterUser, puterSignIn, puterSignOut, loadPuter } from './ai/claude.js';
 import { useToast } from './components/common.jsx';
@@ -37,7 +37,10 @@ const TABS = [
 
 function MorePage() {
   const links = [
-    ['#/settings', 'Settings', 'Account, AI, places, delete data'],
+    ['#/history', 'Outfit history', 'What you wore, and how it went'],
+    ['#/family/saved', 'Saved family looks', 'Family outfits you kept'],
+    ['#/lookbooks', 'Lookbooks', 'Collections of your saved outfits'],
+    ['#/settings', 'Settings', 'Family profiles, account, AI, delete data'],
   ];
   return (
     <div className="page narrow">
@@ -104,14 +107,21 @@ export default function App() {
   else if (HUB[route] && !(route === 'lookbooks' && param)) view = <ClosetHub go={go} route={route} />;
   else if (route === 'create' || route === 'mix') view = <Create key={param || 'c'} go={go} autoRun={param === 'go'} />;
   else if (route === 'style' && param) view = <StyleMe key={param} id={decodeURIComponent(param)} go={go} />;
-  else if (route === 'family') view = <Family go={go} />;
-  else if (route === 'settings') view = <Settings go={go} />;
+  else if (route === 'family') view = <Family go={go} tab={param || ''} />;
+  else if (route === 'settings' || route === 'organize') view = <Settings go={go} />; // Organize's parts moved: profiles to Settings, places into each piece's editor
   else if (route === 'lookbooks' && param) view = <LookbookDetail id={param} go={go} />;
+  else if (route === 'lookbook-look' && param) view = (
+    // a look opened from a lookbook: just the builder, with the way back (no closet tabs around it)
+    <div className="page lookbook-look">
+      <button className="btn ghost sm" onClick={() => go('#/lookbooks/' + param)}>← Back to lookbook</button>
+      <DressingRoom go={go} embedded />
+    </div>
+  );
   else if (route === 'more') view = <MorePage />;
   else view = <Welcome go={go} />;
 
-  const ALIAS = { organize: 'closet', dressing: 'closet', builder: 'closet', mix: 'create', welcome: 'home', style: 'closet', saved: 'closet', lookbooks: 'travel', calendar: 'travel', insights: 'closet', history: 'closet', inspiration: 'closet' };
-  const MOBILE_ALIAS = { settings: 'more' };
+  const ALIAS = { 'lookbook-look': 'travel', organize: 'settings', dressing: 'closet', builder: 'closet', mix: 'create', welcome: 'home', style: 'closet', saved: 'closet', lookbooks: 'travel', calendar: 'travel', insights: 'closet', history: 'closet', inspiration: 'closet' };
+  const MOBILE_ALIAS = { settings: 'more', organize: 'more' };
   const active = route === 'share' ? '' : '#/' + (ALIAS[route] || route || 'home');
 
   return (
@@ -145,7 +155,6 @@ export default function App() {
       <FirstWelcome />
       <DayIntro />
       <Wiggles />
-      <QuickActions route={route} go={go} />
       <nav className="tabbar" aria-label="Main (mobile)">
         {TABS.map(([h, l, d]) => {
           const on = h === '#/more' ? (route === 'more' || MOBILE_ALIAS[route] === 'more') : active === h && !MOBILE_ALIAS[route];

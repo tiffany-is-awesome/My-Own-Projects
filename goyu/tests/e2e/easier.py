@@ -10,12 +10,11 @@ with sync_playwright() as p:
     c = b.new_context(viewport={'width': 1280, 'height': 860}); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.tourSeen','1'); localStorage.setItem('goyu.autoDemoPhotos','off')"); pg.reload(); pg.wait_for_timeout(600)
 
-    # 1. add a piece by hand from the Travel page, without leaving it, typing nothing
-    pg.goto(URL + '#/travel'); pg.wait_for_timeout(500)
-    pg.locator('.quick-btn').click(); pg.wait_for_timeout(200)
-    ok('quick actions: four common actions', pg.locator('.quick-item').count() == 4, str(pg.locator('.quick-item').all_inner_texts()))
-    pg.get_by_role('menuitem', name='Add clothes').click(); pg.wait_for_timeout(300)
-    ok('"Add clothes" opens right here (no trip to the closet)', pg.locator('.modal').count() == 1 and '#/travel' in pg.url, pg.url)
+    # 1. add a piece by hand from Home, without leaving it, typing nothing
+    pg.goto(URL + '#/'); pg.wait_for_timeout(500)
+    ok('no floating + button (removed: everything it offered is one tap away)', pg.locator('.quick-btn').count() == 0)
+    pg.get_by_role('button', name='Add your clothes').click(); pg.wait_for_timeout(300)
+    ok('"Add clothes" opens right here (no trip to the closet)', pg.locator('.modal').count() == 1, pg.url)
     pg.get_by_role('button', name='Add without a photo').click(); pg.wait_for_timeout(300)
     ok('only the essentials show; more details are folded away', pg.locator('.more-details').count() == 1 and not pg.locator('.more-details').evaluate('e => e.open') and not pg.get_by_text('Where it\'s kept').is_visible())
     ok('name is optional and filled in from color + type', pg.locator('.item-form input[aria-label="Name"]').input_value() == 'Black T-Shirt')
@@ -28,7 +27,7 @@ with sync_playwright() as p:
     ok('something typed by hand is kept when the type changes', pg.locator('.item-form input[placeholder="cotton, wool, denim…"]').input_value() == 'Cashmere' and pg.locator('.item-form input[aria-label="Name"]').input_value() == 'Black Trench Coat')
     ok('nothing is required: Add is enabled', pg.get_by_role('button', name='Add to closet').is_enabled())
     pg.get_by_role('button', name='Add to closet').click(); pg.wait_for_timeout(500)
-    ok('added, still on Travel', '#/travel' in pg.url and pg.locator('.modal').count() == 0, pg.url)
+    ok('added: the closet opens with it', '#/closet' in pg.url and pg.locator('.modal').count() == 0, pg.url)
     g = pg.evaluate("JSON.parse(localStorage.getItem('goyu.v1')).garments[0]")
     ok('saved with everything filled in', g['name'] == 'Black Trench Coat' and g['material'] == 'Cashmere' and g['water'] == 4 and g['occasions'] and g['seasons'], str({k: g.get(k) for k in ('name', 'material', 'water', 'seasons', 'occasions')}))
 
@@ -46,18 +45,12 @@ with sync_playwright() as p:
     ok('switched on: reasons and scores appear, folded under the verdict', card.locator('details.score-details').count() == 1 and not card.locator('p.why').is_visible())
     card.locator('details.score-details > summary').click(); pg.wait_for_timeout(200)
     ok('…and open with a tap', card.locator('p.why').is_visible() and card.locator('.mini-bar').count() >= 4)
-    ok('quick button not shown on Create (it has its own buttons)', pg.locator('.quick-btn').count() == 0)
     card.get_by_role('button', name='Open in builder').click(); pg.wait_for_timeout(800)
     ok('builder: verdict first, detailed scores folded', pg.get_by_role('heading', name='Verdict').is_visible() and not pg.locator('.pillar').first.is_visible())
     pg.goto(URL + '#/settings'); pg.wait_for_timeout(400); pg.get_by_label('Show reasons and detailed scores under outfits').uncheck(); pg.wait_for_timeout(200)
     pg.goto(URL + '#/builder'); pg.wait_for_timeout(700)
     ok('switched off again: builder shows the verdict without the scores section', pg.get_by_role('heading', name='Verdict').is_visible() and pg.locator('details.score-details').count() == 0)
 
-    # 3. the quick menu jumps straight to the page
-    pg.locator('.quick-btn').click(); pg.get_by_role('menuitem', name='Plan a day').click(); pg.wait_for_timeout(500)
-    ok('quick menu: Plan a day opens the calendar', '#/calendar' in pg.url, pg.url)
-    pg.locator('.quick-btn').click(); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
-    ok('Escape closes the menu', pg.locator('.quick-menu').count() == 0)
     pg.goto(URL + '#/settings'); pg.wait_for_timeout(800)
     ok('no floating Feedback tab; feedback lives in Settings', pg.locator('.sfb-btn').count() == 0 and pg.get_by_role('button', name='Send feedback').count() == 1)
     pg.get_by_role('button', name='Send feedback').click(); pg.wait_for_timeout(400)
@@ -66,11 +59,10 @@ with sync_playwright() as p:
     ok('no page errors', not errs, str(errs))
     c.close()
 
-    # 4. phone: the button sits above the tab bar
+    # 4. phone: nothing floats over the page
     c = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); pg = c.new_page()
     pg.goto(URL + '#/home'); pg.wait_for_timeout(700)
-    q = pg.locator('.quick-btn').bounding_box(); t = pg.locator('.tabbar').bounding_box()
-    ok('phone: quick button sits above the tab bar', q['y'] + q['height'] <= t['y'], f'{q} {t}')
+    ok('phone: no floating + button over the page', pg.locator('.quick-btn').count() == 0)
     c.close()
     b.close()
 print('SUMMARY', sum(res), '/', len(res))

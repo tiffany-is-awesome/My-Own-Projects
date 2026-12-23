@@ -8,6 +8,10 @@ def ok(n, c, d=''): res.append(bool(c)); print('PASS' if c else 'FAIL', n, d)
 MOVED = "(sel) => { const e = document.querySelector(sel); return e && e.dataset.wiggled && e.getAnimations().some(a => a.id === 'wiggle') ? e.dataset.wiggled : null; }"
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    _nc = b.new_context
+    def _ctx(**kw):  # a returning visitor (the first-visit welcome is tested in welcome.py)
+        c = _nc(**kw); c.add_init_script("try { localStorage.setItem('goyu.welcomed','1') } catch (e) {}"); return c
+    b.new_context = _ctx
     # phone: tab bar
     c = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL + '#/home'); pg.wait_for_timeout(800)

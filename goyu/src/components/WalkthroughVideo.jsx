@@ -38,7 +38,7 @@ export default function WalkthroughVideoButton({ className = 'btn sm' }) {
               </div>
             </>
           )}
-          <p className="tiny" style={{ marginTop: 8 }}>Filmed on the real site with the demo closet. AI features are described, not shown, because the recording ran without AI.</p>
+          <p className="tiny" style={{ marginTop: 8 }}>Filmed on the real site, with sample clothes filled in for the tour. AI features are described, not shown, because the recording ran without AI.</p>
         </Modal>
       )}
     </>

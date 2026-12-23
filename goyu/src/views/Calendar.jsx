@@ -286,13 +286,12 @@ export default function Calendar({ go, embedded = false }) {
                 {trip && <span className="cal-trip" title={trip.name}>{c.date === trip.start || c.day === 1 ? trip.name : ''}</span>}
                 {p && <span className="cal-thumb"><Stage outfit={resolve(p.slots)} mode="flatlay" compact child={profile.kind === 'child'} /></span>}
                 {p && <span className="cal-cap" title={p.name}>{p.name}</span>}
-                {p && <span className="cal-dot" aria-hidden="true" />}
                 {worn.has(c.date) && <span className="cal-worn" title="Worn">✓</span>}
               </button>
             );
           })}
         </div>
-        <div className="cal-legend tiny"><span><i className="cal-dot" /> planned</span><span><b className="cal-worn">✓</b> worn</span><span><i className="cal-trip-key" /> trip</span></div>
+        <div className="cal-legend tiny"><span><i className="cal-cap-key" /> planned outfit (its name)</span><span><b className="cal-worn">✓</b> worn</span><span><i className="cal-trip-key" /> trip</span></div>
       </div>
 
       {upcoming.length > 0 && (
