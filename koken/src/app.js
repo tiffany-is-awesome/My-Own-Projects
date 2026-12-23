@@ -409,7 +409,7 @@ function renderKitchen() {
   };
   let html = "";
   if (!items.length) html = S.pantry.length ? emptyState(S.ui.loc === "freezer" ? "freezer" : "shelf", "Nothing kept here", S.ui.loc === "freezer" ? "Nothing in the freezer yet. Freezing food that you won't eat in time is one of the easiest ways to waste less." : "Nothing stored here yet.")
-    : emptyState("fridge", "Your kitchen is empty", "Type what you have in the box above, or scan a photo or receipt.");
+    : emptyState("fridge", "Your kitchen is empty", "Type what you have in the box above, or scan a receipt.");
   else if (S.ui.sort === "fresh") {
     for (const [g, title, desc] of E.GROUPS) {
       const list = items.filter(x => x.f.group === g).sort((a, b) => (a.f.daysLeft ?? 999) - (b.f.daysLeft ?? 999));
@@ -425,7 +425,6 @@ function renderKitchen() {
   $("#kitchenWelcome").innerHTML = !S.pantry.length ? `<div class="welcome">${ill("basket")}<div><h2>Welcome to your kitchen</h2><p>Add the food you have and Koken shows what to use first and what you can cook. Pick any way to start:</p>${S.sample ? `<p class="small">Right now you're looking at an <b>example kitchen</b>. <button class="btn small" data-act="clear-sample">Empty it and add my own food</button></p>` : ""}
     <div class="ways"><button class="way" data-act="focus-add">${icon("list")}<b>Type several at once</b><small>“2 tomatoes, 1 onion, leftover rice”</small></button>
     <button class="way" data-act="item-new">${icon("plus")}<b>Add one with details</b><small>Amount, place and dates</small></button>
-    <button class="way" data-act="scan-photo">${icon("camera")}<b>Scan a photo</b><small>${scanAvailable() ? "Uses the free AI; you confirm everything" : "Needs the free AI"}</small></button>
 ${S.pantry.length ? `    <button class="way" data-act="welcome-done">${icon("spark")}<b>Explore the example kitchen</b><small>${S.pantry.length ? "It's loaded: look around, then empty it" : "See how everything works first"}</small></button>` : ""}</div></div></div>` : "";
   $("#basicsAsk").innerHTML = needsBasics() && S.pantry.length ? basicsPicker() : "";
   $("#nextStep").innerHTML = S.ui.justAdded && S.pantry.length && !needsBasics() ? `<div class="nextstep"><div><h2>${icon("check", "ok")}Your kitchen is ready. What would you like to make?</h2></div>

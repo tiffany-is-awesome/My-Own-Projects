@@ -3,7 +3,7 @@ const Tour = (() => {
   const STEPS = [
     { tab: "home", el: "nav[aria-label=Sections] [data-tab=kitchen]", title: "Start with your kitchen", text: "Koken only suggests recipes you can make with food you actually have. Your kitchen list lives here." },
     { tab: "kitchen", el: "#quickAdd", title: "Type what you have", text: "Write it the way you'd say it: “6 eggs, 1 kg rice, half a cabbage”. No dates needed: Koken works out how long fresh food usually keeps." },
-    { tab: "kitchen", el: ".add-more", title: "Or scan it", text: "Take a photo of your fridge or a receipt, or add one food with all its details. Nothing is added until you've checked the list." },
+    { tab: "kitchen", el: ".add-more", title: "Or scan it", text: "Scan a receipt, or add one food with all its details. Nothing is added until you've checked the list." },
     { tab: "kitchen", el: "#kitchenList", title: "Everything you have", text: "Food to use first is at the top. Tap − or + to change an amount, or tap a food to edit it, mark it used up or throw it out." },
     { tab: "kitchen", el: ".pinbtn[data-act=rescue-item]", title: "Food to use soon", text: "Food that needs using has a “Rescue it” button: quick ways to cook it, freeze it or keep it longer." },
     { tab: "home", el: "#findForm", title: "What's in my kitchen?", text: "Forgot what's in the fridge? Type a food here to see if you have it, how much, and where." },

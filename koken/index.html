@@ -1569,7 +1569,7 @@ html.kg .welcome .welcome-go{justify-content:center;text-align:center}
           <textarea id="firstText" rows="2" maxlength="600" placeholder="3 eggs, milk, half a cabbage, leftover rice" enterkeyhint="done"></textarea>
           <button class="btn primary big" type="submit">Add to my kitchen</button>
         </form>
-        <div class="fr-more"><button class="linkbtn" data-act="scan-photo">Scan a photo</button><button class="linkbtn" data-act="scan-receipt">Scan a receipt</button></div>
+        <div class="fr-more"><button class="linkbtn" data-act="scan-receipt">Scan a receipt</button></div>
       </div>
       <div class="hero-actions rise" style="--d:.22s">
         <button class="btn primary big" data-act="tab" data-tab="kitchen" data-focus="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M6 10h12M9 6v2M9 13v3"/></svg>Open my kitchen</button>
@@ -1653,7 +1653,6 @@ html.kg .welcome .welcome-go{justify-content:center;text-align:center}
       <button class="btn primary" type="submit">Add</button>
     </form>
     <div class="add-more">
-      <button class="linkbtn" data-act="scan-photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan a photo</button>
       <button class="linkbtn" data-act="scan-receipt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Scan a receipt</button>
       <button class="linkbtn" data-act="item-new">Add with details</button>
     </div>
@@ -4738,7 +4737,7 @@ function renderKitchen() {
     ("Nothing in the freezer yet. Freezing food that you won't eat in time is one of the " +
     "easiest ways to waste less.") : "Nothing stored here yet.")
     : emptyState("fridge", "Your kitchen is empty", 
-      "Type what you have in the box above, or scan a photo or receipt.");
+      "Type what you have in the box above, or scan a receipt.");
   else if (S.ui.sort === "fresh") {
     for (const [g, title, desc] of E.GROUPS) {
       const list = items.filter(x => x.f.group === g).sort((a, b) => (a.f.daysLeft ?? 999) - (b.f.daysLeft ?? 999));
@@ -4754,8 +4753,6 @@ function renderKitchen() {
   $("#kitchenWelcome").innerHTML = !S.pantry.length ? `<div class="welcome">${ill("basket")}<div><h2>Welcome to your kitchen</h2><p>Add the food you have and Koken shows what to use first and what you can cook. Pick any way to start:</p>${S.sample ? `<p class="small">Right now you're looking at an <b>example kitchen</b>. <button class="btn small" data-act="clear-sample">Empty it and add my own food</button></p>` : ""}
     <div class="ways"><button class="way" data-act="focus-add">${icon("list")}<b>Type several at once</b><small>“2 tomatoes, 1 onion, leftover rice”</small></button>
     <button class="way" data-act="item-new">${icon("plus")}<b>Add one with details</b><small>Amount, place and dates</small></button>
-    <button class="way" data-act="scan-photo">${icon("camera")}<b>Scan a photo</b><small>${scanAvailable() ? 
-      "Uses the free AI; you confirm everything" : "Needs the free AI"}</small></button>
 ${S.pantry.length ? `    <button class="way" data-act="welcome-done">${icon("spark")}<b>Explore the example kitchen</b><small>${S.pantry.length ? 
   "It's loaded: look around, then empty it" : "See how everything works first"}</small></button>` : ""}</div></div></div>` : "";
   $("#basicsAsk").innerHTML = needsBasics() && S.pantry.length ? basicsPicker() : "";
@@ -6674,8 +6671,8 @@ const Tour = (() => {
       ("Write it the way you'd say it: “6 eggs, 1 kg rice, half a cabbage”. No dates " +
       "needed: Koken works out how long fresh food usually keeps.") },
     { tab: "kitchen", el: ".add-more", title: "Or scan it", text: 
-      ("Take a photo of your fridge or a receipt, or add one food with all its details. " +
-      "Nothing is added until you've checked the list.") },
+      ("Scan a receipt, or add one food with all its details. Nothing is added until you've " +
+      "checked the list.") },
     { tab: "kitchen", el: "#kitchenList", title: "Everything you have", text: 
       ("Food to use first is at the top. Tap − or + to change an amount, or tap a food to " +
       "edit it, mark it used up or throw it out.") },
@@ -7591,7 +7588,7 @@ const VISION_MODELS = ["google/gemini-3.5-flash", "google/gemini-3.6-flash", "go
 function scanAvailable() { return AI.ready && AI.mode === "puter"; }
 function openScan(kind) {
   if (!scanAvailable()) {
-    openModal(`${ill("scan")}<h2 id="authTitle">Scanning needs the free AI</h2><p>Recognising food in photos and receipts uses AI, which isn't available right now${navigator.onLine ? "" : 
+    openModal(`${ill("scan")}<h2 id="authTitle">Scanning needs the free AI</h2><p>Reading receipts uses AI, which isn't available right now${navigator.onLine ? "" : 
       " (you're offline)"}. You can still type everything at once, like “3 eggs, half a cabbage, leftover rice”.</p>
       <div class="form-actions"><button class="btn primary" data-act="auth-close">OK</button></div>`); return;
   }
@@ -7700,7 +7697,7 @@ document.addEventListener("click", e => {
   if (act.startsWith("pl-") && planAct(act, t)) return;
   if ((act.startsWith("shop-") || act === "slot-pick") && planAct(act, t)) return;
   if (act.startsWith("gc-") && cookAct(act)) return;
-  if (act === "scan-photo") openScan("photo");
+  if (act === "scan-photo") openScan("receipt"); // fridge photos are gone: only receipts
   else if (act === "scan-receipt") openScan("receipt");
   else if (act === "scan-cancel") { S.ui.scanCancel && S.ui.scanCancel(); closeAuth(); toast("Scan cancelled."); }
 });

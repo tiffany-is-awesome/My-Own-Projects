@@ -645,7 +645,7 @@ const VISION_MODELS = ["google/gemini-3.5-flash", "google/gemini-3.6-flash", "go
 function scanAvailable() { return AI.ready && AI.mode === "puter"; }
 function openScan(kind) {
   if (!scanAvailable()) {
-    openModal(`${ill("scan")}<h2 id="authTitle">Scanning needs the free AI</h2><p>Recognising food in photos and receipts uses AI, which isn't available right now${navigator.onLine ? "" : " (you're offline)"}. You can still type everything at once, like “3 eggs, half a cabbage, leftover rice”.</p>
+    openModal(`${ill("scan")}<h2 id="authTitle">Scanning needs the free AI</h2><p>Reading receipts uses AI, which isn't available right now${navigator.onLine ? "" : " (you're offline)"}. You can still type everything at once, like “3 eggs, half a cabbage, leftover rice”.</p>
       <div class="form-actions"><button class="btn primary" data-act="auth-close">OK</button></div>`); return;
   }
   if (!S.puterConnected) { openPuterConnect(() => openScan(kind)); return; }
@@ -744,7 +744,7 @@ document.addEventListener("click", e => {
   if (act.startsWith("pl-") && planAct(act, t)) return;
   if ((act.startsWith("shop-") || act === "slot-pick") && planAct(act, t)) return;
   if (act.startsWith("gc-") && cookAct(act)) return;
-  if (act === "scan-photo") openScan("photo");
+  if (act === "scan-photo") openScan("receipt"); // fridge photos are gone: only receipts
   else if (act === "scan-receipt") openScan("receipt");
   else if (act === "scan-cancel") { S.ui.scanCancel && S.ui.scanCancel(); closeAuth(); toast("Scan cancelled."); }
 });
