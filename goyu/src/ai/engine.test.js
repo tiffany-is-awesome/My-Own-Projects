@@ -81,8 +81,8 @@ describe('generator', () => {
     outfits.forEach((r) => { ids(r.outfit).forEach((id) => expect(own.has(id)).toBe(true)); expect(r.why.length).toBeGreaterThan(20); });
     expect(new Set(outfits.map((r) => r.outfit.top.id)).size).toBeGreaterThan(1);
   });
-  it('never uses an item in the laundry', () => {
-    const pool = closet.map((g) => (g.id === 's-black-boot' ? { ...g, status: 'laundry' } : g));
+  it('never uses an item that needs repair', () => {
+    const pool = closet.map((g) => (g.id === 's-black-boot' ? { ...g, status: 'repair' } : g));
     const { outfits } = generateOutfits(pool, ctx);
     outfits.forEach((r) => expect(ids(r.outfit)).not.toContain('s-black-boot'));
     expect(isAvailable(pool.find((g) => g.id === 's-black-boot'))).toBe(false);
@@ -120,7 +120,7 @@ describe('style me with this', () => {
     expect(new Set(outfits.map((r) => r.direction)).size).toBe(outfits.length);
   });
   it('refuses an unavailable garment', () => {
-    const anchor = { ...get('t-black-turtle'), status: 'laundry' };
+    const anchor = { ...get('t-black-turtle'), status: 'repair' };
     const pool = closet.map((g) => (g.id === anchor.id ? anchor : g));
     expect(styleWithThis(pool, anchor, ctxOf({})).outfits).toHaveLength(0);
   });

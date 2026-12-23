@@ -6,7 +6,7 @@ import { CATEGORY_LABEL } from '../data/closet.js';
 import { verdictOf } from '../ai/critic.js';
 import { useStore } from '../store.jsx';
 
-const STATUS_FLAG = { laundry: 'In laundry', repair: 'Needs repair', stored: 'Stored' };
+const STATUS_FLAG = { repair: 'Needs repair', stored: 'Stored' };
 
 export function ProductCard({ item, onClick, action, flag, place }) {
   const meta = [item.material, item.weight && `${item.weight[0].toUpperCase()}${item.weight.slice(1)} weight`].filter(Boolean).join(' · ');

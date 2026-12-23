@@ -143,20 +143,29 @@ async def main():
 
         today = datetime.date.today().isoformat()
         yday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
-        async def fresh(empty=True):
+        async def fresh(empty=True, welcome=False):
             await F.evaluate(f"""localStorage.clear(); indexedDB.deleteDatabase && indexedDB.deleteDatabase('goyu');
-              localStorage.setItem('goyu.tourSeen','1'); localStorage.setItem('goyu.autoDemoPhotos','off'); localStorage.setItem('goyu.dayIntro', ((d) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate())(new Date()));""")
+              {'' if welcome else "localStorage.setItem('goyu.tourSeen','1'); localStorage.setItem('goyu.welcomed','1');"} localStorage.setItem('goyu.autoDemoPhotos','off'); localStorage.setItem('goyu.dayIntro', ((d) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate())(new Date()));""")
             await reload_site(2.0)
+
+        async def load_family():
+            # off camera: fill the closets for the tour (the sample closet is hidden from visitors), then mark the
+            # pieces as ordinary ones, so no "Demo" labels or sample tools appear anywhere in the video
+            await F.evaluate("localStorage.setItem('goyu.demoTools','1')")
+            await go('#/settings', 0.8)
+            await F.get_by_role('button', name='Add the demo closet').first.evaluate('e => e.click()'); await wait(0.8)
+            await F.evaluate("""(() => { const s = JSON.parse(localStorage.getItem('goyu.v1'));
+              for (const k of ['garments', 'outfits', 'catalogs', 'inspirations', 'profiles', 'ensembles']) s[k] = (s[k] || []).map((x) => ({ ...x, demo: false }));
+              localStorage.setItem('goyu.v1', JSON.stringify(s)); localStorage.removeItem('goyu.demoTools'); })()""")
 
         # ── setup (not filmed): collect Goyu's clothing drawings for the cards
         await fresh()
-        await go('#/organize', 0.8)
-        await F.get_by_role('button', name='Add the demo closet').first.evaluate('e => e.click()'); await wait(0.8)
+        await load_family()
         await go('#/closet', 1.5)
         arts = await F.evaluate("""[...document.querySelectorAll('svg.garment-svg')].map(s => { const c = s.cloneNode(true); c.removeAttribute('class'); c.setAttribute('width', '100%'); c.setAttribute('height', '100%'); return c.outerHTML; })""")
         await S('a => { window.ART = a; }', arts)
         print('clothing drawings:', len(arts))
-        await fresh()
+        await fresh(welcome=True)
         await go('#/', 1.0)
 
         await cdp.send('Page.startScreencast', {'format': 'jpeg', 'quality': 92, 'maxWidth': 1920, 'maxHeight': 1080, 'everyNthFrame': 1})
@@ -175,13 +184,17 @@ async def main():
         if on(1):
             await prog(1 / TOTAL)
             await nocard()
-            await cap(1, 'Start fresh', ['A calm, empty start: no fake clothes in your closet.'], hold=0.2, keep=['.welcome-copy h1', '.calm-cta'])
-            await look(F.locator('.calm-cta'), s=1.5, after=1.6)
+            await cap(1, 'Welcome', ['A quiet hello first: what Goyu is, in three steps.'], hold=0.2, keep=['.fw-title', '.fw-steps', '.fw-go'])
+            await look(F.locator('.fw-steps').first, s=1.25, after=1.6)
+            await reset()
+            await click(F.get_by_role('button', name="Let's begin"), after=1.2)
+            await cap(1, 'A calm Home', ['Your closet starts empty: only your own clothes go in it.'], hold=0.2, keep=['.start-inner h1', '.start-go'])
+            await wait(1.6)
 
         # ═══ 2 · Add clothes (≈12 s)
         if on(2):
             await prog(2 / TOTAL)
-            await cap(2, 'Add clothes', ['Pick several photos at once. Messy photos are fine.'], hold=0.1, keep=['.calm-cta'])
+            await cap(2, 'Add clothes', ['Pick several photos at once. Messy photos are fine.'], hold=0.1, keep=['.start-go'])
             await click(F.get_by_role('button', name='Add your clothes'), after=0.6)
             cut()
             await F.locator('input[type=file][multiple]').set_input_files(['/tmp/goyu-e2e/photo-normal.jpg', '/tmp/goyu-e2e/photo-jeans.jpg', '/tmp/pc/white-sweater-blurry.jpg'])
@@ -211,10 +224,9 @@ async def main():
         if on(3):
             await prog(3 / TOTAL)
             await nocap()
-            await card('<div class="line-in"><div class="kicker">For this tour</div><h2>Meet the demo family</h2><p>Me, Dad and Mia, each with their own closet. Everything next is the real site.</p></div>', clothes=12, hold=1.6)
+            await card('<div class="line-in"><div class="kicker">For this tour</div><h2>Meet the family</h2><p>Me, Dad and Mia, each with their own closet, already filled in. Everything next is the real site.</p></div>', clothes=12, hold=1.6)
             cut()
-            await go('#/organize', 0.8)
-            await F.get_by_role('button', name='Add the demo closet').first.evaluate('e => e.click()'); await wait(0.8)
+            await load_family()
             await F.evaluate("""(() => { const s = JSON.parse(localStorage.getItem('goyu.v1')); const me = s.activeProfile;
               const d = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
               const mine = s.garments.filter((g) => g.ownerId === me);
@@ -248,14 +260,17 @@ async def main():
             await prog(5 / TOTAL)
             await click(F.locator('nav.nav a[href="#/closet"]'), after=1.6)
             await cap(5, 'Closets', ['Everyone has their own closet, and their own mannequin.'], hold=0.1, keep=['.family-strip', '.latest-look'])
-            await click(F.locator('.member', has_text='Mia'), after=1.0)
-            # tap the person again: their profile
-            await click(F.locator('.member', has_text='Mia'), after=0.8)
-            await cap(5, 'Profiles', ['Name, age and height. The mannequin is sized to each person.'], hold=0.1, keep=['.profile-figure', '.profile-fields .field-row'])
+            await click(F.locator('.member', has_text='Mia'), after=1.4)
+            # family profiles live in Settings
+            await click(F.locator('a.icon-link[href="#/settings"]'), after=1.0)
+            await cap(5, 'Profiles, in Settings', ['Add family members; set each one’s age and height.'], hold=0.1, keep=['#profiles .family-list'])
+            await click(F.get_by_role('button', name="Open Mia's profile"), after=0.8)
+            await cap(5, 'Profiles, in Settings', ['The mannequin is sized to each person.'], hold=0.1, keep=['.profile-figure', '.profile-fields .field-row'])
             await type_in(F.get_by_label('Height of Mia in cm (optional)'), '138')
             await look(F.locator('.profile-figure').first, s=1.5, after=1.4)
             await reset()
             await click(F.locator('.profile-modal .close'), after=0.5)
+            await click(F.locator('nav.nav a[href="#/closet"]'), after=1.0)
             await click(F.locator('.member', has_text='Me'), after=0.9)
             await cap(5, 'Rediscover', ['Forgotten pieces come back. “Style it” builds outfits around one.'], hold=0.1, keep=['.nudge'])
             await look(F.locator('.nudge-art').first, s=1.6, dx=330, after=1.8)

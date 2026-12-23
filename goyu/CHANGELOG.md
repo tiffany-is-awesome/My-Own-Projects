@@ -37,6 +37,19 @@
 
 
 
+## Tidy-up: fewer extras, things where you'd look (2026-12-23)
+- Removed the floating + button (everything it offered is one tap away).
+- "Worn" is now called "Outfit history" (Closet → Outfits), and the More page lists it.
+- Family profiles are edited in Settings only (at the top, with colored circles; the circles were blank before). The closet and Family Looks no longer have a "+ Edit family" circle; Family Looks has a line pointing to Settings.
+- Organize removed. Places are added, renamed and removed right in a piece's "Where it's kept"; old Organize links open Settings.
+- The demo closet is switched off for visitors: first visits start empty, and Settings shows nothing about it. (Anyone who still has sample pieces from before can remove them in one click. A hidden developer switch keeps it available for testing.)
+- "In the laundry" status removed; pieces saved that way count as available again.
+- Saved family looks have their own tab in Family Looks.
+- A look opened from a lookbook opens on its own page with "← Back to lookbook" (no closet tabs around it).
+- Calendar: outfit names show on every screen size (two short lines on phones), and the dots are gone.
+- The mannequin's "Add your clothes" button no longer jumps when pressed.
+- Tests: tidy.py (16), tidy.test.js; older tests updated.
+
 ## A welcome, and a relaxing Home (2026-12-23)
 - First visit: a quiet welcome screen before anything else: a hanger that draws itself, what "Goyu" means, three steps, and "Let's begin" or "Show me around first". No clothes are shown, and the closet starts empty. Shown once, only to new visitors. The morning clothes burst waits until another day.
 - Home is now relaxing: a soft wash of color drifting very slowly, drawn clothes floating in the margins and small stars twinkling. They're drawings only, never added to anyone's closet, and they stay clear of the words and buttons. With a full closet, a few softer drawings stay in the side margins. Everything holds still when the device asks for less motion.

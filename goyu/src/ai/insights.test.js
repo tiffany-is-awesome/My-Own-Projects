@@ -30,8 +30,8 @@ describe('versatility', () => {
     expect(v.hardToStyle.map((x) => x.item.id)).toContain(odd.id);
     expect(whyHardToStyle(odd, closet)).toMatch(/dressiness|clash/);
   });
-  it('ignores pieces that are in the laundry', () => {
-    const v = versatility(closet.map((g) => (g.id === 't-white-tee' ? { ...g, status: 'laundry' } : g)));
+  it('ignores pieces that need repair', () => {
+    const v = versatility(closet.map((g) => (g.id === 't-white-tee' ? { ...g, status: 'repair' } : g)));
     expect(v.items.some((x) => x.item.id === 't-white-tee')).toBe(false);
   });
 });

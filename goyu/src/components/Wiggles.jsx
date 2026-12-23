@@ -18,7 +18,7 @@ export const MOVES = [
   ['.family-banner', '.family-faces > *', [{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)', offset: 0.3 }, { transform: 'translateY(0)' }], 950, 'jump', 90],
   ['.home-tile', null, [{ transform: 'scale(1)' }, { transform: 'scale(.98)', offset: 0.25 }, { transform: 'scale(1)' }], 800, 'bounce'],
   ['.chip, .hub-tab, .nav a', null, [{ transform: 'scale(1)' }, { transform: 'scale(.96)', offset: 0.25 }, { transform: 'scale(1)' }], 750, 'pop'],
-  ['.btn:not(.heart-btn)', null, [{ transform: 'scale(1)' }, { transform: 'scale(.97)', offset: 0.25 }, { transform: 'scale(1)' }], 750, 'squish'],
+  ['.btn:not(.heart-btn):not(.ghost-action)', null, [{ transform: 'scale(1)' }, { transform: 'scale(.97)', offset: 0.25 }, { transform: 'scale(1)' }], 750, 'squish'],
 ];
 
 // Multi-step moves: the first step (the lift) starts fast so it answers your touch straight away; the rest

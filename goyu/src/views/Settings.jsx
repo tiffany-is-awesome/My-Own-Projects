@@ -13,7 +13,8 @@ import { useClaudeStatus, puterUser, puterSignIn, puterSignOut } from '../ai/cla
 import { kindForAge } from '../data/body.js';
 
 // Family members live in one place now: the family list and each person's profile card.
-export { FamilyList as ProfileManager } from '../components/ProfileCard.jsx';
+import { FamilyList } from '../components/ProfileCard.jsx';
+export { FamilyList as ProfileManager };
 
 export function LocationManager() {
   const undoDelete = useUndoableDelete();
@@ -42,17 +43,22 @@ export function LocationManager() {
 }
 
 /** Demo closet on/off (shown in Closet → Organize). */
+/** The sample closet is switched off for visitors. It can still be loaded by the developer (localStorage
+ *  "goyu.demoTools" = "1") and by automated test browsers, to have clothes to test with. Anyone who already has
+ *  sample pieces from before can remove them here. */
+export const demoTools = () => { try { return !!navigator.webdriver || localStorage.getItem('goyu.demoTools') === '1'; } catch { return false; } };
 export function DemoCloset() {
   const { dispatch, hasDemo } = useStore();
   const toast = useToast();
+  if (!hasDemo && !demoTools()) return null;
   return (
-    <>
-      <h2 className="h2">Demo closet</h2>
-      <p className="small">A sample wardrobe (plus a sample Dad and Mia) for trying Goyu out. Demo pieces are labelled “Demo” and can be removed in one click; your own pieces are never touched.</p>
+    <section className="settings-sec">
+      <h2 className="h2">Sample clothes</h2>
       {hasDemo
-        ? <ConfirmButton className="btn" label="Remove all demo items" confirmLabel="Click again to remove demo items" onConfirm={() => { dispatch({ type: 'REMOVE_DEMO' }); toast('Demo items removed'); }} />
-        : <button className="btn" onClick={() => { dispatch({ type: 'LOAD_DEMO' }); toast('Demo closet added'); }}>Add the demo closet</button>}
-    </>
+        ? <><p className="small">Your closet still has sample pieces from an earlier version of Goyu (labelled “Demo”). Remove them in one click; your own pieces are never touched.</p>
+          <ConfirmButton className="btn" label="Remove all demo items" confirmLabel="Click again to remove demo items" onConfirm={() => { dispatch({ type: 'REMOVE_DEMO' }); toast('Demo items removed'); }} /></>
+        : <><p className="small">Developer tools: a sample closet for testing.</p><button className="btn" onClick={() => { dispatch({ type: 'LOAD_DEMO' }); toast('Demo closet added'); }}>Add the demo closet</button></>}
+    </section>
   );
 }
 
@@ -99,6 +105,10 @@ export default function Settings({ go }) {
         </div>
       </div>
 
+      <section className="settings-sec" id="profiles">
+        <FamilyList />
+      </section>
+
       <section className="settings-sec">
         <h2 className="h2">Account</h2>
         <p className="small">{user ? <>Signed in as <b>{user.email}</b>. Your closets, outfits and family members are saved to your account and load on any device where you sign in.</> : <>Not signed in. Everything is kept in this browser only. Sign in (top right) to save it to your account.</>}</p>
@@ -111,10 +121,10 @@ export default function Settings({ go }) {
           gem ? <p className="small">Signed in to Puter as <b>{gem.username}</b>. <button className="btn sm" onClick={() => { puterSignOut(); setGem(null); toast('Signed out of Puter'); }}>Sign out</button></p>
             : <button className="btn sm primary" onClick={async () => { try { await puterSignIn(); setGem((await puterUser()) || null); } catch { toast('Sign-in was closed'); } }}>Sign in to Puter to switch on Gemini</button>
         ) : <p className="tiny">Status here: {ai.status === 'ready' ? `${ai.name} connected` : 'not connected'}.</p>}
-        <label className="check-row" style={{ marginTop: 12 }}>
+        {(hasDemo || demoTools()) && <label className="check-row" style={{ marginTop: 12 }}>
           <input type="checkbox" checked={autoDemo.pref} onChange={(e) => setAutoDemo(e.target.checked)} />
           <span className="small">Make realistic photos for the demo pieces automatically when signed in to AI (uses your Puter account's free allowance; made once, then kept)</span>
-        </label>
+        </label>}
       </section>
 
       <section className="settings-sec">
@@ -146,7 +156,7 @@ export default function Settings({ go }) {
         </ul>
       </section>
 
-      <p className="small muted settings-sec">Family members, storage places and the demo closet are in <a href="#/organize">Closet → Organize</a>.</p>
+      <DemoCloset />
 
       {tipsOn() && <section className="settings-sec"><TipJar compact /></section>}
 

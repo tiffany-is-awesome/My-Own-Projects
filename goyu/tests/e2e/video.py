@@ -8,7 +8,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--autoplay-policy=no-user-gesture-required'])
     for vp in [{'width':1280,'height':900},{'width':390,'height':844}]:
         pg=b.new_page(viewport=vp)
-        pg.goto(URL); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.tourSeen','1')"); pg.goto(URL+'#/settings'); pg.wait_for_timeout(1200)
+        pg.goto(URL); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.tourSeen','1')"); pg.reload(); pg.goto(URL+'#/settings'); pg.wait_for_timeout(1200)
         pg.get_by_role('button', name='▶ Watch the video').click(); pg.wait_for_timeout(3000)
         v=pg.locator('video.walkthrough-video')
         info = pg.evaluate("(() => { const v = document.querySelector('video.walkthrough-video'); return v && [Math.round(v.duration), v.videoWidth, v.readyState, v.paused ? 'paused' : 'playing', v.error && v.error.code]; })()")
