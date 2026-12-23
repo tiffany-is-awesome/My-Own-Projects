@@ -90,8 +90,10 @@ function edgeDist(p, b) { const dx = Math.max(b.x - p.x, 0, p.x - (b.x + b.w)), 
  *  list of important things. */
 function placeCap() {
   const p = lastPtr || { x: 60, y: H - 60 };
-  const keep = [...clear, ...capKeep].map(rectOnScreen).map((r) => ({ x: r.x - 14, y: r.y - 14, w: r.w + 28, h: r.h + 28 }));
-  keep.push({ x: p.x - 40, y: p.y - 40, w: 80, h: 80 });   // never cover the dot
+  // what's being tapped (and the dot) matters most; the caption's other important things a little less
+  const grow = (r, wt) => ({ x: r.x - 14, y: r.y - 14, w: r.w + 28, h: r.h + 28, wt });
+  const keep = [...clear.map(rectOnScreen).map((r) => grow(r, 10)), ...capKeep.map(rectOnScreen).map((r) => grow(r, 1))];
+  keep.push({ x: p.x - 40, y: p.y - 40, w: 80, h: 80, wt: 10 });   // never cover the dot
   const m = cap.cloneNode(true); m.removeAttribute('id'); m.className = '';
   m.style.cssText = 'position:absolute;left:-3000px;top:0;visibility:hidden;transition:none;animation:none;opacity:1;transform:none;';
   document.body.appendChild(m);
@@ -106,7 +108,7 @@ function placeCap() {
         const cx = p.x + Math.cos(ang) * (d + w / 2 * Math.abs(Math.cos(ang))), cy = p.y + Math.sin(ang) * (d + h / 2 * Math.abs(Math.sin(ang)));
         const x = Math.min(Math.max(cx - w / 2, 16), W - 16 - w), y = Math.min(Math.max(cy - h / 2, 16), H - 16 - h);
         const box = { x, y, w, h };
-        const cover = keep.reduce((a, r) => a + overlap(box, r), 0) / 60;
+        const cover = keep.reduce((a, r) => a + overlap(box, r) * r.wt, 0) / 60;
         const e = edgeDist(p, box);
         const dist = e < 45 ? (45 - e) * 9 : e > 95 ? (e - 95) * 2.2 : 0;
         const score = cover + dist + (w === 430 ? 0 : 12);
