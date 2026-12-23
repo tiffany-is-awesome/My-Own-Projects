@@ -35,7 +35,7 @@
   /* full-screen cards */
   #card { position:absolute; inset:0; z-index:60; background:#fff; display:grid; place-items:center; opacity:0; pointer-events:none; transition: opacity .6s ease; overflow:hidden; }
   #card.on { opacity:1; }
-  #card .inner { position:relative; z-index:2; text-align:center; max-width:900px; padding:30px 60px; border-radius:50%; background: radial-gradient(closest-side, rgba(255,255,255,.96), rgba(255,255,255,.9) 70%, rgba(255,255,255,0)); }
+  #card .inner { position:relative; z-index:10; isolation:isolate; text-align:center; max-width:900px; padding:30px 60px; border-radius:50%; background: radial-gradient(closest-side, rgba(255,255,255,.96), rgba(255,255,255,.9) 70%, rgba(255,255,255,0)); }
   #card .kicker { font-size:14px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
   #card h1 { margin:14px 0 10px; font-size:72px; letter-spacing:-.03em; line-height:1.02; font-weight:800; }
   #card h2 { margin:12px 0 8px; font-size:46px; letter-spacing:-.02em; line-height:1.12; font-weight:700; }
@@ -52,7 +52,7 @@
   .line-in > * { opacity:0; transform: translateY(18px); animation: boxin .7s cubic-bezier(.2,.9,.3,1.1) forwards; }
   .line-in > *:nth-child(2) { animation-delay:.25s; } .line-in > *:nth-child(3) { animation-delay:.5s; } .line-in > *:nth-child(4) { animation-delay:.75s; } .line-in > *:nth-child(5) { animation-delay:1s; }
   /* floating clothes (Goyu's own drawings) */
-  .float { position:absolute; z-index:1; width:140px; height:160px; display:grid; place-items:center; opacity:0; animation: floatin 1s ease forwards, drift 9s ease-in-out infinite alternate; filter: drop-shadow(0 14px 18px rgba(0,0,0,.10)); }
+  .float { position:absolute; z-index:0; width:140px; height:160px; display:grid; place-items:center; opacity:0; animation: floatin 1s ease forwards, drift 9s ease-in-out infinite alternate; filter: drop-shadow(0 14px 18px rgba(0,0,0,.10)); }
   .float svg { width:100%; height:100%; }
   @keyframes floatin { to { opacity:1; } }
   @keyframes drift { from { transform: translate(0,0) rotate(var(--r0)) scale(var(--s)); } to { transform: translate(var(--dx), var(--dy)) rotate(var(--r1)) scale(var(--s)); } }
@@ -82,30 +82,36 @@ let clear = [];   // site rectangles to keep visible (what's being tapped or loo
 function rectOnScreen(r) { const a = toScreen(r.x, r.y), b = toScreen(r.x + r.w, r.y + r.h); return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }; }
 function overlap(a, b) { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); return w > 0 && h > 0 ? w * h : 0; }
 /** Put the caption right next to the dot, on whichever side keeps the tapped / zoomed-in thing (and the dot) visible. */
+let capKeep = [];   // extra important things for the current caption (site coordinates)
+window.keepClear = (rects) => { capKeep = rects || []; if (cap.classList.contains('on')) placeCap(); };
+function edgeDist(p, b) { const dx = Math.max(b.x - p.x, 0, p.x - (b.x + b.w)), dy = Math.max(b.y - p.y, 0, p.y - (b.y + b.h)); return Math.hypot(dx, dy); }
+/** Place the caption near the dot (a comfortable 45–95 px from it: not touching, not far), choosing the side and the
+ *  shape that covers the least of what matters: the dot, what's being tapped or zoomed into, and the caption's own
+ *  list of important things. */
 function placeCap() {
   const p = lastPtr || { x: 60, y: H - 60 };
-  const keep = clear.map(rectOnScreen).map((r) => ({ x: r.x - 12, y: r.y - 12, w: r.w + 24, h: r.h + 24 }));
-  keep.push({ x: p.x - 34, y: p.y - 34, w: 68, h: 68 });   // never cover the dot
-  // measure the caption at a few widths (wide & short … narrow & tall)
+  const keep = [...clear, ...capKeep].map(rectOnScreen).map((r) => ({ x: r.x - 14, y: r.y - 14, w: r.w + 28, h: r.h + 28 }));
+  keep.push({ x: p.x - 40, y: p.y - 40, w: 80, h: 80 });   // never cover the dot
   const m = cap.cloneNode(true); m.removeAttribute('id'); m.className = '';
   m.style.cssText = 'position:absolute;left:-3000px;top:0;visibility:hidden;transition:none;animation:none;opacity:1;transform:none;';
-  m.id = 'capMeasure'; document.body.appendChild(m);
-  const shapes = [430, 330, 560, 270].map((w) => { m.style.width = w + 'px'; return { w, h: m.offsetHeight }; });
+  document.body.appendChild(m);
+  const shapes = [430, 340, 540, 280].map((w) => { m.style.width = w + 'px'; return { w, h: m.offsetHeight }; });
   m.remove();
   let best = null;
   for (const { w, h } of shapes) {
-    const g = 30;
-    const cands = [
-      [p.x + g, p.y + g], [p.x - g - w, p.y + g], [p.x + g, p.y - g - h], [p.x - g - w, p.y - g - h],
-      [p.x - w / 2, p.y + g + 10], [p.x - w / 2, p.y - g - 10 - h], [p.x + g + 10, p.y - h / 2], [p.x - g - 10 - w, p.y - h / 2],
-    ];
-    for (const [cx, cy] of cands) {
-      const x = Math.min(Math.max(cx, 16), W - 16 - w), y = Math.min(Math.max(cy, 16), H - 16 - h);
-      const box = { x, y, w, h };
-      const cover = keep.reduce((a, k) => a + overlap(box, k), 0);
-      const far = Math.hypot(x + w / 2 - p.x, y + h / 2 - p.y);
-      const score = cover * 4 + far + (w === 430 ? 0 : 25);   // a slight liking for the usual shape
-      if (!best || score < best.score) best = { x, y, w, score };
+    for (let k = 0; k < 16; k++) {
+      const ang = (k / 16) * Math.PI * 2;
+      for (const d of [60, 80, 105]) {
+        // the box sits so its nearest edge is about d px from the dot, in direction ang
+        const cx = p.x + Math.cos(ang) * (d + w / 2 * Math.abs(Math.cos(ang))), cy = p.y + Math.sin(ang) * (d + h / 2 * Math.abs(Math.sin(ang)));
+        const x = Math.min(Math.max(cx - w / 2, 16), W - 16 - w), y = Math.min(Math.max(cy - h / 2, 16), H - 16 - h);
+        const box = { x, y, w, h };
+        const cover = keep.reduce((a, r) => a + overlap(box, r), 0) / 60;
+        const e = edgeDist(p, box);
+        const dist = e < 45 ? (45 - e) * 9 : e > 95 ? (e - 95) * 2.2 : 0;
+        const score = cover + dist + (w === 430 ? 0 : 12);
+        if (!best || score < best.score) best = { x, y, w, score };
+      }
     }
   }
   cap.style.width = best.w + 'px';
@@ -138,7 +144,7 @@ window.hidePointer = () => {};
 window.caption = (o) => {
   if (!o) { cap.classList.remove('on'); return; }
   const set = () => {
-    capPos = o.pos || ''; cap.className = '';
+    capPos = o.pos || ''; cap.className = ''; capKeep = [];
     cap.innerHTML = `<div class="head">${o.n ? `<span class="step"><b>${o.n}</b></span>` : ''}<h3>${o.title || ''}</h3></div>` + (o.text || []).map((t, i, a) => `<p>${t}${i === a.length - 1 && o.tip ? `<span class="tip">${o.tip}</span>` : ''}</p>`).join('');
     const keep = cap.style.transition; cap.style.transition = 'none'; placeCap(); void cap.offsetWidth; cap.style.transition = keep;
     requestAnimationFrame(() => requestAnimationFrame(() => cap.classList.add('on')));
@@ -155,24 +161,34 @@ window.showCard = (html, opts = {}) => {
   card.innerHTML = `<div class="inner">${html}</div>`;
   const n = opts.clothes || 0;
   const art = window.ART.slice().sort(() => Math.random() - .5);
+  card.classList.add('on');
+  // where the words are (and the small print), so no piece of clothing lands on them
+  const words = [...card.querySelectorAll('.inner .line-in > *, .inner > :not(.line-in), .inner .boxes, [data-keep]')]
+    .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ x: r.x - 24, y: r.y - 18, w: r.width + 48, h: r.height + 36 }));
+  const placed = [];
   for (let i = 0; i < n && art.length; i++) {
     const d = document.createElement('div'); d.className = 'float' + (opts.burst ? ' burst' : '');
-    // place around the edges, keep the middle clear for words
-    // spread around the ring, but leave the bottom middle (where the small print is) clear
-    const gap = Math.PI * 0.42, start = Math.PI / 2 + gap / 2;
-    const ang = start + (i / n) * (Math.PI * 2 - gap) + rnd(-.12, .12);
-    const rx = rnd(460, 560), ry = rnd(210, 255);
-    const x = 640 + Math.cos(ang) * rx - 70, y = 360 + Math.sin(ang) * ry - 80;
+    const s = opts.big ? rnd(.9, 1.25) : rnd(.7, 1.0);
+    const fw = 140 * s, fh = 160 * s;
+    let best = null;
+    for (let tries = 0; tries < 80; tries++) {
+      const x = rnd(-10, W - fw + 10), y = rnd(-10, H - fh + 10);
+      const box = { x: x + 140 / 2 - fw / 2, y: y + 160 / 2 - fh / 2, w: fw, h: fh };
+      const onWords = words.reduce((a, r) => a + overlap(box, r), 0);
+      const crowd = placed.reduce((a, r) => a + overlap(box, r), 0);
+      const score = onWords * 50 + crowd + Math.abs(Math.hypot(x + 70 - 640, y + 80 - 360) - 470) * 3;
+      if (!best || score < best.score) best = { x, y, box, score };
+    }
+    placed.push(best.box);
+    const x = best.x, y = best.y;
     d.style.left = x + 'px'; d.style.top = y + 'px';
-    const s = opts.big ? rnd(.95, 1.35) : rnd(.7, 1.05);
     d.style.setProperty('--s', s); d.style.setProperty('--r0', rnd(-14, 14) + 'deg'); d.style.setProperty('--r1', rnd(-14, 14) + 'deg');
-    d.style.setProperty('--dx', rnd(-26, 26) + 'px'); d.style.setProperty('--dy', rnd(-22, 22) + 'px');
-    d.style.setProperty('--bx', (640 - x - 70) + 'px'); d.style.setProperty('--by', (360 - y - 80) + 'px');
+    d.style.setProperty('--dx', rnd(-14, 14) + 'px'); d.style.setProperty('--dy', rnd(-12, 12) + 'px');
+    d.style.setProperty('--bx', ((640 - x - 70) * 0.18) + 'px'); d.style.setProperty('--by', ((360 - y - 80) * 0.18) + 'px');
     d.style.animationDelay = opts.burst ? `${i * 0.03}s, ${1.4 + i * 0.03}s` : `${i * 0.06}s, ${i * 0.06}s`;
     d.innerHTML = art[i % art.length];
     card.appendChild(d);
   }
-  card.classList.add('on');
 };
 window.hideCard = () => card.classList.remove('on');
 window.artHtml = (i) => window.ART[i % Math.max(1, window.ART.length)] || '';

@@ -1,7 +1,7 @@
 // Outfit Calendar: plan outfits for days ahead (from saved outfits or a fresh suggestion), plan whole trips with a
 // packing list, and see what was actually worn. One screen, per person.
 import { useMemo, useState } from 'react';
-import { useStore } from '../store.jsx';
+import { useStore, tripPlans } from '../store.jsx';
 import Stage from '../components/Stage.jsx';
 import { Modal, PieceList, ScoreBadge, Verdict, ConfirmButton, useToast, useUndoableDelete, WhyDetails } from '../components/common.jsx';
 import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots } from '../components/Choose.jsx';
@@ -33,7 +33,7 @@ function DayPanel({ date, onClose }) {
   const toast = useToast();
   const plan = state.plans.find((p) => p.profileId === profile.id && p.date === date);
   const worn = historyOf(profile.id).filter((h) => h.date === date);
-  const trip = plan?.tripId && state.trips.find((t) => t.id === plan.tripId);
+  const trip = state.trips.find((t) => t.profileId === profile.id && date >= t.start && date <= t.end);
   const [tab, setTab] = useState('saved');
   const [wardrobe, setWardrobe] = useState('all');
   const [choice, setChoice] = useState(DEFAULT_CHOICE);
@@ -209,7 +209,7 @@ export function TripCard({ trip }) {
   const [open, setOpen] = useState(false);
   // a family trip: everyone's trip with the same group, so one list covers the whole family
   const group = trip.groupId ? state.trips.filter((t) => t.groupId === trip.groupId) : [trip];
-  const plansOf = (t) => state.plans.filter((p) => p.tripId === t.id).sort((a, b) => a.date.localeCompare(b.date));
+  const plansOf = (t) => tripPlans(state.plans, t);
   const plans = plansOf(trip);
   const groups = group.map((t) => ({
     key: t.id, title: group.length > 1 ? state.profiles.find((p) => p.id === t.profileId)?.name || 'Someone' : null,

@@ -32,6 +32,21 @@
 
 
 
+
+## 2026-12-23 · Trip days stay in the trip; video captions placed comfortably
+
+**Why:** the owner asked whether the packing list follows the outfits planned for the trip, and what happens when the same piece (one trench coat) or the same outfit is used on several days. Checking turned up a bug. They also asked for captions that are placed conveniently (not too close, not too far, not over anything important) and clothes that never block the words.
+
+**Fixed (a real bug):** changing one trip day's outfit from the calendar used to drop that day from the trip, so its pieces vanished from the packing list. A trip's days are now every planned day between its first and last date (`inTrip`, `tripPlans` in `store.jsx`). `PLAN_DAY` keeps a day inside a trip linked to it, and deleting a trip removes its days.
+
+**Confirmed (unit tests, `src/data/trips.test.js`):** the packing list is made from the outfits planned for the trip's days and updates when a day changes. A piece used on several days (one trench coat, three days) is listed once with "3 days". The same outfit on two days counts its pieces once, with 2 days each.
+
+**Video:**
+- Each caption is placed a comfortable 45–95 px from the dot. It tries 16 directions and 4 shapes, and avoids the dot, whatever is being tapped or zoomed into, and its own list of important things (e.g. the weather line, the mannequins, the packing list).
+- On the title and end cards, the clothes are placed around the words and the small print, pop up near their own spot (no more flying across the middle), and are always layered under the words.
+
+**Files:** `src/store.jsx`, `src/views/Calendar.jsx`, `src/data/trips.test.js` (new, 3 tests), `goyu/video/stage.html`, `goyu/video/film.py`, `goyu-walkthrough.mp4`, `goyu-walkthrough.jpg`.
+
 ## 2026-12-22 · Walkthrough video: more on Travel and Lookbooks
 
 **Why:** the owner asked for a bit more explanation of Lookbooks and Travel.
