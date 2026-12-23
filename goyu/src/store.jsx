@@ -104,7 +104,12 @@ export const slotSig = (slots) => SIG_KEYS.map((k) => slots?.[k] || '-').join('|
 export const findSavedOutfit = (outfits, slots, profileId) => outfits.find((o) => o.profileId === profileId && slotSig(o.slots) === slotSig(slots));
 export const wornToday = (history, slots, profileId, date = new Date().toISOString().slice(0, 10)) => history.some((h) => h.profileId === profileId && h.date === date && slotSig(h.slots) === slotSig(slots));
 
-function reducer(state, a) {
+/** A trip's days are every planned day for that person between its first and last date, however each was planned
+ *  (by the trip planner, or changed later from the calendar), so the packing list always matches the trip. */
+export const inTrip = (p, t) => p.profileId === t.profileId && p.date >= t.start && p.date <= t.end;
+export const tripPlans = (plans, t) => plans.filter((p) => inTrip(p, t)).sort((a, b) => a.date.localeCompare(b.date));
+
+export function reducer(state, a) {
   const me = state.activeProfile;
   switch (a.type) {
     case 'ONBOARDED': return { ...state, onboarded: true };
@@ -270,8 +275,11 @@ function reducer(state, a) {
 
     // ── calendar plans & trips
     case 'PLAN_DAY': {
-      const others = state.plans.filter((p) => !(p.profileId === (a.plan.profileId || me) && p.date === a.plan.date));
-      return { ...state, plans: [...others, { id: uid('pl'), profileId: a.plan.profileId || me, date: a.plan.date, slots: { ...emptySlots(), ...a.plan.slots }, name: a.plan.name || 'Planned outfit', outfitId: a.plan.outfitId || null, tripId: a.plan.tripId || null, context: a.plan.context || null }] };
+      const who = a.plan.profileId || me;
+      const others = state.plans.filter((p) => !(p.profileId === who && p.date === a.plan.date));
+      // a day inside a trip stays part of that trip, even when its outfit is changed from the calendar
+      const trip = state.trips.find((t) => t.profileId === who && a.plan.date >= t.start && a.plan.date <= t.end);
+      return { ...state, plans: [...others, { id: uid('pl'), profileId: who, date: a.plan.date, slots: { ...emptySlots(), ...a.plan.slots }, name: a.plan.name || 'Planned outfit', outfitId: a.plan.outfitId || null, tripId: a.plan.tripId || trip?.id || null, context: a.plan.context || null }] };
     }
     case 'UNPLAN_DAY': return { ...state, plans: state.plans.filter((p) => !(p.profileId === (a.profileId || me) && p.date === a.date)) };
     case 'SAVE_TRIP': {
@@ -283,7 +291,8 @@ function reducer(state, a) {
     }
     case 'DELETE_TRIP': {
       const ids = new Set(a.ids || [a.id]); // a family trip is deleted for everyone on it
-      return { ...state, trips: state.trips.filter((t) => !ids.has(t.id)), plans: state.plans.filter((p) => !ids.has(p.tripId)) };
+      const gone = state.trips.filter((t) => ids.has(t.id));
+      return { ...state, trips: state.trips.filter((t) => !ids.has(t.id)), plans: state.plans.filter((p) => !ids.has(p.tripId) && !gone.some((t) => inTrip(p, t))) };
     }
     // packing ticks, kept on the trip or trip lookbook they belong to
     case 'TOGGLE_PACKED': {

@@ -98,9 +98,20 @@ async def main():
             await S('([x, y, s, ms]) => camTo(x, y, s, ms)', [x, y, s, ms]); await wait(ms / 1000 + after)
         async def reset(ms=800, after=0.1):
             await S('ms => camReset(ms)', ms); await wait(ms / 1000 + after)
-        async def cap(n=None, title=None, text=(), tip=None, hold=0):
+        async def cap(n=None, title=None, text=(), tip=None, hold=0, keep=()):
             await S('o => caption(o)', {'n': n, 'title': title, 'text': list(text), 'tip': tip})
-            await wait(0.5 + hold)
+            rects = []
+            for k in keep:
+                try:
+                    loc = F.locator(k).first if isinstance(k, str) else k.first
+                    if await loc.count():
+                        r = await rect(loc)
+                        rects.append({'x': r['x'] - r['w'] / 2, 'y': r['y'] - r['h'] / 2, 'w': r['w'], 'h': r['h']})
+                except Exception:
+                    pass
+            await wait(0.45)   # the caption fades in after the old one fades out
+            await S('r => keepClear(r)', rects)
+            await wait(0.1 + hold)
         async def nocap(): await S('caption(null)'); await wait(0.45)
         async def chapter(t): pass
         async def card(html, clothes=0, burst=False, big=False, hold=3.5):
@@ -164,20 +175,20 @@ async def main():
         if on(1):
             await prog(1 / TOTAL)
             await nocard()
-            await cap(1, 'Start fresh', ['A calm, empty start: no fake clothes in your closet.'], hold=0.2)
+            await cap(1, 'Start fresh', ['A calm, empty start: no fake clothes in your closet.'], hold=0.2, keep=['.welcome-copy h1', '.calm-cta'])
             await look(F.locator('.calm-cta'), s=1.5, after=1.6)
 
         # ═══ 2 · Add clothes (≈12 s)
         if on(2):
             await prog(2 / TOTAL)
-            await cap(2, 'Add clothes', ['Pick several photos at once. Messy photos are fine.'], hold=0.1)
+            await cap(2, 'Add clothes', ['Pick several photos at once. Messy photos are fine.'], hold=0.1, keep=['.calm-cta'])
             await click(F.get_by_role('button', name='Add your clothes'), after=0.6)
             cut()
             await F.locator('input[type=file][multiple]').set_input_files(['/tmp/goyu-e2e/photo-normal.jpg', '/tmp/goyu-e2e/photo-jeans.jpg'])
             await F.get_by_role('button', name=re.compile(r'to closet$')).first.wait_for(state='visible', timeout=90000)
             await wait(1.0)
             uncut()
-            await cap(2, 'Add clothes', ['Background cut out, color measured, the rest filled in. Fix only what’s wrong.'], hold=0.1)
+            await cap(2, 'Add clothes', ['Background cut out, color measured, the rest filled in. Fix only what’s wrong.'], hold=0.1, keep=['.modal .review, .modal .confirm'])
             await look(F.locator('.modal').first, s=1.2, dy=-60, after=2.6)
             await reset()
             await click(F.get_by_role('button', name=re.compile(r'to closet$')), after=1.6)
@@ -200,18 +211,18 @@ async def main():
             await reload_site(0.2)
             await nocard()
             uncut()
-            await cap(3, 'Every morning', ['Your clothes burst out, in a new order each day.'], hold=3.6)
+            await cap(3, 'Every morning', ['Your clothes burst out, in a new order each day.'], hold=3.6, keep=['.calm-head'])
 
         # ═══ 4 · Home + weather (≈13 s)
         if on(4):
             await prog(4 / TOTAL)
-            await cap(4, 'Home', ['Today’s outfit, already picked from your closet.'], hold=0.2)
+            await cap(4, 'Home', ['Today’s outfit, already picked from your closet.'], hold=0.2, keep=['.today-card .today-body'])
             await look(F.locator('.today-card'), s=1.2, after=1.2)
             await click(F.get_by_role('button', name='Change weather'), after=0.3)
             await click(F.get_by_role('button', name="📍 Use today's weather"), after=0.2)
             await type_in(F.get_by_label('Your city'), 'Manila')
             await click(F.get_by_role('button', name='Get weather'), after=1.0)
-            await cap(4, 'Real weather', ['Type your city once. Goyu dresses you for today’s forecast.'], tip='Only the city is sent', hold=0.2)
+            await cap(4, 'Real weather', ['Type your city once. Goyu dresses you for today’s forecast.'], tip='Only the city is sent', hold=0.2, keep=['.today-weather', '.live-chip'])
             await look(F.locator('.today-weather'), s=1.7, after=1.8)
             await reset()
             await click(F.locator('.today-card').get_by_role('button', name="I'll wear this"), after=0.3)
@@ -222,10 +233,10 @@ async def main():
         if on(5):
             await prog(5 / TOTAL)
             await click(F.locator('nav.nav a[href="#/closet"]'), after=1.6)
-            await cap(5, 'Closets', ['Everyone has their own closet, and their own mannequin.'], hold=0.1)
+            await cap(5, 'Closets', ['Everyone has their own closet, and their own mannequin.'], hold=0.1, keep=['.family-strip', '.latest-look'])
             await click(F.locator('.member', has_text='Dad'), after=1.1)
             await click(F.locator('.member', has_text='Me'), after=0.9)
-            await cap(5, 'Rediscover', ['Forgotten pieces come back. “Style it” builds outfits around one.'], hold=0.1)
+            await cap(5, 'Rediscover', ['Forgotten pieces come back. “Style it” builds outfits around one.'], hold=0.1, keep=['.nudge'])
             await look(F.locator('.nudge-art').first, s=1.6, dx=330, after=1.8)
             await reset()
 
@@ -233,11 +244,11 @@ async def main():
         if on(6):
             await prog(6 / TOTAL)
             await go('#/', 0.8)
-            await cap(6, 'Create', ['Pick an occasion: 3 complete outfits from what you own.'], hold=0.1)
+            await cap(6, 'Create', ['Pick an occasion: 3 complete outfits from what you own.'], hold=0.1, keep=['.calm-occasions'])
             await click(F.locator('.calm-occasions .chip', has_text='Church'), after=0.2)
             cut(); await F.locator('.outfit-card').first.wait_for(timeout=30000); await wait(0.8); uncut()
             await wait(0.8)
-            await cap(6, 'Every outfit is checked', ['Colors, formality and weather. The verdict first; details if you want them.'], hold=0.1)
+            await cap(6, 'Every outfit is checked', ['Colors, formality and weather. The verdict first; details if you want them.'], hold=0.1, keep=['.outfit-card .verdict', '.outfit-card h3'])
             await look(F.locator('.outfit-card .verdict, .outfit-card [class*=verdict]').first, s=1.9, after=1.8)
             await reset()
             await click(F.locator('.outfit-card').first.locator('.heart-btn'), after=0.2)
@@ -262,11 +273,11 @@ async def main():
         if on(8):
             await prog(8 / TOTAL)
             await click(F.locator('nav.nav a[href="#/family"]'), after=1.6)
-            await cap(8, 'Family Looks', ['Everyone dressed together, from their own closets. One review for all.'], hold=0.1)
+            await cap(8, 'Family Looks', ['Everyone dressed together, from their own closets. One review for all.'], hold=0.1, keep=['.family-result .lineup, .lineup'])
             await look(F.locator('.family-result').first, s=1.2, after=1.8)
             await reset()
             await click(F.get_by_role('button', name="Change Dad's outfit"), after=0.9)
-            await cap(8, 'Restyle anyone', ['Tap a person: swap pieces, roll sleeves, tuck in, cuff trousers.'], hold=0.1)
+            await cap(8, 'Restyle anyone', ['Tap a person: swap pieces, roll sleeves, tuck in, cuff trousers.'], hold=0.1, keep=['.modal .member-editor-look', '.modal .styling-row'])
             m = F.locator('.modal').first
             rows = m.locator('.styling-row')
             for i in range(min(2, await rows.count())):
@@ -277,7 +288,7 @@ async def main():
             await reset()
             await click(m.get_by_role('button', name='← Back to the family'), after=1.0)
             await click(F.get_by_role('tab', name='✦ AI photo'), after=0.6)
-            await cap('✦', 'The AI stylist', ['Sign in to Puter (free): AI photos of the family, faceless, plus AI outfit ideas and reviews.'], tip='Not shown: recorded without AI', hold=0.1)
+            await cap('✦', 'The AI stylist', ['Sign in to Puter (free): AI photos of the family, faceless, plus AI outfit ideas and reviews.'], tip='Not shown: recorded without AI', hold=0.1, keep=['.family-ai'])
             await look(F.locator('.family-ai').first, s=1.15, after=2.8)
             await reset()
             await click(F.get_by_role('tab', name='Mannequins'), after=0.3)
@@ -286,7 +297,7 @@ async def main():
         if on(9):
             await prog(9 / TOTAL)
             await click(F.locator('nav.nav a[href="#/travel"]'), after=1.0)
-            await cap(9, 'Travel: plan ahead', ['Tap any day to plan what to wear: from your saved outfits, or let Goyu suggest one.'], hold=0.2)
+            await cap(9, 'Travel: plan ahead', ['Tap any day to plan what to wear: from your saved outfits, or let Goyu suggest one.'], hold=0.2, keep=['.cal-grid .cal-cell.today'])
             day = F.locator('.cal-cell:not(.out):not(.past)').nth(7)
             await click(day, after=1.0)
             await look(F.locator('.modal .pick-grid').first, s=1.25, after=0.6)
@@ -294,7 +305,7 @@ async def main():
             await reset()
             if await F.locator('.modal .close').count():
                 await click(F.locator('.modal .close'), after=0.5)
-            await cap(9, 'Whole trips, too', ['Pick the dates and who’s going: Goyu plans every day for everyone, re-using pieces to keep bags light.'], hold=0.1)
+            await cap(9, 'Whole trips, too', ['Pick the dates and who’s going: Goyu plans every day for everyone, re-using pieces to keep bags light.'], hold=0.1, keep=['.modal .trip-form', '.modal .trip-result .trip-days'])
             await click(F.get_by_role('button', name='✈ Plan a trip'), after=0.5)
             await type_in(F.get_by_placeholder('e.g. Baguio weekend'), 'Baguio')
             grp = F.get_by_role('group', name="Who's going")
@@ -305,14 +316,14 @@ async def main():
             await click(F.locator('.trip-form .btn.accent'), after=1.4)
             await F.locator('.modal').first.evaluate("m => { const s = m.querySelector('.modal-body') || m; const t = m.querySelector('.packing-list'); s.scrollTo({ top: t.offsetTop - 120, behavior: 'smooth' }); }")
             await wait(0.8)
-            await cap(9, 'One packing list', ['Each piece once, sorted by person. Tick as you pack: ticks are kept for later.'], hold=0.1)
+            await cap(9, 'One packing list', ['Each piece once, sorted by person. Tick as you pack: ticks are kept for later.'], hold=0.1, keep=['.modal .pack-progress', '.modal .packing-list .pack-person'])
             boxes = F.locator('.trip-result .packing input')
             for i in range(3):
                 await click(boxes.nth(i), after=0.3)
             await look(F.locator('.trip-result .pack-progress').first, s=1.7, after=0.8)
             await reset()
             await click(F.get_by_role('button', name='Add to calendar'), after=1.2)
-            await cap(9, 'On the calendar', ['Every day planned, with a picture and the outfit’s name.'], hold=0.1)
+            await cap(9, 'On the calendar', ['Every day planned, with a picture and the outfit’s name.'], hold=0.1, keep=['.cal-cell.today'])
             await look(F.locator('.cal-cell.today').first, s=1.6, dx=260, after=1.6)
             await reset()
 
@@ -320,18 +331,18 @@ async def main():
         if on(11):
             await prog(11 / TOTAL)
             await click(F.locator('a.hub-tab[data-tab="lookbooks"]'), after=1.2)
-            await cap(11, 'Lookbooks', ['Saved outfits grouped your way: a collection like “Spring Rotation”, or a trip.'], hold=0.6)
+            await cap(11, 'Lookbooks', ['Saved outfits grouped your way: a collection like “Spring Rotation”, or a trip.'], hold=0.6, keep=['.lb-card'])
             await click(F.locator('.lb-card', has_text='Kyoto'), after=1.4)
-            await cap(11, 'Pack light', ['See how many looks you get from how few pieces: the versatility score.'], hold=0.1)
+            await cap(11, 'Pack light', ['See how many looks you get from how few pieces: the versatility score.'], hold=0.1, keep=['.stat'])
             await scroll_to(0, 0.6)
             await look(F.locator('.stat', has_text='Versatility score').first, s=1.8, dx=-100, after=1.8)
             await reset()
             await F.locator('.packing-list').first.evaluate("e => e.scrollIntoView({ behavior: 'smooth', block: 'center' })")
             await wait(1.0)
-            await cap(11, 'Trip lookbooks pack themselves', ['Every piece the looks need, listed once, with its own ticks.'], hold=2.8)
+            await cap(11, 'Trip lookbooks pack themselves', ['Every piece the looks need, listed once, with its own ticks.'], hold=2.8, keep=['.packing-list'])
             await scroll_to(0, 0.8)
             await click(F.get_by_role('button', name='Share', exact=True), after=0.8)
-            await cap(11, 'Share it', ['One link: names and colors of the looks, drawn for the viewer. Never your photos.'], hold=0.1)
+            await cap(11, 'Share it', ['One link: names and colors of the looks, drawn for the viewer. Never your photos.'], hold=0.1, keep=['.modal'])
             await look(F.locator('.modal').first, s=1.4, after=1.8)
             await reset()
             await click(F.locator('.modal .close'), after=0.4)
@@ -364,7 +375,7 @@ async def main():
         # ═══ 13 · End (≈5 s)
         if on(13):
             await prog(13 / TOTAL)
-            await card('<div class="line-in"><div class="logo">Goyu</div><div class="ko">고유 · uniquely yours.</div><p style="font-size:30px;margin-top:20px;color:#1B1B1B;font-weight:700">Go, you!</p><p style="font-size:20px">Free · private · on your phone too</p><p style="font-size:18px">tiffany-is-awesome.github.io/My-Own-Projects/goyu.html</p></div><div style="position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:3;font-size:13px;color:#6B6B6B;background:#fff;padding:6px 14px;border-radius:99px;white-space:nowrap">Recorded on the real site with the demo closet · weather shown is an example</div>', clothes=16, burst=True, big=True, hold=4.0)
+            await card('<div class="line-in"><div class="logo">Goyu</div><div class="ko">고유 · uniquely yours.</div><p style="font-size:30px;margin-top:20px;color:#1B1B1B;font-weight:700">Go, you!</p><p style="font-size:20px">Free · private · on your phone too</p><p style="font-size:18px">tiffany-is-awesome.github.io/My-Own-Projects/goyu.html</p></div><div data-keep style="position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:3;font-size:13px;color:#6B6B6B;background:#fff;padding:6px 14px;border-radius:99px;white-space:nowrap">Recorded on the real site with the demo closet · weather shown is an example</div>', clothes=16, burst=True, big=True, hold=4.0)
             await prog(1)
             await wait(0.6)
 
