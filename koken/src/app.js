@@ -677,23 +677,6 @@ function ideaCard(m, extra = "") {
     <span class="meta">${icon("clock")}${r.prep + r.cook} min</span>${extra}</span></button>`;
 }
 function styleLabel(r) { return r.ai ? "AI recipe" : esc(r.style || "Classic"); }
-/* "Almost there": dishes that only need a basic or two you haven't ticked. One tap says you have it. */
-function almostThere(list) {
-  if (list.length >= 6 || S.ui.mode === "one") return "";
-  const all = E.DEFAULT_STAPLES.concat(E.OPTIONAL_STAPLES.filter(k => !E.DEFAULT_STAPLES.includes(k))).filter(k => !S.staples.includes(k));
-  if (!all.length) return "";
-  const have = new Set(list.map(m => m.recipe.id)), out = [];
-  for (const m of E.rankRecipes(allRecipes(), S.pantry, S.staples.concat(all), opts({ focus: S.ui.focus }))) {
-    if (have.has(m.recipe.id)) continue;
-    const m0 = match(m.recipe); if (m0.ok) continue;
-    const need = all.filter(k => m0.missing.includes(E.ingName(k)));
-    if (need.length && need.length <= 2 && need.length === m0.missing.length) out.push({ r: m.recipe, need });
-    if (out.length >= 4) break;
-  }
-  if (!out.length) return "";
-  return `<div class="almost"><h3>${icon("spark")}Almost there</h3><p>These only need a basic you haven't ticked. If you have it, tap to add it to your basics.</p>
-    ${out.map(({ r, need }) => `<div class="almost-row"><span><b>${esc(r.title)}</b> needs ${esc(need.map(k => E.ingName(k).toLowerCase()).join(" and "))}</span><button class="btn small" data-act="tick-basics" data-k="${esc(need.join(","))}">${icon("check")}I have ${esc(need.map(k => E.ingName(k).toLowerCase()).join(" and "))}</button></div>`).join("")}</div>`;
-}
 function renderIdeas() {
   const res = currentList();
   let html = "";
@@ -709,8 +692,7 @@ function renderIdeas() {
     if (needsBasics()) html += `<div class="basics-note">${icon("info")}<span>Recipes only use food you've added. Add the basics you keep (salt, oil…) to unlock more.</span><button class="btn small" data-act="go-basics">Choose basics</button></div>`;
     html += `<p class="count"><b>${list.length}</b> recipe${list.length === 1 ? "" : "s"} you can make now${S.ui.mode === "urgent" ? ", most urgent first" : ""}</p>`;
     const filtered = S.prefs.maxTime || (S.prefs.cuisine && S.prefs.cuisine !== "any") || (S.prefs.diet || []).length;
-    html += list.slice(0, 30).map(m => ideaCard(m)).join("") || `<div class="empty">${!S.pantry.length ? "Add some food in My kitchen first." : filtered ? "Nothing fits these filters. Try “Any time”, another cuisine, or fewer diet limits." : "Nothing can be made from only what's in your kitchen yet. Add a few more foods, or see what's almost there below."}</div>`;
-    html += almostThere(list);
+    html += list.slice(0, 30).map(m => ideaCard(m)).join("") || `<div class="empty">${!S.pantry.length ? "Add some food in My kitchen first." : filtered ? "Nothing fits your recipe choices. You can change time, cuisine or diet in Settings." : "Nothing can be made from only what's in your kitchen yet. Add a few more foods, or your basics (salt, oil…) in Settings."}</div>`;
   }
   html += `<div class="ai-more">${AI.ready ? `<button class="btn" data-act="ai-more"${S.ui.aiBusy ? " disabled" : ""}>${S.ui.aiBusy ? "Asking the AI…" : "Ask the AI for more ideas"}</button><small>AI recipes are checked against your kitchen before they're shown.</small>` : `<small>Recipes come from a curated library of well-known dishes, so they work even without AI.</small>`}</div>`;
   $("#ideas").innerHTML = html;

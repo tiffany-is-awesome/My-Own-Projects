@@ -368,13 +368,14 @@ function openPlanPicker(d, k, replaceId) {
   const sim = simulatePlan(replaceId);
   const swapping = replaceId && (planDay(d)[k] || []).find(e => e.id === replaceId);
   const lib = LIB.filter(r => slotFits(r, k));
+  // only recipes you can make with the food you have
   const rows = lib.map(r => { const m = E.matchRecipe(r, sim.left, S.staples, opts({})); return { r, ok: m.ok, urgent: m.ok ? m.urgentUsed.length : 0 }; })
-    .sort((a, b) => (b.ok - a.ok) || (b.urgent - a.urgent) || a.r.title.localeCompare(b.r.title));
+    .filter(x => x.ok).sort((a, b) => (b.urgent - a.urgent) || a.r.title.localeCompare(b.r.title));
   openModal(`<h2 id="authTitle">${swapping ? `Swap ${esc((getRecipe(swapping.rid) || {}).title || "this meal")} for…` : `Add ${SLOTS.find(s => s[0] === k)[1].toLowerCase()}`} · ${esc(E.prettyDate(d))}</h2>
     <label class="sr" for="pickQ">Search recipes</label><input type="search" id="pickQ" placeholder="Search recipes" autocomplete="off">
-    <div class="picker" id="pickList">${rows.map(({ r, ok, urgent }) => `<button class="pick-row" data-act="pl-choose" data-id="${esc(r.id)}" data-t="${esc(E.norm(r.title + " " + r.cuisine))}">
+    <div class="picker" id="pickList">${rows.length ? "" : `<p class="empty">Nothing else can be made with what's left in your kitchen. Add more food in My kitchen.</p>`}${rows.map(({ r, ok, urgent }) => `<button class="pick-row" data-act="pl-choose" data-id="${esc(r.id)}" data-t="${esc(E.norm(r.title + " " + r.cuisine))}">
       <canvas data-pthumb="${esc(r.id)}" width="80" height="80"></canvas><span><b>${esc(r.title)}</b><small>${esc(r.cuisine)} · ${r.prep + r.cook} min</small></span>
-      ${ok ? `<span class="pchip ok">${icon("check")}${urgent ? "Uses food that needs using" : "You have it all"}</span>` : `<span class="pchip warn">${icon("cart")}Needs shopping</span>`}</button>`).join("")}</div>
+      <span class="pchip ok">${icon("check")}${urgent ? "Uses food that needs using" : "You have it all"}</span></button>`).join("")}</div>
     <div class="form-actions"><button class="linkbtn" type="button" data-act="auth-close">Close</button></div>`, "#pickQ");
   document.querySelectorAll("#pickList canvas[data-pthumb]").forEach(cv => paint(cv, getRecipe(cv.dataset.pthumb)));
 }
