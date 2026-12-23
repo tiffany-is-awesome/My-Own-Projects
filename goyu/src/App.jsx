@@ -16,7 +16,7 @@ import { tipsOn } from './components/TipJar.jsx';
 import { useClaudeStatus, puterUser, puterSignIn, puterSignOut, loadPuter } from './ai/claude.js';
 import { useToast } from './components/common.jsx';
 import Account from './components/Account.jsx';
-import { LookbookDetail, SharedLookbook } from './views/Lookbooks.jsx';
+import { LookbookDetail } from './views/Lookbooks.jsx';
 
 const NAV = [
   ['#/home', 'Home'],
@@ -102,8 +102,7 @@ export default function App() {
   const [, route, param] = hash.includes('access_token=') || hash.includes('error=') ? ['', 'home'] : hash.split('/');
 
   let view;
-  if (route === 'share' && param) view = <SharedLookbook data={param} go={go} />;
-  else if (route === 'closet') view = <ClosetHub key={param || 'all'} go={go} route="closet" initial={param ? decodeURIComponent(param) : ''} />;
+  if (route === 'closet') view = <ClosetHub key={param || 'all'} go={go} route="closet" initial={param ? decodeURIComponent(param) : ''} />;
   else if (HUB[route] && !(route === 'lookbooks' && param)) view = <ClosetHub go={go} route={route} />;
   else if (route === 'create' || route === 'mix') view = <Create key={param || 'c'} go={go} autoRun={param === 'go'} />;
   else if (route === 'style' && param) view = <StyleMe key={param} id={decodeURIComponent(param)} go={go} />;
@@ -122,7 +121,7 @@ export default function App() {
 
   const ALIAS = { 'lookbook-look': 'travel', organize: 'settings', dressing: 'closet', builder: 'closet', mix: 'create', welcome: 'home', style: 'closet', saved: 'closet', lookbooks: 'travel', calendar: 'travel', insights: 'closet', history: 'closet', inspiration: 'closet' };
   const MOBILE_ALIAS = { settings: 'more', organize: 'more' };
-  const active = route === 'share' ? '' : '#/' + (ALIAS[route] || route || 'home');
+  const active = '#/' + (ALIAS[route] || route || 'home');
 
   return (
     <>

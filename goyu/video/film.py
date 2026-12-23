@@ -377,11 +377,6 @@ async def main():
             await wait(1.0)
             await cap(11, 'Trip lookbooks pack themselves', ['Every piece the looks need, listed once, with its own ticks.'], hold=2.8, keep=['.packing-list'])
             await scroll_to(0, 0.8)
-            await click(F.get_by_role('button', name='Share', exact=True), after=0.8)
-            await cap(11, 'Share it', ['One link: names and colors of the looks, drawn for the viewer. Never your photos.'], hold=0.1, keep=['.modal'])
-            await look(F.locator('.modal').first, s=1.4, after=1.8)
-            await reset()
-            await click(F.locator('.modal .close'), after=0.4)
 
         # ═══ 10 · Phone (≈6 s)
         if on(10):

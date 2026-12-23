@@ -2,7 +2,7 @@
 // a white middle), style words ("possibilities") and stars of different sizes explode outward, then the day's greeting appears in the middle and everything flies off.
 // Which clothes, their colours, angles, sizes and the words are picked from the date, so the burst is rearranged
 // every day (and stays the same all day). Once a day, about 3 s, any tap or key skips it.
-// Not on shared lookbooks or sign-in links, and not when the device asks for reduced motion.
+// Not on sign-in links, and not when the device asks for reduced motion.
 import { welcoming } from './FirstWelcome.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -16,7 +16,7 @@ const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.g
 function shouldPlay() {
   try {
     const h = window.location.hash;
-    if (/^#\/share\//.test(h) || /access_token=|error=|type=recovery/.test(h)) return false;
+    if (/access_token=|error=|type=recovery/.test(h)) return false;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
     if (navigator.webdriver) return false; // automated test browsers (never a real visitor)
     if (welcoming()) return false;          // a first visit gets the quiet welcome instead

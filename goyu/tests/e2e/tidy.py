@@ -39,6 +39,18 @@ with sync_playwright() as p:
     ok('a look opened from a lookbook shows "Back to lookbook", no closet tabs', pg.get_by_role('button', name='← Back to lookbook').count() == 1 and pg.locator('.hub-tabs').count() == 0 and pg.locator('.family-strip').count() == 0, pg.url)
     pg.get_by_role('button', name='← Back to lookbook').click(); pg.wait_for_timeout(500)
     ok('…and it goes back to that lookbook', pg.url == lb, pg.url)
+    ok('lookbooks have no sharing any more', pg.get_by_role('button', name='Share', exact=True).count() == 0 and pg.get_by_role('button', name='Preview shared page').count() == 0)
+    pg.goto(URL + '#/share/abc'); pg.wait_for_timeout(500)
+    ok('an old share link just opens Home', pg.locator('.home-hero').count() == 1)
+    # family looks appear in Lookbooks, in their own section
+    pg.evaluate("""() => { const s = JSON.parse(localStorage.getItem('goyu.v1')); const by = (o) => s.garments.find((g) => g.ownerId === o && g.category === 'top');
+      const bot = (o) => s.garments.find((g) => g.ownerId === o && g.category === 'bottom');
+      s.ensembles = [{ id: 'e-test', name: 'Sunday family', members: s.profiles.slice(0, 2).map((p) => ({ profileId: p.id, slots: { top: by(p.id)?.id, bottom: bot(p.id)?.id } })) }];
+      localStorage.setItem('goyu.v1', JSON.stringify(s)); }""")
+    pg.goto(URL + '#/lookbooks'); pg.reload(); pg.wait_for_timeout(700)
+    ok('Lookbooks has a separate "Family looks" section', pg.locator('.lb-family h2').inner_text() == 'Family looks' and pg.locator('.lb-family-card').count() == 1)
+    pg.locator('.lb-family-card').first.click(); pg.wait_for_timeout(900)
+    ok('…and tapping one opens it in Family Looks', '#/family' in pg.url and pg.locator('.family-result .lineup-fig:not(.ghost)').count() == 2, pg.url)
     # piece editor: no laundry; places added and managed right there
     pg.goto(URL + '#/closet'); pg.wait_for_timeout(500)
     ok('no "Organize" tab', pg.locator('.hub-sub a', has_text='Organize').count() == 0)

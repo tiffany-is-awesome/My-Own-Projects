@@ -1,7 +1,8 @@
 import PackingList from '../components/PackingList.jsx';
 import { useState } from 'react';
+import FamilyLineup from '../components/FamilyLineup.jsx';
 import { useStore } from '../store.jsx';
-import { ConfirmButton, Modal, OutfitThumb, ScoreBadge, useToast, useUndoableDelete, useFeedback } from '../components/common.jsx';
+import { ConfirmButton, Modal, OutfitThumb, ScoreBadge, useUndoableDelete, useFeedback } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
 import { SLOTS, slotOf } from '../data/closet.js';
 
@@ -13,29 +14,6 @@ export function versatility(outfits) {
   const counts = {};
   all.forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
   return { pct, unique: unique.size, slots: all.length, counts };
-}
-
-// ── share links: the lookbook is encoded in the URL (no server needed for the prototype)
-// Each piece travels as a tiny description (name, type, colors, pattern), never a photo, so the link works on any
-// device: the recipient sees illustrations of the pieces.
-export function encodeShare(catalog, outfits, get = () => null) {
-  const g = {};
-  for (const o of outfits) for (const id of Object.values(o.slots || {})) {
-    const it = id && get(id);
-    if (it && !g[id]) g[id] = [it.name, it.category, it.art, (it.colors || []).slice(0, 2).map((c) => [c.name, c.hex]), it.pattern || 'solid', it.sleeve || null];
-  }
-  const payload = {
-    t: catalog.title, k: catalog.kind, tr: catalog.trip, g,
-    o: outfits.map((o) => ({ n: o.name, s: o.slots, m: o.stage?.mode === 'mannequin' ? 'mannequin' : 'flatlay', c: o.context?.prompt })),
-  };
-  const json = JSON.stringify(payload);
-  return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-export function decodeShare(s) {
-  try {
-    const json = decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
-    return JSON.parse(json);
-  } catch { return null; }
 }
 
 function NewLookbook({ onClose }) {
@@ -98,8 +76,38 @@ export function LookbookList({ go, embedded = false }) {
           );
         })}
       </div>
+      <FamilyLooksShelf go={go} />
       {creating && <NewLookbook onClose={() => setCreating(false)} />}
     </div>
+  );
+}
+
+/** Saved family looks (everyone's outfits together), kept apart from one person's own lookbooks. */
+function FamilyLooksShelf({ go }) {
+  const { state, resolve } = useStore();
+  if (!state.ensembles?.length) return null;
+  return (
+    <section className="lb-family">
+      <div className="results-head"><h2 className="h2">Family looks</h2><a className="small" href="#/family/saved">See all</a></div>
+      <p className="tiny muted" style={{ marginTop: 0 }}>Outfits for the whole family, saved from Family Looks.</p>
+      <div className="grid three">
+        {state.ensembles.slice(0, 6).map((e) => {
+          const members = (e.members || []).map((m) => {
+            const profile = state.profiles.find((x) => x.id === m.profileId);
+            return profile ? { profile, outfit: resolve(m.slots), styling: m.styling || {} } : null;
+          }).filter(Boolean);
+          return (
+            <button key={e.id} className="lb-card lb-family-card" onClick={() => { window.__goyuOpenEnsemble = e.id; go('#/family'); }} aria-label={`Open ${e.name}`}>
+              <div className="lb-family-lineup"><FamilyLineup members={members} compact /></div>
+              <div className="card-body">
+                <div className="tiny">FAMILY · {members.map((m) => m.profile.name).join(', ')}</div>
+                <div className="card-name" style={{ fontSize: 16 }}>{e.name}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -107,8 +115,6 @@ export function LookbookDetail({ id, go }) {
   const undoDelete = useUndoableDelete();
   const feedback = useFeedback();
   const { state, dispatch, resolve, get, scoreOf } = useStore();
-  const toast = useToast();
-  const [sharing, setSharing] = useState(false);
   const c = state.catalogs.find((x) => x.id === id);
   if (!c) return <div className="page"><div className="empty">This lookbook no longer exists. <button className="btn sm" onClick={() => go('#/lookbooks')}>Back</button></div></div>;
   const outfits = c.outfitIds.map((oid) => state.outfits.find((o) => o.id === oid)).filter(Boolean);
@@ -117,13 +123,6 @@ export function LookbookDetail({ id, go }) {
 
   const packing = Object.entries(v.counts).map(([gid, n]) => ({ g: get(gid), n })).filter((x) => x.g)
     .sort((a, b) => SLOTS.indexOf(slotOf(a.g)) - SLOTS.indexOf(slotOf(b.g)) || b.n - a.n);
-
-  const hasUploads = outfits.some((o) => Object.values(o.slots).some((sid) => sid && sid.startsWith('u-')));
-  const shareUrl = `${location.origin}${location.pathname}#/share/${encodeShare(c, outfits, get)}`;
-  function copy() {
-    const ok = () => toast('Read-only link copied');
-    try { navigator.clipboard.writeText(shareUrl).then(ok, () => toast('Select the link and copy it')); } catch { toast('Select the link and copy it'); }
-  }
 
   function edit(o) {
     dispatch({ type: 'LOAD_DRAFT', draft: { slots: o.slots, context: o.context, name: o.name, styling: o.styling || {}, stage: { mode: o.stage?.mode || 'flatlay', scene: o.stage?.scene || 'studio', customBg: null } } });
@@ -137,10 +136,6 @@ export function LookbookDetail({ id, go }) {
         <div>
           <div className="label">{isTrip ? `Trip · ${c.trip?.city} · ${c.trip?.days} days` : 'Collection'}</div>
           <h1 className="h1">{c.title}</h1>
-        </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn" onClick={() => go('#/share/' + encodeShare(c, outfits, get))}>Preview shared page</button>
-          <button className="btn primary" onClick={() => setSharing(true)} disabled={!outfits.length}>Share</button>
         </div>
       </div>
 
@@ -187,57 +182,8 @@ export function LookbookDetail({ id, go }) {
         </div>
       )}
 
-      {sharing && (
-        <Modal title="Share this lookbook" onClose={() => setSharing(false)}>
-          <p className="small muted" style={{ marginTop: 0 }}>Anyone with this link sees a clean, read-only lookbook. No sign-in needed, and critique notes stay private.</p>
-          <div className="context-box">
-            <input className="input" readOnly value={shareUrl} onFocus={(e) => e.target.select()} aria-label="Share link" />
-            <button className="btn primary" onClick={copy}>Copy</button>
-          </div>
-          {hasUploads && <p className="tiny" style={{ marginTop: 10 }}>Pieces you uploaded appear only on your device until accounts are switched on (Phase 1).</p>}
-        </Modal>
-      )}
-
       <div style={{ marginTop: 48, borderTop: '1px solid var(--line)', paddingTop: 16 }}>
         <ConfirmButton label="Delete lookbook" confirmLabel={`Delete “${c.title}”? Click again`} onConfirm={() => { undoDelete({ type: 'DELETE_CATALOG', id: c.id }, 'Lookbook deleted'); go('#/lookbooks'); }} />
-      </div>
-    </div>
-  );
-}
-
-export function SharedLookbook({ data, go }) {
-  const { get } = useStore();
-  const p = decodeShare(data);
-  if (!p) return <div className="page"><div className="empty">This share link is invalid or incomplete.</div></div>;
-  const fromLink = (id) => {
-    const d = p.g?.[id];
-    if (!d) return null;
-    const [name, category, art, colors, pattern, sleeve] = d;
-    return { id, name, category, art, colors: (colors || []).map(([n, hex]) => ({ name: n, hex })), pattern, sleeve, shared: true, warmth: 2, formality: 2 };
-  };
-  // The link's own description wins, so everyone sees the same look (her own photos are never in the link).
-  const resolveShared = (slots) => Object.fromEntries(Object.entries(slots || {}).map(([k, v]) => [k, v ? (fromLink(v) || get(v)) : null]));
-  return (
-    <div>
-      <div className="share-hero">
-        <div className="label">{p.k === 'trip' ? `Trip lookbook · ${p.tr?.city || ''}` : 'Seasonal lookbook'}</div>
-        <h1 className="h1" style={{ marginTop: 8 }}>{p.t}</h1>
-        <p className="muted small">{p.o.length} looks · curated with Goyu</p>
-      </div>
-      <div className="page" style={{ paddingTop: 0 }}>
-        <div className="grid">
-          {p.o.map((o, i) => (
-            <div key={i}>
-              <OutfitThumb outfit={{ slots: o.s, stage: { mode: o.m, scene: o.sc } }} resolve={resolveShared} />
-              <div className="card-body">
-                <div className="tiny">{p.k === 'trip' ? `DAY ${i + 1}` : `LOOK ${String(i + 1).padStart(2, '0')}`}</div>
-                <div className="card-name outfit-name">{o.n}</div>
-                <div className="card-meta">{Object.values(resolveShared(o.s)).filter(Boolean).map((g) => g.name).join(' · ')}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-        <div style={{ textAlign: 'center', marginTop: 48 }}><button className="btn" onClick={() => go('#/closet')}>Make your own lookbook</button></div>
       </div>
     </div>
   );

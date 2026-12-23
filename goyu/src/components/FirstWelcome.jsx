@@ -14,7 +14,7 @@ export function shouldWelcome(owned) {
   try {
     if (localStorage.getItem(KEY) === '1' || tourSeen()) return false;
     const h = window.location.hash;
-    if (/^#\/share\//.test(h) || /access_token=|error=|type=recovery/.test(h)) return false;
+    if (/access_token=|error=|type=recovery/.test(h)) return false;
     return owned.length === 0;
   } catch { return false; }
 }
