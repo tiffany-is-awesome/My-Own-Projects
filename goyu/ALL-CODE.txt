@@ -6,7 +6,7 @@ Stack: React 18 + Vite, built into one self-contained HTML file. No backend of i
   styling logic = rules engine (src/ai/critic.js scores outfits, src/ai/generator.js builds them), data = src/store.jsx.
 Unit tests live in src/**/*.test.js (not included here). Change history: CHANGELOG.md.
 
-FILES (68):
+FILES (69):
   src/main.jsx
   src/App.jsx
   src/store.jsx
@@ -57,6 +57,7 @@ FILES (68):
   src/data/family.js
   src/data/photos.js
   src/data/scenes.jsx
+  src/data/styling.js
   src/data/weather.js
   src/photos.js
   src/styles.css
@@ -2380,7 +2381,7 @@ export function alternatives(o, ctx, pool) {
     return best;
   };
   const push = (id, label, r) => { if (r) out.push({ id, label: label(r.piece), outfit: r.next, score: r.sc, delta: r.sc - base }); };
-  push('shoes', (p) => `Different shoes: ${p.name}`, bestSwap(['shoes'], () => true, (_, sc) => sc, base - 10));
+  push('shoes', (p) => `${o.shoes ? 'Different shoes' : 'Add shoes'}: ${p.name}`, bestSwap(['shoes'], () => true, (_, sc) => sc, base - 10));
   push('top', (p) => `Replace the ${isDress(o.top) ? 'dress' : 'top'}: ${p.name}`, bestSwap(['top'], (x) => isDress(x) === isDress(o.top), (_, sc) => sc, base - 10));
   if (!o.outer) push('jacket', (p) => `Add a jacket: ${p.name}`, bestSwap(['outer'], () => true, (_, sc) => sc, base - 8));
   const f0 = formalityOf(o);
@@ -2523,6 +2524,7 @@ export function familyVerdict(members, co = coordination(members.map((m) => m.ou
 // Realistic AI photos, made with the user's own Puter account (Puter's image models; the user covers the cost,
 // usually from Puter's free monthly allowance). Every image made here is labelled as AI wherever it is shown, and it
 // NEVER replaces a photo the user took: it is stored separately (garment.aiImage, outfit.aiLook).
+import { cleanStyling, fastening, armPiece, rollWord } from '../data/styling.js';
 import { loadPuter, puterError } from './claude.js';
 import { CATEGORY_LABEL } from '../data/closet.js';
 
@@ -2618,17 +2620,23 @@ export async function makeImage(prompt, { reference } = {}) {
 }
 
 /** Words for one person's styling choices (rolled sleeves, tuck, jacket). */
-export function describeStyling(st = {}, pieces = []) {
+export function describeStyling(asked = {}, pieces = []) {
   const has = (cat) => pieces.some((p) => p.category === cat);
-  const outer = pieces.find((p) => p.category === 'outer');
+  const slot = (c) => pieces.find((p) => p.category === c);
+  const o = { top: slot('top') || slot('dress'), bottom: slot('bottom'), outer: slot('outer'), shoes: slot('shoes') };
+  const st = cleanStyling(o, asked);   // only what fits these pieces
+  const outer = o.outer;
   const bits = [];
+  const f = fastening(outer);
   if (st.jacket === 'waist' && outer) bits.push(`the ${outer.name.toLowerCase()} tied around the waist by its sleeves (not worn)`);
-  else if (st.jacket === 'closed' && outer) bits.push(`the ${outer.name.toLowerCase()} buttoned or zipped closed`);
-  else if (outer) bits.push(`the ${outer.name.toLowerCase()} worn open`);
-  const sleeveOf = outer && st.jacket !== 'waist' ? 'jacket' : 'top';
-  if (st.sleeves === 'rolled') bits.push(`both ${sleeveOf} sleeves rolled up to the elbow`);
-  if (st.sleeves === 'left') bits.push(`only the left ${sleeveOf} sleeve (on the person's own left) rolled up to the elbow, the right one down`);
-  if (st.sleeves === 'right') bits.push(`only the right ${sleeveOf} sleeve (on the person's own right) rolled up to the elbow, the left one down`);
+  else if (st.jacket === 'closed' && outer) bits.push(`the ${outer.name.toLowerCase()} ${f === 'zip' ? 'zipped up' : f === 'belt' ? 'closed with its belt tied' : 'buttoned up'}`);
+  else if (outer) bits.push(`the ${outer.name.toLowerCase()} worn open${f === 'zip' ? ' (unzipped)' : ''}`);
+  const arm = armPiece(o, st);
+  const how = rollWord(arm) === 'pushed up' ? 'pushed up to the forearm' : 'rolled up to the elbow';
+  const sleeveOf = arm === outer ? 'jacket' : 'top';
+  if (st.sleeves === 'rolled') bits.push(`both ${sleeveOf} sleeves ${how}`);
+  if (st.sleeves === 'left') bits.push(`only the left ${sleeveOf} sleeve (on the person's own left) ${how}, the right one down`);
+  if (st.sleeves === 'right') bits.push(`only the right ${sleeveOf} sleeve (on the person's own right) ${how}, the left one down`);
   if (has('top') && has('bottom')) {
     if (st.tuck === 'in') bits.push('top fully tucked in');
     else if (st.tuck === 'half') bits.push('top loosely tucked in at the front only (a front tuck)');
@@ -2750,7 +2758,8 @@ export async function versatilityAsync(pool, onProgress = () => {}, contexts = V
 export function whyHardToStyle(item, pool) {
   const avail = pool.filter(isAvailable);
   const s = slotOf(item);
-  const need = s === 'shoes' ? ['top', 'bottom'] : s === 'outer' ? ['top', 'shoes'] : s === 'top' && item.category === 'dress' ? ['shoes'] : s === 'top' ? ['bottom', 'shoes'] : ['top', 'shoes'];
+  // shoes are optional, so a missing pair never makes a piece "hard to style"
+  const need = s === 'shoes' ? ['top', 'bottom'] : s === 'outer' ? ['top'] : s === 'top' && item.category === 'dress' ? [] : s === 'top' ? ['bottom'] : ['top'];
   const lacking = need.filter((slot) => {
     const options = avail.filter((g) => slotOf(g) === slot);
     return !options.some((g) => Math.abs((g.formality || 2) - (item.formality || 2)) <= 1.5);
@@ -6579,6 +6588,7 @@ export default function Wiggles() {
 // shoulders, sleeves down the arms, trousers from the waist, shoes on the feet,
 // a tote in the hand, a crossbody across the chest, a scarf around the neck.
 // Pieces with only a photo (your uploads, Gemini photos) are placed as cut-outs on top.
+import { cleanStyling, fastening } from '../data/styling.js';
 import { useId } from 'react';
 import { shade } from '../ai/color.js';
 import { Body, Defs, fabricFor } from './GarmentArt.jsx';
@@ -6788,7 +6798,7 @@ function WornBottom({ item, legs = 'full' }) {
   );
 }
 
-function WornOuter({ item, sleeves = 'down', buttoned = false }) {
+function WornOuter({ item, sleeves = 'down', buttoned = false, fasten = 'button' }) {
   const id = 'w' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const c = item.colors?.[0]?.hex || '#999';
   const fab = fabricFor(item);
@@ -6810,7 +6820,13 @@ function WornOuter({ item, sleeves = 'down', buttoned = false }) {
         lights={['M176 120 Q172 200 170 ' + (hem - 20), 'M144 120 Q138 170 134 210']}>
         {art === 'puffer' && [130, 160, 190, 220, 250].filter((y) => y < hem - 10).map((y) => <path key={y} d={`M110 ${y} Q200 ${y + 5} 290 ${y}`} stroke={shade(c, -0.6)} strokeOpacity=".5" strokeWidth="2" fill="none" filter={`url(#${id}b)`} />)}
         {closed && <line x1="200" y1="104" x2="200" y2={hem} stroke={shade(c, -0.6)} strokeOpacity=".7" strokeWidth="1.4" />}
-        {buttoned && art !== 'puffer' && [130, 166, 202, 238].filter((y) => y < hem - 12).map((y) => <circle key={y} cx="204" cy={y} r="3" fill={shade(c, -0.55)} />)}
+        {buttoned && fasten === 'button' && [130, 166, 202, 238].filter((y) => y < hem - 12).map((y) => <circle key={y} cx="204" cy={y} r="3" fill={shade(c, -0.55)} />)}
+        {closed && fasten === 'zip' && (
+          <g>
+            <line x1="200" y1="104" x2="200" y2={hem} stroke={shade(c, -0.7)} strokeOpacity=".9" strokeWidth="2.6" strokeDasharray="1.6 1.4" />
+            <rect x="196.5" y="112" width="7" height="13" rx="2" fill="#b9b9b9" stroke={shade(c, -0.7)} strokeWidth=".8" />
+          </g>
+        )}
         {art === 'trench' && <g><rect x="128" y="252" width="144" height="9" fill={shade(c, -0.06)} /><rect x="214" y="250" width="9" height="13" fill="none" stroke={shade(c, -0.45)} strokeWidth="1.4" /></g>}
         {art === 'cardigan' && [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => <line key={i} x1={136 + i * 10} y1={hem - 10} x2={136 + i * 10} y2={hem} stroke={shade(c, -0.3)} strokeOpacity=".35" />)}
       </Parts>
@@ -6988,10 +7004,11 @@ const FLOOR = 466;
 const placeFor = (s) => ({ tx: (400 - 400 * s) / 2, ty: FLOOR - 500 * s });
 
 /** size: 1 = a standard adult (175 cm); a child is drawn smaller. Defaults to a typical child size when child is set. */
-export default function Worn({ outfit, photoFor, child = false, size, styling = {} }) {
+export default function Worn({ outfit, photoFor, child = false, size, styling: asked = {} }) {
   const s = 0.9 * (size || (child ? 0.711 : 1));
   const { tx, ty } = placeFor(s);
   const o = outfit || {};
+  const styling = cleanStyling(o, asked);   // only what fits these pieces (no rolled t-shirt sleeves)
   // Every piece is drawn on the mannequin, shaped to the body in its own colors, pattern and fabric, so it always fits
   // and every styling choice shows. (Photos are shown everywhere else: closet, lists, outfit cards.)
   const drawable = (k) => !!o[k];
@@ -7020,7 +7037,7 @@ export default function Worn({ outfit, photoFor, child = false, size, styling = 
         {tuck === 'half' && <defs><clipPath id="front-tuck"><path d="M200 236 L262 236 L262 278 L200 262 Z" /></clipPath></defs>}
         {tied && <TiedFront item={o.outer} />}
         {under && <WornAccessory item={acc} />}
-        {outerOn && <WornOuter item={o.outer} sleeves={styling.sleeves || 'down'} buttoned={styling.jacket === 'closed'} />}
+        {outerOn && <WornOuter item={o.outer} sleeves={styling.sleeves || 'down'} buttoned={styling.jacket === 'closed'} fasten={fastening(o.outer)} />}
         {drawable('bag') && <WornAccessory item={o.bag} />}
         {acc && !under && <WornAccessory item={acc} />}
         </g>
@@ -7579,6 +7596,76 @@ export function sceneForPrompt(prompt = '') {
     if (n > bestN) { bestN = n; best = s; }
   }
   return best;
+}
+
+
+====================================================================================================
+ FILE: goyu/src/data/styling.js
+====================================================================================================
+
+// How each piece can be worn depends on the piece itself: only long sleeves roll up (knits "push up"), zip-ups zip,
+// trenches belt, coats button, and only light layers can be tied around the waist. One place decides this, so the
+// choices offered, the mannequin drawing and the AI photo wording always agree.
+
+const ZIP_WORDS = /\b(zip|zipped|zipper|bomber|track|windbreaker|anorak|hood(ie|ed)?|fleece|shell|rain|softshell|parka)\b/i;
+
+/** 'zip' | 'button' | 'belt' : how this layer closes. */
+export function fastening(outer) {
+  if (!outer) return null;
+  const words = `${outer.name || ''} ${outer.material || ''}`;
+  if (outer.art === 'puffer' || ZIP_WORDS.test(words)) return 'zip';
+  if (outer.art === 'trench') return 'belt';
+  return 'button';
+}
+
+/** Can this piece's sleeves be rolled (or pushed) up? Only long sleeves; never puffers or heavy coats. */
+export function canRoll(item) {
+  if (!item) return false;
+  if (item.category === 'outer') return !['puffer', 'coat'].includes(item.art) && (item.sleeve || 'long') === 'long';
+  if (item.category === 'top') return (item.sleeve || (item.art === 'tee' ? 'short' : 'long')) === 'long';
+  return false;
+}
+
+/** "pushed up" for knits, "rolled up" for everything else. */
+export const rollWord = (item) => (['knit', 'turtleneck', 'cardigan'].includes(item?.art) ? 'pushed up' : 'rolled up');
+
+/** Only light layers can be tied around the waist by their sleeves. */
+export const canTie = (outer) => !!outer && ['cardigan', 'jacket'].includes(outer.art) && outer.weight !== 'heavy';
+
+/** The piece whose sleeves show on the arms: the layer when it's worn, else the top. */
+export const armPiece = (o = {}, st = {}) => (o.outer && st.jacket !== 'waist' ? o.outer : o.top);
+
+/** The styling choices that fit this outfit, with words that fit each piece. */
+export function stylingChoices(o = {}, st = {}) {
+  const out = [];
+  const arm = armPiece(o, st);
+  if (canRoll(arm)) {
+    const w = rollWord(arm), W = w[0].toUpperCase() + w.slice(1);
+    out.push({ id: 'sleeves', label: `Sleeves (${arm.name || 'sleeves'})`, options: [['down', 'Down'], ['rolled', `Both ${w}`], ['left', `Left ${w}`], ['right', `Right ${w}`]], hint: W });
+  }
+  if (o.top && o.top.category !== 'dress' && o.bottom) out.push({ id: 'tuck', label: 'Top', options: [['out', 'Untucked'], ['in', 'Tucked in'], ['half', 'Front tuck']] });
+  if (o.outer) {
+    const f = fastening(o.outer);
+    const closed = f === 'zip' ? ['closed', 'Zipped up'] : f === 'belt' ? ['closed', 'Belted'] : ['closed', 'Buttoned up'];
+    const open = f === 'zip' ? ['open', 'Unzipped'] : ['open', 'Worn open'];
+    out.push({ id: 'jacket', label: o.outer.name || 'Layer', options: [open, closed, ...(canTie(o.outer) ? [['waist', 'Tied around the waist']] : [])] });
+  }
+  if (o.bottom && o.top?.category !== 'dress' && !['skirt', 'shorts'].includes(o.bottom.art)) {
+    out.push({ id: 'legs', label: o.bottom.name || 'Trousers', options: [['full', 'Full length'], ['cuffed', 'Cuffed'], ['rolled', 'Rolled to mid-calf'], ...(o.shoes?.art === 'boot' ? [['boots', 'Tucked into boots']] : [])] });
+  }
+  return out;
+}
+
+/** Drop any styling that no longer fits (e.g. rolled sleeves after switching to a t-shirt). */
+export function cleanStyling(o = {}, st = {}) {
+  const ok = {};
+  const tied = st.jacket === 'waist' && canTie(o.outer);
+  const base = { ...st, jacket: tied ? 'waist' : st.jacket === 'waist' ? 'open' : st.jacket };
+  for (const c of stylingChoices(o, base)) {
+    const v = base[c.id];
+    if (v && c.options.some(([id]) => id === v)) ok[c.id] = v;
+  }
+  return ok;
 }
 
 
@@ -9856,7 +9943,7 @@ export default function DressingRoom({ go, embedded = false }) {
     if (r?.critique) { setAiCrit({ key: lookKey, critique: r.critique }); setSource('claude'); dispatch({ type: 'CACHE_CRITIQUE', key: lookKey, critique: r.critique }); }
     else setAiErr(r?.error || 'The AI stylist is not available here, so the rules engine critique is shown.');
   }
-  const complete = !!(outfit.top && (outfit.bottom || isDress(outfit.top)) && outfit.shoes);
+  const complete = !!(outfit.top && (outfit.bottom || isDress(outfit.top)));   // shoes are optional
   const alts = useMemo(() => (complete ? alternatives(outfit, ctx, pool).slice(0, 5) : []), [complete, outfit, ctx, pool]);
   const stage = draft.stage;
 
@@ -10092,6 +10179,7 @@ import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice
 import { familyLook, reworkMember, familyVerdict, coordination, memberContext, isAvailable, coreKey, missingForOutfit } from '../ai/generator.js';
 import { critique, verdictOf } from '../ai/critic.js';
 import { FamilyStrip } from '../components/Members.jsx';
+import { stylingChoices } from '../data/styling.js';
 import FamilyLineup, { GhostFigure } from '../components/FamilyLineup.jsx';
 import UploadModal from '../components/UploadModal.jsx';
 import { useAiMaker } from '../components/AiPhoto.jsx';
@@ -10116,20 +10204,6 @@ const SLOTS = [
 ];
 
 // How each person wears it. Drawn on the mannequins (for drawn pieces) and described to the AI for photos.
-function stylingChoices(o = {}) {
-  const longSleeves = (it) => it && (it.category === 'outer' || (it.category === 'top' && it.art !== 'tee'));
-  const out = [];
-  if (longSleeves(o.outer) || longSleeves(o.top)) {
-    out.push({ id: 'sleeves', label: 'Sleeves', options: [['down', 'Down'], ['rolled', 'Both rolled up'], ['left', 'Left rolled'], ['right', 'Right rolled']] });
-  }
-  if (o.top && o.top.category !== 'dress' && o.bottom) out.push({ id: 'tuck', label: 'Top', options: [['out', 'Untucked'], ['in', 'Tucked in'], ['half', 'Front tuck']] });
-  if (o.outer) out.push({ id: 'jacket', label: o.outer.name || 'Layer', options: [['open', 'Worn open'], ['closed', 'Buttoned up'], ['waist', 'Tied around the waist']] });
-  if (o.bottom && o.top?.category !== 'dress' && !['skirt', 'shorts'].includes(o.bottom.art)) {
-    out.push({ id: 'legs', label: o.bottom.name || 'Trousers', options: [['full', 'Full length'], ['cuffed', 'Cuffed'], ['rolled', 'Rolled to mid-calf'], ...(o.shoes?.art === 'boot' ? [['boots', 'Tucked into boots']] : [])] });
-  }
-  return out;
-}
-
 const isMe = (p) => p.id === 'p-me' || p.name === 'Me';
 const possessive = (p) => (isMe(p) ? 'Your' : `${p.name}'s`);
 
@@ -10138,7 +10212,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
   const them = isMe(member.profile) ? 'you' : member.profile.name;
   const avail = pool.filter(isAvailable);
   const styling = member.styling || {};
-  const choices = stylingChoices(o);
+  const choices = stylingChoices(o, styling);
   const isDress = o.top?.category === 'dress';
   function pick(slot, item) {
     const next = { ...o, [slot]: item };

@@ -9,6 +9,7 @@ import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice
 import { familyLook, reworkMember, familyVerdict, coordination, memberContext, isAvailable, coreKey, missingForOutfit } from '../ai/generator.js';
 import { critique, verdictOf } from '../ai/critic.js';
 import { FamilyStrip } from '../components/Members.jsx';
+import { stylingChoices } from '../data/styling.js';
 import FamilyLineup, { GhostFigure } from '../components/FamilyLineup.jsx';
 import UploadModal from '../components/UploadModal.jsx';
 import { useAiMaker } from '../components/AiPhoto.jsx';
@@ -33,20 +34,6 @@ const SLOTS = [
 ];
 
 // How each person wears it. Drawn on the mannequins (for drawn pieces) and described to the AI for photos.
-function stylingChoices(o = {}) {
-  const longSleeves = (it) => it && (it.category === 'outer' || (it.category === 'top' && it.art !== 'tee'));
-  const out = [];
-  if (longSleeves(o.outer) || longSleeves(o.top)) {
-    out.push({ id: 'sleeves', label: 'Sleeves', options: [['down', 'Down'], ['rolled', 'Both rolled up'], ['left', 'Left rolled'], ['right', 'Right rolled']] });
-  }
-  if (o.top && o.top.category !== 'dress' && o.bottom) out.push({ id: 'tuck', label: 'Top', options: [['out', 'Untucked'], ['in', 'Tucked in'], ['half', 'Front tuck']] });
-  if (o.outer) out.push({ id: 'jacket', label: o.outer.name || 'Layer', options: [['open', 'Worn open'], ['closed', 'Buttoned up'], ['waist', 'Tied around the waist']] });
-  if (o.bottom && o.top?.category !== 'dress' && !['skirt', 'shorts'].includes(o.bottom.art)) {
-    out.push({ id: 'legs', label: o.bottom.name || 'Trousers', options: [['full', 'Full length'], ['cuffed', 'Cuffed'], ['rolled', 'Rolled to mid-calf'], ...(o.shoes?.art === 'boot' ? [['boots', 'Tucked into boots']] : [])] });
-  }
-  return out;
-}
-
 const isMe = (p) => p.id === 'p-me' || p.name === 'Me';
 const possessive = (p) => (isMe(p) ? 'Your' : `${p.name}'s`);
 
@@ -55,7 +42,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
   const them = isMe(member.profile) ? 'you' : member.profile.name;
   const avail = pool.filter(isAvailable);
   const styling = member.styling || {};
-  const choices = stylingChoices(o);
+  const choices = stylingChoices(o, styling);
   const isDress = o.top?.category === 'dress';
   function pick(slot, item) {
     const next = { ...o, [slot]: item };

@@ -308,7 +308,7 @@ export function alternatives(o, ctx, pool) {
     return best;
   };
   const push = (id, label, r) => { if (r) out.push({ id, label: label(r.piece), outfit: r.next, score: r.sc, delta: r.sc - base }); };
-  push('shoes', (p) => `Different shoes: ${p.name}`, bestSwap(['shoes'], () => true, (_, sc) => sc, base - 10));
+  push('shoes', (p) => `${o.shoes ? 'Different shoes' : 'Add shoes'}: ${p.name}`, bestSwap(['shoes'], () => true, (_, sc) => sc, base - 10));
   push('top', (p) => `Replace the ${isDress(o.top) ? 'dress' : 'top'}: ${p.name}`, bestSwap(['top'], (x) => isDress(x) === isDress(o.top), (_, sc) => sc, base - 10));
   if (!o.outer) push('jacket', (p) => `Add a jacket: ${p.name}`, bestSwap(['outer'], () => true, (_, sc) => sc, base - 8));
   const f0 = formalityOf(o);

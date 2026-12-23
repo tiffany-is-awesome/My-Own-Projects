@@ -46,7 +46,7 @@ with sync_playwright() as p:
     m = pg.locator('.modal'); m.locator('.slot-row').nth(0).locator('.slot-opt').nth(2).click(); pg.wait_for_timeout(150)
     if m.get_by_role('button', name='None', exact=True).count(): m.locator('.slot-row').nth(2).get_by_role('button', name='None').click(); pg.wait_for_timeout(150)
     p0 = m.locator('.member-editor-look svg').inner_html()
-    m.get_by_role('button', name='Right rolled', exact=True).click(); pg.wait_for_timeout(150)
+    m.get_by_role('button', name='Right rolled up', exact=True).click(); pg.wait_for_timeout(150)
     ok('a rolled sleeve is drawn on the mannequin', m.locator('.member-editor-look svg').inner_html() != p0)
     m.get_by_role('button', name='← Back to the family').click(); pg.wait_for_timeout(300)
 

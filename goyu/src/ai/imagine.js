@@ -1,6 +1,7 @@
 // Realistic AI photos, made with the user's own Puter account (Puter's image models; the user covers the cost,
 // usually from Puter's free monthly allowance). Every image made here is labelled as AI wherever it is shown, and it
 // NEVER replaces a photo the user took: it is stored separately (garment.aiImage, outfit.aiLook).
+import { cleanStyling, fastening, armPiece, rollWord } from '../data/styling.js';
 import { loadPuter, puterError } from './claude.js';
 import { CATEGORY_LABEL } from '../data/closet.js';
 
@@ -96,17 +97,23 @@ export async function makeImage(prompt, { reference } = {}) {
 }
 
 /** Words for one person's styling choices (rolled sleeves, tuck, jacket). */
-export function describeStyling(st = {}, pieces = []) {
+export function describeStyling(asked = {}, pieces = []) {
   const has = (cat) => pieces.some((p) => p.category === cat);
-  const outer = pieces.find((p) => p.category === 'outer');
+  const slot = (c) => pieces.find((p) => p.category === c);
+  const o = { top: slot('top') || slot('dress'), bottom: slot('bottom'), outer: slot('outer'), shoes: slot('shoes') };
+  const st = cleanStyling(o, asked);   // only what fits these pieces
+  const outer = o.outer;
   const bits = [];
+  const f = fastening(outer);
   if (st.jacket === 'waist' && outer) bits.push(`the ${outer.name.toLowerCase()} tied around the waist by its sleeves (not worn)`);
-  else if (st.jacket === 'closed' && outer) bits.push(`the ${outer.name.toLowerCase()} buttoned or zipped closed`);
-  else if (outer) bits.push(`the ${outer.name.toLowerCase()} worn open`);
-  const sleeveOf = outer && st.jacket !== 'waist' ? 'jacket' : 'top';
-  if (st.sleeves === 'rolled') bits.push(`both ${sleeveOf} sleeves rolled up to the elbow`);
-  if (st.sleeves === 'left') bits.push(`only the left ${sleeveOf} sleeve (on the person's own left) rolled up to the elbow, the right one down`);
-  if (st.sleeves === 'right') bits.push(`only the right ${sleeveOf} sleeve (on the person's own right) rolled up to the elbow, the left one down`);
+  else if (st.jacket === 'closed' && outer) bits.push(`the ${outer.name.toLowerCase()} ${f === 'zip' ? 'zipped up' : f === 'belt' ? 'closed with its belt tied' : 'buttoned up'}`);
+  else if (outer) bits.push(`the ${outer.name.toLowerCase()} worn open${f === 'zip' ? ' (unzipped)' : ''}`);
+  const arm = armPiece(o, st);
+  const how = rollWord(arm) === 'pushed up' ? 'pushed up to the forearm' : 'rolled up to the elbow';
+  const sleeveOf = arm === outer ? 'jacket' : 'top';
+  if (st.sleeves === 'rolled') bits.push(`both ${sleeveOf} sleeves ${how}`);
+  if (st.sleeves === 'left') bits.push(`only the left ${sleeveOf} sleeve (on the person's own left) ${how}, the right one down`);
+  if (st.sleeves === 'right') bits.push(`only the right ${sleeveOf} sleeve (on the person's own right) ${how}, the left one down`);
   if (has('top') && has('bottom')) {
     if (st.tuck === 'in') bits.push('top fully tucked in');
     else if (st.tuck === 'half') bits.push('top loosely tucked in at the front only (a front tuck)');
