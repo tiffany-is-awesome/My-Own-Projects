@@ -37,6 +37,9 @@
 
 
 
+## Walkthrough video re-filmed (2026-12-23)
+- Starts on the new welcome and the calm Home, shows family profiles in Settings, and says nothing about a demo closet: the family's clothes are filled in off camera for the tour, and the end card says so. Captions placed clear of the welcome note and the profile fields. 2:50, no sound.
+
 ## Tidy-up: fewer extras, things where you'd look (2026-12-23)
 - Removed the floating + button (everything it offered is one tap away).
 - "Worn" is now called "Outfit history" (Closet → Outfits), and the More page lists it.

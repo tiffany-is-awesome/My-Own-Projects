@@ -184,7 +184,7 @@ async def main():
         if on(1):
             await prog(1 / TOTAL)
             await nocard()
-            await cap(1, 'Welcome', ['A quiet hello first: what Goyu is, in three steps.'], hold=0.2, keep=['.fw-title', '.fw-steps', '.fw-go'])
+            await cap(1, 'Welcome', ['A quiet hello first: what Goyu is, in three steps.'], hold=0.2, keep=['.fw-title', '.fw-steps', '.fw-note', '.fw-go'])
             await look(F.locator('.fw-steps').first, s=1.25, after=1.6)
             await reset()
             await click(F.get_by_role('button', name="Let's begin"), after=1.2)
@@ -265,7 +265,7 @@ async def main():
             await click(F.locator('a.icon-link[href="#/settings"]'), after=1.0)
             await cap(5, 'Profiles, in Settings', ['Add family members; set each one’s age and height.'], hold=0.1, keep=['#profiles .family-list'])
             await click(F.get_by_role('button', name="Open Mia's profile"), after=0.8)
-            await cap(5, 'Profiles, in Settings', ['The mannequin is sized to each person.'], hold=0.1, keep=['.profile-figure', '.profile-fields .field-row'])
+            await cap(5, 'Profiles, in Settings', ['The mannequin is sized to each person.'], hold=0.1, keep=['.profile-figure', '.profile-modal input', '.profile-modal .chips', '.profile-modal .label'])
             await type_in(F.get_by_label('Height of Mia in cm (optional)'), '138')
             await look(F.locator('.profile-figure').first, s=1.5, after=1.4)
             await reset()
@@ -411,7 +411,7 @@ async def main():
         # ═══ 13 · End (≈5 s)
         if on(13):
             await prog(13 / TOTAL)
-            await card('<div class="line-in"><div class="logo">Goyu</div><div class="ko">고유 · uniquely yours.</div><p style="font-size:30px;margin-top:20px;color:#1B1B1B;font-weight:700">Go, you!</p><p style="font-size:20px">Free · private · on your phone too</p><p style="font-size:18px">tiffany-is-awesome.github.io/My-Own-Projects/goyu.html</p></div><div data-keep style="position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:3;font-size:13px;color:#6B6B6B;background:#fff;padding:6px 14px;border-radius:99px;white-space:nowrap">Recorded on the real site with the demo closet · weather shown is an example</div>', clothes=16, burst=True, big=True, hold=4.0)
+            await card('<div class="line-in"><div class="logo">Goyu</div><div class="ko">고유 · uniquely yours.</div><p style="font-size:30px;margin-top:20px;color:#1B1B1B;font-weight:700">Go, you!</p><p style="font-size:20px">Free · private · on your phone too</p><p style="font-size:18px">tiffany-is-awesome.github.io/My-Own-Projects/goyu.html</p></div><div data-keep style="position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:3;font-size:13px;color:#6B6B6B;background:#fff;padding:6px 14px;border-radius:99px;white-space:nowrap">Recorded on the real site, with sample clothes filled in for the tour · weather shown is an example</div>', clothes=16, burst=True, big=True, hold=4.0)
             await prog(1)
             await wait(0.6)
 
