@@ -6,7 +6,7 @@ Stack: React 18 + Vite, built into one self-contained HTML file. No backend of i
   styling logic = rules engine (src/ai/critic.js scores outfits, src/ai/generator.js builds them), data = src/store.jsx.
 Unit tests live in src/**/*.test.js (not included here). Change history: CHANGELOG.md.
 
-FILES (69):
+FILES (70):
   src/main.jsx
   src/App.jsx
   src/store.jsx
@@ -22,6 +22,7 @@ FILES (69):
   src/ai/imagine.js
   src/ai/insights.js
   src/ai/inspiration.js
+  src/ai/photocheck.js
   src/ai/planner.js
   src/ai/stylist.js
   src/ai/tagger.js
@@ -3010,6 +3011,118 @@ export const SAMPLE_INSPIRATION = [
 
 
 ====================================================================================================
+ FILE: goyu/src/ai/photocheck.js
+====================================================================================================
+
+// Photo check, on this device: does a clothing photo need retaking? (too dark, washed out, blurry, too small,
+// the piece cut off by the frame, several pieces in one photo, or nothing that looks like a piece at all).
+// Pure functions on raw pixels, so they're quick and testable. When the AI stylist is on, Gemini also says whether
+// the photo shows clothing at all (see tagGarment in stylist.js); that check is added in the upload window.
+
+const lum = (px, i) => 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+
+/** Brightness (mean and spread, 0–255) of an RGBA image. */
+export function brightness({ data, width, height }) {
+  let s = 0, s2 = 0, hot = 0; const n = width * height;
+  for (let i = 0; i < data.length; i += 4) { const l = lum(data, i); s += l; s2 += l * l; if (l >= 250) hot++; }
+  const mean = s / n;
+  return { mean, spread: Math.sqrt(Math.max(0, s2 / n - mean * mean)), clipped: hot / n };
+}
+
+/**
+ * Edge strength: the average of the strongest 0.5% of brightness changes between neighbouring pixels.
+ * A sharp photo has crisp edges somewhere (the garment's outline, seams, folds), even if most of it is plain;
+ * a blurry one has none. Works on the photo as resized for processing (longest side about 640 px).
+ */
+export function edgeStrength({ data, width, height }) {
+  const g = new Float32Array(width * height);
+  for (let p = 0, i = 0; p < g.length; p++, i += 4) g[p] = lum(data, i);
+  const hist = new Uint32Array(256);
+  let n = 0;
+  for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) {
+    const p = y * width + x;
+    const m = Math.min(255, Math.abs(g[p + 1] - g[p - 1]) + Math.abs(g[p + width] - g[p - width]));
+    hist[m | 0]++; n++;
+  }
+  const top = Math.max(1, Math.round(n * 0.005));
+  let left = top, sum = 0;
+  for (let v = 255; v >= 0 && left > 0; v--) { const k = Math.min(hist[v], left); sum += k * v; left -= k; }
+  return sum / top;
+}
+
+/**
+ * How many edges of the photo have a piece running off them. Along each edge, a stretch (at least 12% of it) that
+ * is clearly unlike the rest of that edge, and that starts or ends with a sharp change of color, means something
+ * crosses the frame there. A smooth fade (a gradient background or light falloff) has no sharp change, so it
+ * doesn't count.
+ */
+export function edgeContact({ data, width, height }) {
+  const at = (x, y) => { const i = (y * width + x) * 4; return [data[i], data[i + 1], data[i + 2]]; };
+  const n = 160;
+  const line = (fn, len) => Array.from({ length: n }, (_, k) => fn(Math.min(len - 1, Math.round((k / (n - 1)) * (len - 1)))));
+  const sides = [line((x) => at(x, 1), width), line((x) => at(x, height - 2), width), line((y) => at(1, y), height), line((y) => at(width - 2, y), height)];
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  let count = 0;
+  for (const side of sides) {
+    // smooth a little (JPEG noise), then find that edge's own background: its most common color
+    const sm = side.map((_, k) => [0, 1, 2].map((j) => (side[Math.max(0, k - 1)][j] + side[k][j] + side[Math.min(n - 1, k + 1)][j]) / 3));
+    const bins = new Map();
+    for (const c of sm) { const key = c.map((v) => v >> 5).join(','); bins.set(key, (bins.get(key) || []).concat([c])); }
+    const mode = [...bins.values()].sort((a, b) => b.length - a.length)[0];
+    const bg = [0, 1, 2].map((j) => mode.reduce((a, c) => a + c[j], 0) / mode.length);
+    // runs of samples clearly unlike the background, bordered by a sharp jump
+    let k = 0, found = false;
+    while (k < n && !found) {
+      if (d(sm[k], bg) <= 70) { k++; continue; }
+      const start = k; while (k < n && d(sm[k], bg) > 70) k++;
+      const len = k - start;
+      const sharp = (start > 0 && d(sm[start], sm[start - 1]) > 45) || (k < n && d(sm[k - 1], sm[k]) > 45);
+      if (len >= n * 0.12 && sharp) found = true;
+    }
+    if (found) count++;
+  }
+  return count;
+}
+
+export const PHOTO_TIPS = {
+  dark: { title: 'Too dark', tip: 'Retake it near a window or with the lights on.' },
+  bright: { title: 'Washed out', tip: 'Too much light or flash. Retake it out of direct sun.' },
+  blurry: { title: 'Blurry', tip: 'Hold the phone still and tap the piece to focus, then retake it.' },
+  small: { title: 'Very small photo', tip: 'Use a bigger photo (not a thumbnail or a screenshot of one).' },
+  cutoff: { title: 'Part of it is out of the photo', tip: 'Step back so the whole piece fits, with a little space around it.' },
+  several: { title: 'More than one piece?', tip: 'Goyu reads one piece per photo. Lay out one at a time.' },
+  nothing: { title: 'No piece found', tip: 'Goyu couldn’t find a piece of clothing here. Retake it on a plain background that contrasts with it.' },
+  notclothing: { title: 'This doesn’t look like clothing', tip: 'Skip it, or keep it if the AI got it wrong.' },
+};
+
+/**
+ * Everything worth flagging about a photo. `img` is the resized photo; `orig` the original size; `cut` the
+ * background-removal result ({ cut: 'clean' | 'kept-original', reason, touches, pieces }).
+ * Returns [{ id, title, tip }], most important first; empty when the photo looks fine.
+ */
+export function checkPhoto(img, { origWidth, origHeight, cut = {} } = {}) {
+  const issues = [];
+  const add = (id) => issues.push({ id, ...PHOTO_TIPS[id] });
+  const b = brightness(img);
+  if (b.mean < 48) add('dark');
+  else if (b.clipped >= 0.45 && b.mean > 220) add('bright');     // most of the photo blown out to white
+  // Sharpness relative to the photo's contrast: crisp edges are steep for how bright/dark the photo is.
+  // (Measured: sharp photos 2–5, a slightly soft one 1.7 (fine), a properly blurry one 0.8.)
+  // A flat, featureless photo (a blank wall) has no edges either: that's "nothing found", not "blurry".
+  const e = edgeStrength(img);
+  if (b.spread >= 6 && (e / b.spread < 1.25 || e < 15)) add('blurry');
+  if (origWidth && origHeight && Math.max(origWidth, origHeight) < 320) add('small');
+  if (cut.cut === 'kept-original' && cut.reason === 'too-little' && b.spread < 6) add('nothing');
+  // the piece runs off the photo: either it touches two or more edges, or it fills the whole frame (no background left)
+  // (all four sides busy is more likely a patterned background than a cut-off piece)
+  const sides = edgeContact(img);
+  if ((cut.cut === 'clean' && cut.touches >= 2) || (cut.cut === 'kept-original' && cut.reason === 'too-much') || (sides >= 2 && sides <= 3)) add('cutoff');
+  if (cut.cut === 'clean' && cut.pieces >= 2) add('several');
+  return issues;
+}
+
+
+====================================================================================================
  FILE: goyu/src/ai/planner.js
 ====================================================================================================
 
@@ -3141,9 +3254,11 @@ Reply with ONLY a JSON object, no other text:
   "length": for outerwear "cropped" | "hip" | "long", else null,
   "profile": for shoes "sleek" | "chunky", else null,
   "confidence": 0-1,
-  "note": one short sentence about anything you were unsure of, or ""
+  "note": one short sentence about anything you were unsure of, or "",
+  "isClothing": true if the image shows a wearable clothing item, shoes or accessory; false for anything else (a pet, food, a room, a person's face, furniture),
+  "photoProblem": "" if the photo is fine, else one of "blurry" | "too dark" | "washed out" | "cut off" | "several items"
 }
-If the image is not a clothing item, set "confidence" to 0.`;
+If the image is not a clothing item, set "isClothing" to false and "confidence" to 0.`;
   const r = await ask(prompt, { images: [cutoutBlob], tier: 'default' });
   if (!r.value) return { error: r.error, offline: r.offline };
   return { provider: r.provider, garment: applyTags(deviceDraft, r.value) };
@@ -3176,6 +3291,8 @@ export function applyTags(draft, v = {}) {
     ...(category === 'shoes' ? { profile: oneOf(v.profile, ['sleek', 'chunky'], 'sleek') } : {}),
     confidence: Math.max(0, Math.min(1, Number(v.confidence) || 0.5)),
     aiNote: str(v.note, 200),
+    // the AI's own photo check (added to the on-device one in the upload window)
+    aiPhoto: { isClothing: v.isClothing !== false, problem: oneOf(v.photoProblem, ['blurry', 'too dark', 'washed out', 'cut off', 'several items'], '') },
     taggedBy: 'ai',
     tagSource: 'ai',
     // An AI reading of a photo is still a suggestion. Fabric is hard to judge from a picture, so it always stays
@@ -3359,6 +3476,7 @@ export { short };
 
 import { nearestNamedColor, rgbToHex } from './color.js';
 import { autofill } from '../data/autofill.js';
+import { checkPhoto } from './photocheck.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -3499,7 +3617,7 @@ export function refineCutout(canvas, original) {
   detachSpecks(px, w, h);
   const label = new Int32Array(N).fill(-1);
   let best = -1, bestSize = 0, comp = 0;
-  const stack = [];
+  const stack = [], sizes = [];
   for (let p0 = 0; p0 < N; p0++) {
     if (label[p0] !== -1 || px[p0 * 4 + 3] === 0) continue;
     let size = 0; stack.push(p0); label[p0] = comp;
@@ -3510,6 +3628,7 @@ export function refineCutout(canvas, original) {
       for (const q of nb) if (q >= 0 && label[q] === -1 && px[q * 4 + 3] !== 0) { label[q] = comp; stack.push(q); }
     }
     if (size > bestSize) { bestSize = size; best = comp; }
+    sizes.push(size);
     comp++;
   }
   const coverage = bestSize / N;
@@ -3519,10 +3638,17 @@ export function refineCutout(canvas, original) {
     return { canvas, data: original, cut: 'kept-original', aspect: h / w, reason: coverage > 0.97 ? 'too-much' : 'too-little' };
   }
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  const edge = { l: 0, r: 0, t: 0, b: 0 };   // how much of the piece lies along each edge of the photo
   for (let p = 0; p < N; p++) {
-    if (label[p] === best) { const x = p % w, y = (p / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    else px[p * 4 + 3] = 0;
+    if (label[p] === best) {
+      const x = p % w, y = (p / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x === 0) edge.l++; if (x === w - 1) edge.r++; if (y === 0) edge.t++; if (y === h - 1) edge.b++;
+    } else px[p * 4 + 3] = 0;
   }
+  // the piece runs off the photo on a side when it covers a good part of that edge
+  const touches = (edge.l > h * 0.2) + (edge.r > h * 0.2) + (edge.t > w * 0.2) + (edge.b > w * 0.2);
+  // other big separate shapes: probably another piece in the same photo
+  const pieces = sizes.filter((n) => n >= bestSize * 0.3 && n >= N * 0.02).length;
   ctx.putImageData(data, 0, 0);
   const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03);
   x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
@@ -3531,7 +3657,7 @@ export function refineCutout(canvas, original) {
   out.width = cw; out.height = ch;
   const octx = out.getContext('2d', { willReadFrequently: true });
   octx.drawImage(canvas, x0, y0, cw, ch, 0, 0, cw, ch);
-  return { canvas: out, data: octx.getImageData(0, 0, cw, ch), cut: 'clean', aspect: ch / cw, coverage };
+  return { canvas: out, data: octx.getImageData(0, 0, cw, ch), cut: 'clean', aspect: ch / cw, coverage, touches, pieces };
 }
 
 /** Dominant color of the opaque pixels (tiny k-means, k=3). */
@@ -3644,11 +3770,14 @@ export async function processUpload(file, onStep = () => {}) {
   const hint = KEYWORDS.find((k) => k.re.test(fname)) || guessFromShape(refined.aspect, refined.cut === 'clean' ? shapeHint(data) : null);
   await wait(500);
 
+  // Does the photo need retaking? (too dark, blurry, cut off…) Checked on the full resized photo, before the cut-out.
+  const photoIssues = checkPhoto(original, { origWidth: img.width, origHeight: img.height, cut: refined });
+
   // The device only *measures* colors. The type is a guess (from the file name or the outline); fabric, fit, warmth,
   // formality and the rest are then filled with what's typical for that type (data/autofill.js). All of these stay
   // marked "not checked" so it's clear they're assumptions, and she can correct any of them.
   const { re, material: _m, water: _w, ...tags } = hint;
-  return autofill({
+  const draft = autofill({
     id: 'u-' + Date.now().toString(36),
     name: `${named.name.replace(/\b\w/g, (c) => c.toUpperCase())} ${tags.art === 'tee' ? 'T-Shirt' : tags.art.charAt(0).toUpperCase() + tags.art.slice(1)}`,
     colors: [{ name: named.name, hex: rgbToHex(rgb) }],
@@ -3666,6 +3795,7 @@ export async function processUpload(file, onStep = () => {}) {
     unverified: ['category', 'art', 'pattern', 'material', 'fit', 'warmth', 'formality', 'water', 'style'],
     confidence: KEYWORDS.some((k) => k.re.test(fname)) ? 0.5 : 0.25,
   }, { force: ['name', 'material', 'weight', 'warmth', 'formality', 'water', 'sleeve', 'style', 'fit', 'pattern', 'seasons', 'occasions'] });
+  return { ...draft, photoIssues };
 }
 
 
@@ -6238,6 +6368,7 @@ import { useStore } from '../store.jsx';
 import { fingerprint } from '../photos.js';
 import GarmentArt from './GarmentArt.jsx';
 import { processUpload } from '../ai/tagger.js';
+import { PHOTO_TIPS } from '../ai/photocheck.js';
 import { tagGarment } from '../ai/stylist.js';
 import ItemForm, { blankItem } from './ItemForm.jsx';
 import { autofill, nameFor } from '../data/autofill.js';
@@ -6270,6 +6401,17 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
   const [error, setError] = useState('');
   const inputRef = useRef();
   const patch = (key, p) => setQueue((q) => q.map((x) => (x.key === key ? { ...x, ...p } : x)));
+  // what's worth flagging about a photo: the on-device check, plus the AI's (if it ran). Kept on the job, not the piece.
+  const AI_PROBLEM = { blurry: 'blurry', 'too dark': 'dark', 'washed out': 'bright', 'cut off': 'cutoff', 'several items': 'several' };
+  function issuesFor(device = [], item) {
+    const ids = new Set(device.map((i) => i.id));
+    const out = [...device];
+    const ai = item?.aiPhoto;
+    if (ai && !ai.isClothing) out.unshift({ id: 'notclothing', ...PHOTO_TIPS.notclothing });
+    if (ai?.problem && AI_PROBLEM[ai.problem] && !ids.has(AI_PROBLEM[ai.problem])) out.push({ id: AI_PROBLEM[ai.problem], ...PHOTO_TIPS[AI_PROBLEM[ai.problem]] });
+    return out;
+  }
+  const clean = (it) => { const { photoIssues: _p, aiPhoto: _a, ...rest } = it; return rest; };
 
   async function runAll(fileList) {
     const files = [...(fileList || [])].filter((f) => f.type.startsWith('image/')).slice(0, 12);
@@ -6277,34 +6419,47 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
     setError('');
     const jobs = files.map((file, i) => ({ key: Date.now() + '-' + i, file, state: 'waiting', step: 0 }));
     setQueue(jobs); setSel(0); setPhase('working');
-    for (const job of jobs) { // one at a time keeps the browser responsive and the AI within rate limits
+    for (const job of jobs) await readOne(job);   // one at a time keeps the browser responsive and the AI within rate limits
+    setPhase('review');
+  }
+
+  /** Retake: swap one photo for a new one and read it again, keeping the others. */
+  async function retake(job, file) {
+    if (!file) return;
+    patch(job.key, { file, state: 'working', step: 0, issues: [], item: null, error: '', kept: false });
+    await readOne({ ...job, file });
+  }
+
+  async function readOne(job) {
+    {
       patch(job.key, { state: 'working' });
       try {
-        const g = await processUpload(job.file, (label) => patch(job.key, { step: STEPS.indexOf(label) }));
+        const g0 = await processUpload(job.file, (label) => patch(job.key, { step: STEPS.indexOf(label) }));
+        const device = g0.photoIssues || [];
+        const g = clean(g0);
         g.id = 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         g.status = 'available';
         if (g.cutout === 'kept-original') {
           // The cut-out failed, so the "image" is her whole original photo. Never send that without asking.
-          patch(job.key, { state: 'done', item: g, taggedBy: '', needsConsent: true });
+          patch(job.key, { state: 'done', item: g, taggedBy: '', needsConsent: true, issues: issuesFor(device) });
         } else {
           const blob = await (await fetch(g.image)).blob();
           const ai = await tagGarment(blob, g);
           // Gemini's reading wins; typical values for the type only fill what it left empty (often the occasions).
-          if (ai?.garment) patch(job.key, { state: 'done', item: autofill({ ...ai.garment, autoFields: [] }), taggedBy: ai.provider, sent: 'cut-out' });
-          else patch(job.key, { state: 'done', item: g, taggedBy: '', error: ai?.offline ? '' : ai?.error || '' });
+          if (ai?.garment) patch(job.key, { state: 'done', item: clean(autofill({ ...ai.garment, autoFields: [] })), taggedBy: ai.provider, sent: 'cut-out', issues: issuesFor(device, ai.garment) });
+          else patch(job.key, { state: 'done', item: g, taggedBy: '', error: ai?.offline ? '' : ai?.error || '', issues: issuesFor(device) });
         }
       } catch {
         patch(job.key, { state: 'failed', error: 'This photo could not be read.' });
       }
     }
-    setPhase('review');
   }
 
   async function askWithFullPhoto(job) {
     patch(job.key, { asking: true });
     const blob = await (await fetch(job.item.image)).blob();
     const ai = await tagGarment(blob, job.item);
-    if (ai?.garment) patch(job.key, { asking: false, needsConsent: false, item: autofill({ ...ai.garment, cutout: 'kept-original', autoFields: [] }), taggedBy: ai.provider, sent: 'full photo', error: '' });
+    if (ai?.garment) patch(job.key, { asking: false, needsConsent: false, item: clean(autofill({ ...ai.garment, cutout: 'kept-original', autoFields: [] })), taggedBy: ai.provider, sent: 'full photo', error: '', issues: issuesFor(job.issues || [], ai.garment) });
     else patch(job.key, { asking: false, error: ai?.error || 'Gemini is not available right now. Please fill in the details yourself.' });
   }
 
@@ -6383,13 +6538,29 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
           {queue.length > 1 && (
             <div className="review-list" role="tablist" aria-label="Uploaded pieces">
               {queue.map((x, i) => (
-                <button key={x.key} role="tab" aria-selected={i === sel} className={'review-thumb' + (i === sel ? ' on' : '') + (x.state === 'failed' ? ' failed' : '')} onClick={() => setSel(i)}>
-                  {x.item ? <GarmentArt item={x.item} /> : <span className="tiny">Failed</span>}
+                <button key={x.key} role="tab" aria-selected={i === sel} className={'review-thumb' + (i === sel ? ' on' : '') + (x.state === 'failed' ? ' failed' : '')} onClick={() => setSel(i)} aria-label={`Piece ${i + 1}${x.issues?.length && !x.kept ? ': photo may need retaking' : ''}`}>
+                  {x.item ? <GarmentArt item={x.item} /> : <span className="tiny">{x.state === 'working' ? '…' : 'Failed'}</span>}
+                  {x.issues?.length > 0 && !x.kept && <span className="thumb-warn" aria-hidden="true">!</span>}
                 </button>
               ))}
             </div>
           )}
-          {current.state === 'failed' ? (
+          {current.state !== 'working' && current.issues?.length > 0 && !current.kept && (
+            <div className="photo-check" role="alert">
+              <b>This photo might need retaking</b>
+              <ul>{current.issues.map((i) => <li key={i.id}><b>{/[?!.]$/.test(i.title) ? i.title : i.title + '.'}</b> {i.tip}</li>)}</ul>
+              <div className="photo-check-actions">
+                <label className="btn sm accent">📷 Retake or choose another photo
+                  <input type="file" accept="image/*" hidden onChange={(e) => retake(current, e.target.files?.[0])} />
+                </label>
+                <button type="button" className="btn sm" onClick={() => patch(current.key, { kept: true })}>Keep it anyway</button>
+                {current.issues.some((i) => i.id === 'notclothing' || i.id === 'nothing') && queue.length > 1 && <button type="button" className="btn sm ghost" onClick={() => { setQueue((q) => q.filter((x) => x.key !== current.key)); setSel(0); }}>Skip this one</button>}
+              </div>
+            </div>
+          )}
+          {current.state === 'working' ? (
+            <div className="empty"><div className="loading-bar"><i /></div><p className="small">Reading the new photo…</p></div>
+          ) : current.state === 'failed' ? (
             <div className="empty"><p className="small">{current.error} Try another photo, or add the piece without one.</p></div>
           ) : (
             <div className="confirm">
@@ -9082,6 +9253,15 @@ button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset:
   .modal.video-modal { width: 100%; max-height: 100vh; padding: 12px 10px; }
   .modal.video-modal .walkthrough-video { border-radius: 6px; }
 }
+
+/* photo check: "this photo might need retaking" */
+.photo-check { border: 2px solid var(--warn, #B7791F); background: #FFF8E8; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
+.photo-check ul { margin: 6px 0 10px; padding-left: 18px; }
+.photo-check li { font-size: 14px; line-height: 1.45; }
+.photo-check-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.photo-check-actions label.btn { cursor: pointer; }
+.review-thumb { position: relative; }
+.thumb-warn { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: var(--warn, #B7791F); color: #fff; font-size: 13px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; }
 
 
 ====================================================================================================

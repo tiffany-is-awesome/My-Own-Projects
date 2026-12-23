@@ -56,9 +56,11 @@ Reply with ONLY a JSON object, no other text:
   "length": for outerwear "cropped" | "hip" | "long", else null,
   "profile": for shoes "sleek" | "chunky", else null,
   "confidence": 0-1,
-  "note": one short sentence about anything you were unsure of, or ""
+  "note": one short sentence about anything you were unsure of, or "",
+  "isClothing": true if the image shows a wearable clothing item, shoes or accessory; false for anything else (a pet, food, a room, a person's face, furniture),
+  "photoProblem": "" if the photo is fine, else one of "blurry" | "too dark" | "washed out" | "cut off" | "several items"
 }
-If the image is not a clothing item, set "confidence" to 0.`;
+If the image is not a clothing item, set "isClothing" to false and "confidence" to 0.`;
   const r = await ask(prompt, { images: [cutoutBlob], tier: 'default' });
   if (!r.value) return { error: r.error, offline: r.offline };
   return { provider: r.provider, garment: applyTags(deviceDraft, r.value) };
@@ -91,6 +93,8 @@ export function applyTags(draft, v = {}) {
     ...(category === 'shoes' ? { profile: oneOf(v.profile, ['sleek', 'chunky'], 'sleek') } : {}),
     confidence: Math.max(0, Math.min(1, Number(v.confidence) || 0.5)),
     aiNote: str(v.note, 200),
+    // the AI's own photo check (added to the on-device one in the upload window)
+    aiPhoto: { isClothing: v.isClothing !== false, problem: oneOf(v.photoProblem, ['blurry', 'too dark', 'washed out', 'cut off', 'several items'], '') },
     taggedBy: 'ai',
     tagSource: 'ai',
     // An AI reading of a photo is still a suggestion. Fabric is hard to judge from a picture, so it always stays

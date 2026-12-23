@@ -34,6 +34,26 @@
 
 
 
+
+## 2026-12-23 · Photo check: "this photo might need retaking"
+
+**Why:** the owner asked that adding clothes can tell when something isn't a piece of clothing, or when a photo needs retaking.
+
+**What changed:** every photo is now checked on the device as it's read (`src/ai/photocheck.js`, pure functions on the pixels). If something's off, the review screen shows **"This photo might need retaking"** with the reason and a tip, plus **📷 Retake or choose another photo** (re-reads just that photo; the others stay), **Keep it anyway**, and **Skip this one** when there's nothing to keep. Photos with a problem get a small "!" in the list.
+- **Too dark** (average brightness under 48/255); **washed out** (45%+ of the photo blown out to white).
+- **Blurry:** edge sharpness compared with the photo's contrast. Measured on test photos: sharp 2–5, slightly soft 1.7 (left alone), properly blurry 0.8; flagged under 1.25.
+- **Very small photo** (longest side under 320 px).
+- **Part of it is out of the photo:** the piece touches two or more edges, fills the whole frame, or a sharp-edged patch runs off two or three sides. A smooth gradient background doesn't count, and neither do four busy sides (that's a pattern).
+- **More than one piece?** Two or more big separate shapes.
+- **No piece found:** a plain photo with nothing on it.
+- **This doesn't look like clothing:** when the AI stylist is on, Gemini is also asked whether the photo shows clothing (`isClothing`) and about photo problems (`photoProblem`). Not testable from the recording machine (no AI access); the on-device checks work without AI.
+
+The check notes stay with the upload and are never saved on the piece.
+
+**Checked:** `tests/e2e/photocheck.py` (new, 16 checks) uploads good and bad versions of a photo (sharp, slightly soft, blurry, dark, washed out, tiny, cut off, two pieces, a blank wall) and checks each message, Keep it anyway, Retake and Skip. None of the 9 existing sample photos (gradient background, thin straps, white on beige, low contrast…) gets a false warning. `src/ai/photocheck.test.js` (new, 5 tests).
+
+**Files:** `src/ai/photocheck.js` (new), `src/ai/tagger.js`, `src/ai/stylist.js`, `src/components/UploadModal.jsx`, `src/styles.css`, tests.
+
 ## 2026-12-23 · Shoes truly optional; styling choices that fit each piece
 
 **Why:** the owner asked whether shoes really are optional, whether mannequins need shoes, and pointed out that how you can wear something depends on the piece (a jacket zips, a t-shirt has no sleeves to roll).
