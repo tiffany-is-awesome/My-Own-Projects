@@ -152,13 +152,12 @@ export default function Settings({ go }) {
           <li><b>Saved to your account</b> (Supabase, only when you're signed in): your whole Goyu data. Clothing and inspiration photos are kept as private files in your own account folder. Each account can only read its own data and photos.</li>
           <li><b>Saved in this browser:</b> the same data, so it works offline. "Delete all my data" below removes both copies.</li>
           <li><b>Sent to Open-Meteo</b> (a free weather service, only when you use "📍 Use today's weather"): the city you type, or your rough location (about 10 km) if you tap "Use my location". No name, no clothes. The place and today's forecast are kept on this device so it doesn't ask again. <button type="button" className="linklike plain" onClick={() => { forgetPlace(); toast('Weather place forgotten'); }}>Forget my weather place</button></li>
-          <li><b>Shared lookbook links</b> contain the outfit names and each piece's name, type and colors, <i>no photos</i>. Anyone you send the link to can see those, as illustrations.</li>
         </ul>
       </section>
 
       <DemoCloset />
 
-      {tipsOn() && <section className="settings-sec"><TipJar compact /></section>}
+      <section className="settings-sec" id="milk-tea"><TipJar compact inSettings /></section>
 
       <section className="settings-sec danger">
         <h2 className="h2">Delete my data</h2>

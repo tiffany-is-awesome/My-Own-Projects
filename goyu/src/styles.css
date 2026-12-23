@@ -1269,3 +1269,5 @@ body:has(.calm-sky) .topbar { background: rgba(255,255,255,.72); backdrop-filter
 .lb-family { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
 .lb-family-lineup { background: var(--stage); padding: 12px 8px 0; height: 220px; overflow: hidden; display: grid; align-items: end; }
 .lb-family-card { text-align: left; }
+.tip-soon { margin: 0; padding: 10px 12px; border: 1px dashed #E8C9D2; background: rgba(255,255,255,.6); color: var(--ink-2); }
+.tip-card .tip-actions:empty { display: none; }

@@ -37,6 +37,11 @@
 
 
 
+## A milk tea for the developer (2026-12-23)
+- Settings has a small, polite section: "Has Goyu made getting dressed easier? Treat the developer to a milk tea". No payment options yet: it says plainly that ways to send a treat are coming soon (no buttons that go nowhere). Home and the footer stay quiet until a way to pay is set in config.js.
+- Walkthrough video re-filmed: the new Home with its clothing rail, "take photos with your camera", no lookbook sharing, and a short stop at the milk tea section (2:52, no sound).
+- Removed the last mentions of lookbook sharing (Settings' privacy list, README).
+
 ## Lookbooks: no sharing; family looks have their own section (2026-12-23)
 - Removed lookbook sharing entirely (the Share and "Preview shared page" buttons, the share window and the shared-lookbook page). Old share links open Home.
 - Lookbooks now has a separate "Family looks" section under your own lookbooks: saved family outfits (everyone together), with "See all". Tapping one opens it in Family Looks.

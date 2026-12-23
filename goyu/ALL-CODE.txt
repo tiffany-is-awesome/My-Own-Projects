@@ -281,7 +281,7 @@ export default function App() {
         })}
       </nav>
       <footer className="footer">
-        Goyu · AI stylist: Google Gemini via Puter (free, no key: sign in), checked by a built-in rules engine that also works on its own · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a> · Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>){tipsOn() && <> · <a href="#/settings">🍩 Treat the developer</a></>}
+        Goyu · AI stylist: Google Gemini via Puter (free, no key: sign in), checked by a built-in rules engine that also works on its own · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a> · Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>){tipsOn() && <> · <a href="#/settings">🧋 Treat the developer</a></>}
       </footer>
     </>
   );
@@ -6784,8 +6784,9 @@ export default function Stage({ outfit, mode = 'flatlay', sceneId = 'studio', cu
  FILE: goyu/src/components/TipJar.jsx
 ====================================================================================================
 
-// 🍩 "Treat the developer to a donut": a discreet tip jar, same idea as Tiffo's.
-// Shows nothing until CONFIG.GCASH_QR or CONFIG.TIP_URL is set, so visitors never see a broken button.
+// 🧋 "Treat the developer to a milk tea": a discreet tip jar, same idea as Tiffo's.
+// On Home and in the footer it shows nothing until CONFIG.GCASH_QR or CONFIG.TIP_URL is set. In Settings it is always
+// there (inSettings); until a way to pay is set, it says so plainly instead of showing a button that goes nowhere.
 import { useState } from 'react';
 import { CONFIG } from '../config.js';
 import { useStore } from '../store.jsx';
@@ -6793,27 +6794,28 @@ import { Modal } from './common.jsx';
 
 export const tipsOn = () => !!(CONFIG.GCASH_QR || CONFIG.TIP_URL);
 
-export default function TipJar({ compact = false }) {
+export default function TipJar({ compact = false, inSettings = false }) {
   const { state } = useStore();
   const [qr, setQr] = useState(false);
-  if (!tipsOn()) return null;
+  if (!tipsOn() && !inSettings) return null;
   // Honest "time saved" line: only counts things she actually did in Goyu.
   const outfits = state.outfits.filter((o) => !o.demo).length + state.plans.length + state.history.length;
   return (
     <section className={'tip-card' + (compact ? ' compact' : '')} aria-label="Support the developer">
       <div className="tip-row">
-        <span className="tip-donut" aria-hidden="true">🍩</span>
+        <span className="tip-donut" aria-hidden="true">🧋</span>
         <div>
-          <b>Saved you time? Treat the developer to a donut</b>
-          <div className="small">{outfits > 0 ? `You've saved, planned or worn ${outfits} outfit${outfits > 1 ? 's' : ''} with Goyu. ` : ''}Goyu is free, with no ads. Tips are optional and keep it that way.</div>
+          <b>Has Goyu made getting dressed easier? Treat the developer to a milk tea</b>
+          <div className="small">{outfits > 0 ? `You've saved, planned or worn ${outfits} outfit${outfits > 1 ? 's' : ''} with Goyu. ` : ''}Goyu is free, with no ads. A treat is completely optional, and always appreciated.</div>
         </div>
       </div>
+      {!tipsOn() && <p className="tip-soon tiny">Ways to send a treat are coming soon. Thank you for thinking of it!</p>}
       <div className="tip-actions">
         {CONFIG.GCASH_QR && <button className="btn sm tip-gcash" onClick={() => setQr(true)}><span className="g" aria-hidden="true">G</span> GCash / QR Ph</button>}
         {CONFIG.TIP_URL && <a className="btn sm primary" href={CONFIG.TIP_URL} target="_blank" rel="noopener noreferrer">💳 Card / PayPal</a>}
       </div>
       {qr && (
-        <Modal title="🍩 Treat the developer" onClose={() => setQr(false)}>
+        <Modal title="🧋 Treat the developer" onClose={() => setQr(false)}>
           <div className="tip-qr">
             <p className="small muted">{CONFIG.GCASH_NAME ? `GCash · ${CONFIG.GCASH_NAME}` : 'GCash · Maya · any PH bank'}</p>
             <img src={CONFIG.GCASH_QR} alt="GCash / QR Ph code for tips" />
@@ -10145,6 +10147,8 @@ body:has(.calm-sky) .topbar { background: rgba(255,255,255,.72); backdrop-filter
 .lb-family { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
 .lb-family-lineup { background: var(--stage); padding: 12px 8px 0; height: 220px; overflow: hidden; display: grid; align-items: end; }
 .lb-family-card { text-align: left; }
+.tip-soon { margin: 0; padding: 10px 12px; border: 1px dashed #E8C9D2; background: rgba(255,255,255,.6); color: var(--ink-2); }
+.tip-card .tip-actions:empty { display: none; }
 
 
 ====================================================================================================
@@ -12427,13 +12431,12 @@ export default function Settings({ go }) {
           <li><b>Saved to your account</b> (Supabase, only when you're signed in): your whole Goyu data. Clothing and inspiration photos are kept as private files in your own account folder. Each account can only read its own data and photos.</li>
           <li><b>Saved in this browser:</b> the same data, so it works offline. "Delete all my data" below removes both copies.</li>
           <li><b>Sent to Open-Meteo</b> (a free weather service, only when you use "📍 Use today's weather"): the city you type, or your rough location (about 10 km) if you tap "Use my location". No name, no clothes. The place and today's forecast are kept on this device so it doesn't ask again. <button type="button" className="linklike plain" onClick={() => { forgetPlace(); toast('Weather place forgotten'); }}>Forget my weather place</button></li>
-          <li><b>Shared lookbook links</b> contain the outfit names and each piece's name, type and colors, <i>no photos</i>. Anyone you send the link to can see those, as illustrations.</li>
         </ul>
       </section>
 
       <DemoCloset />
 
-      {tipsOn() && <section className="settings-sec"><TipJar compact /></section>}
+      <section className="settings-sec" id="milk-tea"><TipJar compact inSettings /></section>
 
       <section className="settings-sec danger">
         <h2 className="h2">Delete my data</h2>
