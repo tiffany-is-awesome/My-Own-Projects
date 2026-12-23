@@ -1,0 +1,50 @@
+# Taking photos of clothes: a live camera view on computers (Chrome's fake camera here), the phone's own camera on phones.
+from playwright.sync_api import sync_playwright
+URL = 'http://localhost:8765/goyu.html'
+res = []
+def ok(n, c, d=''): res.append(bool(c)); print('PASS' if c else 'FAIL', n, d)
+errors = []
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
+    c = b.new_context(viewport={'width': 1280, 'height': 860}, permissions=['camera']); pg = c.new_page()
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.route('**/js.puter.com/**', lambda r: r.fulfill(body='', content_type='text/javascript'))
+    pg.goto(URL); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.welcomed','1'); localStorage.setItem('goyu.tourSeen','1')"); pg.reload(); pg.wait_for_timeout(600)
+    ok('Home says you can take photos', 'Take photos' in pg.locator('.hero-lede').inner_text() and pg.get_by_role('button', name='📷 Take a photo').count() == 1)
+    pg.get_by_role('button', name='📷 Take a photo').click(); pg.wait_for_timeout(1500)
+    ok('on a computer, "Take a photo" opens a live camera view', pg.locator('.camera-view video').count() == 1 and pg.evaluate("document.querySelector('.camera-view video').videoWidth > 0"))
+    snap = pg.get_by_role('button', name='Take photo')
+    snap.click(); pg.wait_for_timeout(400); snap.click(); pg.wait_for_timeout(400)
+    ok('snap several: each shows as a thumbnail', pg.locator('.camera-shot').count() == 2)
+    pg.get_by_role('button', name='Remove photo 2').click(); pg.wait_for_timeout(200)
+    ok('a shot can be removed', pg.locator('.camera-shot').count() == 1)
+    pg.get_by_role('button', name='Use 1 photo').click()
+    pg.wait_for_function("!!document.querySelector('.review, .review-thumb, .modal .confirm')", timeout=60000)
+    ok('the photo goes through the usual cut-out and details', pg.locator('.modal').count() == 1)
+    ok('the camera is switched off afterwards', pg.evaluate("![...document.querySelectorAll('video')].some(v => v.srcObject && v.srcObject.active)"))
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    # inside Add clothes
+    pg.get_by_role('button', name='Add your clothes').click(); pg.wait_for_timeout(300)
+    ok('"Add clothes" also offers Take a photo', pg.locator('.modal').get_by_role('button', name='📷 Take a photo').count() == 1)
+    pg.locator('.modal').get_by_role('button', name='📷 Take a photo').click(); pg.wait_for_timeout(800)
+    pg.get_by_role('button', name='Cancel').click(); pg.wait_for_timeout(300)
+    ok('Cancel goes back to choosing photos', pg.get_by_role('button', name='Choose photos').count() == 1)
+    c.close()
+    # blocked camera: a plain explanation, not a blank box
+    c = b.new_context(viewport={'width': 1280, 'height': 860}); pg = c.new_page()
+    pg.add_init_script("navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' }))")
+    pg.goto(URL); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.welcomed','1'); localStorage.setItem('goyu.tourSeen','1')"); pg.reload(); pg.wait_for_timeout(500)
+    pg.get_by_role('button', name='📷 Take a photo').click(); pg.wait_for_timeout(600)
+    ok('a blocked camera is explained', 'camera is blocked' in pg.locator('.modal').inner_text())
+    c.close()
+    # phone: the phone's own camera (a file input asking for the camera)
+    c = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); pg = c.new_page()
+    pg.goto(URL); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.welcomed','1'); localStorage.setItem('goyu.tourSeen','1')"); pg.reload(); pg.wait_for_timeout(500)
+    with pg.expect_file_chooser(timeout=5000) as fc:
+        pg.get_by_role('button', name='Add your clothes').click(); pg.wait_for_timeout(300)
+        pg.locator('.modal').get_by_role('button', name='📷 Take a photo').click()
+    ok('on a phone, "Take a photo" opens the phone\'s camera', fc.value is not None and pg.evaluate("!!document.querySelector('.modal input[capture=environment]')"))
+    c.close()
+    b.close()
+ok('no page errors', not errors, str(errors[:2]))
+print('SUMMARY', sum(res), '/', len(res))

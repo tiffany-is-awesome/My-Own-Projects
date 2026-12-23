@@ -10,7 +10,7 @@ with sync_playwright() as p:
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(URL); pg.wait_for_timeout(600); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.welcomed','1')"); pg.reload(); pg.wait_for_timeout(1500)
         pg.screenshot(path=f'/tmp/goyu-e2e/p-{tag}-landing.png')
-        ok(f'[{tag}] landing: a calm Home with drawn clothes drifting', pg.locator('.home-start .home-drift .drift-cloth:visible').count()>0)
+        ok(f'[{tag}] landing: a calm Home with drawn clothes drifting', pg.locator('.home-start .home-hero .rail-piece').count()>0)
         pg.evaluate("location.hash='#/organize'"); pg.wait_for_timeout(500); pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(500); pg.evaluate("location.hash='#/home'"); pg.wait_for_timeout(400); pg.wait_for_timeout(900)
         ok(f'[{tag}] home shows Today\'s outfit from the closet', pg.locator('.today-card .stage-item').count()>=3)
         before=pg.locator('.today-card h2').inner_text()

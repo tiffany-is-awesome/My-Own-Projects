@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import CameraCapture, { usesNativeCamera } from './CameraCapture.jsx';
 import { Modal, useToast } from './common.jsx';
 import { useStore } from '../store.jsx';
 import { fingerprint } from '../photos.js';
@@ -27,7 +28,7 @@ async function samplePhoto() {
   return new File([blob], 'green-knit-sweater-on-bed.jpg', { type: 'image/jpeg' });
 }
 
-export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
+export default function UploadModal({ onClose, onSaved, ownerName, ownerId, startWithCamera = false }) {
   const { state } = useStore();
   const toast = useToast();
   const [phase, setPhase] = useState('pick'); // pick | working | review
@@ -36,6 +37,12 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState('');
   const inputRef = useRef();
+  const cameraRef = useRef();
+  const [camera, setCamera] = useState(() => startWithCamera && !usesNativeCamera());
+  const openCamera = () => (usesNativeCamera() ? cameraRef.current?.click() : setCamera(true));
+  // "Take a photo" on Home: on a phone, go straight to its camera (if the browser allows it from here; otherwise the
+  // button inside does it)
+  useEffect(() => { if (startWithCamera && usesNativeCamera()) cameraRef.current?.click(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const patch = (key, p) => setQueue((q) => q.map((x) => (x.key === key ? { ...x, ...p } : x)));
   // what's worth flagging about a photo: the on-device check, plus the AI's (if it ran). Kept on the job, not the piece.
   const AI_PROBLEM = { blurry: 'blurry', 'too dark': 'dark', 'washed out': 'bright', 'cut off': 'cutoff', 'several items': 'several' };
@@ -129,7 +136,8 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
 
   return (
     <Modal title={phase === 'review' ? (queue.length > 1 ? `Review ${ready.length} pieces` : 'Check the details') : 'Add pieces'} onClose={onClose} wide={phase !== 'pick'}>
-      {phase === 'pick' && (
+      {phase === 'pick' && camera && <CameraCapture onDone={(files) => { setCamera(false); runAll(files); }} onCancel={() => setCamera(false)} />}
+      {phase === 'pick' && !camera && (
         <>
           <p className="muted small" style={{ marginTop: 0 }}>Choose one photo or several at once (up to 12). Messy photos are fine: on a bed, a hanger or the floor. Each piece is cut out, its colors are measured, and the AI drafts the details for you to check.{ownerName && ownerName !== 'Me' ? <> These go into <b>{ownerName}</b>'s closet.</> : null}</p>
           <div
@@ -141,9 +149,10 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
             <div className="label">Drop photos here</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
               <button className="btn primary" onClick={() => inputRef.current.click()}>Choose photos</button>
-              <label className="btn">Take a photo<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => runAll(e.target.files)} /></label>
+              <button type="button" className="btn" onClick={openCamera}>📷 Take a photo</button>
             </div>
             <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={(e) => runAll(e.target.files)} />
+            <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => runAll(e.target.files)} />
             <span className="tiny">Plain backgrounds give the cleanest cut-out.</span>
           </div>
           {error && <p className="small" style={{ color: 'var(--accent)' }}>{error}</p>}

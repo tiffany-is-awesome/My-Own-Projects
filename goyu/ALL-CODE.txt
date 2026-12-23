@@ -6,7 +6,7 @@ Stack: React 18 + Vite, built into one self-contained HTML file. No backend of i
   styling logic = rules engine (src/ai/critic.js scores outfits, src/ai/generator.js builds them), data = src/store.jsx.
 Unit tests live in src/**/*.test.js (not included here). Change history: CHANGELOG.md.
 
-FILES (74):
+FILES (75):
   src/main.jsx
   src/App.jsx
   src/store.jsx
@@ -30,6 +30,7 @@ FILES (74):
   src/components/Account.jsx
   src/components/AiPhoto.jsx
   src/components/AutoDemoPhotos.jsx
+  src/components/CameraCapture.jsx
   src/components/Choose.jsx
   src/components/ClosetDoors.jsx
   src/components/common.jsx
@@ -39,7 +40,7 @@ FILES (74):
   src/components/FirstWelcome.jsx
   src/components/ForgottenNudge.jsx
   src/components/GarmentArt.jsx
-  src/components/HomeDrift.jsx
+  src/components/HomeHero.jsx
   src/components/HowWorn.jsx
   src/components/ItemForm.jsx
   src/components/LatestLook.jsx
@@ -4367,6 +4368,91 @@ export function DemoPhotoNote() {
 
 
 ====================================================================================================
+ FILE: goyu/src/components/CameraCapture.jsx
+====================================================================================================
+
+// Taking photos of clothes with the device's camera.
+// Phones: the browser's own camera (best quality, with its own focus and flash). Computers: browsers ignore that
+// request and only open a file picker, so a live camera view is shown here instead, and you snap as many as you like.
+import { useEffect, useRef, useState } from 'react';
+
+/** Phones and tablets open their own camera app from a file input; computers need a live view. */
+export const usesNativeCamera = () => {
+  try { return window.matchMedia('(pointer: coarse)').matches || !navigator.mediaDevices?.getUserMedia; } catch { return true; }
+};
+
+export default function CameraCapture({ onDone, onCancel, max = 12 }) {
+  const video = useRef(null);
+  const stream = useRef(null);
+  const [shots, setShots] = useState([]);      // [{ file, url }]
+  const [status, setStatus] = useState('starting'); // starting | live | denied | none
+  const [flash, setFlash] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false })
+      .then((s) => {
+        if (!alive) { s.getTracks().forEach((t) => t.stop()); return; }
+        stream.current = s;
+        if (video.current) { video.current.srcObject = s; video.current.play().catch(() => {}); }
+        setStatus('live');
+      })
+      .catch((e) => { if (alive) setStatus(e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'denied' : 'none'); });
+    return () => { alive = false; stream.current?.getTracks().forEach((t) => t.stop()); };
+  }, []);
+  useEffect(() => () => shots.forEach((s) => URL.revokeObjectURL(s.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function snap() {
+    const v = video.current;
+    if (!v || !v.videoWidth || shots.length >= max) return;
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    c.toBlob((blob) => {
+      if (!blob) return;
+      const file = new File([blob], `camera-${Date.now()}.jpg`, { type: 'image/jpeg' });
+      setShots((s) => [...s, { file, url: URL.createObjectURL(blob) }]);
+    }, 'image/jpeg', 0.92);
+    setFlash(true); setTimeout(() => setFlash(false), 180);
+  }
+  const remove = (i) => setShots((s) => { URL.revokeObjectURL(s[i].url); return s.filter((_, k) => k !== i); });
+  const stop = () => stream.current?.getTracks().forEach((t) => t.stop());
+
+  if (status === 'denied' || status === 'none') {
+    return (
+      <div className="camera-box camera-off">
+        <p className="small"><b>{status === 'denied' ? 'The camera is blocked for this site.' : 'No camera was found.'}</b> {status === 'denied' ? 'Allow camera access in the browser (the icon in the address bar), then try again, or choose photos instead.' : 'Choose photos from this device instead.'}</p>
+        <button type="button" className="btn" onClick={onCancel}>Back</button>
+      </div>
+    );
+  }
+  return (
+    <div className="camera-box">
+      <div className={'camera-view' + (flash ? ' flash' : '')}>
+        <video ref={video} playsInline muted aria-label="Camera view" />
+        {status === 'starting' && <span className="camera-wait small">Starting the camera… (your browser may ask first)</span>}
+      </div>
+      <p className="tiny muted" style={{ margin: '8px 0' }}>One piece at a time, laid flat or on a hanger. Plain backgrounds give the cleanest cut-out.</p>
+      <div className="camera-actions">
+        <button type="button" className="btn ghost" onClick={() => { stop(); onCancel(); }}>Cancel</button>
+        <button type="button" className="btn primary camera-snap" onClick={snap} disabled={status !== 'live' || shots.length >= max} aria-label="Take photo">◉ Take photo</button>
+        <button type="button" className="btn accent" disabled={!shots.length} onClick={() => { stop(); onDone(shots.map((s) => s.file)); }}>
+          {shots.length ? `Use ${shots.length} photo${shots.length > 1 ? 's' : ''}` : 'Use photos'}
+        </button>
+      </div>
+      {shots.length > 0 && (
+        <div className="camera-shots" aria-label="Photos taken">
+          {shots.map((s, i) => (
+            <span key={s.url} className="camera-shot"><img src={s.url} alt={`Photo ${i + 1}`} /><button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => remove(i)}>×</button></span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+====================================================================================================
  FILE: goyu/src/components/Choose.jsx
 ====================================================================================================
 
@@ -5802,59 +5888,79 @@ export default function GarmentArt({ item, className = '', style }) {
 
 
 ====================================================================================================
- FILE: goyu/src/components/HomeDrift.jsx
+ FILE: goyu/src/components/HomeHero.jsx
 ====================================================================================================
 
-// The Home page's relaxing backdrop: a few drawn clothes floating slowly in the margins and small stars twinkling.
-// Decoration only. These are drawings of demo pieces, never added to anyone's closet. They stay out of the middle
-// (where the words are), change with the day, and stay still when the device asks for less motion.
-import { useMemo } from 'react';
+// The Home page's hero: a calm, solid color block with a friendly headline on the left and a clothing rail on the
+// right: drawn pieces on hangers swaying gently from a wooden rod, shoes and a bag on the shelf below, a few stars.
+// On a usual Home the rail holds drawings of the person's own clothes; with an empty closet it holds drawn sample
+// pieces as decoration (never added to the closet). Everything holds still when the device asks for less motion.
 import GarmentArt from './GarmentArt.jsx';
 import { DEMO_CLOSET } from '../data/closet.js';
-import { STAR, STAR_COLORS } from './DayIntro.jsx';
+import { STAR } from './DayIntro.jsx';
 
-// [left %, top %, size px, tilt°] spots around the edges, clear of the centre column
-// [left %, top %, size px, tilt°, where it sits on phones (or 0 = hidden there), on the full page?]
-const SPOTS = [
-  [5, 24, 200, -12, 0, 1], [13, 52, 170, 8, 0, 0], [5, 80, 190, -6, [13, 80], 1], [21, 90, 150, 14, [50, 84], 0], [22, 26, 130, 6, 0, 0],
-  [90, 22, 180, 10, 0, 1], [95, 50, 160, -9, 0, 1], [87, 76, 200, 6, [87, 79], 1], [80, 93, 150, -14, 0, 0], [78, 32, 130, -5, 0, 0],
-  [31, 92, 140, 10, 0, 0], [69, 90, 140, -8, 0, 0],
-];
-const STAR_SPOTS = [[24, 16], [30, 74], [9, 36], [18, 66], [74, 15], [80, 52], [64, 80], [97, 64], [50, 11], [42, 96], [58, 95], [27, 44], [91, 33], [8, 94], [36, 22], [66, 24], [12, 14], [85, 88], [47, 84], [97, 14]];
-const ARTS = ['knit', 'shirt', 'stripe', 'trench', 'dress', 'jeans', 'loafer', 'tote', 'skirt', 'blazer', 'boot', 'turtleneck', 'tee', 'trousers', 'crossbody', 'coat'];
+const HANG = ['top', 'outer', 'dress'];
+const drawn = (g, i) => ({ ...g, id: `rail-${i}-${g.id}`, image: null, aiImage: null }); // always the drawing, never a photo
 
-function pick(seed) {
-  // one of each kind where possible, rotated by the date
-  const byArt = ARTS.map((a) => DEMO_CLOSET.find((g) => g.art === a)).filter(Boolean);
-  const start = seed % byArt.length;
-  return Array.from({ length: SPOTS.length }, (_, i) => byArt[(start + i * 3) % byArt.length]);
+/** Up to five hanging pieces (tops, jackets, dresses) and up to two for the shelf (shoes, a bag). */
+export function railPieces(closet = []) {
+  const avail = closet.filter((g) => !g.status || g.status === 'available');
+  const hang = [];
+  for (const cat of ['outer', 'dress', 'top', 'top', 'outer', 'top']) {
+    const g = avail.find((x) => x.category === cat && x.art !== 'vest' && !hang.includes(x));
+    if (g && hang.length < 5) hang.push(g);
+  }
+  const shelf = [avail.find((g) => g.category === 'shoes'), avail.find((g) => g.category === 'accessory' && ['tote', 'crossbody'].includes(g.art))].filter(Boolean);
+  return { hang, shelf };
+}
+const SAMPLE = (() => {
+  const by = (art) => DEMO_CLOSET.find((g) => g.art === art);
+  return { hang: ['trench', 'shirt', 'dress', 'knit', 'blazer'].map(by).filter(Boolean), shelf: ['loafer', 'tote'].map(by).filter(Boolean) };
+})();
+
+// [left %, garment height px, how far below the rod]
+const SPOTS = [[9, 230, 0], [27, 200, 6], [46, 250, 0], [65, 190, 8], [83, 215, 2]];
+
+export function Rail({ closet }) {
+  const own = railPieces(closet);
+  const { hang, shelf } = own.hang.length ? own : SAMPLE;
+  return (
+    <div className="rail" aria-hidden="true">
+      <div className="rail-rod"><span className="rail-end l" /><span className="rail-end r" /></div>
+      {SPOTS.map(([x, h, dy], i) => {
+        const g = hang[i];
+        return (
+          <div key={i} className="rail-hang" style={{ left: `${x}%`, '--t': `${6.5 + (i % 3) * 1.3}s`, '--d': `${-i * 1.1}s`, top: 34 + dy }}>
+            <svg className="rail-hanger" viewBox="0 0 120 70"><path d="M60 22 C60 16 66 14 66 9 C66 4 62 1 58 1 C54 1 51 4 51 7 M60 22 L8 56 C4 59 6 63 10 63 L110 63 C114 63 116 59 112 56 Z" /></svg>
+            {g && <div className="rail-piece" style={{ height: h, width: h * 0.8 }}><GarmentArt item={drawn(g, i)} /></div>}
+          </div>
+        );
+      })}
+      <div className="rail-shelf" />
+      <div className="rail-on-shelf">
+        {shelf.map((g, i) => <span key={i} className={'shelf-item ' + (g.category === 'shoes' ? 'shoes' : 'bag')}><GarmentArt item={drawn(g, 9 + i)} /></span>)}
+      </div>
+      {[[4, 18, 14], [95, 10, 10], [60, 4, 9], [99, 62, 12], [36, 2, 7]].map(([x, y, s], i) => (
+        <svg key={'s' + i} className="rail-star" viewBox="0 0 24 24" width={s} height={s} style={{ left: `${x}%`, top: `${y}%`, '--t': `${3 + i * 0.7}s` }}><path d={STAR} /></svg>
+      ))}
+    </div>
+  );
 }
 
-export default function HomeDrift({ full = false }) {
-  const d = new Date();
-  const seed = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
-  const clothes = useMemo(() => pick(seed), [seed]);
+/** The hero block: kicker, headline (one warm word), a line of text, then whatever actions the page passes in. */
+export default function HomeHero({ kicker, title, lede, children, closet }) {
   return (
-    <div className={'home-drift' + (full ? ' full' : '')} aria-hidden="true">
-      {SPOTS.map(([x, y, size, rot, ph, fu], i) => {
-        const g = clothes[i];
-        if (!g) return null;
-        const item = { ...g, id: `drift-${g.id}`, image: null, aiImage: null }; // always the drawing, never a photo
-        return (
-          <span key={i} className="drift-cloth" data-phone={ph ? 1 : 0} data-full={fu} style={{ left: `${x}%`, top: `${y}%`, '--px': `${ph ? ph[0] : x}%`, '--py': `${ph ? ph[1] : y}%`, width: size * 0.8, height: size, '--r': `${rot}deg`, '--t': `${11 + (i % 4) * 2.5}s`, '--d': `${-i * 1.7}s` }}>
-            <GarmentArt item={item} />
-          </span>
-        );
-      })}
-      {STAR_SPOTS.map(([x, y], i) => {
-        const size = [10, 14, 20, 12, 26, 9, 17][i % 7];
-        return (
-          <svg key={'s' + i} data-mid={x > 4 && x < 96 && y > 18 && y < 62 ? 1 : 0} className="drift-star" viewBox="0 0 24 24" width={size} height={size} style={{ left: `${x}%`, top: `${y}%`, '--t': `${3 + (i % 5) * 0.9}s`, '--d': `${-i * 0.6}s` }}>
-            <path d={STAR} fill={STAR_COLORS[i % STAR_COLORS.length]} />
-          </svg>
-        );
-      })}
-    </div>
+    <section className="home-hero">
+      <div className="home-hero-inner">
+        <div className="home-hero-copy">
+          <span className="hero-kicker"><span aria-hidden="true">✦</span> {kicker}</span>
+          <h1 className="hero-title">{title}</h1>
+          {lede && <p className="hero-lede">{lede}</p>}
+          {children}
+        </div>
+        <Rail closet={closet} />
+      </div>
+    </section>
   );
 }
 
@@ -6881,7 +6987,8 @@ export function NewHereLink({ className = '' }) {
  FILE: goyu/src/components/UploadModal.jsx
 ====================================================================================================
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import CameraCapture, { usesNativeCamera } from './CameraCapture.jsx';
 import { Modal, useToast } from './common.jsx';
 import { useStore } from '../store.jsx';
 import { fingerprint } from '../photos.js';
@@ -6910,7 +7017,7 @@ async function samplePhoto() {
   return new File([blob], 'green-knit-sweater-on-bed.jpg', { type: 'image/jpeg' });
 }
 
-export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
+export default function UploadModal({ onClose, onSaved, ownerName, ownerId, startWithCamera = false }) {
   const { state } = useStore();
   const toast = useToast();
   const [phase, setPhase] = useState('pick'); // pick | working | review
@@ -6919,6 +7026,12 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState('');
   const inputRef = useRef();
+  const cameraRef = useRef();
+  const [camera, setCamera] = useState(() => startWithCamera && !usesNativeCamera());
+  const openCamera = () => (usesNativeCamera() ? cameraRef.current?.click() : setCamera(true));
+  // "Take a photo" on Home: on a phone, go straight to its camera (if the browser allows it from here; otherwise the
+  // button inside does it)
+  useEffect(() => { if (startWithCamera && usesNativeCamera()) cameraRef.current?.click(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const patch = (key, p) => setQueue((q) => q.map((x) => (x.key === key ? { ...x, ...p } : x)));
   // what's worth flagging about a photo: the on-device check, plus the AI's (if it ran). Kept on the job, not the piece.
   const AI_PROBLEM = { blurry: 'blurry', 'too dark': 'dark', 'washed out': 'bright', 'cut off': 'cutoff', 'several items': 'several' };
@@ -7012,7 +7125,8 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
 
   return (
     <Modal title={phase === 'review' ? (queue.length > 1 ? `Review ${ready.length} pieces` : 'Check the details') : 'Add pieces'} onClose={onClose} wide={phase !== 'pick'}>
-      {phase === 'pick' && (
+      {phase === 'pick' && camera && <CameraCapture onDone={(files) => { setCamera(false); runAll(files); }} onCancel={() => setCamera(false)} />}
+      {phase === 'pick' && !camera && (
         <>
           <p className="muted small" style={{ marginTop: 0 }}>Choose one photo or several at once (up to 12). Messy photos are fine: on a bed, a hanger or the floor. Each piece is cut out, its colors are measured, and the AI drafts the details for you to check.{ownerName && ownerName !== 'Me' ? <> These go into <b>{ownerName}</b>'s closet.</> : null}</p>
           <div
@@ -7024,9 +7138,10 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
             <div className="label">Drop photos here</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
               <button className="btn primary" onClick={() => inputRef.current.click()}>Choose photos</button>
-              <label className="btn">Take a photo<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => runAll(e.target.files)} /></label>
+              <button type="button" className="btn" onClick={openCamera}>📷 Take a photo</button>
             </div>
             <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={(e) => runAll(e.target.files)} />
+            <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => runAll(e.target.files)} />
             <span className="tiny">Plain backgrounds give the cleanest cut-out.</span>
           </div>
           {error && <p className="small" style={{ color: 'var(--accent)' }}>{error}</p>}
@@ -9957,6 +10072,79 @@ body:has(.calm-sky) .topbar { background: rgba(255,255,255,.72); backdrop-filter
 .places-edit li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
 /* the mannequin's "Add … clothes" button stays centred when pressed (the general 1px press would replace its centring) */
 .lineup-fig.ghost .ghost-action:active, .lineup-fig.ghost .ghost-action.wiggle, .lineup-fig.ghost .ghost-action[class*="jump"] { transform: translate(-50%, -50%) !important; animation: none !important; }
+.start-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.start-cam { border-radius: 999px; height: 50px; padding: 0 24px; background: rgba(255,255,255,.8); }
+/* camera (computers) */
+.camera-box { display: grid; gap: 4px; }
+.camera-view { position: relative; background: #111; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; display: grid; place-items: center; }
+.camera-view video { width: 100%; height: 100%; object-fit: cover; }
+.camera-view.flash::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: .7; animation: camFlash .18s ease-out forwards; }
+@keyframes camFlash { to { opacity: 0; } }
+.camera-wait { position: absolute; color: #fff; }
+.camera-actions { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.camera-snap { min-width: 160px; }
+.camera-shots { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.camera-shot { position: relative; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.camera-shot img { width: 100%; height: 100%; object-fit: cover; }
+.camera-shot button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; }
+.camera-off { padding: 18px; border: 1px dashed var(--line); border-radius: 12px; }
+
+/* ── Home hero: one calm, solid block in Goyu's own colors (stage gray, ink, red), with a clothing rail */
+.home-start, .home.calm { padding-top: 0; }
+.home-start { min-height: 0; display: block; padding-left: 0; padding-right: 0; max-width: none; }
+.home-hero { background: var(--stage); color: var(--ink); width: 100vw; margin-left: calc(50% - 50vw); margin-bottom: 28px; border-bottom: 1px solid var(--line); }
+.home-hero-inner { max-width: 1240px; margin: 0 auto; padding: 56px var(--pad) 0; display: grid; grid-template-columns: 1.05fr 1fr; gap: 32px; align-items: end; min-height: 440px; }
+.home-hero-copy { padding-bottom: 60px; display: grid; gap: 14px; justify-items: start; animation: calmIn .8s ease both; }
+.hero-kicker { font-size: 12px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
+.home-hero .hero-title { display: block; margin: 0; font-family: var(--font); font-weight: 700; font-size: clamp(34px, 4.8vw, 56px); line-height: 1.06; letter-spacing: -.025em; color: var(--ink); }
+.hero-title em { font-style: normal; color: var(--accent); }
+.hero-lede { margin: 0; font-size: 16.5px; line-height: 1.6; color: var(--ink-2); max-width: 520px; }
+.hero-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.hero-buttons .btn { height: 50px; padding: 0 26px; }
+.hero-quiet { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; margin-top: 4px; }
+.hero-quiet .linklike, .hero-quiet .new-here { margin: 0; }
+.hero-chips { margin-top: 8px; }
+.hero-chips .chip { background: var(--paper); }
+
+/* the rail: a slim black rod, black hangers, a white shelf */
+.rail { position: relative; height: 400px; align-self: end; }
+.rail-rod { position: absolute; left: 3%; right: 3%; top: 31px; height: 4px; border-radius: 2px; background: var(--ink); }
+.rail-end { position: absolute; top: -3px; width: 4px; height: 400px; border-radius: 2px; background: var(--ink); }
+.rail-end.l { left: -2px; } .rail-end.r { right: -2px; }
+.rail-hang { position: absolute; transform: translateX(-50%); transform-origin: 50% 0; display: grid; justify-items: center; animation: railSway var(--t) ease-in-out var(--d) infinite alternate; }
+@keyframes railSway { from { transform: translateX(-50%) rotate(-1.6deg); } to { transform: translateX(-50%) rotate(1.6deg); } }
+.rail-hanger { width: 56px; height: 33px; overflow: visible; position: relative; z-index: 2; }
+.rail-hanger path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.rail-piece { margin-top: -26px; filter: drop-shadow(0 10px 14px rgba(0,0,0,.10)); }
+.rail-piece svg, .rail-piece img, .shelf-item svg, .shelf-item img { width: 100%; height: 100%; }
+.rail-piece .contact-shadow, .shelf-item .contact-shadow { display: none; }
+.rail-shelf { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: var(--paper); border: 1px solid var(--line); border-bottom: 0; }
+.rail-on-shelf { position: absolute; right: 8%; bottom: 13px; display: flex; align-items: flex-end; gap: 8px; }
+.shelf-item.shoes { width: 150px; height: 130px; margin-bottom: -18px; }
+.shelf-item.bag { width: 92px; height: 112px; }
+.rail-star { position: absolute; fill: var(--accent); animation: twinkle var(--t) ease-in-out infinite; }
+.rail-star:nth-of-type(2n) { fill: var(--ink); }
+@media (max-width: 900px) {
+  .home-hero-inner { grid-template-columns: 1fr; min-height: 0; padding-top: 36px; gap: 8px; }
+  .home-hero-copy { padding-bottom: 8px; }
+  .rail { height: 270px; margin: 0 -8px; }
+  .rail-end { height: 270px; }
+  .rail-piece { transform: scale(.66); transform-origin: 50% 0; }
+  .rail-hanger { width: 40px; height: 24px; }
+  .shelf-item.shoes { width: 100px; height: 88px; margin-bottom: -12px; } .shelf-item.bag { width: 64px; height: 78px; }
+}
+@media (prefers-reduced-motion: reduce) { .rail-hang, .rail-star, .home-hero-copy { animation: none !important; } }
+.home-start .home-hero { margin-bottom: 0; }
+.home-start .home-hero-inner { min-height: calc(100vh - 150px); }
+@media (max-width: 900px) { .home-start .home-hero-inner { min-height: 0; } }
+.hero-buttons .btn { border-radius: 0; box-shadow: none; }
+.rail-end { height: 369px; }
+@media (max-width: 900px) { .rail-end { height: 239px; } }
+.home-start .home-hero-inner { min-height: calc(100vh - 160px); align-items: stretch; }
+.home-start .home-hero-copy { align-self: center; padding-bottom: 40px; }
+.home-start .rail { align-self: end; }
+@media (max-width: 900px) { .home-start .home-hero-inner { min-height: 0; } }
+.home-hero { overflow: hidden; }
 
 
 ====================================================================================================
@@ -12414,8 +12602,7 @@ export default function StyleMe({ id, go }) {
 
 import { Avatar, colorOf } from '../components/Members.jsx';
 import { NewHereLink } from '../components/Tour.jsx';
-import { CalmSky, Hanger } from '../components/FirstWelcome.jsx';
-import HomeDrift from '../components/HomeDrift.jsx';
+import HomeHero from '../components/HomeHero.jsx';
 // Home: an honest start (empty closet → add clothes or try the demo), then quick actions.
 import { useMemo, useState } from 'react';
 import { ScoreBadge, PieceList, HeartButton, Verdict, WhyDetails } from '../components/common.jsx';
@@ -12503,16 +12690,14 @@ export default function Welcome({ go }) {
     const goOccasion = (id) => { const choice = startChoice({ occasion: id }); dispatch({ type: 'SET_CONTEXT', context: contextOf(choice), choice }); go('#/create/go'); };
     return (
       <div className="page home calm">
-        <CalmSky />
-        <HomeDrift full />
-        <header className="calm-head">
-          <span className="calm-hello">{greeting()}{profile.name !== 'Me' ? `, ${profile.name}` : ''}</span>
-          <h1 className="h1">{profile.name === 'Me' ? 'What are you dressing for?' : `What is ${profile.name} dressing for?`}</h1>
-          <div className="calm-occasions" role="group" aria-label="Quick outfit for">
+        <HomeHero closet={owned} kicker={`${greeting()}${profile.name !== 'Me' ? `, ${profile.name}` : ''}`}
+          title={<>{profile.name === 'Me' ? 'What are you ' : `What is ${profile.name} `}<em>dressing</em> for?</>}
+          lede={`Pick the occasion: Goyu picks the outfit from ${who} own closet.`}>
+          <div className="calm-occasions hero-chips" role="group" aria-label="Quick outfit for">
             {QUICK.map(([id, l]) => <button key={id} className="chip" onClick={() => goOccasion(id)}>{l}</button>)}
             <button className="chip accent-chip" onClick={() => go('#/create')}>Something else…</button>
           </div>
-        </header>
+        </HomeHero>
         {missing.length === 0 ? <TodayCard /> : (
           <div className="empty calm-empty"><p className="small">Add {missing.join(', ')} and Goyu can suggest complete outfits from {who} closet.</p><button className="btn accent" onClick={() => setUploading(true)}>Add clothes</button></div>
         )}
@@ -12529,6 +12714,7 @@ export default function Welcome({ go }) {
         </button>
         <nav className="calm-links" aria-label="More">
           <button className="link-btn" onClick={() => setUploading(true)}>Add clothes</button>
+          <button className="link-btn" onClick={() => setUploading('camera')}>Take a photo of a piece</button>
           <button className="link-btn" onClick={() => go('#/insights')}>Rediscover my closet</button>
           <button className="link-btn" onClick={() => go('#/calendar')}>Plan the week</button>
           <button className="link-btn" onClick={() => go('#/history')}>Outfit history</button>
@@ -12544,28 +12730,25 @@ export default function Welcome({ go }) {
         <p className="tiny muted calm-count">{owned.length} pieces in {who} closet</p>
         <div className="calm-count"><NewHereLink /></div>
         <div className="calm-tip"><TipJar /></div>
-        {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} />}
+        {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} startWithCamera={uploading === 'camera'} />}
       </div>
     );
   }
 
   return (
     <div className="page home-start">
-      <CalmSky />
-      <HomeDrift />
-      <div className="start-inner">
-        <Hanger className="start-hanger" />
-        <span className="calm-hello">{greeting()}</span>
-        <h1 className="h1 start-title">Let's start {who} closet.</h1>
-        <p className="muted start-lede">Add photos of {who} clothes, however messy. Goyu turns them into outfits for the day, the weather and the whole family.</p>
-        <button className="btn accent start-go" onClick={() => setUploading(true)}>Add {who} clothes</button>
-        <p className="tiny muted start-steps">Add clothes <span aria-hidden="true">·</span> pick the occasion <span aria-hidden="true">·</span> get outfits that work</p>
-        <div className="start-quiet">
+      <HomeHero closet={[]} kicker="Your personal stylist" title={<>Let's start {who} <em>closet</em>.</>}
+        lede={`Take photos of ${who} clothes or pick them from ${who === 'your' ? 'your' : 'the'} gallery, however messy. Goyu turns them into outfits for the day, the weather and the whole family.`}>
+        <div className="hero-buttons">
+          <button className="btn accent hero-go start-go" onClick={() => setUploading(true)}>Add {who} clothes</button>
+          <button className="btn hero-cam start-cam" onClick={() => setUploading('camera')}>📷 Take a photo</button>
+        </div>
+        <div className="hero-quiet">
           {!hasDemo && <DemoPreviewButton className="linklike" />}
           <NewHereLink />
         </div>
-      </div>
-      {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} />}
+      </HomeHero>
+      {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} startWithCamera={uploading === 'camera'} />}
     </div>
   );
 }

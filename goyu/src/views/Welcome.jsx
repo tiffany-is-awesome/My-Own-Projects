@@ -1,7 +1,6 @@
 import { Avatar, colorOf } from '../components/Members.jsx';
 import { NewHereLink } from '../components/Tour.jsx';
-import { CalmSky, Hanger } from '../components/FirstWelcome.jsx';
-import HomeDrift from '../components/HomeDrift.jsx';
+import HomeHero from '../components/HomeHero.jsx';
 // Home: an honest start (empty closet → add clothes or try the demo), then quick actions.
 import { useMemo, useState } from 'react';
 import { ScoreBadge, PieceList, HeartButton, Verdict, WhyDetails } from '../components/common.jsx';
@@ -89,16 +88,14 @@ export default function Welcome({ go }) {
     const goOccasion = (id) => { const choice = startChoice({ occasion: id }); dispatch({ type: 'SET_CONTEXT', context: contextOf(choice), choice }); go('#/create/go'); };
     return (
       <div className="page home calm">
-        <CalmSky />
-        <HomeDrift full />
-        <header className="calm-head">
-          <span className="calm-hello">{greeting()}{profile.name !== 'Me' ? `, ${profile.name}` : ''}</span>
-          <h1 className="h1">{profile.name === 'Me' ? 'What are you dressing for?' : `What is ${profile.name} dressing for?`}</h1>
-          <div className="calm-occasions" role="group" aria-label="Quick outfit for">
+        <HomeHero closet={owned} kicker={`${greeting()}${profile.name !== 'Me' ? `, ${profile.name}` : ''}`}
+          title={<>{profile.name === 'Me' ? 'What are you ' : `What is ${profile.name} `}<em>dressing</em> for?</>}
+          lede={`Pick the occasion: Goyu picks the outfit from ${who} own closet.`}>
+          <div className="calm-occasions hero-chips" role="group" aria-label="Quick outfit for">
             {QUICK.map(([id, l]) => <button key={id} className="chip" onClick={() => goOccasion(id)}>{l}</button>)}
             <button className="chip accent-chip" onClick={() => go('#/create')}>Something else…</button>
           </div>
-        </header>
+        </HomeHero>
         {missing.length === 0 ? <TodayCard /> : (
           <div className="empty calm-empty"><p className="small">Add {missing.join(', ')} and Goyu can suggest complete outfits from {who} closet.</p><button className="btn accent" onClick={() => setUploading(true)}>Add clothes</button></div>
         )}
@@ -115,6 +112,7 @@ export default function Welcome({ go }) {
         </button>
         <nav className="calm-links" aria-label="More">
           <button className="link-btn" onClick={() => setUploading(true)}>Add clothes</button>
+          <button className="link-btn" onClick={() => setUploading('camera')}>Take a photo of a piece</button>
           <button className="link-btn" onClick={() => go('#/insights')}>Rediscover my closet</button>
           <button className="link-btn" onClick={() => go('#/calendar')}>Plan the week</button>
           <button className="link-btn" onClick={() => go('#/history')}>Outfit history</button>
@@ -130,28 +128,25 @@ export default function Welcome({ go }) {
         <p className="tiny muted calm-count">{owned.length} pieces in {who} closet</p>
         <div className="calm-count"><NewHereLink /></div>
         <div className="calm-tip"><TipJar /></div>
-        {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} />}
+        {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} startWithCamera={uploading === 'camera'} />}
       </div>
     );
   }
 
   return (
     <div className="page home-start">
-      <CalmSky />
-      <HomeDrift />
-      <div className="start-inner">
-        <Hanger className="start-hanger" />
-        <span className="calm-hello">{greeting()}</span>
-        <h1 className="h1 start-title">Let's start {who} closet.</h1>
-        <p className="muted start-lede">Add photos of {who} clothes, however messy. Goyu turns them into outfits for the day, the weather and the whole family.</p>
-        <button className="btn accent start-go" onClick={() => setUploading(true)}>Add {who} clothes</button>
-        <p className="tiny muted start-steps">Add clothes <span aria-hidden="true">·</span> pick the occasion <span aria-hidden="true">·</span> get outfits that work</p>
-        <div className="start-quiet">
+      <HomeHero closet={[]} kicker="Your personal stylist" title={<>Let's start {who} <em>closet</em>.</>}
+        lede={`Take photos of ${who} clothes or pick them from ${who === 'your' ? 'your' : 'the'} gallery, however messy. Goyu turns them into outfits for the day, the weather and the whole family.`}>
+        <div className="hero-buttons">
+          <button className="btn accent hero-go start-go" onClick={() => setUploading(true)}>Add {who} clothes</button>
+          <button className="btn hero-cam start-cam" onClick={() => setUploading('camera')}>📷 Take a photo</button>
+        </div>
+        <div className="hero-quiet">
           {!hasDemo && <DemoPreviewButton className="linklike" />}
           <NewHereLink />
         </div>
-      </div>
-      {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} />}
+      </HomeHero>
+      {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} startWithCamera={uploading === 'camera'} />}
     </div>
   );
 }

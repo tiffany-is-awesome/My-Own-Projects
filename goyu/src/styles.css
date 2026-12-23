@@ -1195,3 +1195,76 @@ body:has(.calm-sky) .topbar { background: rgba(255,255,255,.72); backdrop-filter
 .places-edit li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
 /* the mannequin's "Add … clothes" button stays centred when pressed (the general 1px press would replace its centring) */
 .lineup-fig.ghost .ghost-action:active, .lineup-fig.ghost .ghost-action.wiggle, .lineup-fig.ghost .ghost-action[class*="jump"] { transform: translate(-50%, -50%) !important; animation: none !important; }
+.start-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.start-cam { border-radius: 999px; height: 50px; padding: 0 24px; background: rgba(255,255,255,.8); }
+/* camera (computers) */
+.camera-box { display: grid; gap: 4px; }
+.camera-view { position: relative; background: #111; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; display: grid; place-items: center; }
+.camera-view video { width: 100%; height: 100%; object-fit: cover; }
+.camera-view.flash::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: .7; animation: camFlash .18s ease-out forwards; }
+@keyframes camFlash { to { opacity: 0; } }
+.camera-wait { position: absolute; color: #fff; }
+.camera-actions { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.camera-snap { min-width: 160px; }
+.camera-shots { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.camera-shot { position: relative; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.camera-shot img { width: 100%; height: 100%; object-fit: cover; }
+.camera-shot button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; }
+.camera-off { padding: 18px; border: 1px dashed var(--line); border-radius: 12px; }
+
+/* ── Home hero: one calm, solid block in Goyu's own colors (stage gray, ink, red), with a clothing rail */
+.home-start, .home.calm { padding-top: 0; }
+.home-start { min-height: 0; display: block; padding-left: 0; padding-right: 0; max-width: none; }
+.home-hero { background: var(--stage); color: var(--ink); width: 100vw; margin-left: calc(50% - 50vw); margin-bottom: 28px; border-bottom: 1px solid var(--line); }
+.home-hero-inner { max-width: 1240px; margin: 0 auto; padding: 56px var(--pad) 0; display: grid; grid-template-columns: 1.05fr 1fr; gap: 32px; align-items: end; min-height: 440px; }
+.home-hero-copy { padding-bottom: 60px; display: grid; gap: 14px; justify-items: start; animation: calmIn .8s ease both; }
+.hero-kicker { font-size: 12px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
+.home-hero .hero-title { display: block; margin: 0; font-family: var(--font); font-weight: 700; font-size: clamp(34px, 4.8vw, 56px); line-height: 1.06; letter-spacing: -.025em; color: var(--ink); }
+.hero-title em { font-style: normal; color: var(--accent); }
+.hero-lede { margin: 0; font-size: 16.5px; line-height: 1.6; color: var(--ink-2); max-width: 520px; }
+.hero-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.hero-buttons .btn { height: 50px; padding: 0 26px; }
+.hero-quiet { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; margin-top: 4px; }
+.hero-quiet .linklike, .hero-quiet .new-here { margin: 0; }
+.hero-chips { margin-top: 8px; }
+.hero-chips .chip { background: var(--paper); }
+
+/* the rail: a slim black rod, black hangers, a white shelf */
+.rail { position: relative; height: 400px; align-self: end; }
+.rail-rod { position: absolute; left: 3%; right: 3%; top: 31px; height: 4px; border-radius: 2px; background: var(--ink); }
+.rail-end { position: absolute; top: -3px; width: 4px; height: 400px; border-radius: 2px; background: var(--ink); }
+.rail-end.l { left: -2px; } .rail-end.r { right: -2px; }
+.rail-hang { position: absolute; transform: translateX(-50%); transform-origin: 50% 0; display: grid; justify-items: center; animation: railSway var(--t) ease-in-out var(--d) infinite alternate; }
+@keyframes railSway { from { transform: translateX(-50%) rotate(-1.6deg); } to { transform: translateX(-50%) rotate(1.6deg); } }
+.rail-hanger { width: 56px; height: 33px; overflow: visible; position: relative; z-index: 2; }
+.rail-hanger path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.rail-piece { margin-top: -26px; filter: drop-shadow(0 10px 14px rgba(0,0,0,.10)); }
+.rail-piece svg, .rail-piece img, .shelf-item svg, .shelf-item img { width: 100%; height: 100%; }
+.rail-piece .contact-shadow, .shelf-item .contact-shadow { display: none; }
+.rail-shelf { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: var(--paper); border: 1px solid var(--line); border-bottom: 0; }
+.rail-on-shelf { position: absolute; right: 8%; bottom: 13px; display: flex; align-items: flex-end; gap: 8px; }
+.shelf-item.shoes { width: 150px; height: 130px; margin-bottom: -18px; }
+.shelf-item.bag { width: 92px; height: 112px; }
+.rail-star { position: absolute; fill: var(--accent); animation: twinkle var(--t) ease-in-out infinite; }
+.rail-star:nth-of-type(2n) { fill: var(--ink); }
+@media (max-width: 900px) {
+  .home-hero-inner { grid-template-columns: 1fr; min-height: 0; padding-top: 36px; gap: 8px; }
+  .home-hero-copy { padding-bottom: 8px; }
+  .rail { height: 270px; margin: 0 -8px; }
+  .rail-end { height: 270px; }
+  .rail-piece { transform: scale(.66); transform-origin: 50% 0; }
+  .rail-hanger { width: 40px; height: 24px; }
+  .shelf-item.shoes { width: 100px; height: 88px; margin-bottom: -12px; } .shelf-item.bag { width: 64px; height: 78px; }
+}
+@media (prefers-reduced-motion: reduce) { .rail-hang, .rail-star, .home-hero-copy { animation: none !important; } }
+.home-start .home-hero { margin-bottom: 0; }
+.home-start .home-hero-inner { min-height: calc(100vh - 150px); }
+@media (max-width: 900px) { .home-start .home-hero-inner { min-height: 0; } }
+.hero-buttons .btn { border-radius: 0; box-shadow: none; }
+.rail-end { height: 369px; }
+@media (max-width: 900px) { .rail-end { height: 239px; } }
+.home-start .home-hero-inner { min-height: calc(100vh - 160px); align-items: stretch; }
+.home-start .home-hero-copy { align-self: center; padding-bottom: 40px; }
+.home-start .rail { align-self: end; }
+@media (max-width: 900px) { .home-start .home-hero-inner { min-height: 0; } }
+.home-hero { overflow: hidden; }
