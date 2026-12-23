@@ -188,13 +188,13 @@ async def main():
             await look(F.locator('.fw-steps').first, s=1.25, after=1.6)
             await reset()
             await click(F.get_by_role('button', name="Let's begin"), after=1.2)
-            await cap(1, 'A calm Home', ['Your closet starts empty: only your own clothes go in it.'], hold=0.2, keep=['.start-inner h1', '.start-go'])
+            await cap(1, 'A calm Home', ['Your closet starts empty: only your own clothes go in it.'], hold=0.2, keep=['.home-hero-copy h1', '.hero-buttons'])
             await wait(1.6)
 
         # ═══ 2 · Add clothes (≈12 s)
         if on(2):
             await prog(2 / TOTAL)
-            await cap(2, 'Add clothes', ['Pick several photos at once. Messy photos are fine.'], hold=0.1, keep=['.start-go'])
+            await cap(2, 'Add clothes', ['Take photos with your camera, or pick several at once. Messy photos are fine.'], hold=0.1, keep=['.hero-buttons'])
             await click(F.get_by_role('button', name='Add your clothes'), after=0.6)
             cut()
             await F.locator('input[type=file][multiple]').set_input_files(['/tmp/goyu-e2e/photo-normal.jpg', '/tmp/goyu-e2e/photo-jeans.jpg', '/tmp/pc/white-sweater-blurry.jpg'])
@@ -237,7 +237,7 @@ async def main():
             await reload_site(0.2)
             await nocard()
             uncut()
-            await cap(3, 'Every morning', ['Your clothes burst out, in a new order each day.'], hold=3.6, keep=['.calm-head'])
+            await cap(3, 'Every morning', ['Your clothes burst out, in a new order each day.'], hold=3.6, keep=['.home-hero-copy'])
 
         # ═══ 4 · Home + weather (≈13 s)
         if on(4):

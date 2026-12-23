@@ -22,16 +22,15 @@ with sync_playwright() as p:
         ok(f'[{tag}] the welcome fits the screen width', pg.evaluate('document.documentElement.scrollWidth') <= W + 1)
         pg.get_by_role('button', name="Let's begin").click(); pg.wait_for_timeout(1200)
         ok(f'[{tag}] "Let\'s begin" opens Home', fw.count() == 0 and pg.locator('.home-start').count() == 1)
-        drift = pg.locator('.home-drift .drift-cloth:visible')
-        ok(f'[{tag}] Home has drawn clothes drifting', drift.count() >= (2 if tag == 'phone' else 8), str(drift.count()))
-        ok(f'[{tag}] …and twinkling stars', pg.locator('.home-drift .drift-star:visible').count() >= 6)
+        ok(f'[{tag}] Home: a calm, solid color block, not a gradient', pg.evaluate("getComputedStyle(document.querySelector('.home-hero')).backgroundImage") == 'none' and pg.locator('.calm-sky').count() == 0)
+        rail = pg.locator('.rail .rail-piece')
+        ok(f'[{tag}] …with drawn clothes on a rail, swaying', rail.count() >= 4 and pg.evaluate("getComputedStyle(document.querySelector('.rail-hang')).animationName") == 'railSway', str(rail.count()))
+        ok(f'[{tag}] …and twinkling stars', pg.locator('.rail .rail-star').count() >= 4)
         ok(f'[{tag}] the drawings are decoration only: the closet is still empty', garments(pg) == 0)
         ok(f'[{tag}] the drawings never cover the words or buttons', pg.evaluate("""() => {
-            const words = [...document.querySelectorAll('.start-inner h1, .start-inner p, .start-inner button, .start-inner a')].map(e => e.getBoundingClientRect());
-            return [...document.querySelectorAll('.drift-cloth')].filter(e => getComputedStyle(e).display !== 'none').every(e => {
-              const r = e.getBoundingClientRect(), k = 0.2, a = { l: r.left + r.width * k, r: r.right - r.width * k, t: r.top + r.height * k, b: r.bottom - r.height * k };
-              return words.every(w => a.r < w.left || a.l > w.right || a.b < w.top || a.t > w.bottom);
-            });
+            const words = [...document.querySelectorAll('.home-hero-copy h1, .home-hero-copy p, .home-hero-copy button, .home-hero-copy a')].map(e => e.getBoundingClientRect());
+            return [...document.querySelectorAll('.rail-piece, .shelf-item')].every(e => { const r = e.getBoundingClientRect();
+              return words.every(w => r.right < w.left || r.left > w.right || r.bottom < w.top || r.top > w.bottom); });
         }"""))
         ok(f'[{tag}] the add button is easy to click (nothing on top)', pg.evaluate("""() => { const b = document.querySelector('.start-go').getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e.closest('.start-go'); }"""))
         pg.reload(); pg.wait_for_timeout(1200)
@@ -53,7 +52,7 @@ with sync_playwright() as p:
     ok('people who have used Goyu before never see it', pg.locator('.first-welcome').count() == 0)
     pg.goto(URL + '#/organize'); pg.wait_for_timeout(400); pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(500)
     pg.goto(URL + '#/'); pg.wait_for_timeout(1000)
-    ok('the full Home keeps the calm backdrop and a few drawings in the margins', pg.locator('.home.calm .calm-sky').count() == 1 and pg.locator('.home-drift.full .drift-cloth:visible').count() >= 3)
+    ok('the usual Home: the same calm block, its rail holding drawings of your own clothes', pg.locator('.home.calm .home-hero .rail-piece').count() >= 3 and pg.locator('.calm-sky').count() == 0)
     c.close()
     b.close()
 ok('no page errors', not errors, str(errors[:2]))

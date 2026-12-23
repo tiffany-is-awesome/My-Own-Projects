@@ -37,6 +37,12 @@
 
 
 
+## Take photos of clothes, and a calmer Home (2026-12-23)
+- "Take a photo" now works on computers too: a live camera view where you snap as many pieces as you like (each can be removed), then they go through the usual cut-out and details. Phones still open their own camera. A blocked or missing camera is explained plainly. The camera switches off when you're done.
+- Home says you can take photos, with a "Take a photo" button next to "Add your clothes" (and a link on the usual Home).
+- Home redesigned in Goyu's own colors: a calm, solid stage-gray block (no gradient) with the headline and one red word, Goyu's square buttons, and a slim black clothing rail on the right. On the usual Home the rail holds drawings of your own clothes, swaying gently, with shoes and a bag on the shelf and a few twinkling stars; on an empty closet it holds drawn sample pieces as decoration only. Still when the device asks for less motion.
+- Tests: camera.py (11, with Chrome's fake camera); welcome.py updated (33).
+
 ## Walkthrough video re-filmed (2026-12-23)
 - Starts on the new welcome and the calm Home, shows family profiles in Settings, and says nothing about a demo closet: the family's clothes are filled in off camera for the tour, and the end card says so. Captions placed clear of the welcome note and the profile fields. 2:50, no sound.
 
