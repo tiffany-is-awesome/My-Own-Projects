@@ -18,6 +18,8 @@
   <section class="view" id="view-home">
     <div class="hero">
       <div class="hero-text">
+      <div class="home-scene rise" id="homeScene" aria-hidden="true"></div>
+      <p class="home-date rise" id="homeDate" style="--d:.02s"></p>
       <h1 class="rise" style="--d:.04s">Good food starts with what you have.</h1>
       <p class="lead rise" style="--d:.1s">Recipes made from what's already in your kitchen.</p>
       <div id="firstRun" class="first-run-box rise" style="--d:.18s">
@@ -26,7 +28,7 @@
           <textarea id="firstText" rows="2" maxlength="600" placeholder="3 eggs, milk, half a cabbage, leftover rice" enterkeyhint="done"></textarea>
           <button class="btn primary big" type="submit">Add to my kitchen</button>
         </form>
-        <div class="fr-more"><button class="linkbtn" data-act="scan-photo">Scan a photo</button><button class="linkbtn" data-act="scan-receipt">Scan a receipt</button><button class="linkbtn" data-act="load-sample">Just looking? Try an example kitchen</button></div>
+        <div class="fr-more"><button class="linkbtn" data-act="scan-photo">Scan a photo</button><button class="linkbtn" data-act="scan-receipt">Scan a receipt</button></div>
       </div>
       <div class="hero-actions rise" style="--d:.22s">
         <button class="btn primary big" data-act="tab" data-tab="kitchen" data-focus="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M6 10h12M9 6v2M9 13v3"/></svg>Open my kitchen</button>
@@ -87,7 +89,7 @@
     <section class="card out-card" id="homeOut" aria-labelledby="hOut" hidden></section>
     <div class="home-grid">
       <section class="card" aria-labelledby="hUse"><div class="card-head"><h2 id="hUse">Use these first</h2><button class="linkbtn" data-act="tab" data-tab="rescue">See what to do →</button></div><div id="homeUse"></div></section>
-      <section class="card" aria-labelledby="hPick"><div class="card-head"><h2 id="hPick">Today's pick</h2><button class="linkbtn" data-act="cook-today">More ideas →</button></div><div id="homePick"></div></section>
+      <section class="card" id="homePickCard" aria-labelledby="hPick"><div class="card-head"><h2 id="hPick">Today's pick</h2><button class="linkbtn" data-act="cook-today">More ideas →</button></div><div id="homePick"></div></section>
       <section class="card" aria-labelledby="hProg" id="homeProgCard" hidden><div class="card-head"><h2 id="hProg">How it works</h2></div><div id="homeProgress"></div></section>
     </div>
     <div class="home-foot">

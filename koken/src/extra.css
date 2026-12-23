@@ -1151,3 +1151,51 @@ html.kg header #acctBtn,html.kg header #aiStatus{display:none!important}
 .recipe-choices{display:grid;gap:14px;margin:8px 0 14px}
 .recipe-choices .field{display:grid;gap:6px}
 .pe-ctl{display:flex;justify-content:flex-end}
+/* ===== Home: a calm, cosy welcome ===== */
+#view-home .hero{position:relative;text-align:center;padding:10px 6px 4px;border-radius:28px;
+  background:radial-gradient(120% 70% at 50% 0%,rgba(242,190,110,.13),rgba(242,190,110,0) 70%)}
+#view-home .hero-text{display:flex;flex-direction:column;align-items:center}
+.home-scene{width:min(330px,86vw);margin:4px auto -4px}
+.home-scene svg{display:block;width:100%;height:auto;overflow:visible}
+.home-date{margin:2px 0 0;font-size:19px;color:var(--muted);letter-spacing:.01em}
+#view-home .hero h1{font-size:46px;line-height:1.1;margin:4px 0 8px}
+#view-home .hero .lead{font-size:22px;line-height:1.4;color:var(--honey,#F2BE6E);font-weight:600;max-width:24ch;margin:0 auto 10px}
+body.first-run #view-home .hero h1{font-size:38px}
+body.first-run #view-home .hero .lead{color:var(--ink);font-weight:500}
+#view-home .first-run-box,#view-home .daily{text-align:left;align-self:stretch}
+/* slower, more relaxing motion on Home than in the quick morning greeting */
+.home-scene .gs-stir,.home-scene .gs-spoon{animation-duration:4.2s}
+.home-scene .gs-ripple{animation-duration:4.2s}
+.home-scene .gs-wave{animation-duration:6s}
+.home-scene .gs-chunk{animation-duration:4s}
+.home-scene .gs-bub{animation-duration:3.2s}
+.home-scene .gs-steam{animation-duration:5.2s}
+.home-scene .gs-ox,.home-scene .gs-oy{animation-duration:22s}
+.home-scene .gs-float{animation-duration:6s}
+.home-scene .gs-star{animation-duration:4s}
+.home-scene .gs-cloud{animation-duration:16s}
+.home-scene .gs-noon{animation-duration:6s}
+@media (prefers-reduced-motion:reduce){.home-scene *{animation:none!important}}
+/* ===== First visit: welcome ===== */
+body.welcoming{overflow:hidden}
+.welcome{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;overflow:auto;
+  background:radial-gradient(120% 60% at 50% 0%,rgba(242,190,110,.16),rgba(242,190,110,0) 65%),var(--bg);
+  padding:calc(18px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));animation:fadeIn .5s ease both}
+.welcome.out{animation:fadeOut .45s ease both}
+.welcome-in{width:min(460px,100%);text-align:center}
+.welcome-scene{width:min(320px,82vw);margin:0 auto 6px}
+.welcome-scene svg{display:block;width:100%;height:auto;overflow:visible}
+.welcome-hi{font-family:var(--display);font-size:clamp(38px,10vw,50px);line-height:1.08;margin:6px 0 6px;color:var(--ink);animation:rise .7s .2s cubic-bezier(.2,.8,.2,1) both}
+.welcome-lead{font-size:23px;color:var(--honey,#F2BE6E);font-weight:600;margin:0 0 18px;animation:rise .7s .4s cubic-bezier(.2,.8,.2,1) both}
+.welcome-points{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:12px;text-align:left}
+.welcome-points li{display:flex;gap:14px;align-items:flex-start;font-size:21px;line-height:1.4;background:rgba(244,238,223,.06);border:1px solid var(--line);border-radius:16px;padding:12px 14px;animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+.welcome-points li:nth-child(1){animation-delay:.6s}.welcome-points li:nth-child(2){animation-delay:.75s}.welcome-points li:nth-child(3){animation-delay:.9s}
+.welcome-points .ic{flex:0 0 auto;width:28px;height:28px;margin-top:1px;color:var(--honey,#F2BE6E)}
+.welcome-go{width:100%;min-height:64px;font-size:23px;animation:rise .7s 1.05s cubic-bezier(.2,.8,.2,1) both}
+.welcome .gs-stir,.welcome .gs-spoon,.welcome .gs-ripple{animation-duration:4.2s}
+.welcome .gs-steam{animation-duration:5.2s}.welcome .gs-ox,.welcome .gs-oy{animation-duration:22s}.welcome .gs-float{animation-duration:6s}.welcome .gs-star{animation-duration:4s}.welcome .gs-cloud{animation-duration:16s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes fadeOut{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.welcome,.welcome *{animation:none!important}}
+html.kg .welcome{border:0;border-radius:0;margin:0;max-width:none;width:auto;height:auto;box-shadow:none}
+html.kg .welcome .welcome-lead{color:var(--honey,#F2BE6E)}
+html.kg .welcome .welcome-go{justify-content:center;text-align:center}

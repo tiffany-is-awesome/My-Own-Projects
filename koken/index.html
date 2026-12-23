@@ -1485,6 +1485,54 @@ html.kg header #acctBtn,html.kg header #aiStatus{display:none!important}
 .recipe-choices{display:grid;gap:14px;margin:8px 0 14px}
 .recipe-choices .field{display:grid;gap:6px}
 .pe-ctl{display:flex;justify-content:flex-end}
+/* ===== Home: a calm, cosy welcome ===== */
+#view-home .hero{position:relative;text-align:center;padding:10px 6px 4px;border-radius:28px;
+  background:radial-gradient(120% 70% at 50% 0%,rgba(242,190,110,.13),rgba(242,190,110,0) 70%)}
+#view-home .hero-text{display:flex;flex-direction:column;align-items:center}
+.home-scene{width:min(330px,86vw);margin:4px auto -4px}
+.home-scene svg{display:block;width:100%;height:auto;overflow:visible}
+.home-date{margin:2px 0 0;font-size:19px;color:var(--muted);letter-spacing:.01em}
+#view-home .hero h1{font-size:46px;line-height:1.1;margin:4px 0 8px}
+#view-home .hero .lead{font-size:22px;line-height:1.4;color:var(--honey,#F2BE6E);font-weight:600;max-width:24ch;margin:0 auto 10px}
+body.first-run #view-home .hero h1{font-size:38px}
+body.first-run #view-home .hero .lead{color:var(--ink);font-weight:500}
+#view-home .first-run-box,#view-home .daily{text-align:left;align-self:stretch}
+/* slower, more relaxing motion on Home than in the quick morning greeting */
+.home-scene .gs-stir,.home-scene .gs-spoon{animation-duration:4.2s}
+.home-scene .gs-ripple{animation-duration:4.2s}
+.home-scene .gs-wave{animation-duration:6s}
+.home-scene .gs-chunk{animation-duration:4s}
+.home-scene .gs-bub{animation-duration:3.2s}
+.home-scene .gs-steam{animation-duration:5.2s}
+.home-scene .gs-ox,.home-scene .gs-oy{animation-duration:22s}
+.home-scene .gs-float{animation-duration:6s}
+.home-scene .gs-star{animation-duration:4s}
+.home-scene .gs-cloud{animation-duration:16s}
+.home-scene .gs-noon{animation-duration:6s}
+@media (prefers-reduced-motion:reduce){.home-scene *{animation:none!important}}
+/* ===== First visit: welcome ===== */
+body.welcoming{overflow:hidden}
+.welcome{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;overflow:auto;
+  background:radial-gradient(120% 60% at 50% 0%,rgba(242,190,110,.16),rgba(242,190,110,0) 65%),var(--bg);
+  padding:calc(18px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));animation:fadeIn .5s ease both}
+.welcome.out{animation:fadeOut .45s ease both}
+.welcome-in{width:min(460px,100%);text-align:center}
+.welcome-scene{width:min(320px,82vw);margin:0 auto 6px}
+.welcome-scene svg{display:block;width:100%;height:auto;overflow:visible}
+.welcome-hi{font-family:var(--display);font-size:clamp(38px,10vw,50px);line-height:1.08;margin:6px 0 6px;color:var(--ink);animation:rise .7s .2s cubic-bezier(.2,.8,.2,1) both}
+.welcome-lead{font-size:23px;color:var(--honey,#F2BE6E);font-weight:600;margin:0 0 18px;animation:rise .7s .4s cubic-bezier(.2,.8,.2,1) both}
+.welcome-points{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:12px;text-align:left}
+.welcome-points li{display:flex;gap:14px;align-items:flex-start;font-size:21px;line-height:1.4;background:rgba(244,238,223,.06);border:1px solid var(--line);border-radius:16px;padding:12px 14px;animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+.welcome-points li:nth-child(1){animation-delay:.6s}.welcome-points li:nth-child(2){animation-delay:.75s}.welcome-points li:nth-child(3){animation-delay:.9s}
+.welcome-points .ic{flex:0 0 auto;width:28px;height:28px;margin-top:1px;color:var(--honey,#F2BE6E)}
+.welcome-go{width:100%;min-height:64px;font-size:23px;animation:rise .7s 1.05s cubic-bezier(.2,.8,.2,1) both}
+.welcome .gs-stir,.welcome .gs-spoon,.welcome .gs-ripple{animation-duration:4.2s}
+.welcome .gs-steam{animation-duration:5.2s}.welcome .gs-ox,.welcome .gs-oy{animation-duration:22s}.welcome .gs-float{animation-duration:6s}.welcome .gs-star{animation-duration:4s}.welcome .gs-cloud{animation-duration:16s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes fadeOut{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.welcome,.welcome *{animation:none!important}}
+html.kg .welcome{border:0;border-radius:0;margin:0;max-width:none;width:auto;height:auto;box-shadow:none}
+html.kg .welcome .welcome-lead{color:var(--honey,#F2BE6E)}
+html.kg .welcome .welcome-go{justify-content:center;text-align:center}
 
 </style>
 </head>
@@ -1509,6 +1557,8 @@ html.kg header #acctBtn,html.kg header #aiStatus{display:none!important}
   <section class="view" id="view-home">
     <div class="hero">
       <div class="hero-text">
+      <div class="home-scene rise" id="homeScene" aria-hidden="true"></div>
+      <p class="home-date rise" id="homeDate" style="--d:.02s"></p>
       <h1 class="rise" style="--d:.04s">Good food starts with what you have.</h1>
       <p class="lead rise" style="--d:.1s">Recipes made from what's already in your kitchen.</p>
       <div id="firstRun" class="first-run-box rise" style="--d:.18s">
@@ -1517,7 +1567,7 @@ html.kg header #acctBtn,html.kg header #aiStatus{display:none!important}
           <textarea id="firstText" rows="2" maxlength="600" placeholder="3 eggs, milk, half a cabbage, leftover rice" enterkeyhint="done"></textarea>
           <button class="btn primary big" type="submit">Add to my kitchen</button>
         </form>
-        <div class="fr-more"><button class="linkbtn" data-act="scan-photo">Scan a photo</button><button class="linkbtn" data-act="scan-receipt">Scan a receipt</button><button class="linkbtn" data-act="load-sample">Just looking? Try an example kitchen</button></div>
+        <div class="fr-more"><button class="linkbtn" data-act="scan-photo">Scan a photo</button><button class="linkbtn" data-act="scan-receipt">Scan a receipt</button></div>
       </div>
       <div class="hero-actions rise" style="--d:.22s">
         <button class="btn primary big" data-act="tab" data-tab="kitchen" data-focus="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M6 10h12M9 6v2M9 13v3"/></svg>Open my kitchen</button>
@@ -1578,7 +1628,7 @@ html.kg header #acctBtn,html.kg header #aiStatus{display:none!important}
     <section class="card out-card" id="homeOut" aria-labelledby="hOut" hidden></section>
     <div class="home-grid">
       <section class="card" aria-labelledby="hUse"><div class="card-head"><h2 id="hUse">Use these first</h2><button class="linkbtn" data-act="tab" data-tab="rescue">See what to do →</button></div><div id="homeUse"></div></section>
-      <section class="card" aria-labelledby="hPick"><div class="card-head"><h2 id="hPick">Today's pick</h2><button class="linkbtn" data-act="cook-today">More ideas →</button></div><div id="homePick"></div></section>
+      <section class="card" id="homePickCard" aria-labelledby="hPick"><div class="card-head"><h2 id="hPick">Today's pick</h2><button class="linkbtn" data-act="cook-today">More ideas →</button></div><div id="homePick"></div></section>
       <section class="card" aria-labelledby="hProg" id="homeProgCard" hidden><div class="card-head"><h2 id="hProg">How it works</h2></div><div id="homeProgress"></div></section>
     </div>
     <div class="home-foot">
@@ -4613,6 +4663,12 @@ function renderHome() {
         "Add a few more foods to unlock recipes."; } }
   const firstRun = !S.pantry.length && !S.sample;
   document.body.classList.toggle("first-run", firstRun);
+  // a calm cooking scene for the time of day: a pot of stew with the spoon stirring, steam rising, food floating by
+  { const sc = $("#homeScene"); if (sc && typeof Greet !== "undefined" && Greet.scene) { const per = Greet.period(new Date().getHours());
+      if (sc.dataset.p !== per) { sc.innerHTML = Greet.scene(per); sc.dataset.p = per; } }
+    const dt = $("#homeDate"); if (dt) dt.textContent = new Date().toLocaleDateString(undefined, { weekday: "long", day: 
+      "numeric", month: "long" }); }
+  { const pc = $("#homePickCard"); if (pc) pc.hidden = !pick; }
   { const h1 = $("#view-home .hero h1"), lead = $("#view-home .hero .lead");
     if (firstRun) { h1.textContent = "Good food starts with what you have."; lead.textContent = 
       "Recipes made from what's already in your kitchen."; }
@@ -4698,9 +4754,8 @@ function renderKitchen() {
     <button class="way" data-act="item-new">${icon("plus")}<b>Add one with details</b><small>Amount, place and dates</small></button>
     <button class="way" data-act="scan-photo">${icon("camera")}<b>Scan a photo</b><small>${scanAvailable() ? 
       "Uses the free AI; you confirm everything" : "Needs the free AI"}</small></button>
-    <button class="way" data-act="${S.pantry.length ? "welcome-done" : "load-sample"}">${icon("spark")}<b>${S.pantry.length ? 
-      "Explore the example kitchen" : "Try an example kitchen"}</b><small>${S.pantry.length ? 
-      "It's loaded: look around, then empty it" : "See how everything works first"}</small></button></div></div></div>` : "";
+${S.pantry.length ? `    <button class="way" data-act="welcome-done">${icon("spark")}<b>Explore the example kitchen</b><small>${S.pantry.length ? 
+  "It's loaded: look around, then empty it" : "See how everything works first"}</small></button>` : ""}</div></div></div>` : "";
   $("#basicsAsk").innerHTML = needsBasics() && S.pantry.length ? basicsPicker() : "";
   $("#nextStep").innerHTML = S.ui.justAdded && S.pantry.length && !needsBasics() ? `<div class="nextstep"><div><h2>${icon(
     "check", "ok")}Your kitchen is ready. What would you like to make?</h2></div>
@@ -6512,6 +6567,47 @@ const Greet = (() => {
     setTimeout(leave, still ? 1800 : 3000);
     return true;
   }
+  return { show, scene, period };
+})();
+
+/* ---------- First visit: a calm welcome before anything else ----------
+   Only once, on a brand-new phone or browser with no kitchen yet. "Let's start" goes straight to
+   "What's in your fridge?". No example food is added. */
+const Welcome = (() => {
+  const KEY = "p2p.welcomed";
+  function needed() {
+    try { if (localStorage.getItem(KEY) || localStorage.getItem(STORE_KEY) || localStorage.getItem("p2p.wantExample") === "1") return false; } catch (e) { return false; }
+    return !S.pantry.length;
+  }
+  function show() {
+    if (!needed()) return false;
+    try { localStorage.setItem("p2p.greetDay", E.todayISO()); } catch (e) {}   // no second greeting today
+    const p = Greet.period(new Date().getHours());
+    const el = document.createElement("div"); el.className = "welcome"; el.setAttribute("role", "dialog"); el.setAttribute(
+      "aria-modal", "true"); el.setAttribute("aria-labelledby", "welcomeTitle");
+    el.innerHTML = `<div class="welcome-in">
+      <div class="welcome-scene" aria-hidden="true">${Greet.scene(p)}</div>
+      <h1 id="welcomeTitle" class="welcome-hi">Welcome to Koken</h1>
+      <p class="welcome-lead">Your kitchen, remembered.</p>
+      <ul class="welcome-points">
+        <li>${icon("plus")}<span>Tell Koken what food you have. No dates needed.</span></li>
+        <li>${icon("clock")}<span>It shows what to use first, before it goes off.</span></li>
+        <li>${icon("pot")}<span>And what you can cook with only that food.</span></li>
+      </ul>
+      <button class="btn primary big welcome-go" type="button">Let's start</button>
+    </div>`;
+    document.body.appendChild(el); document.body.classList.add("welcoming");
+    const go = () => {
+      try { localStorage.setItem(KEY, "1"); } catch (e) {}
+      el.classList.add("out"); document.body.classList.remove("welcoming");
+      setTimeout(() => el.remove(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450);
+      setTab("home"); const t = $("#firstText"); if (t) setTimeout(() => t.focus(), 300);
+    };
+    el.querySelector(".welcome-go").addEventListener("click", go);
+    el.addEventListener("keydown", e => { if (e.key === "Escape") go(); });
+    setTimeout(() => el.querySelector(".welcome-go").focus(), 50);
+    return true;
+  }
   return { show };
 })();
 
@@ -8074,7 +8170,7 @@ const h0 = location.hash.slice(1);
 if (!dailyRoute(h0)) setTab(h0 === "cookbooks" ? "saved" : (h0 === "studio" ? "cook" : (h0 === "pantry" ? "kitchen" : h0)));
 renderAccount(); if (CLOUD_OK) Cloud.restore();
 FoodPhoto.init();
-Greet.show();
+if (!Welcome.show()) Greet.show();
 renderAiStatus();
 const aiDone = async () => { if (AI.mode === "puter") S.puterConnected = await AI.puterSignedIn(); S.aiChecking = false; renderAiStatus(); if (S.tab === "cook") renderIdeas(); };
 AI.init().then(aiDone, aiDone);

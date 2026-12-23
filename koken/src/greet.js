@@ -69,5 +69,45 @@ const Greet = (() => {
     setTimeout(leave, still ? 1800 : 3000);
     return true;
   }
+  return { show, scene, period };
+})();
+
+/* ---------- First visit: a calm welcome before anything else ----------
+   Only once, on a brand-new phone or browser with no kitchen yet. "Let's start" goes straight to
+   "What's in your fridge?". No example food is added. */
+const Welcome = (() => {
+  const KEY = "p2p.welcomed";
+  function needed() {
+    try { if (localStorage.getItem(KEY) || localStorage.getItem(STORE_KEY) || localStorage.getItem("p2p.wantExample") === "1") return false; } catch (e) { return false; }
+    return !S.pantry.length;
+  }
+  function show() {
+    if (!needed()) return false;
+    try { localStorage.setItem("p2p.greetDay", E.todayISO()); } catch (e) {}   // no second greeting today
+    const p = Greet.period(new Date().getHours());
+    const el = document.createElement("div"); el.className = "welcome"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "welcomeTitle");
+    el.innerHTML = `<div class="welcome-in">
+      <div class="welcome-scene" aria-hidden="true">${Greet.scene(p)}</div>
+      <h1 id="welcomeTitle" class="welcome-hi">Welcome to Koken</h1>
+      <p class="welcome-lead">Your kitchen, remembered.</p>
+      <ul class="welcome-points">
+        <li>${icon("plus")}<span>Tell Koken what food you have. No dates needed.</span></li>
+        <li>${icon("clock")}<span>It shows what to use first, before it goes off.</span></li>
+        <li>${icon("pot")}<span>And what you can cook with only that food.</span></li>
+      </ul>
+      <button class="btn primary big welcome-go" type="button">Let's start</button>
+    </div>`;
+    document.body.appendChild(el); document.body.classList.add("welcoming");
+    const go = () => {
+      try { localStorage.setItem(KEY, "1"); } catch (e) {}
+      el.classList.add("out"); document.body.classList.remove("welcoming");
+      setTimeout(() => el.remove(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450);
+      setTab("home"); const t = $("#firstText"); if (t) setTimeout(() => t.focus(), 300);
+    };
+    el.querySelector(".welcome-go").addEventListener("click", go);
+    el.addEventListener("keydown", e => { if (e.key === "Escape") go(); });
+    setTimeout(() => el.querySelector(".welcome-go").focus(), 50);
+    return true;
+  }
   return { show };
 })();

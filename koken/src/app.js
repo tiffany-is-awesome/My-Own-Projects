@@ -351,6 +351,11 @@ function renderHome() {
       : pick ? "You have enough ingredients to start cooking." : "Add a few more foods to unlock recipes."; } }
   const firstRun = !S.pantry.length && !S.sample;
   document.body.classList.toggle("first-run", firstRun);
+  // a calm cooking scene for the time of day: a pot of stew with the spoon stirring, steam rising, food floating by
+  { const sc = $("#homeScene"); if (sc && typeof Greet !== "undefined" && Greet.scene) { const per = Greet.period(new Date().getHours());
+      if (sc.dataset.p !== per) { sc.innerHTML = Greet.scene(per); sc.dataset.p = per; } }
+    const dt = $("#homeDate"); if (dt) dt.textContent = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }); }
+  { const pc = $("#homePickCard"); if (pc) pc.hidden = !pick; }
   { const h1 = $("#view-home .hero h1"), lead = $("#view-home .hero .lead");
     if (firstRun) { h1.textContent = "Good food starts with what you have."; lead.textContent = "Recipes made from what's already in your kitchen."; }
     else {
@@ -421,7 +426,7 @@ function renderKitchen() {
     <div class="ways"><button class="way" data-act="focus-add">${icon("list")}<b>Type several at once</b><small>“2 tomatoes, 1 onion, leftover rice”</small></button>
     <button class="way" data-act="item-new">${icon("plus")}<b>Add one with details</b><small>Amount, place and dates</small></button>
     <button class="way" data-act="scan-photo">${icon("camera")}<b>Scan a photo</b><small>${scanAvailable() ? "Uses the free AI; you confirm everything" : "Needs the free AI"}</small></button>
-    <button class="way" data-act="${S.pantry.length ? "welcome-done" : "load-sample"}">${icon("spark")}<b>${S.pantry.length ? "Explore the example kitchen" : "Try an example kitchen"}</b><small>${S.pantry.length ? "It's loaded: look around, then empty it" : "See how everything works first"}</small></button></div></div></div>` : "";
+${S.pantry.length ? `    <button class="way" data-act="welcome-done">${icon("spark")}<b>Explore the example kitchen</b><small>${S.pantry.length ? "It's loaded: look around, then empty it" : "See how everything works first"}</small></button>` : ""}</div></div></div>` : "";
   $("#basicsAsk").innerHTML = needsBasics() && S.pantry.length ? basicsPicker() : "";
   $("#nextStep").innerHTML = S.ui.justAdded && S.pantry.length && !needsBasics() ? `<div class="nextstep"><div><h2>${icon("check", "ok")}Your kitchen is ready. What would you like to make?</h2></div>
     <div class="ways"><button class="way" data-act="cook-today">${icon("pot")}<b>Find a recipe</b></button><button class="way" data-act="tab" data-tab="rescue">${icon("rescue")}<b>Use food that needs attention</b></button>
