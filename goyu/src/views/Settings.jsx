@@ -12,43 +12,8 @@ import { deleteCloudPhotos, forgetCaches, local as localPhotos } from '../photos
 import { useClaudeStatus, puterUser, puterSignIn, puterSignOut } from '../ai/claude.js';
 import { kindForAge } from '../data/body.js';
 
-export function ProfileManager() {
-  const { state, dispatch, closetOf } = useStore();
-  const toast = useToast();
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState('adult');
-  const [age, setAge] = useState('');
-  return (
-    <div className="profile-manager">
-      <span className="label">Family members</span>
-      <p className="tiny" style={{ marginTop: 2 }}>Each member has a separate closet and saved outfits. Suggestions for one person never use another person's clothes. Tap a name to rename someone; Remove deletes them and their clothes. Age and height are optional: they size each person's mannequin and describe them in AI family photos.</p>
-      <ul className="profile-rows">
-        {state.profiles.map((p) => (
-          <li key={p.id}>
-            <input className="input" value={p.name} aria-label={`Name of ${p.name}`} onChange={(e) => dispatch({ type: 'UPDATE_PROFILE', profile: { id: p.id, name: e.target.value } })} />
-            <select className="select" value={p.kind} aria-label={`Age group of ${p.name}`} onChange={(e) => dispatch({ type: 'UPDATE_PROFILE', profile: { id: p.id, kind: e.target.value } })}>
-              <option value="adult">Adult</option><option value="child">Child</option>
-            </select>
-            <input className="input" type="number" min="0" max="110" inputMode="numeric" value={p.age ?? ''} placeholder="Age" aria-label={`Age of ${p.name} (optional)`}
-              onChange={(e) => { const age = e.target.value === '' ? null : Math.max(0, Math.min(110, Math.round(+e.target.value))); dispatch({ type: 'UPDATE_PROFILE', profile: { id: p.id, age, ...(age != null ? { kind: kindForAge(age) } : {}) } }); }} />
-            <span className="with-unit"><input className="input" type="number" min="50" max="230" inputMode="numeric" value={p.height ?? ''} placeholder="Height" aria-label={`Height of ${p.name} in cm (optional)`}
-              onChange={(e) => dispatch({ type: 'UPDATE_PROFILE', profile: { id: p.id, height: e.target.value === '' ? null : Math.round(+e.target.value) } })} /><span className="tiny">cm</span></span>
-            <span className="tiny">{closetOf(p.id).length} pieces{p.demo ? ' · demo' : ''}</span>
-            {p.id === 'p-me'
-              ? <span className="tiny muted">Main profile</span>
-              : <ConfirmButton label="Remove" confirmLabel={`Delete ${p.name} and their clothes?`} onConfirm={() => { dispatch({ type: 'DELETE_PROFILE', id: p.id }); toast(`${p.name} removed`); }} />}
-          </li>
-        ))}
-      </ul>
-      <form className="profile-add" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; dispatch({ type: 'ADD_PROFILE', name: name.trim(), kind, age: age === '' ? null : Math.round(+age) }); toast(`${name.trim()} added. You're now viewing their closet.`); setName(''); setAge(''); }}>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Dad or Mia" aria-label="New member name" />
-        <select className="select" value={kind} onChange={(e) => setKind(e.target.value)} aria-label="New member age group"><option value="adult">Adult</option><option value="child">Child</option></select>
-        <input className="input" type="number" min="0" max="110" inputMode="numeric" value={age} placeholder="Age (optional)" aria-label="New member age (optional)" onChange={(e) => { setAge(e.target.value); if (e.target.value !== '') setKind(kindForAge(e.target.value)); }} />
-        <button className="btn primary" type="submit">Add member</button>
-      </form>
-    </div>
-  );
-}
+// Family members live in one place now: the family list and each person's profile card.
+export { FamilyList as ProfileManager } from '../components/ProfileCard.jsx';
 
 export function LocationManager() {
   const undoDelete = useUndoableDelete();

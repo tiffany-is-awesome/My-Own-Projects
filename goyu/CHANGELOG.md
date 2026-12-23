@@ -35,6 +35,24 @@
 
 
 
+
+## 2026-12-23 · A profile for each family member
+
+**Why:** the owner asked to edit family members' age and height, then said to "just put it all in a profile thing".
+
+**What changed:**
+- **Profile card** (`src/components/ProfileCard.jsx`): one place per person for name, adult/child, age and height (both optional). A mannequin preview resizes as you type and shows the typical height for the age when none is given. It also shows how many pieces, saved outfits and worn outfits the person has, with **Open [name]'s closet** and **Remove [name]** (after confirming; the main profile can't be removed).
+- **Ways in:**
+  - the **family list** (the **Edit family** button in the people strip, and Closet → Organize): everyone at a glance ("Child · 6 yrs · 7 pieces"); tap a person to open their profile; add someone at the bottom.
+  - tapping the person whose closet you're already in (they get a small ✎).
+  - **Family Looks**: "[Name]'s profile (age, height)" in each person's outfit editor.
+- The old row-of-inputs manager is gone; `ProfileManager` now points to the family list, so every place that showed it shows the new one.
+- Fixes: Escape closes only the window on top (a profile opened from an outfit editor leaves the editor open), and the profile's mannequin stays inside its frame.
+
+**Checked:** `tests/e2e/family.py` (now 24 checks): opening a profile, the mannequin resizing with height, setting an age, renaming and removing someone from their profile. All 25 browser suites and 108 unit tests pass.
+
+**Files:** `src/components/ProfileCard.jsx` (new), `src/components/Members.jsx`, `src/views/Settings.jsx`, `src/views/Family.jsx`, `src/components/common.jsx`, `src/styles.css`, `tests/e2e/family.py`.
+
 ## 2026-12-23 · Photo check: "this photo might need retaking"
 
 **Why:** the owner asked that adding clothes can tell when something isn't a piece of clothing, or when a photo needs retaking.
