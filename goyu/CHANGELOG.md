@@ -36,6 +36,19 @@
 
 
 
+
+## 2026-12-23 · Video: photo check and profiles
+
+**Why:** the owner asked whether the video needed updating after the new features.
+
+**What changed (now 2:39):**
+- **Add clothes** now shows the photo check: a blurry photo is flagged with a tip, then retaken, and the warning goes away.
+- **Closets** now shows a profile: tap the person again, type a height, and the mannequin resizes.
+- **Family Looks** was re-filmed with the new styling words.
+- Captions guard the thing being tapped (and the dot) far more strongly than their other important things, so a caption never sits on the button being pressed.
+
+**Files:** `goyu-walkthrough.mp4`, `goyu-walkthrough.jpg`, `goyu/video/film.py`, `goyu/video/stage.html`, `tests/e2e/video.py`.
+
 ## 2026-12-23 · A profile for each family member
 
 **Why:** the owner asked to edit family members' age and height, then said to "just put it all in a profile thing".
