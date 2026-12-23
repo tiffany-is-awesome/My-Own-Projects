@@ -37,6 +37,11 @@
 
 
 
+## Lookbooks: no sharing; family looks have their own section (2026-12-23)
+- Removed lookbook sharing entirely (the Share and "Preview shared page" buttons, the share window and the shared-lookbook page). Old share links open Home.
+- Lookbooks now has a separate "Family looks" section under your own lookbooks: saved family outfits (everyone together), with "See all". Tapping one opens it in Family Looks.
+- A saved family look without its occasion opens with today's choice instead of failing.
+
 ## Take photos of clothes, and a calmer Home (2026-12-23)
 - "Take a photo" now works on computers too: a live camera view where you snap as many pieces as you like (each can be removed), then they go through the usual cut-out and details. Phones still open their own camera. A blocked or missing camera is explained plainly. The camera switches off when you're done.
 - Home says you can take photos, with a "Take a photo" button next to "Add your clothes" (and a link on the usual Home).

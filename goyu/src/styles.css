@@ -262,8 +262,6 @@ img { max-width: 100%; }
 @media (max-width: 860px) { .welcome { grid-template-columns: 1fr; } .welcome-copy { padding: 36px 20px; } .welcome-copy .h1 { font-size: 32px; } }
 
 /* ───────── Shared lookbook ───────── */
-.share-hero { text-align: center; padding: 56px 20px 36px; border-bottom: 1px solid var(--line); margin-bottom: 36px; }
-.share-hero .h1 { font-size: 40px; }
 .footer { border-top: 1px solid var(--line); padding: 24px var(--pad); text-align: center; font-size: 12px; color: var(--ink-3); }
 .footer button { background: none; border: 0; text-decoration: underline; color: var(--ink-3); font-size: 12px; }
 .empty { padding: 60px 20px; text-align: center; background: var(--stage); color: var(--ink-2); }
@@ -1268,3 +1266,6 @@ body:has(.calm-sky) .topbar { background: rgba(255,255,255,.72); backdrop-filter
 .home-start .rail { align-self: end; }
 @media (max-width: 900px) { .home-start .home-hero-inner { min-height: 0; } }
 .home-hero { overflow: hidden; }
+.lb-family { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
+.lb-family-lineup { background: var(--stage); padding: 12px 8px 0; height: 220px; overflow: hidden; display: grid; align-items: end; }
+.lb-family-card { text-align: left; }

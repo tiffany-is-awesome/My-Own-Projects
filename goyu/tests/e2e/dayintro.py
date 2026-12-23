@@ -50,7 +50,6 @@ with sync_playwright() as p:
     runs = [(bad1, w1)] + [mix(d, 8, 390, 844, True)[2:] for d in range(12, 19)] + [mix(d, 8, 360, 640, True)[2:] for d in (12, 14)] + [mix(d, 8, 1440, 900)[2:] for d in (15, 16)]
     ok('no clothes over the greeting (11 screens/days)', all(not x for x, _ in runs), str([x for x, _ in runs]))
     ok('clothes fill the screen outside the middle (white < 45%)', all(f < 0.45 for _, f in runs), str([f for _, f in runs]))
-    c, pg = ctx(); pg.goto(URL + '#/share/abc'); pg.wait_for_timeout(600); ok('never on a shared lookbook link', pg.locator('.day-intro').count() == 0); c.close()
     c, pg = ctx(reduced_motion='reduce'); pg.goto(URL); pg.wait_for_timeout(600)
     ok('never with reduced motion', pg.locator('.day-intro').count() == 0 or not pg.locator('.day-intro').is_visible()); c.close()
     b.close()

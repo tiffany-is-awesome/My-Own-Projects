@@ -204,15 +204,23 @@ export default function Family({ go, tab = '' }) {
   const readyKey = chosen.map((p) => `${p.id}:${missingForOutfit(closetOf(p.id)).length ? 0 : 1}:${p.height || ''}:${p.age ?? ''}`).join('|');
   const choiceKey = JSON.stringify(choice);
   useEffect(() => { run(); }, [readyKey, choiceKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a family look opened from Lookbooks
+  useEffect(() => {
+    const id = window.__goyuOpenEnsemble; if (!id) return;
+    window.__goyuOpenEnsemble = null;
+    const e = state.ensembles.find((x) => x.id === id);
+    if (e) openSaved(e);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   function openSaved(e) {
+    const ectx = e.context || contextOf(choice); // (a look saved without its occasion: use today's choice)
     const members = e.members.map((m) => {
       const profile = state.profiles.find((p) => p.id === m.profileId);
       if (!profile) return null;
       const outfit = resolve(m.slots);
-      const ctx = memberContext(profile, e.context);
+      const ctx = memberContext(profile, ectx);
       return { profile, outfit, ctx, critique: critique(outfit, ctx, m.styling), styling: m.styling || {} };
     }).filter(Boolean);
-    setRes({ members, ctx: e.context, savedId: e.id, aiLook: e.aiLook || null, missing: [] });
+    setRes({ members, ctx: ectx, savedId: e.id, aiLook: e.aiLook || null, missing: [] });
     setSavedKey(lookKey(members)); setTried({}); setEditing(null);
     setTimeout(() => document.querySelector('.family-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }
