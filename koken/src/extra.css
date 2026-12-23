@@ -1143,3 +1143,11 @@ html.kg .ai-more small,html.kg .waiting-note{font-size:17px;line-height:1.45;col
 .shoplist .form-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:4px}
 .shoplist .form-actions .btn{white-space:normal;max-width:100%;text-align:left;line-height:1.25}
 .plan-shop{scroll-margin-top:96px}
+/* Simpler screens: top bar is just Koken + Settings; no Fridge/Freezer/Cupboard tabs; no recipe modes or filter bar */
+html.kg header #acctBtn,html.kg header #aiStatus{display:none!important}
+#locFilters,#modes{display:none!important}
+.kitchen-tools{justify-content:flex-end}
+.pantry-layout{grid-template-columns:minmax(0,1fr)!important}
+.recipe-choices{display:grid;gap:14px;margin:8px 0 14px}
+.recipe-choices .field{display:grid;gap:6px}
+.pe-ctl{display:flex;justify-content:flex-end}

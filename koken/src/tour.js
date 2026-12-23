@@ -5,15 +5,13 @@ const Tour = (() => {
     { tab: "kitchen", el: "#quickAdd", title: "Type what you have", text: "Write it the way you'd say it: “6 eggs, 1 kg rice, half a cabbage”. No dates needed: Koken works out how long fresh food usually keeps." },
     { tab: "kitchen", el: ".add-more", title: "Or scan it", text: "Take a photo of your fridge or a receipt, or add one food with all its details. Nothing is added until you've checked the list." },
     { tab: "kitchen", el: "#kitchenList", title: "Everything you have", text: "Food to use first is at the top. Tap − or + to change an amount, or tap a food to edit it, mark it used up or throw it out." },
-    { tab: "kitchen", el: "#rescueWrap", title: "Food to use soon", text: "When something needs using, this bar shows how many. Tap it for quick ways to cook it, freeze it or keep it longer." },
-    { tab: "kitchen", el: "#basicsFold", title: "Always in my kitchen", text: "Salt, oil, soy sauce… Recipes never assume you have them. Add the basics you always keep, once." },
+    { tab: "kitchen", el: ".pinbtn[data-act=rescue-item]", title: "Food to use soon", text: "Food that needs using has a “Rescue it” button: quick ways to cook it, freeze it or keep it longer." },
     { tab: "home", el: "#findForm", title: "What's in my kitchen?", text: "Forgot what's in the fridge? Type a food here to see if you have it, how much, and where." },
     { tab: "home", el: "#checkinBtn", title: "Once a day: what did you use?", text: "Type it in one line, like “2 eggs, the milk”. Koken updates your kitchen, asks only if something's unclear, and offers to add anything you ran out of to the shopping list." },
     { tab: "cook", el: "#ideas", title: "Recipes you can make now", text: "Every recipe here uses only what you have. Tap one to open it, then press Start cooking for step-by-step help. “I made this” takes the food you used out of your kitchen." },
     { tab: "cook", el: "#tabSaved", title: "Cookbooks", text: "Save recipes you love into your own cookbooks, like folders on a shelf." },
-    { tab: "plan", el: "#planTools", title: "Plan the week", text: "Let Koken suggest meals from what you have, or pick your own. The shopping list shows only what's missing. Tick what you bought and add it to your kitchen in one tap." },
-    { tab: "home", el: "#settingsBtn", title: "Settings", text: "Here you can turn on morning and evening reminders, put Koken on your Home Screen like an app, set your diet, or send feedback." },
-    { tab: "home", el: "#acctBtn, #aiStatus", title: "Sign in (optional)", text: "Signing in with Puter turns on the free AI (scanning, new recipe ideas) and keeps your kitchen the same on two phones. Everything else works without it." },
+    { tab: "plan", el: "#planTools", title: "Plan the week", text: "Let Koken suggest meals from what you have, or pick your own. Just below is your shopping list: tick what you bought and add it to your kitchen in one tap." },
+    { tab: "home", el: "#settingsBtn", title: "Settings", text: "Everything else is here: sign in (free AI, and one kitchen on two phones), your basics like salt and oil, recipe choices, reminders, and putting Koken on your Home Screen." },
     { tab: "kitchen", el: "#quickAdd", title: "Your turn!", text: "Type a few things you have now, like “4 eggs, bread, cheese”.", last: true },
   ];
   let i = 0, el = null, onKey = null, onPos = null;

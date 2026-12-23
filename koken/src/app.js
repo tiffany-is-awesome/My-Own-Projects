@@ -374,7 +374,7 @@ const ZONE_LOC = { "Freezer": "freezer", "Cupboard & counter": "pantry", "Fruit 
 function renderKitchen() {
   $("#sampleNote").innerHTML = S.sample && S.ui.welcomeDone ? `<div class="note-bar"><span>This is a <b>sample kitchen</b> so you can see how it works.</span><button class="btn small" data-act="clear-sample">Start with an empty kitchen</button></div>` : "";
   const counts = { all: S.pantry.length, fridge: 0, freezer: 0, pantry: 0 }; S.pantry.forEach(p => counts[p.loc]++);
-  $("#locFilters").innerHTML = [["all", "Everything"], ["fridge", "Fridge"], ["freezer", "Freezer"], ["pantry", "Cupboard"]].map(([k, l]) => `<button data-act="loc" data-v="${k}" aria-pressed="${S.ui.loc === k}">${l} <span class="mono muted">${counts[k]}</span></button>`).join("");
+  S.ui.loc = "all"; // one list: each food still says where it is kept
   $("#kitchenSort").value = S.ui.sort;
   let items = S.pantry.filter(p => S.ui.loc === "all" || p.loc === S.ui.loc).map(p => ({ p, f: fr(p) }));
   S.ui.pins = S.ui.pins.filter(id => S.pantry.some(p => p.id === id));
@@ -421,8 +421,8 @@ function renderKitchen() {
   $("#basicsAsk").innerHTML = needsBasics() && S.pantry.length ? basicsPicker() : "";
   $("#nextStep").innerHTML = S.ui.justAdded && S.pantry.length && !needsBasics() ? `<div class="nextstep"><div><h2>${icon("check", "ok")}Your kitchen is ready. What would you like to make?</h2></div>
     <div class="ways"><button class="way" data-act="cook-today">${icon("pot")}<b>Find a recipe</b></button><button class="way" data-act="tab" data-tab="rescue">${icon("rescue")}<b>Use food that needs attention</b></button>
-    <button class="way" data-act="one-mode">${icon("spark")}<b>Explore one ingredient</b></button><button class="way" data-act="tab" data-tab="plan">${icon("calendar")}<b>Plan several meals</b></button></div></div>` : "";
-  $("#staples").innerHTML = basicChips() + addBasicForm("stAdd");
+<button class="way" data-act="tab" data-tab="plan">${icon("calendar")}<b>Plan several meals</b></button></div></div>` : "";
+  { const st = $("#staples"); if (st) st.innerHTML = basicChips() + addBasicForm("stAdd"); }
   { const n = basicKeys().length, c = $("#basicsCount"); if (c) c.textContent = n ? `${n} basic${n === 1 ? "" : "s"}` : "none yet"; }
   renderNavCounts(); renderCookbar();
 }
@@ -632,25 +632,33 @@ const MODES = [
   ["everything", "Use everything", "A few dishes that clear your kitchen"]
 ];
 function renderCook() {
-  $("#modes").innerHTML = MODES.map(([k, t, d]) => `<button data-act="mode" data-mode="${k}" aria-pressed="${S.ui.mode === k}"><b>${t}</b><span>${d}</span></button>`).join("");
+  if (S.ui.mode !== "urgent") S.ui.mode = "urgent"; // one list: food to use first comes first
   const u = usable().filter(x => E.ING[x.p.key]?.c !== "condiment").sort((a, b) => E.GROUP_RANK[a.fr.group] - E.GROUP_RANK[b.fr.group]);
   if (S.ui.mode === "one" && !S.ui.oneId && u.length) S.ui.oneId = u[0].p.id;
   const P = S.prefs;
   const cz = P.cuisine && P.cuisine !== "any" ? P.cuisine : "Any cuisine";
   const summary = [({ meals: "Meals", drinks: "Drinks", both: "Meals & drinks" })[P.kind || "meals"], P.maxTime ? `${P.maxTime} min or less` : "Any time", cz, P.servings ? `${P.servings} people` : null, P.diet.length ? `${P.diet.length} diet` : null].filter(Boolean).join(" · ");
-  $("#cookFilters").classList.toggle("open", !!S.ui.filtersOpen);
-  $("#cookFilters").innerHTML = `
-    <button class="filters-toggle" data-act="filters-toggle" aria-expanded="${!!S.ui.filtersOpen}" aria-controls="filterPanel">${icon("list")}<span><b>Filters</b> ${esc(summary)}</span><span class="chev" aria-hidden="true">${icon("right")}</span></button>
-    ${S.ui.mode === "one" ? `<label class="field">Food to use<select id="oneSel">${u.map(x => `<option value="${x.p.id}"${S.ui.oneId === x.p.id ? " selected" : ""}>${esc(x.p.name)} · ${esc(x.fr.note)}</option>`).join("")}</select></label>` : ""}
-    ${S.ui.focus.length ? `<span class="anchor">Built around: ${esc(S.ui.focus.map(id => (S.pantry.find(p => p.id === id) || {}).name).filter(Boolean).join(", "))}<button data-act="focus-clear" aria-label="Stop building around these">×</button></span>` : ""}
-    <div class="filter-panel" id="filterPanel">
-    <div class="field"><span>Show</span><div class="seg" role="group" aria-label="Meals or drinks">${[["meals","Meals"],["drinks","Drinks"],["both","Both"]].map(([k,l]) => `<button data-act="kind" data-k="${k}" aria-pressed="${(P.kind || "meals") === k}">${l}</button>`).join("")}</div></div>
+  // only shows when you came from a food ("Cook with this"); the recipe choices themselves are in Settings
+  $("#cookFilters").innerHTML = S.ui.focus.length ? `<span class="anchor">Built around: ${esc(S.ui.focus.map(id => (S.pantry.find(p => p.id === id) || {}).name).filter(Boolean).join(", "))}<button data-act="focus-clear" aria-label="Stop building around these">×</button></span>` : "";
+  { const rc = $("#recipeChoices"); if (rc) rc.innerHTML = recipeChoicesHTML(); }
+  renderIdeas();
+}
+/* Recipe choices (meals or drinks, people, time, cuisine, diet): set once in Settings. */
+function recipeChoicesHTML() {
+  const P = S.prefs;
+  return `<div class="field"><span>Show</span><div class="seg" role="group" aria-label="Meals or drinks">${[["meals","Meals"],["drinks","Drinks"],["both","Both"]].map(([k,l]) => `<button data-act="kind" data-k="${k}" aria-pressed="${(P.kind || "meals") === k}">${l}</button>`).join("")}</div></div>
     <div class="field"><span>People</span><div class="stepper"><button data-act="serv" data-d="-1" aria-label="Fewer people">−</button><b>${P.servings || "Recipe"}</b><button data-act="serv" data-d="1" aria-label="More people">+</button></div></div>
     <label class="field">Time<select id="timeSel">${[[0, "Any time"], [20, "20 min or less"], [30, "30 min or less"], [45, "45 min or less"], [60, "1 hour or less"]].map(([v, l]) => `<option value="${v}"${P.maxTime === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="field">Cuisine<select id="cuisineSel"><option value="any">Any cuisine</option>${CUISINES.filter(c => c !== "Any").map(c => `<option${P.cuisine === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>
-    <button class="btn small" data-act="prefs">Diet & equipment${P.diet.length ? " (" + P.diet.length + ")" : ""}</button>
-    ${(P.kind || "meals") !== "meals" || P.maxTime || (P.cuisine && P.cuisine !== "any") || P.servings ? `<button class="linkbtn" data-act="filters-clear">Clear filters</button>` : ""}</div>`;
-  renderIdeas();
+    ${(P.kind || "meals") !== "meals" || P.maxTime || (P.cuisine && P.cuisine !== "any") || P.servings ? `<button class="linkbtn" data-act="filters-clear">Back to the usual</button>` : ""}`;
+}
+function openRecipeChoices() {
+  openModal(`<h2 id="authTitle">Recipe choices</h2><p>Koken only shows recipes that fit these.</p><div class="recipe-choices" id="recipeChoices">${recipeChoicesHTML()}</div>
+    <div class="form-actions"><button class="btn primary" data-act="auth-close">Done</button></div>`, "#recipeChoices button");
+}
+function openBasics() {
+  openModal(`<h2 id="authTitle">Your basics</h2><p>Food you always keep, like salt, oil or soy sauce. Recipes can count on them.</p><div class="staples" id="staples">${basicChips() + addBasicForm("stAdd")}</div>
+    <div class="form-actions"><button class="btn primary" data-act="auth-close">Done</button></div>`, "#stAdd");
 }
 /* Your ratings shape what's suggested: loved it ranks up, problems rank down, "didn't work" ranks well down. */
 const FB = { good: ["It turned out well", 8], changed: ["I changed an ingredient", 0], improve: ["It needs improvement", -10], amounts: ["The quantities were wrong", -12], unclear: ["The instructions were unclear", -12], bad: ["It didn't work / didn't taste good", -30] };
@@ -1118,7 +1126,9 @@ document.addEventListener("click", e => {
     case "cook-view": S.ui.cookView = t.dataset.v === "saved" ? "saved" : "recipes"; history.replaceState(null, "", "#" + (S.ui.cookView === "saved" ? "saved" : "cook")); renderCookView(); break;
     case "focus-add": { const q = $("#qaText"); if (q) { q.focus(); q.scrollIntoView({ behavior: "smooth", block: "center" }); } break; }
     case "basics-done": S.prefs.staplesChosen = true; persist(); rerender(); toast(S.staples.length ? `Got it: ${S.staples.length} basic${S.staples.length > 1 ? "s" : ""} recipes can count on.` : "Got it: recipes will only use the food you've added."); break;
-    case "filters-clear": Object.assign(S.prefs, { kind: "meals", maxTime: 0, cuisine: "any", servings: null }); S.ui.servingsOverride = {}; S.ui.currentId = null; persist(); renderCook(); toast("Filters cleared. Your diet settings are kept."); break;
+    case "recipe-choices": openRecipeChoices(); break;
+    case "basics-open": openBasics(); break;
+    case "filters-clear": Object.assign(S.prefs, { kind: "meals", maxTime: 0, cuisine: "any", servings: null }); S.ui.servingsOverride = {}; S.ui.currentId = null; persist(); renderCook(); toast("Recipe choices are back to the usual. Your diet settings are kept."); break;
     case "filters-toggle": S.ui.filtersOpen = !S.ui.filtersOpen; renderCook(); break;
     case "basic-remove": {
       const k = t.dataset.k, name = E.ingName(k);
@@ -1135,10 +1145,10 @@ document.addEventListener("click", e => {
     case "tour-back": Tour.move(-1); break;
     case "tour-skip": Tour.close(); break;
     case "tick-basics": { const ks = (t.dataset.k || "").split(",").filter(k => E.ING[k]); ks.forEach(k => { if (!S.staples.includes(k)) S.staples.push(k); }); S.prefs.staplesChosen = true; persist(); rerender(); toast(`Added ${ks.map(k => E.ingName(k).toLowerCase()).join(" and ")} to your basics. You can change basics in My kitchen.`); break; }
-    case "go-basics": setTab("kitchen"); requestAnimationFrame(() => { const el = $("#basicsAsk .basics") || $("#staples"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }); break;
+    case "go-basics": openBasics(); break;
     case "welcome-done": S.ui.welcomeDone = true; renderKitchen(); break;
     case "load-sample": seedKitchen(); persist(); S.ui.welcomeDone = true; rerender(); renderNavCounts(); toast("Example kitchen loaded. Empty it any time to add your own food."); break;
-    case "one-mode": S.ui.mode = "one"; S.ui.oneId = null; S.ui.focus = []; S.ui.currentId = null; setTab("cook"); break;
+    case "one-mode": S.ui.focus = []; S.ui.currentId = null; setTab("cook"); break;
     case "kind": S.prefs.kind = t.dataset.k; S.ui.currentId = null; persist(); renderCook(); break;
     case "serv": { let n; if (!S.prefs.servings) n = +t.dataset.d > 0 ? 2 : 1; else { n = S.prefs.servings + +t.dataset.d; if (n < 1) n = null; if (n > 12) n = 12; } S.prefs.servings = n; S.ui.servingsOverride = {}; persist(); renderCook(); break; }
     case "set-qty": { const it = S.pantry.find(x => x.id === t.dataset.id); const q = Number($("#sq-" + t.dataset.id).value);
@@ -1148,6 +1158,10 @@ document.addEventListener("click", e => {
     case "prefs": openPrefs(); break;
     case "settings": openModal(`<h2 id="authTitle">Settings</h2>
       <div class="settings-list">
+        <button class="btn" data-act="account">${icon("user")}${typeof Cloud !== "undefined" && Cloud.user ? "Your account (two phones, one kitchen)" : "Sign in (two phones, one kitchen)"}</button>
+        <button class="btn" data-act="ai-info">${icon("spark")}Free AI: ${AI.ready ? "on" : "off"}</button>
+        <button class="btn" data-act="basics-open">${icon("list")}Your basics (salt, oil…)</button>
+        <button class="btn" data-act="recipe-choices">${icon("pot")}Recipe choices (time, cuisine, people)</button>
         <button class="btn" data-act="reminders">${icon("clock")}Reminders${Push.on() ? ` <small class="muted">(${fmtTime(Push.settings().morning)} and ${fmtTime(Push.settings().evening)})</small>` : ""}</button>
         <button class="btn" data-act="install-guide">${icon("home")}Put Koken on your Home Screen</button>
         <button class="btn" data-act="prefs">${icon("leaf")}Diet & equipment</button>

@@ -41,6 +41,7 @@ const IC = {
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   star: '<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.3"/>',
+  user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20c.9-3.6 3.7-5.6 7.2-5.6s6.3 2 7.2 5.6"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>'
 };
 const icon = (n, c = "") => `<svg class="ic${c ? " " + c : ""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${IC[n] || ""}</svg>`;
@@ -274,7 +275,7 @@ function slotFits(r, k) {
   if (k === "s") return SNACKY.test(r.id) || r.meal === "snack" || r.meal === "dessert" || r.kind === "drink";
   return r.kind !== "drink" && !["breakfast", "dessert"].includes(r.meal) && r.id !== "banana-cue";
 }
-function planDays() { const n = S.ui.planRange === "day" ? 1 : 7, t = E.todayISO(); return Array.from({ length: n }, (_, i) => E.addDays(S.ui.planStart || t, i)); }
+function planDays() { const n = 7, t = E.todayISO(); return Array.from({ length: n }, (_, i) => E.addDays(S.ui.planStart || t, i)); }
 function planDay(iso) { S.plan = S.plan || { days: {} }; return S.plan.days[iso] || (S.plan.days[iso] = { b: [], l: [], d: [], s: [] }); }
 function cleanPlan() { // drop past days and empty ones
   if (!S.plan) S.plan = { days: {} };
@@ -339,7 +340,7 @@ function renderPlan() {
   S.ui.planStart = S.ui.planStart && S.ui.planStart >= E.todayISO() ? S.ui.planStart : E.todayISO();
   const days = planDays(), sim = simulatePlan();
   const planned = days.reduce((n, d) => n + SLOTS.reduce((m, [k]) => m + ((S.plan.days[d] || {})[k] || []).length, 0), 0);
-  $("#planTools").innerHTML = `<div class="seg" role="group" aria-label="Plan length"><button data-act="pl-range" data-v="day" aria-pressed="${S.ui.planRange === "day"}">Today</button><button data-act="pl-range" data-v="week" aria-pressed="${S.ui.planRange !== "day"}">7 days</button></div>
+  $("#planTools").innerHTML = `
     <button class="btn" data-act="pl-auto">${icon("spark")}Suggest meals</button>
     ${planned ? `<button class="linkbtn" data-act="pl-clear">Clear plan</button>` : ""}`;
   $("#planSide").innerHTML = "";
@@ -359,9 +360,7 @@ function planEntry(d, k, e, st) {
     : st.state === "ready" ? `<span class="pchip ok">${icon("check")}Ready${st.unconfirmed ? " · check amounts" : ""}</span>`
     : st.state === "missing" ? `<span class="pchip warn">${icon("cart")}Needs ${esc(st.need.map(n => n.name.toLowerCase()).slice(0, 2).join(", "))}${st.need.length > 2 ? "…" : ""}</span>` : "";
   return `<div class="pentry${e.done ? " done" : ""}"><button class="pe-open" data-act="pl-open" data-d="${d}" data-k="${k}" data-id="${e.id}"><canvas data-pthumb="${esc(r.id)}" width="96" height="96"></canvas><span class="pe-t"><b>${esc(r.title)}</b>${chip}${(st.urgent || []).length ? `<small class="urg">Uses up ${esc(st.urgent.join(", "))}</small>` : ""}</span></button>
-    <div class="pe-ctl"><div class="stepper sm" role="group" aria-label="Servings"><button data-act="pl-sv" data-d="${d}" data-k="${k}" data-id="${e.id}" data-v="-1" aria-label="Fewer servings">${icon("minus")}</button><span>${e.sv}</span><button data-act="pl-sv" data-d="${d}" data-k="${k}" data-id="${e.id}" data-v="1" aria-label="More servings">${icon("plus")}</button></div>
-    <button class="iconbtn" data-act="pl-move" data-d="${d}" data-k="${k}" data-id="${e.id}" aria-label="Move ${esc(r.title)} to another day" title="Move to another day">${icon("calendar")}</button>
-    <button class="iconbtn" data-act="pl-swap" data-d="${d}" data-k="${k}" data-id="${e.id}" aria-label="Swap ${esc(r.title)} for another dish" title="Swap for another dish">${icon("reset")}</button>
+    <div class="pe-ctl">
     <button class="iconbtn" data-act="pl-del" data-d="${d}" data-k="${k}" data-id="${e.id}" aria-label="Remove ${esc(r.title)}" title="Remove">${icon("close")}</button></div></div>`;
 }
 function openPlanPicker(d, k, replaceId) {
