@@ -37,6 +37,13 @@
 
 
 
+## How it's worn now changes the rating (2026-12-23)
+- Tucking, front-tucking, rolling sleeves, closing or opening a jacket, tying it at the waist, and cuffing or rolling trousers now change the score, the way a stylist would judge it for the occasion and weather (an untucked dress shirt at church goes down; a chunky knit bunches up fully tucked; a trench belted in the rain goes up).
+- Works for each family member separately in Family Looks, and in the outfit builder, which now has its own "How it's worn" box.
+- The box says what each choice does (↑ / ↓ with the reason), so it's clear even when scores are hidden, and the verdict never says "Nothing to fix" while a styling fix applies.
+- Saved outfits keep how they're worn and bring it back when reopened.
+- Tests: styling-rating.test.js (6), family.py check that one member's rating follows their styling.
+
 ## 2026-12-23 · Video: photo check and profiles
 
 **Why:** the owner asked whether the video needed updating after the new features.

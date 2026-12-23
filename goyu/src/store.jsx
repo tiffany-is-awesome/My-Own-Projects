@@ -192,17 +192,24 @@ export function reducer(state, a) {
       if (a.slot === 'bottom' && a.id && a.topIsDress) slots.top = null; // choosing a bottom drops the dress
       return { ...state, draft: { ...state.draft, slots } };
     }
-    case 'LOAD_DRAFT': return { ...state, draft: { ...state.draft, ...a.draft, slots: { ...emptySlots(), ...(a.draft.slots || state.draft.slots) } } };
+    case 'LOAD_DRAFT': {
+      // a new look starts plainly worn; the builder's own swaps keep how it's worn; a saved look brings its own
+      const { keepStyling, ...d } = a.draft;
+      const styling = 'styling' in d ? d.styling || {} : keepStyling ? state.draft.styling || {} : {};
+      return { ...state, draft: { ...state.draft, ...d, styling, slots: { ...emptySlots(), ...(d.slots || state.draft.slots) } } };
+    }
     case 'SET_CONTEXT': return { ...state, draft: { ...state.draft, context: a.context, choice: a.choice || state.draft.choice } };
     case 'SET_STAGE': return { ...state, draft: { ...state.draft, stage: { ...state.draft.stage, ...a.stage } } };
     case 'SET_NAME': return { ...state, draft: { ...state.draft, name: a.name } };
+    case 'SET_STYLING': return { ...state, draft: { ...state.draft, styling: a.styling } };
 
     // ── saved outfits
     case 'SAVE_OUTFIT': {
-      const src = a.outfit || { slots: state.draft.slots, context: state.draft.context, stage: state.draft.stage };
+      const src = a.outfit || { slots: state.draft.slots, context: state.draft.context, stage: state.draft.stage, styling: state.draft.styling };
       const outfit = {
         id: src.id || uid('o'), name: a.name || src.name || 'Untitled look', ...(src.wardrobe ? { wardrobe: src.wardrobe } : {}), profileId: a.profileId || me, favorite: !!(a.favorite || src.favorite),
         ...(src.why ? { why: src.why } : {}), ...(src.source ? { source: src.source } : {}), ...(src.aiLook ? { aiLook: src.aiLook } : {}),
+        ...(src.styling && Object.keys(src.styling).length ? { styling: src.styling } : {}),
         slots: { ...emptySlots(), ...src.slots }, context: src.context || state.draft.context,
         stage: { ...(src.stage || { mode: 'flatlay' }), mode: src.stage?.mode === 'person' ? 'flatlay' : (src.stage?.mode || 'flatlay'), customBg: null, personPhoto: null },
         createdAt: Date.now(),

@@ -56,6 +56,13 @@ with sync_playwright() as p:
     p0 = m.locator('.member-editor-look svg').inner_html()
     m.get_by_role('button', name='Right rolled up', exact=True).click(); pg.wait_for_timeout(150)
     ok('a rolled sleeve is drawn on the mannequin', m.locator('.member-editor-look svg').inner_html() != p0)
+    # how it's worn changes this one member's rating
+    SC = "() => [...document.querySelectorAll('.modal .worn-effects li, .modal .verdict')].map(e => e.textContent).join('|')"
+    rows = m.locator('.styling-row'); scores = {pg.evaluate(SC)}
+    for i in range(rows.count()):
+        for j in range(rows.nth(i).locator('.chip').count()):
+            rows.nth(i).locator('.chip').nth(j).click(); pg.wait_for_timeout(120); scores.add(pg.evaluate(SC))
+    ok("this member's rating changes with how it's worn, and says why", len(scores) >= 2 and pg.locator('.modal .worn-effects li').count() + sum('↑' in x or '↓' in x for x in scores) > 0, str(list(scores)[:3]))
     m.get_by_role('button', name='← Back to the family').click(); pg.wait_for_timeout(300)
 
     ok('mannequins are faceless and drawn to fit (no photos pasted on)', pg.locator('.family-result .stage-photo-piece').count() == 0)

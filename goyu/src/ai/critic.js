@@ -3,6 +3,7 @@
 // It produces scores + specific findings. The AI stylist (Gemini) may add taste on top, but is
 // told not to contradict these facts. See docs/ARCHITECTURE.md §4.2.
 
+import { cleanStyling, fastening } from '../data/styling.js';
 import { hexToHsl, hueDistance, isNeutral, temperature } from './color.js';
 import { slotOf } from '../data/closet.js';
 
@@ -436,7 +437,8 @@ export const GOOD = 76;
 
 export function verdictOf(c) {
   const worst = c.pillars.slice().sort((a, b) => a.score - b.score)[0];
-  const firstCon = worst?.cons?.[0];
+  // a styling fix ("tuck it in") is never hidden behind "nothing to fix"
+  const firstCon = worst?.cons?.[0] || c.styling?.find((e) => e.delta < 0)?.text;
   if (c.dealBreakers?.length) return { label: "Doesn't work", tone: 'no', line: c.dealBreakers[0] };
   if (c.overall >= 88) return { label: 'Great look', tone: 'great', line: firstCon ? `Small note: ${firstCon.charAt(0).toLowerCase()}${firstCon.slice(1)}` : 'Nothing to fix.' };
   if (c.overall >= GOOD) return { label: 'Good outfit', tone: 'good', line: firstCon || 'Solid and easy to wear.' };
@@ -494,7 +496,74 @@ export const PILLARS = [
   { id: 'finish', label: 'Style, Shoes & Accessories', weight: 0.18 },
 ];
 
-export function critique(outfit, ctx) {
+/**
+ * How the outfit is worn changes the verdict: a tucked-in shirt is more polished, rolled sleeves cooler but more
+ * casual, a jacket buttoned up warmer, trousers rolled up safer in puddles. Each effect nudges one category and says
+ * why. Only styling that fits these pieces counts (cleanStyling).
+ */
+export function stylingEffects(o, asked, ctx) {
+  const st = cleanStyling(o, asked || {});
+  const out = [];
+  const add = (pillar, delta, text) => out.push({ pillar, delta, text });
+  const f = ctx.formality || 2, t = ctx.tempC, wet = (ctx.rain || 0) >= 0.6;
+  const top = o.top, bottom = o.bottom, outer = o.outer;
+  const name = (i) => short(i);
+  const crisp = top && ['shirt', 'blouse', 'turtleneck', 'polo'].includes(top.art);
+  const bulky = top && (top.art === 'knit' || top.weight === 'heavy' || top.fit === 'oversized');
+  const highRise = bottom && (bottom.art === 'skirt' || bottom.fit === 'wide' || bottom.fit === 'relaxed' || bottom.rise === 'high');
+  // tucking
+  if (st.tuck === 'in') {
+    if (crisp && f >= 3) add('occasion', 6, `The tucked-in ${name(top)} looks polished for ${occ(ctx)}.`);
+    if (bulky) add('proportions', -6, `A ${name(top)} bunches up when fully tucked in. A front tuck keeps the shape without the bulk.`);
+    else if (highRise) add('proportions', 4, `Tucking in shows the waist and balances the ${name(bottom)}.`);
+  } else if (st.tuck === 'half') {
+    if (bulky || top?.fit === 'relaxed') add('proportions', 5, `A front tuck gives the loose ${name(top)} some shape.`);
+    if (f >= 4) add('occasion', -4, `A front tuck is a casual touch for ${occ(ctx)}. Tuck it in fully.`);
+  } else if (st.tuck === 'out' && top && bottom) {
+    if (crisp && top.formality >= 3 && f >= 3.5) add('occasion', -6, `An untucked ${name(top)} looks casual for ${occ(ctx)}. Tuck it in.`);
+    if (highRise && top.fit === 'oversized') add('proportions', -3, `Left out, the ${name(top)} hides the waist of the ${name(bottom)}.`);
+  }
+  // sleeves
+  if (st.sleeves && st.sleeves !== 'down') {
+    const both = st.sleeves === 'rolled';
+    if (t >= 26) add('fabric', both ? 4 : 2, `${both ? 'Rolled-up sleeves keep' : 'A rolled sleeve keeps'} you a little cooler at ${t}°C.`);
+    if (f >= 4) add('occasion', -5, `Rolled sleeves read casual for ${occ(ctx)}.`);
+    else if (f <= 2.5) add('finish', 2, `${both ? 'Rolled sleeves add' : 'One rolled sleeve adds'} an easy, relaxed touch.`);
+    if (t <= 12) add('fabric', -3, `Rolled sleeves let the cold in at ${t}°C.`);
+  }
+  // the jacket or layer
+  if (outer && st.jacket) {
+    const closedWord = fastening(outer) === 'zip' ? 'Zipped up' : fastening(outer) === 'belt' ? 'Belted' : 'Buttoned up';
+    if (st.jacket === 'closed') {
+      if (t <= 14 || wet) add('fabric', 5, `${closedWord}, the ${name(outer)} keeps out the ${wet ? 'rain' : 'cold'}.`);
+      if (t >= 26) add('fabric', -5, `${closedWord} at ${t}°C is warm. Wear it open.`);
+      if (outer.art === 'blazer' && f >= 3.5) add('occasion', 3, `A buttoned blazer looks sharp for ${occ(ctx)}.`);
+    } else if (st.jacket === 'open') {
+      if (t <= 8) add('fabric', -4, `Wear the ${name(outer)} closed in this cold.`);
+    } else if (st.jacket === 'waist') {
+      if (t <= 15 || wet) add('fabric', -6, `Tied around the waist, the ${name(outer)} won't keep you ${wet ? 'dry' : 'warm'}.`);
+      if (f >= 3.5) add('occasion', -6, `A jacket tied around the waist is too casual for ${occ(ctx)}.`);
+      else if (t >= 20) add('finish', 3, `Tied at the waist: easy and sporty, and there if it cools down.`);
+    }
+  }
+  // trouser legs
+  if (bottom && st.legs && st.legs !== 'full') {
+    const shoes = o.shoes;
+    if (st.legs === 'cuffed') {
+      if (shoes && ['loafer', 'sneaker', 'boot'].includes(shoes.art) && f <= 3.5) add('finish', 3, `A neat cuff shows off the ${name(shoes)}.`);
+      if (f >= 4.5) add('occasion', -2, `Cuffed hems are a little casual for ${occ(ctx)}.`);
+    } else if (st.legs === 'rolled') {
+      if (wet) add('fabric', 4, `Rolled up, the ${name(bottom)} stay out of the puddles.`);
+      if (f >= 3) add('occasion', -6, `Trousers rolled to mid-calf look too casual for ${occ(ctx)}.`);
+    } else if (st.legs === 'boots') {
+      if (wet || t <= 10) add('fabric', 4, `Tucked into the boots, the ${name(bottom)} stay dry and warm.`);
+      if (f >= 3.5) add('occasion', -3, `Trousers tucked into boots read casual for ${occ(ctx)}.`);
+    }
+  }
+  return out;
+}
+
+export function critique(outfit, ctx, styling = null) {
   const results = {
     proportions: proportions(outfit),
     fabric: fabricWeather(outfit, ctx),
@@ -502,6 +571,15 @@ export function critique(outfit, ctx) {
     occasion: occasionFit(outfit, ctx),
     finish: finish(outfit, ctx),
   };
+  // how it's worn (tucked, rolled, buttoned…) nudges the categories it affects
+  const effects = styling && Object.keys(styling).length ? stylingEffects(outfit, styling, ctx) : [];
+  if (effects.length) {
+    for (const e of effects) {
+      const r = results[e.pillar];
+      r.score = clamp(r.score + e.delta);
+      (e.delta >= 0 ? r.pros : r.cons).unshift(e.text);
+    }
+  }
   // Deal-breakers: serious flaws cap the score instead of being averaged away by good pillars.
   const breakers = dealBreakers(outfit, ctx);
   for (const b of breakers) {
@@ -511,11 +589,14 @@ export function critique(outfit, ctx) {
   }
   let overall = clamp(PILLARS.reduce((sum, p) => sum + results[p.id].score * p.weight, 0));
   if (breakers.length) overall = Math.min(overall, breakers.length > 1 ? 60 : 68);
+  // …and always shows in the overall rating (even when a bigger problem caps it, or a category is already full)
+  if (effects.length) overall = clamp(overall + Math.round(effects.reduce((sum, e) => sum + e.delta, 0) * 0.5));
   const items = pieces(outfit);
   const seasons = ['spring', 'summer', 'autumn', 'winter'].filter((s) => items.filter((i) => i.category !== 'accessory').every((i) => !i.seasons || i.seasons.includes(s)));
   const avgF = results.occasion.avg || 0;
 
   return {
+    ...(effects.length ? { styling: effects } : {}),
     overall,
     dealBreakers: breakers.map((b) => b.text),
     pillars: PILLARS.map((p) => ({ ...p, ...results[p.id] })),
