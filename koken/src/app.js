@@ -1152,7 +1152,7 @@ document.addEventListener("click", e => {
         <button class="btn" data-act="install-guide">${icon("home")}Put Koken on your Home Screen</button>
         <button class="btn" data-act="prefs">${icon("leaf")}Diet & equipment</button>
         <button class="btn" data-act="tour">${icon("info")}How to use Koken (tour)</button>
-        <button class="btn" data-act="video">${icon("play")}Watch the 2-minute video</button>
+        <button class="btn" data-act="video">${icon("play")}Watch the video</button>
         <button class="btn" data-act="send-feedback">${icon("chat")}Send feedback</button>
       </div>
       <div class="form-actions"><button class="linkbtn" data-act="auth-close">Close</button></div>`, "[data-act=prefs]"); break;

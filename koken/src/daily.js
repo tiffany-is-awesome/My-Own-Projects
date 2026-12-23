@@ -385,7 +385,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target && e.target.id === "firstText") { e.preventDefault(); $("#firstAdd").requestSubmit(); }
 });
 
-/* The 2-minute walkthrough video. It opens full screen, with no sound: every word is on screen. */
+/* The walkthrough video (about 2½ minutes). It opens full screen, with no sound: every word is on screen. */
 function openVideo() {
   openModal(`<div class="walk-top"><h2 id="authTitle">How Koken works</h2><button class="btn primary walk-close" data-act="auth-close">Close</button></div>
     <video class="walk-video" src="video/koken-walkthrough.mp4" poster="video/poster.jpg" controls playsinline preload="metadata" aria-label="Video: how Koken works. No sound; all the words are on screen."></video>
