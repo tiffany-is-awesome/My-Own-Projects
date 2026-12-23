@@ -5,7 +5,7 @@ import { getClaude, noteFailure } from './claude.js';
 import { NAMED_COLORS } from './color.js';
 import { short, critique, isComplete, isDress } from './critic.js';
 import { generateOutfits, explain, describe, isAvailable, GOOD } from './generator.js';
-import { ARTS, STYLES, SLEEVES, OCCASIONS, slotOf } from '../data/closet.js';
+import { ARTS, STYLES, SLEEVES, OCCASIONS, slotOf, canLayer } from '../data/closet.js';
 
 const CATS = Object.keys(ARTS);
 const STYLE_IDS = STYLES.map((s) => s.id);
@@ -42,6 +42,7 @@ Reply with ONLY a JSON object, no other text:
   "name": "short retail-style product name, e.g. 'Olive Wide Chino Trousers'",
   "category": one of ${JSON.stringify(CATS)}  (bags, scarves, hats, jewelry and belts are "accessory"),
   "art": the closest shape for that category: ${JSON.stringify(ARTS)},
+  (a "vest" is a sleeveless layer worn over a shirt: sweater vest, waistcoat or gilet; a sleeveless blouse or tank is NOT a vest),
   "color": main color, one of ${JSON.stringify(COLOR_NAMES)},
   "secondColor": a second color from the same list if patterned or two-tone, else null,
   "pattern": "solid" | "stripe" | "check" | "floral" | "dots" | "graphic" | "other",
@@ -105,7 +106,7 @@ export function applyTags(draft, v = {}) {
 
 // ─────────────────────────────────────────── 2. Stylist critique
 export async function critiqueWithClaude(outfit, ctx, rules) {
-  const pieces = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].filter((k) => outfit[k]).map((k) => `${k.toUpperCase()}: ${garmentLine(outfit[k])}`);
+  const pieces = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].filter((k) => outfit[k]).map((k) => `${k === 'mid' ? 'LAYER OVER THE TOP' : k.toUpperCase()}: ${garmentLine(outfit[k])}`);
   if (!pieces.length) return null;
   const measured = rules.pillars.map((p) => `${p.label} (rules score ${p.score}): ${[...p.pros.map((x) => '+ ' + x), ...p.cons.map((x) => '- ' + x)].join(' ')}`).join('\n');
   const ids = rules.pillars.map((p) => p.id);
@@ -148,7 +149,7 @@ Each pros/cons list: 0-3 short sentences that name the actual pieces by color an
  */
 export async function familyReviewWithAI(people, ctx, facts) {
   const lines = people.map((p, i) => {
-    const pieces = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].filter((k) => p.outfit[k]).map((k) => `${k}: ${garmentLine(p.outfit[k])}`).join('; ');
+    const pieces = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].filter((k) => p.outfit[k]).map((k) => `${k}: ${garmentLine(p.outfit[k])}`).join('; ');
     return `${i + 1}. ${p.name} (${p.who}): ${pieces}${p.styling?.length ? `. Worn with: ${p.styling.join(', ')}` : ''}. Rules verdict: ${p.verdict}.`;
   }).join('\n');
   const prompt = `You are a warm, honest family stylist. Plain words, no jargon, no flattery; name real trade-offs.
@@ -200,11 +201,11 @@ ${likedLine(ctx, avail)}${anchor ? `MUST INCLUDE in every outfit: ${anchor.id} (
 CLOSET (id | name | slot | colors | pattern | material | style | fit | warmth | rain | formality | seasons):
 ${closet}
 
-Build exactly 3 distinct outfits that a stylish person would genuinely want to wear. Each needs: (top + bottom) OR a dress (slot "top", then bottom is null). Shoes, outerwear, bag and one accessory are optional (null if not needed or not in the closet); include shoes whenever the closet has a suitable pair.
+Build exactly 3 distinct outfits that a stylish person would genuinely want to wear. Each needs: (top + bottom) OR a dress (slot "top", then bottom is null). "mid" is an optional layer worn OVER the top and under the jacket: a vest (slot "mid"), or a sweater or cardigan over a shirt, tee or turtleneck (never a sweater over a sweater). Shoes, outerwear, bag and one accessory are optional (null if not needed or not in the closet); include shoes whenever the closet has a suitable pair.
 Check the whole outfit: color harmony, pattern mix, proportions, formality, occasion, weather practicality (no suede/canvas/sandals in rain, nothing heavy in heat, enough warmth in cold), shoes that suit the outfit, accessories that help rather than clutter, and comfort. Don't reuse the same top or bottom across the 3 outfits if the closet allows.
 
 Reply with ONLY this JSON:
-{ "outfits": [ { "top": "id", "bottom": "id or null", "outer": "id or null", "shoes": "id", "bag": "id or null", "accessory": "id or null", "why": "1-2 plain sentences: why this works for the situation" } ] }`;
+{ "outfits": [ { "top": "id", "mid": "id or null", "bottom": "id or null", "outer": "id or null", "shoes": "id", "bag": "id or null", "accessory": "id or null", "why": "1-2 plain sentences: why this works for the situation" } ] }`;
   const r = await ask(q, { tier: 'default' });
   if (!r.value) {
     return { outfits: rules.outfits.map((x) => ({ ...x, source: 'rules' })), note: rules.note, error: r.offline ? null : r.error, offline: r.offline };
@@ -215,9 +216,11 @@ Reply with ONLY this JSON:
   const validated = [];
   let rejected = 0;
   for (const raw of arr(r.value?.outfits).slice(0, 3)) {
-    const o = { top: pick(raw.top, 'top'), bottom: pick(raw.bottom, 'bottom'), outer: pick(raw.outer, 'outer'), shoes: pick(raw.shoes, 'shoes'), bag: pick(raw.bag, 'bag'), accessory: pick(raw.accessory, 'accessory') };
+    const midPick = byId.get(raw.mid);
+    const o = { top: pick(raw.top, 'top'), mid: null, bottom: pick(raw.bottom, 'bottom'), outer: pick(raw.outer, 'outer'), shoes: pick(raw.shoes, 'shoes'), bag: pick(raw.bag, 'bag'), accessory: pick(raw.accessory, 'accessory') };
     if (isDress(o.top)) o.bottom = null;
     if (anchor) o[slotOf(anchor)] = anchor;
+    if (midPick && canLayer(o.top, midPick) && midPick.id !== o.outer?.id) o.mid = midPick;
     const k = Object.values(o).map((x) => x?.id || '-').join('|');
     const c = isComplete(o) ? critique(o, ctx) : null;
     const weather = c?.pillars.find((p) => p.id === 'fabric').score ?? 0;

@@ -12,7 +12,7 @@ import { critiqueWithClaude } from '../ai/stylist.js';
 import { useClaudeStatus } from '../ai/claude.js';
 import { alternatives, isAvailable } from '../ai/generator.js';
 import { SCENES } from '../data/scenes.jsx';
-import { SLOTS, SLOT_LABEL, slotOf } from '../data/closet.js';
+import { SLOTS, SLOT_LABEL, slotOf, canLayer } from '../data/closet.js';
 import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -53,8 +53,12 @@ export default function DressingRoom({ go, embedded = false }) {
   const alts = useMemo(() => (complete ? alternatives(outfit, ctx, pool).slice(0, 5) : []), [complete, outfit, ctx, pool]);
   const stage = draft.stage;
 
-  const choices = openSlot ? pool.filter((g) => slotOf(g) === openSlot) : [];
-  const pick = (slot, g) => dispatch({ type: 'SET_SLOT', slot, id: g?.id || null, isDress: isDress(g), topIsDress: isDress(outfit.top) });
+  // the middle layer: whatever can go over the chosen top (vests, and sweaters or cardigans over a shirt)
+  const choices = !openSlot ? [] : openSlot === 'mid' ? pool.filter((g) => canLayer(outfit.top, g) && g.id !== outfit.outer?.id) : pool.filter((g) => slotOf(g) === openSlot && !(openSlot === 'outer' && g.id === outfit.mid?.id));
+  const pick = (slot, g) => {
+    dispatch({ type: 'SET_SLOT', slot, id: g?.id || null, isDress: isDress(g), topIsDress: isDress(outfit.top) });
+    if (slot === 'top' && outfit.mid && g && !canLayer(g, outfit.mid)) dispatch({ type: 'SET_SLOT', slot: 'mid', id: null });
+  };
 
   function applyChoice(c) {
     setChoice(c);
@@ -122,7 +126,7 @@ export default function DressingRoom({ go, embedded = false }) {
           )}
 
           <div className="slots">
-            {SLOTS.map((s) => (
+            {SLOTS.filter((s) => s !== 'mid' || outfit.top).map((s) => (
               <button key={s} className={'slot' + (openSlot === s ? ' on' : '')} onClick={() => setOpenSlot(openSlot === s ? null : s)} aria-expanded={openSlot === s}>
                 <div className="slot-art">{outfit[s] ? <GarmentArt item={outfit[s]} /> : <span className="slot-empty">+</span>}</div>
                 <span className="label">{s === 'top' && isDress(outfit.top) ? 'Dress' : SLOT_LABEL[s]}</span>

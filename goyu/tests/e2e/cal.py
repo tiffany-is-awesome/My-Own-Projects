@@ -7,7 +7,7 @@ with sync_playwright() as p:
     for W,H,tag in [(1360,900,'d'),(390,844,'m')]:
         pg=b.new_page(viewport={'width':W,'height':H})
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.goto(URL); pg.wait_for_timeout(600); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(700)
+        pg.goto(URL); pg.wait_for_timeout(600); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.welcomed','1')"); pg.reload(); pg.wait_for_timeout(700)
         pg.evaluate("location.hash='#/organize'"); pg.wait_for_timeout(500); pg.get_by_role('button', name='Add the demo closet').first.click(); pg.wait_for_timeout(500); pg.evaluate("location.hash='#/home'"); pg.wait_for_timeout(400); pg.wait_for_timeout(900)
         # honest verdict on Today's outfit
         ok(f'[{tag}] Today shows an honest verdict', pg.locator('.today-card .verdict-label').count()==1, pg.locator('.today-card .verdict-label').first.inner_text())

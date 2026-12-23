@@ -40,14 +40,16 @@ export default function Stage({ outfit, mode = 'flatlay', sceneId = 'studio', cu
   const scenePhoto = photos.scenes[sceneId];
   const scene = SCENES.find((s) => s.id === sceneId) || SCENES[0];
   const onBody = mode === 'mannequin' || mode === 'scene';
-  const KEYS = ['outer', 'bottom', 'top', 'shoes', 'bag', 'accessory'];
+  const KEYS = ['outer', 'bottom', 'top', 'mid', 'shoes', 'bag', 'accessory'];
   const empty = !KEYS.some((k) => o[k]);
 
   let layers;
   if (!onBody) {
     const L = o.top?.category === 'dress' ? DRESS : o.outer ? FLATLAY_WITH_OUTER : FLATLAY;
+    // the middle layer lies over the top: a vest right on it (the collar and sleeves show), a sweater a little offset
+    const midBox = (([l, t, w, h]) => (o.mid?.art === 'vest' ? [l, t + 1, w, h] : [l + w * 0.12, t + h * 0.1, w * 0.88, h * 0.88]))(L.top || FLATLAY.top);
     layers = KEYS.filter((k) => o[k]).map((k, i) => (
-      <div key={k + o[k].id} className="stage-item" style={{ ...box(L[k] || FLATLAY[k]), '--i': i, '--r': `${((i * 37) % 7) - 3}deg` }}>
+      <div key={k + o[k].id} className="stage-item" style={{ ...box(k === 'mid' ? midBox : L[k] || FLATLAY[k]), '--i': i, '--r': `${((i * 37) % 7) - 3}deg` }}>
         <GarmentArt item={o[k]} />
       </div>
     ));
@@ -62,7 +64,7 @@ export default function Stage({ outfit, mode = 'flatlay', sceneId = 'studio', cu
       <div className={`stage ${compact ? 'compact' : ''} mode-person`}>
         {person ? <img className="stage-layer cover" src={person} alt={personPhoto ? 'Your photo' : 'Model'} /> : <div className="stage-empty">Add a photo of yourself (or a model you like) to see your outfit beside a real person.</div>}
         <div className="person-card">
-          {['outer', 'top', 'bottom', 'shoes', 'bag', 'accessory'].filter((k) => o[k]).map((k) => <div key={k} className="person-piece"><GarmentArt item={o[k]} /></div>)}
+          {['outer', 'mid', 'top', 'bottom', 'shoes', 'bag', 'accessory'].filter((k) => o[k]).map((k) => <div key={k} className="person-piece"><GarmentArt item={o[k]} /></div>)}
         </div>
         {caption && <div className="stage-caption">{caption}</div>}
       </div>

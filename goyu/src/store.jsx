@@ -21,7 +21,7 @@ const KEY = carry('goyu.v1', 'wearwise.v1', 'unique-ava.v1');
 const VERSION = 2;
 const uid = (p) => p + '-' + Math.random().toString(36).slice(2, 9);
 const ME = 'p-me';
-const emptySlots = () => ({ top: null, bottom: null, outer: null, shoes: null, bag: null, accessory: null });
+const emptySlots = () => ({ top: null, mid: null, bottom: null, outer: null, shoes: null, bag: null, accessory: null });
 
 export function initialState() {
   return {
@@ -99,7 +99,7 @@ function demoBundle(state) {
 }
 
 // The same pieces (ignoring order and styling) = the same outfit. Used to stop accidental copies.
-const SIG_KEYS = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
+const SIG_KEYS = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
 export const slotSig = (slots) => SIG_KEYS.map((k) => slots?.[k] || '-').join('|');
 export const findSavedOutfit = (outfits, slots, profileId) => outfits.find((o) => o.profileId === profileId && slotSig(o.slots) === slotSig(slots));
 export const wornToday = (history, slots, profileId, date = new Date().toISOString().slice(0, 10)) => history.some((h) => h.profileId === profileId && h.date === date && slotSig(h.slots) === slotSig(slots));
@@ -190,6 +190,8 @@ export function reducer(state, a) {
       const slots = { ...state.draft.slots, [a.slot]: a.id };
       if (a.slot === 'top' && a.isDress) slots.bottom = null;           // a dress replaces the bottom
       if (a.slot === 'bottom' && a.id && a.topIsDress) slots.top = null; // choosing a bottom drops the dress
+      if (a.slot === 'top' && !a.id) slots.mid = null;                  // no top, nothing to layer over
+      if (a.slot === 'mid' && a.id && a.id === slots.top) slots.mid = null;
       return { ...state, draft: { ...state.draft, slots } };
     }
     case 'LOAD_DRAFT': {

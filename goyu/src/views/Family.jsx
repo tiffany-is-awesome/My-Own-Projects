@@ -19,17 +19,18 @@ import { makeImage, familyPrompt, describeStyling } from '../ai/imagine.js';
 import { describePerson } from '../data/body.js';
 import { familyReviewWithAI } from '../ai/stylist.js';
 import { useClaudeStatus } from '../ai/claude.js';
-import { BAG_ARTS } from '../data/closet.js';
+import { canLayer, BAG_ARTS } from '../data/closet.js';
 
-const SLOT_ORDER = ['outer', 'top', 'bottom', 'shoes', 'bag', 'accessory'];
+const SLOT_ORDER = ['outer', 'mid', 'top', 'bottom', 'shoes', 'bag', 'accessory'];
 const piecesOf = (o) => SLOT_ORDER.map((k) => o?.[k]).filter(Boolean);
 const lookKey = (members) => JSON.stringify(members.map((m) => [m.profile.id, toSlots(m.outfit), m.styling || {}]));
 
 // What can go in each slot, from that person's own available clothes.
 const SLOTS = [
-  { id: 'top', label: 'Top or dress', fits: (g) => g.category === 'top' || g.category === 'dress' },
+  { id: 'top', label: 'Top or dress', fits: (g) => (g.category === 'top' && g.art !== 'vest') || g.category === 'dress' },
+  { id: 'mid', label: 'Over the top (vest, sweater)', fits: (g, o) => canLayer(o.top, g) && g.id !== o.outer?.id, optional: true },
   { id: 'bottom', label: 'Bottom', fits: (g) => g.category === 'bottom' },
-  { id: 'outer', label: 'Layer', fits: (g) => g.category === 'outer', optional: true },
+  { id: 'outer', label: 'Jacket or coat', fits: (g, o) => g.category === 'outer' && g.id !== o.mid?.id, optional: true },
   { id: 'shoes', label: 'Shoes', fits: (g) => g.category === 'shoes', optional: true },
   { id: 'bag', label: 'Bag', fits: (g) => g.category === 'accessory' && BAG_ARTS.includes(g.art), optional: true },
   { id: 'accessory', label: 'Accessory', fits: (g) => g.category === 'accessory' && !BAG_ARTS.includes(g.art), optional: true },
@@ -50,6 +51,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
   function pick(slot, item) {
     const next = { ...o, [slot]: item };
     if (slot === 'top' && item?.category === 'dress') next.bottom = null;
+    if (slot === 'top' && next.mid && !canLayer(item, next.mid)) next.mid = null; // a sweater can't go over a sweater
     if (slot === 'top' && item && item.category !== 'dress' && !o.bottom) next.bottom = avail.find((g) => g.category === 'bottom') || null;
     onChange({ outfit: next });
   }
@@ -66,7 +68,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
         <div className="member-editor-pick">
           {SLOTS.map((s) => {
             if (s.id === 'bottom' && isDress) return <div key={s.id} className="slot-row"><span className="label">{s.label}</span><span className="tiny">Not needed with a dress.</span></div>;
-            const opts = avail.filter(s.fits);
+            const opts = avail.filter((g) => s.fits(g, o));
             if (!opts.length && !o[s.id]) return null;
             return (
               <div key={s.id} className="slot-row">

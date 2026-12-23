@@ -52,7 +52,9 @@ with sync_playwright() as p:
     # rolled sleeve drawn
     pg.get_by_role('button', name="Change Me's outfit").click() if pg.get_by_role('button', name="Change Me's outfit").count() else None
     m = pg.locator('.modal'); m.locator('.slot-row').nth(0).locator('.slot-opt').nth(2).click(); pg.wait_for_timeout(150)
-    if m.get_by_role('button', name='None', exact=True).count(): m.locator('.slot-row').nth(2).get_by_role('button', name='None').click(); pg.wait_for_timeout(150)
+    for lab in ('Jacket or coat', 'Over the top'):   # no jacket or layer over the shirt, so its own sleeves show
+        row = m.locator('.slot-row').filter(has_text=lab)
+        if row.count() and row.get_by_role('button', name='None', exact=True).count(): row.get_by_role('button', name='None', exact=True).click(); pg.wait_for_timeout(150)
     p0 = m.locator('.member-editor-look svg').inner_html()
     m.get_by_role('button', name='Right rolled up', exact=True).click(); pg.wait_for_timeout(150)
     ok('a rolled sleeve is drawn on the mannequin', m.locator('.member-editor-look svg').inner_html() != p0)

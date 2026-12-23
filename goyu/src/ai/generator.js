@@ -9,11 +9,11 @@
 
 import { critique, isDress, isComplete, short, comfortOf, occ, GOOD } from './critic.js';
 import { isNeutral, hexToHsl, hueDistance } from './color.js';
-import { slotOf } from '../data/closet.js';
+import { slotOf, canLayer, fitsSlot } from '../data/closet.js';
 
 export const isAvailable = (g) => !g.status || g.status === 'available';
-const CORE = ['top', 'bottom', 'outer', 'shoes'];
-const ALL_SLOTS = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
+const CORE = ['top', 'mid', 'bottom', 'outer', 'shoes'];
+const ALL_SLOTS = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
 const key = (o) => ALL_SLOTS.map((k) => o[k]?.id || '-').join('|');
 
 // ── what's missing for a complete outfit?
@@ -131,12 +131,28 @@ export function candidates(pool, ctx, anchor, limit = 60) {
     for (const bottom of bots) {
       if (!isDress(top) && !bottom) continue;
       for (const sh of shoes) for (const outer of outers) {
-        const o = { top, bottom, outer, shoes: sh, bag: aSlot === 'bag' ? anchor : null, accessory: aSlot === 'accessory' ? anchor : null };
+        if (outer && aSlot === 'mid' && outer.id === anchor.id) continue;
+        const o = { top, mid: null, bottom, outer, shoes: sh, bag: aSlot === 'bag' ? anchor : null, accessory: aSlot === 'accessory' ? anchor : null };
         scored.push({ o, score: rank(o, ctx) });
       }
     }
   }
   scored.sort((a, b) => b.score - a.score);
+  // The middle layer (a vest, or a sweater over a shirt): tried on the best outfits, kept when it makes them better.
+  // Done as a second pass so the search stays small. A vest or sweater chosen to style around is always worn.
+  const mids = aSlot === 'mid' || (anchor && fitsSlot(anchor, 'mid') && aSlot !== 'top' && aSlot !== 'outer') ? [anchor] : topN(avail.filter((g) => fitsSlot(g, 'mid')), ctx, 4);
+  if (mids.length) {
+    const layered = [];
+    const forced = aSlot === 'mid';
+    const pool2 = forced ? scored : scored.slice(0, 30);
+    for (const { o } of pool2) for (const m of mids) {
+      if (!canLayer(o.top, m) || m.id === o.outer?.id) continue;
+      const lo = { ...o, mid: m };
+      layered.push({ o: lo, score: rank(lo, ctx) });
+    }
+    if (forced) { scored.length = 0; scored.push(...layered); scored.sort((a, b) => b.score - a.score); }
+    else if (layered.length) { scored.push(...layered); scored.sort((a, b) => b.score - a.score); }
+  }
   return scored.slice(0, limit);
 }
 
@@ -146,7 +162,7 @@ const TC = (t) => t.replace(/\b([a-z])/g, (m) => m.toUpperCase());
 /** A memorable, descriptive name from the two pieces that define the look, e.g. "Olive Trousers & Black Turtleneck". */
 export function describe(o) {
   const hero = (i) => i && (i.pattern && i.pattern !== 'solid' ? 3 : 0) + (isNeutralItem(i) ? 0 : 2) + (i.category === 'dress' ? 2 : 0);
-  const pieces = ['top', 'bottom', 'outer'].map((k) => o[k]).filter(Boolean);
+  const pieces = ['top', 'mid', 'bottom', 'outer'].map((k) => o[k]).filter(Boolean);
   if (!pieces.length) return 'New look';
   const [a, ...rest] = pieces;
   const b = rest.sort((x, y) => hero(y) - hero(x))[0];
@@ -295,8 +311,10 @@ export function alternatives(o, ctx, pool) {
   const bestSwap = (slots, filter, scoreFn, minScore) => {
     let best = null;
     for (const slot of slots) {
-      for (const g of avail.filter((x) => slotOf(x) === slot && x.id !== o[slot]?.id && filter(x, slot))) {
+      const fits = (x) => slot === 'mid' ? canLayer(o.top, x) && x.id !== o.outer?.id : slotOf(x) === slot && !(slot === 'outer' && x.id === o.mid?.id);
+      for (const g of avail.filter((x) => fits(x) && x.id !== o[slot]?.id && filter(x, slot))) {
         const next = { ...o, [slot]: g };
+        if (slot === 'top' && o.mid && !canLayer(g, o.mid)) next.mid = null;
         if (slot === 'top' && isDress(g)) next.bottom = null;
         if (!isComplete(next)) continue;
         const sc = critique(next, ctx).overall;
@@ -310,10 +328,12 @@ export function alternatives(o, ctx, pool) {
   const push = (id, label, r) => { if (r) out.push({ id, label: label(r.piece), outfit: r.next, score: r.sc, delta: r.sc - base }); };
   push('shoes', (p) => `${o.shoes ? 'Different shoes' : 'Add shoes'}: ${p.name}`, bestSwap(['shoes'], () => true, (_, sc) => sc, base - 10));
   push('top', (p) => `Replace the ${isDress(o.top) ? 'dress' : 'top'}: ${p.name}`, bestSwap(['top'], (x) => isDress(x) === isDress(o.top), (_, sc) => sc, base - 10));
+  if (!o.mid && o.top) push('layer', (p) => `Add a layer: ${p.name}`, bestSwap(['mid'], () => true, (_, sc) => sc, base - 6));
+  if (o.mid) { const next = { ...o, mid: null }; const sc = critique(next, ctx).overall; if (sc >= base - 6) out.push({ id: 'nolayer', label: `Without the ${o.mid.name}`, outfit: next, score: sc, delta: sc - base }); }
   if (!o.outer) push('jacket', (p) => `Add a jacket: ${p.name}`, bestSwap(['outer'], () => true, (_, sc) => sc, base - 8));
   const f0 = formalityOf(o);
-  push('formal', (p) => `More formal: ${p.name}`, bestSwap(['top', 'bottom', 'outer', 'shoes'], (x, slot) => (x.formality || 2) > (o[slot]?.formality ?? 0), (n, sc) => (formalityOf(n) - f0) * 12 + sc, base - 14));
-  push('casual', (p) => `More casual: ${p.name}`, bestSwap(['top', 'bottom', 'outer', 'shoes'], (x, slot) => (x.formality || 2) < (o[slot]?.formality ?? 9), (n, sc) => (f0 - formalityOf(n)) * 12 + sc, base - 14));
+  push('formal', (p) => `More formal: ${p.name}`, bestSwap(['top', 'mid', 'bottom', 'outer', 'shoes'], (x, slot) => (x.formality || 2) > (o[slot]?.formality ?? 0), (n, sc) => (formalityOf(n) - f0) * 12 + sc, base - 14));
+  push('casual', (p) => `More casual: ${p.name}`, bestSwap(['top', 'mid', 'bottom', 'outer', 'shoes'], (x, slot) => (x.formality || 2) < (o[slot]?.formality ?? 9), (n, sc) => (f0 - formalityOf(n)) * 12 + sc, base - 14));
   if (!o.bag || !o.accessory) push('accessory', (p) => `Add ${p.category === 'accessory' ? 'an accessory' : 'a piece'}: ${p.name}`, bestSwap([!o.bag ? 'bag' : null, !o.accessory ? 'accessory' : null].filter(Boolean), () => true, (_, sc) => sc, base - 5));
   const a0 = accentsOf(o);
   push('colorful', (p) => `More colorful: ${p.name}`, bestSwap(ALL_SLOTS, (x) => x.colors.some((c) => !isNeutral(c.name)), (n, sc) => (accentsOf(n) > a0 ? 20 : 0) + sc, base - 12));
@@ -422,7 +442,7 @@ export function reworkMember(members, i, pool, ctx, skip = []) {
 /** The key that identifies an outfit's pieces (to tell outfits apart). */
 export const outfitKey = (o) => key(o);
 /** The same, by the main pieces only (top, bottom, layer, shoes). */
-export const coreKey = (o) => ['top', 'bottom', 'outer', 'shoes'].map((k) => o?.[k]?.id || '-').join('|');
+export const coreKey = (o) => ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o?.[k]?.id || '-').join('|');
 
 /** One verdict for the whole family look: how good each outfit is, and how well they go together. */
 export function familyVerdict(members, co = coordination(members.map((m) => m.outfit))) {

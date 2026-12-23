@@ -27,8 +27,8 @@ export const rollWord = (item) => (['knit', 'turtleneck', 'cardigan'].includes(i
 /** Only light layers can be tied around the waist by their sleeves. */
 export const canTie = (outer) => !!outer && ['cardigan', 'jacket'].includes(outer.art) && outer.weight !== 'heavy';
 
-/** The piece whose sleeves show on the arms: the layer when it's worn, else the top. */
-export const armPiece = (o = {}, st = {}) => (o.outer && st.jacket !== 'waist' ? o.outer : o.top);
+/** The piece whose sleeves show on the arms: the jacket when it's worn, else a sweater layer, else the top. */
+export const armPiece = (o = {}, st = {}) => (o.outer && st.jacket !== 'waist' ? o.outer : o.mid && o.mid.art !== 'vest' ? o.mid : o.top);
 
 /** The styling choices that fit this outfit, with words that fit each piece. */
 export function stylingChoices(o = {}, st = {}) {
@@ -38,7 +38,7 @@ export function stylingChoices(o = {}, st = {}) {
     const w = rollWord(arm), W = w[0].toUpperCase() + w.slice(1);
     out.push({ id: 'sleeves', label: `Sleeves (${arm.name || 'sleeves'})`, options: [['down', 'Down'], ['rolled', `Both ${w}`], ['left', `Left ${w}`], ['right', `Right ${w}`]], hint: W });
   }
-  if (o.top && o.top.category !== 'dress' && o.bottom) out.push({ id: 'tuck', label: 'Top', options: [['out', 'Untucked'], ['in', 'Tucked in'], ['half', 'Front tuck']] });
+  if (o.top && o.top.category !== 'dress' && o.bottom) out.push({ id: 'tuck', label: o.mid ? `${o.top.name || 'Top'} (under the ${(o.mid.name || 'layer').toLowerCase()})` : 'Top', options: [['out', 'Untucked'], ['in', 'Tucked in'], ['half', 'Front tuck']] });
   if (o.outer) {
     const f = fastening(o.outer);
     const closed = f === 'zip' ? ['closed', 'Zipped up'] : f === 'belt' ? ['closed', 'Belted'] : ['closed', 'Buttoned up'];

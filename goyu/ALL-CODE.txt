@@ -6,7 +6,7 @@ Stack: React 18 + Vite, built into one self-contained HTML file. No backend of i
   styling logic = rules engine (src/ai/critic.js scores outfits, src/ai/generator.js builds them), data = src/store.jsx.
 Unit tests live in src/**/*.test.js (not included here). Change history: CHANGELOG.md.
 
-FILES (72):
+FILES (74):
   src/main.jsx
   src/App.jsx
   src/store.jsx
@@ -36,8 +36,10 @@ FILES (72):
   src/components/DayIntro.jsx
   src/components/DemoPreview.jsx
   src/components/FamilyLineup.jsx
+  src/components/FirstWelcome.jsx
   src/components/ForgottenNudge.jsx
   src/components/GarmentArt.jsx
+  src/components/HomeDrift.jsx
   src/components/HowWorn.jsx
   src/components/ItemForm.jsx
   src/components/LatestLook.jsx
@@ -111,6 +113,7 @@ createRoot(document.getElementById('root')).render(
 ====================================================================================================
 
 import DayIntro from './components/DayIntro.jsx';
+import FirstWelcome from './components/FirstWelcome.jsx';
 import Wiggles from './components/Wiggles.jsx';
 import QuickActions from './components/QuickActions.jsx';
 import Tour, { startTour } from './components/Tour.jsx';
@@ -253,6 +256,7 @@ export default function App() {
       <main key={route || 'home'} className="view-enter">{view}</main>
       <AutoDemoPhotos />
       <Tour />
+      <FirstWelcome />
       <DayIntro />
       <Wiggles />
       <QuickActions route={route} go={go} />
@@ -302,7 +306,7 @@ const KEY = carry('goyu.v1', 'wearwise.v1', 'unique-ava.v1');
 const VERSION = 2;
 const uid = (p) => p + '-' + Math.random().toString(36).slice(2, 9);
 const ME = 'p-me';
-const emptySlots = () => ({ top: null, bottom: null, outer: null, shoes: null, bag: null, accessory: null });
+const emptySlots = () => ({ top: null, mid: null, bottom: null, outer: null, shoes: null, bag: null, accessory: null });
 
 export function initialState() {
   return {
@@ -380,7 +384,7 @@ function demoBundle(state) {
 }
 
 // The same pieces (ignoring order and styling) = the same outfit. Used to stop accidental copies.
-const SIG_KEYS = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
+const SIG_KEYS = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
 export const slotSig = (slots) => SIG_KEYS.map((k) => slots?.[k] || '-').join('|');
 export const findSavedOutfit = (outfits, slots, profileId) => outfits.find((o) => o.profileId === profileId && slotSig(o.slots) === slotSig(slots));
 export const wornToday = (history, slots, profileId, date = new Date().toISOString().slice(0, 10)) => history.some((h) => h.profileId === profileId && h.date === date && slotSig(h.slots) === slotSig(slots));
@@ -471,6 +475,8 @@ export function reducer(state, a) {
       const slots = { ...state.draft.slots, [a.slot]: a.id };
       if (a.slot === 'top' && a.isDress) slots.bottom = null;           // a dress replaces the bottom
       if (a.slot === 'bottom' && a.id && a.topIsDress) slots.top = null; // choosing a bottom drops the dress
+      if (a.slot === 'top' && !a.id) slots.mid = null;                  // no top, nothing to layer over
+      if (a.slot === 'mid' && a.id && a.id === slots.top) slots.mid = null;
       return { ...state, draft: { ...state.draft, slots } };
     }
     case 'LOAD_DRAFT': {
@@ -1529,7 +1535,7 @@ export const EXAMPLE_PROMPTS = [
 
 import { cleanStyling, fastening } from '../data/styling.js';
 import { hexToHsl, hueDistance, isNeutral, temperature } from './color.js';
-import { slotOf } from '../data/closet.js';
+import { canLayer, slotOf } from '../data/closet.js';
 
 const NOUN = {
   tee: 'tee', turtleneck: 'turtleneck', shirt: 'shirt', stripe: 'striped tee', knit: 'sweater',
@@ -1562,7 +1568,7 @@ export const occ = (ctx) => {
 };
 const aAn = (w) => (/^[aeiou]/i.test(w) ? 'an' : 'a');
 const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(v)));
-const pieces = (o) => ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].map((k) => o[k]).filter(Boolean);
+const pieces = (o) => ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].map((k) => o[k]).filter(Boolean);
 export const isDress = (item) => item?.category === 'dress';
 /** True when the outfit has the essentials: (top + bottom) or a dress. Shoes are optional. */
 export const isComplete = (o) => !!(o.top && (o.bottom || isDress(o.top)));
@@ -1618,7 +1624,7 @@ function proportions(o) {
 
 // ───────────────────────────────── Pillar 2: Fabric & Weather Practicality
 export function warmthOf(o) {
-  return (o.top?.warmth || 0) + (isDress(o.top) ? 0.5 * (o.top?.warmth || 0) : 0) + (o.outer?.warmth || 0) + 0.5 * (o.bottom?.warmth || 0) + 0.3 * (o.shoes?.warmth || 0) + (o.accessory?.warmth || 0);
+  return (o.top?.warmth || 0) + (isDress(o.top) ? 0.5 * (o.top?.warmth || 0) : 0) + (o.mid?.warmth || 0) * (o.mid?.art === 'vest' ? 0.6 : 0.85) + (o.outer?.warmth || 0) + 0.5 * (o.bottom?.warmth || 0) + 0.3 * (o.shoes?.warmth || 0) + (o.accessory?.warmth || 0);
 }
 export function warmthNeeded(tempC) {
   return Math.max(1.5, Math.min(12, 3 + (22 - tempC) / 2.5));
@@ -1753,7 +1759,7 @@ function colorHarmony(o, ctx = {}) {
 // ───────────────────────────────── Pillar 4: Occasion Fit
 function occasionFit(o, ctx) {
   const pros = [], cons = [];
-  const core = ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
+  const core = ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
   if (!core.length) return { score: 0, pros, cons: ['Add pieces to judge the occasion fit.'] };
   const f = core.map((i) => i.formality);
   const avg = f.reduce((a, b) => a + b, 0) / f.length;
@@ -1781,7 +1787,7 @@ function occasionFit(o, ctx) {
 const known = (i, field) => i && i[field] != null && !(i.unverified || []).includes(field);
 const LUXE = /silk|satin|velvet|sequin|lace|chiffon|organza|leather/;
 function occasionCharacter(o, ctx, pros, cons) {
-  const core = ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
+  const core = ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
   const all = pieces(o);
   if (!core.length) return 0;
   const styleOf = (i) => (known(i, 'style') ? i.style : null);
@@ -1871,7 +1877,7 @@ const styleName = (x) => (x === 'business' ? 'business-casual' : x);
 function finish(o, ctx) {
   const pros = [], cons = [];
   let s = 80;
-  const core = ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
+  const core = ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
   const styled = core.filter((i) => i.style);
   const fams = [...new Set(styled.map((i) => STYLE_FAMILY[i.style]).filter(Boolean))];
   const clash = CLASHES.find(([a, b]) => fams.includes(a) && fams.includes(b));
@@ -1928,7 +1934,7 @@ function finish(o, ctx) {
     if (/linen|cotton|poplin|oxford|twill|chino|gabardine|crepe|suiting/.test(m)) return 'crisp';
     return null;
   };
-  const worn = ['top', 'bottom', 'outer'].map((k) => o[k]).filter(Boolean);
+  const worn = ['top', 'mid', 'bottom', 'outer'].map((k) => o[k]).filter(Boolean);
   const textures = worn.map((i) => [i, tex(i)]).filter(([, t]) => t);
   const luxe = textures.find(([, t]) => t === 'luxe'), sport = textures.find(([, t]) => t === 'sport');
   if (luxe && sport) { s -= 12; cons.push(`The ${(luxe[0].material || '').toLowerCase()} ${NOUN[luxe[0].art] || 'piece'} and the ${(sport[0].material || '').toLowerCase()} ${NOUN[sport[0].art] || 'piece'} are fabrics from different worlds; one of them makes the other look accidental.`); }
@@ -1976,7 +1982,7 @@ const ATHLETIC = (i) => i && i.art === 'sneaker' && (i.style === 'sporty' || /ru
 export function dealBreakers(o, ctx) {
   const out = [];
   const add = (pillar, text) => out.push({ pillar, text });
-  const core = ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
+  const core = ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
   if (!o.top) return out;
   const sh = o.shoes; // optional: the shoe checks below only apply when there are shoes
   // weather
@@ -2087,6 +2093,40 @@ export function stylingEffects(o, asked, ctx) {
   return out;
 }
 
+/**
+ * Layering: what a stylist says about a vest or sweater worn over the top (and under the jacket).
+ * Each effect is { pillar, delta, text }, like stylingEffects.
+ */
+export function layeringEffects(o, ctx) {
+  const out = [];
+  const { top, mid, outer } = o;
+  if (!mid) return out;
+  const add = (pillar, delta, text) => out.push({ pillar, delta, text });
+  if (!canLayer(top, mid)) {
+    add('finish', -12, top ? `The ${short(mid)} doesn't layer well over the ${short(top)}. Wear it over a shirt, tee or turtleneck instead.` : `Add a top to wear under the ${short(mid)}.`);
+    return out;
+  }
+  const f = ctx.formality || 2, vest = mid.art === 'vest', collared = top.art === 'shirt';
+  const fm = mid.formality || 2;
+  // the neat collared layer suits work, school and church most; at a party or on holiday it's just tidy
+  const neatFits = ['work', 'church', 'school'].includes(ctx.occasion) || (f >= 3 && f <= 4 && !['party', 'date'].includes(ctx.occasion));
+  if (collared) add('finish', neatFits ? 5 : 1, vest ? `The shirt collar over the ${short(mid)} is a classic, put-together layer.` : `The collar of the ${short(top)} peeking out of the ${short(mid)} looks neat and considered.`);
+  else if (top.art === 'turtleneck' && !vest) add('finish', -2, `A sweater over a turtleneck is a lot of knit at the neck; a shirt underneath would look lighter.`);
+  else if (top.art === 'turtleneck') add('finish', 3, `A vest over a turtleneck: smart and warm.`);
+  if (vest && fm >= 4 && top.art === 'tee') add('occasion', -5, `A tailored waistcoat over a t-shirt mixes dressy and casual. A collared shirt underneath would suit it.`);
+  if (vest && fm >= 4 && f >= 3.5 && collared) add('occasion', 4, `A waistcoat over a shirt dresses the outfit up nicely for ${occ(ctx)}.`);
+  if (vest && fm <= 3 && f <= 3 && neatFits) add('finish', 2, `A sweater vest adds a preppy, layered touch without much bulk.`);
+  if (vest && fm <= 3 && ['party', 'date'].includes(ctx.occasion)) add('occasion', -3, `A sweater vest reads more office or school than ${occ(ctx)}.`);
+  if (outer) {
+    const bulky = mid.weight === 'heavy' || mid.fit === 'oversized' || (mid.art === 'knit' && (mid.warmth || 0) >= 4);
+    if (bulky && (outer.art === 'blazer' || outer.fit === 'fitted')) add('proportions', -6, `A chunky ${short(mid)} under a fitted ${short(outer)} bunches up at the arms and shoulders. A thinner knit or a vest fits under it better.`);
+    else if (vest && ['blazer', 'coat', 'trench'].includes(outer.art)) add('proportions', 3, `The ${short(mid)} sits flat under the ${short(outer)}: three layers without the bulk.`);
+    if (mid.art === 'cardigan' && outer.art === 'cardigan') add('finish', -6, 'Two cardigans on top of each other look like a mix-up.');
+  }
+  if (ctx.tempC >= 28) add('fabric', vest ? -3 : -6, `Layering the ${short(mid)} at ${ctx.tempC}°C will be warm.`);
+  return out;
+}
+
 export function critique(outfit, ctx, styling = null) {
   const results = {
     proportions: proportions(outfit),
@@ -2096,7 +2136,7 @@ export function critique(outfit, ctx, styling = null) {
     finish: finish(outfit, ctx),
   };
   // how it's worn (tucked, rolled, buttoned…) nudges the categories it affects
-  const effects = styling && Object.keys(styling).length ? stylingEffects(outfit, styling, ctx) : [];
+  const effects = [...layeringEffects(outfit, ctx), ...(styling && Object.keys(styling).length ? stylingEffects(outfit, styling, ctx) : [])];
   if (effects.length) {
     for (const e of effects) {
       const r = results[e.pillar];
@@ -2136,16 +2176,19 @@ export function critique(outfit, ctx, styling = null) {
 export function suggestSwap(outfit, ctx, pool) {
   const base = critique(outfit, ctx).overall;
   let best = null;
-  for (const slot of ['top', 'bottom', 'outer', 'shoes']) {
+  for (const slot of ['top', 'mid', 'bottom', 'outer', 'shoes']) {
     if (slot === 'bottom' && isDress(outfit.top)) continue;
-    const candidates = pool.filter((g) => slotOf(g) === slot && g.id !== outfit[slot]?.id && (slot !== 'top' || isDress(g) === isDress(outfit.top)));
+    const taken = new Set(['top', 'mid', 'outer'].map((k) => outfit[k]?.id).filter(Boolean));
+    const candidates = slot === 'mid'
+      ? pool.filter((g) => !taken.has(g.id) && canLayer(outfit.top, g))
+      : pool.filter((g) => slotOf(g) === slot && g.id !== outfit[slot]?.id && !(slot === 'outer' && taken.has(g.id)) && (slot !== 'top' || isDress(g) === isDress(outfit.top)) && (slot !== 'top' || !outfit.mid || canLayer(g, outfit.mid)));
     for (const c of candidates) {
       const score = critique({ ...outfit, [slot]: c }, ctx).overall;
       if (!best || score > best.score) best = { slot, to: c, from: outfit[slot] || null, score };
     }
-    if (slot === 'outer' && outfit.outer) {
-      const score = critique({ ...outfit, outer: null }, ctx).overall;
-      if (!best || score > best.score) best = { slot, to: null, from: outfit.outer, score };
+    if ((slot === 'outer' || slot === 'mid') && outfit[slot]) {
+      const score = critique({ ...outfit, [slot]: null }, ctx).overall;
+      if (!best || score > best.score) best = { slot, to: null, from: outfit[slot], score };
     }
   }
   if (!best || best.score - base < 3) return null;
@@ -2173,11 +2216,11 @@ export function suggestSwap(outfit, ctx, pool) {
 
 import { critique, isDress, isComplete, short, comfortOf, occ, GOOD } from './critic.js';
 import { isNeutral, hexToHsl, hueDistance } from './color.js';
-import { slotOf } from '../data/closet.js';
+import { slotOf, canLayer, fitsSlot } from '../data/closet.js';
 
 export const isAvailable = (g) => !g.status || g.status === 'available';
-const CORE = ['top', 'bottom', 'outer', 'shoes'];
-const ALL_SLOTS = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
+const CORE = ['top', 'mid', 'bottom', 'outer', 'shoes'];
+const ALL_SLOTS = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
 const key = (o) => ALL_SLOTS.map((k) => o[k]?.id || '-').join('|');
 
 // ── what's missing for a complete outfit?
@@ -2295,12 +2338,28 @@ export function candidates(pool, ctx, anchor, limit = 60) {
     for (const bottom of bots) {
       if (!isDress(top) && !bottom) continue;
       for (const sh of shoes) for (const outer of outers) {
-        const o = { top, bottom, outer, shoes: sh, bag: aSlot === 'bag' ? anchor : null, accessory: aSlot === 'accessory' ? anchor : null };
+        if (outer && aSlot === 'mid' && outer.id === anchor.id) continue;
+        const o = { top, mid: null, bottom, outer, shoes: sh, bag: aSlot === 'bag' ? anchor : null, accessory: aSlot === 'accessory' ? anchor : null };
         scored.push({ o, score: rank(o, ctx) });
       }
     }
   }
   scored.sort((a, b) => b.score - a.score);
+  // The middle layer (a vest, or a sweater over a shirt): tried on the best outfits, kept when it makes them better.
+  // Done as a second pass so the search stays small. A vest or sweater chosen to style around is always worn.
+  const mids = aSlot === 'mid' || (anchor && fitsSlot(anchor, 'mid') && aSlot !== 'top' && aSlot !== 'outer') ? [anchor] : topN(avail.filter((g) => fitsSlot(g, 'mid')), ctx, 4);
+  if (mids.length) {
+    const layered = [];
+    const forced = aSlot === 'mid';
+    const pool2 = forced ? scored : scored.slice(0, 30);
+    for (const { o } of pool2) for (const m of mids) {
+      if (!canLayer(o.top, m) || m.id === o.outer?.id) continue;
+      const lo = { ...o, mid: m };
+      layered.push({ o: lo, score: rank(lo, ctx) });
+    }
+    if (forced) { scored.length = 0; scored.push(...layered); scored.sort((a, b) => b.score - a.score); }
+    else if (layered.length) { scored.push(...layered); scored.sort((a, b) => b.score - a.score); }
+  }
   return scored.slice(0, limit);
 }
 
@@ -2310,7 +2369,7 @@ const TC = (t) => t.replace(/\b([a-z])/g, (m) => m.toUpperCase());
 /** A memorable, descriptive name from the two pieces that define the look, e.g. "Olive Trousers & Black Turtleneck". */
 export function describe(o) {
   const hero = (i) => i && (i.pattern && i.pattern !== 'solid' ? 3 : 0) + (isNeutralItem(i) ? 0 : 2) + (i.category === 'dress' ? 2 : 0);
-  const pieces = ['top', 'bottom', 'outer'].map((k) => o[k]).filter(Boolean);
+  const pieces = ['top', 'mid', 'bottom', 'outer'].map((k) => o[k]).filter(Boolean);
   if (!pieces.length) return 'New look';
   const [a, ...rest] = pieces;
   const b = rest.sort((x, y) => hero(y) - hero(x))[0];
@@ -2459,8 +2518,10 @@ export function alternatives(o, ctx, pool) {
   const bestSwap = (slots, filter, scoreFn, minScore) => {
     let best = null;
     for (const slot of slots) {
-      for (const g of avail.filter((x) => slotOf(x) === slot && x.id !== o[slot]?.id && filter(x, slot))) {
+      const fits = (x) => slot === 'mid' ? canLayer(o.top, x) && x.id !== o.outer?.id : slotOf(x) === slot && !(slot === 'outer' && x.id === o.mid?.id);
+      for (const g of avail.filter((x) => fits(x) && x.id !== o[slot]?.id && filter(x, slot))) {
         const next = { ...o, [slot]: g };
+        if (slot === 'top' && o.mid && !canLayer(g, o.mid)) next.mid = null;
         if (slot === 'top' && isDress(g)) next.bottom = null;
         if (!isComplete(next)) continue;
         const sc = critique(next, ctx).overall;
@@ -2474,10 +2535,12 @@ export function alternatives(o, ctx, pool) {
   const push = (id, label, r) => { if (r) out.push({ id, label: label(r.piece), outfit: r.next, score: r.sc, delta: r.sc - base }); };
   push('shoes', (p) => `${o.shoes ? 'Different shoes' : 'Add shoes'}: ${p.name}`, bestSwap(['shoes'], () => true, (_, sc) => sc, base - 10));
   push('top', (p) => `Replace the ${isDress(o.top) ? 'dress' : 'top'}: ${p.name}`, bestSwap(['top'], (x) => isDress(x) === isDress(o.top), (_, sc) => sc, base - 10));
+  if (!o.mid && o.top) push('layer', (p) => `Add a layer: ${p.name}`, bestSwap(['mid'], () => true, (_, sc) => sc, base - 6));
+  if (o.mid) { const next = { ...o, mid: null }; const sc = critique(next, ctx).overall; if (sc >= base - 6) out.push({ id: 'nolayer', label: `Without the ${o.mid.name}`, outfit: next, score: sc, delta: sc - base }); }
   if (!o.outer) push('jacket', (p) => `Add a jacket: ${p.name}`, bestSwap(['outer'], () => true, (_, sc) => sc, base - 8));
   const f0 = formalityOf(o);
-  push('formal', (p) => `More formal: ${p.name}`, bestSwap(['top', 'bottom', 'outer', 'shoes'], (x, slot) => (x.formality || 2) > (o[slot]?.formality ?? 0), (n, sc) => (formalityOf(n) - f0) * 12 + sc, base - 14));
-  push('casual', (p) => `More casual: ${p.name}`, bestSwap(['top', 'bottom', 'outer', 'shoes'], (x, slot) => (x.formality || 2) < (o[slot]?.formality ?? 9), (n, sc) => (f0 - formalityOf(n)) * 12 + sc, base - 14));
+  push('formal', (p) => `More formal: ${p.name}`, bestSwap(['top', 'mid', 'bottom', 'outer', 'shoes'], (x, slot) => (x.formality || 2) > (o[slot]?.formality ?? 0), (n, sc) => (formalityOf(n) - f0) * 12 + sc, base - 14));
+  push('casual', (p) => `More casual: ${p.name}`, bestSwap(['top', 'mid', 'bottom', 'outer', 'shoes'], (x, slot) => (x.formality || 2) < (o[slot]?.formality ?? 9), (n, sc) => (f0 - formalityOf(n)) * 12 + sc, base - 14));
   if (!o.bag || !o.accessory) push('accessory', (p) => `Add ${p.category === 'accessory' ? 'an accessory' : 'a piece'}: ${p.name}`, bestSwap([!o.bag ? 'bag' : null, !o.accessory ? 'accessory' : null].filter(Boolean), () => true, (_, sc) => sc, base - 5));
   const a0 = accentsOf(o);
   push('colorful', (p) => `More colorful: ${p.name}`, bestSwap(ALL_SLOTS, (x) => x.colors.some((c) => !isNeutral(c.name)), (n, sc) => (accentsOf(n) > a0 ? 20 : 0) + sc, base - 12));
@@ -2586,7 +2649,7 @@ export function reworkMember(members, i, pool, ctx, skip = []) {
 /** The key that identifies an outfit's pieces (to tell outfits apart). */
 export const outfitKey = (o) => key(o);
 /** The same, by the main pieces only (top, bottom, layer, shoes). */
-export const coreKey = (o) => ['top', 'bottom', 'outer', 'shoes'].map((k) => o?.[k]?.id || '-').join('|');
+export const coreKey = (o) => ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o?.[k]?.id || '-').join('|');
 
 /** One verdict for the whole family look: how good each outfit is, and how well they go together. */
 export function familyVerdict(members, co = coordination(members.map((m) => m.outfit))) {
@@ -2617,7 +2680,7 @@ export function familyVerdict(members, co = coordination(members.map((m) => m.ou
 // NEVER replaces a photo the user took: it is stored separately (garment.aiImage, outfit.aiLook).
 import { cleanStyling, fastening, armPiece, rollWord } from '../data/styling.js';
 import { loadPuter, puterError } from './claude.js';
-import { CATEGORY_LABEL } from '../data/closet.js';
+import { CATEGORY_LABEL, canLayer } from '../data/closet.js';
 
 // Tried in order; only a missing/unsupported model moves on to the next one.
 const MODELS = ['google/gemini-2.5-flash-image', 'black-forest-labs/flux-1.1-pro', 'black-forest-labs/flux-schnell'];
@@ -2714,21 +2777,26 @@ export async function makeImage(prompt, { reference } = {}) {
 export function describeStyling(asked = {}, pieces = []) {
   const has = (cat) => pieces.some((p) => p.category === cat);
   const slot = (c) => pieces.find((p) => p.category === c);
-  const o = { top: slot('top') || slot('dress'), bottom: slot('bottom'), outer: slot('outer'), shoes: slot('shoes') };
+  // a vest or a sweater worn over a shirt is also a "top": tell the base top from the layer over it
+  const tops = pieces.filter((p) => p.category === 'top' || p.category === 'dress');
+  const base = tops.find((t) => tops.some((m) => m !== t && canLayer(t, m))) || tops.find((t) => t.art !== 'vest') || tops[0];
+  const mid = tops.find((m) => m !== base && canLayer(base, m)) || null;
+  const o = { top: base, mid, bottom: slot('bottom'), outer: slot('outer'), shoes: slot('shoes') };
   const st = cleanStyling(o, asked);   // only what fits these pieces
   const outer = o.outer;
   const bits = [];
+  if (mid) bits.push(`the ${mid.name.toLowerCase()} layered over the ${base.name.toLowerCase()}${base.art === 'shirt' ? ' (shirt collar showing)' : ''}`);
   const f = fastening(outer);
   if (st.jacket === 'waist' && outer) bits.push(`the ${outer.name.toLowerCase()} tied around the waist by its sleeves (not worn)`);
   else if (st.jacket === 'closed' && outer) bits.push(`the ${outer.name.toLowerCase()} ${f === 'zip' ? 'zipped up' : f === 'belt' ? 'closed with its belt tied' : 'buttoned up'}`);
   else if (outer) bits.push(`the ${outer.name.toLowerCase()} worn open${f === 'zip' ? ' (unzipped)' : ''}`);
   const arm = armPiece(o, st);
   const how = rollWord(arm) === 'pushed up' ? 'pushed up to the forearm' : 'rolled up to the elbow';
-  const sleeveOf = arm === outer ? 'jacket' : 'top';
+  const sleeveOf = arm === outer ? 'jacket' : arm === mid ? 'sweater' : 'top';
   if (st.sleeves === 'rolled') bits.push(`both ${sleeveOf} sleeves ${how}`);
   if (st.sleeves === 'left') bits.push(`only the left ${sleeveOf} sleeve (on the person's own left) ${how}, the right one down`);
   if (st.sleeves === 'right') bits.push(`only the right ${sleeveOf} sleeve (on the person's own right) ${how}, the left one down`);
-  if (has('top') && has('bottom')) {
+  if (base?.category === 'top' && has('bottom')) {
     if (st.tuck === 'in') bits.push('top fully tucked in');
     else if (st.tuck === 'half') bits.push('top loosely tucked in at the front only (a front tuck)');
   }
@@ -2808,12 +2876,12 @@ function versatilityOf(item, avail, contexts) {
   for (const ctx of contexts) {
     const list = candidates(avail, ctx, item, 400).filter(({ o }) => strong(o, ctx));
     combos += list.length;
-    for (const { o } of list) for (const k of ['top', 'bottom', 'outer', 'shoes']) if (o[k] && o[k].id !== item.id) partners.add(o[k].id);
+    for (const { o } of list) for (const k of ['top', 'mid', 'bottom', 'outer', 'shoes']) if (o[k] && o[k].id !== item.id) partners.add(o[k].id);
     if (list.length) where.push(ctx.occasionLabel + (ctx.weather === 'Hot' || ctx.weather === 'Cool' ? ` (${ctx.weather.toLowerCase()})` : ''));
   }
   return { item, combos, partners: partners.size, contexts: [...new Set(where)] };
 }
-const coreOf = (pool) => pool.filter(isAvailable).filter((g) => ['top', 'bottom', 'outer', 'shoes'].includes(slotOf(g)));
+const coreOf = (pool) => pool.filter(isAvailable).filter((g) => ['top', 'mid', 'bottom', 'outer', 'shoes'].includes(slotOf(g)));
 function summarize(rows) {
   const items = rows.sort((a, b) => b.partners - a.partners || b.combos - a.combos);
   const working = items.filter((x) => x.contexts.length >= 2 && x.partners >= 3).length;
@@ -2866,7 +2934,7 @@ export function whyHardToStyle(item, pool) {
 export function forgottenPieces(pool, history, { now = today(), minDays = 30 } = {}) {
   const stats = wearStats(history);
   return pool.filter(isAvailable)
-    .filter((g) => ['top', 'bottom', 'outer', 'shoes'].includes(slotOf(g)))
+    .filter((g) => ['top', 'mid', 'bottom', 'outer', 'shoes'].includes(slotOf(g)))
     .filter((g) => !g.addedAt || daysBetween(g.addedAt, now) >= 14)
     .map((g) => ({ item: g, last: stats[g.id]?.last || null, wears: stats[g.id]?.wears || 0 }))
     .filter((x) => !x.last || daysBetween(x.last, now) >= minDays)
@@ -2891,7 +2959,7 @@ export function rediscover(pool, history, { now = today(), ctx = null, contexts 
       const options = [...styleWithThis(avail, f.item, c).outfits, ...generateOutfits(avail, c, f.item).outfits]
         .filter((o) => !o.critique.dealBreakers.length && o.critique.overall >= 75);
       for (const o of options) {
-        const repeat = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].reduce((a, k) => a + (o.outfit[k] && o.outfit[k].id !== f.item.id ? usedPartners.get(o.outfit[k].id) || 0 : 0), 0);
+        const repeat = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].reduce((a, k) => a + (o.outfit[k] && o.outfit[k].id !== f.item.id ? usedPartners.get(o.outfit[k].id) || 0 : 0), 0);
         const val = o.critique.overall - repeat * 4;
         if (!best || val > best.val) best = { ...o, val, ctx: o.ctx || c };
       }
@@ -3228,8 +3296,8 @@ export function daysBetween(start, end) {
   return out;
 }
 
-const PACK_KEYS = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
-const coreKey = (o) => ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]?.id || '-').join('|');
+const PACK_KEYS = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
+const coreKey = (o) => ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o[k]?.id || '-').join('|');
 const coreKeyOf = (x) => coreKey(x.outfit || x);
 
 /**
@@ -3293,7 +3361,7 @@ import { getClaude, noteFailure } from './claude.js';
 import { NAMED_COLORS } from './color.js';
 import { short, critique, isComplete, isDress } from './critic.js';
 import { generateOutfits, explain, describe, isAvailable, GOOD } from './generator.js';
-import { ARTS, STYLES, SLEEVES, OCCASIONS, slotOf } from '../data/closet.js';
+import { ARTS, STYLES, SLEEVES, OCCASIONS, slotOf, canLayer } from '../data/closet.js';
 
 const CATS = Object.keys(ARTS);
 const STYLE_IDS = STYLES.map((s) => s.id);
@@ -3330,6 +3398,7 @@ Reply with ONLY a JSON object, no other text:
   "name": "short retail-style product name, e.g. 'Olive Wide Chino Trousers'",
   "category": one of ${JSON.stringify(CATS)}  (bags, scarves, hats, jewelry and belts are "accessory"),
   "art": the closest shape for that category: ${JSON.stringify(ARTS)},
+  (a "vest" is a sleeveless layer worn over a shirt: sweater vest, waistcoat or gilet; a sleeveless blouse or tank is NOT a vest),
   "color": main color, one of ${JSON.stringify(COLOR_NAMES)},
   "secondColor": a second color from the same list if patterned or two-tone, else null,
   "pattern": "solid" | "stripe" | "check" | "floral" | "dots" | "graphic" | "other",
@@ -3393,7 +3462,7 @@ export function applyTags(draft, v = {}) {
 
 // ─────────────────────────────────────────── 2. Stylist critique
 export async function critiqueWithClaude(outfit, ctx, rules) {
-  const pieces = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].filter((k) => outfit[k]).map((k) => `${k.toUpperCase()}: ${garmentLine(outfit[k])}`);
+  const pieces = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].filter((k) => outfit[k]).map((k) => `${k === 'mid' ? 'LAYER OVER THE TOP' : k.toUpperCase()}: ${garmentLine(outfit[k])}`);
   if (!pieces.length) return null;
   const measured = rules.pillars.map((p) => `${p.label} (rules score ${p.score}): ${[...p.pros.map((x) => '+ ' + x), ...p.cons.map((x) => '- ' + x)].join(' ')}`).join('\n');
   const ids = rules.pillars.map((p) => p.id);
@@ -3436,7 +3505,7 @@ Each pros/cons list: 0-3 short sentences that name the actual pieces by color an
  */
 export async function familyReviewWithAI(people, ctx, facts) {
   const lines = people.map((p, i) => {
-    const pieces = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].filter((k) => p.outfit[k]).map((k) => `${k}: ${garmentLine(p.outfit[k])}`).join('; ');
+    const pieces = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].filter((k) => p.outfit[k]).map((k) => `${k}: ${garmentLine(p.outfit[k])}`).join('; ');
     return `${i + 1}. ${p.name} (${p.who}): ${pieces}${p.styling?.length ? `. Worn with: ${p.styling.join(', ')}` : ''}. Rules verdict: ${p.verdict}.`;
   }).join('\n');
   const prompt = `You are a warm, honest family stylist. Plain words, no jargon, no flattery; name real trade-offs.
@@ -3488,11 +3557,11 @@ ${likedLine(ctx, avail)}${anchor ? `MUST INCLUDE in every outfit: ${anchor.id} (
 CLOSET (id | name | slot | colors | pattern | material | style | fit | warmth | rain | formality | seasons):
 ${closet}
 
-Build exactly 3 distinct outfits that a stylish person would genuinely want to wear. Each needs: (top + bottom) OR a dress (slot "top", then bottom is null). Shoes, outerwear, bag and one accessory are optional (null if not needed or not in the closet); include shoes whenever the closet has a suitable pair.
+Build exactly 3 distinct outfits that a stylish person would genuinely want to wear. Each needs: (top + bottom) OR a dress (slot "top", then bottom is null). "mid" is an optional layer worn OVER the top and under the jacket: a vest (slot "mid"), or a sweater or cardigan over a shirt, tee or turtleneck (never a sweater over a sweater). Shoes, outerwear, bag and one accessory are optional (null if not needed or not in the closet); include shoes whenever the closet has a suitable pair.
 Check the whole outfit: color harmony, pattern mix, proportions, formality, occasion, weather practicality (no suede/canvas/sandals in rain, nothing heavy in heat, enough warmth in cold), shoes that suit the outfit, accessories that help rather than clutter, and comfort. Don't reuse the same top or bottom across the 3 outfits if the closet allows.
 
 Reply with ONLY this JSON:
-{ "outfits": [ { "top": "id", "bottom": "id or null", "outer": "id or null", "shoes": "id", "bag": "id or null", "accessory": "id or null", "why": "1-2 plain sentences: why this works for the situation" } ] }`;
+{ "outfits": [ { "top": "id", "mid": "id or null", "bottom": "id or null", "outer": "id or null", "shoes": "id", "bag": "id or null", "accessory": "id or null", "why": "1-2 plain sentences: why this works for the situation" } ] }`;
   const r = await ask(q, { tier: 'default' });
   if (!r.value) {
     return { outfits: rules.outfits.map((x) => ({ ...x, source: 'rules' })), note: rules.note, error: r.offline ? null : r.error, offline: r.offline };
@@ -3503,9 +3572,11 @@ Reply with ONLY this JSON:
   const validated = [];
   let rejected = 0;
   for (const raw of arr(r.value?.outfits).slice(0, 3)) {
-    const o = { top: pick(raw.top, 'top'), bottom: pick(raw.bottom, 'bottom'), outer: pick(raw.outer, 'outer'), shoes: pick(raw.shoes, 'shoes'), bag: pick(raw.bag, 'bag'), accessory: pick(raw.accessory, 'accessory') };
+    const midPick = byId.get(raw.mid);
+    const o = { top: pick(raw.top, 'top'), mid: null, bottom: pick(raw.bottom, 'bottom'), outer: pick(raw.outer, 'outer'), shoes: pick(raw.shoes, 'shoes'), bag: pick(raw.bag, 'bag'), accessory: pick(raw.accessory, 'accessory') };
     if (isDress(o.top)) o.bottom = null;
     if (anchor) o[slotOf(anchor)] = anchor;
+    if (midPick && canLayer(o.top, midPick) && midPick.id !== o.outer?.id) o.mid = midPick;
     const k = Object.values(o).map((x) => x?.id || '-').join('|');
     const c = isComplete(o) ? critique(o, ctx) : null;
     const weather = c?.pillars.find((p) => p.id === 'fabric').score ?? 0;
@@ -3771,6 +3842,7 @@ function dominantColor(data) {
 }
 
 const KEYWORDS = [
+  { re: /waistcoat|sweater.?vest|knit.?vest|vest|gilet/, category: 'top', art: 'vest', material: 'Knit', weight: 'light', warmth: 2, formality: 3, sleeve: 'sleeveless' },
   { re: /tee|t-shirt|tshirt/, category: 'top', art: 'tee', material: 'Cotton jersey', weight: 'light', warmth: 1, formality: 1 },
   { re: /turtle/, category: 'top', art: 'turtleneck', material: 'Knit', weight: 'mid', warmth: 3, formality: 3 },
   { re: /shirt|blouse|oxford/, category: 'top', art: 'shirt', material: 'Cotton', weight: 'light', warmth: 2, formality: 3 },
@@ -4076,7 +4148,7 @@ import { usePhotos } from '../data/photos.js';
 import { useStore } from '../store.jsx';
 import { useToast } from './common.jsx';
 
-const SLOT_KEYS = ['outer', 'top', 'bottom', 'shoes', 'bag', 'accessory'];
+const SLOT_KEYS = ['outer', 'mid', 'top', 'bottom', 'shoes', 'bag', 'accessory'];
 export const lookKey = (pieces) => pieces.map((p) => p.id).sort().join('|');
 
 function errorText(e) {
@@ -4868,6 +4940,7 @@ export function HeartButton({ saved, onSave, label = 'Save', savedLabel = 'Saved
 // Which clothes, their colours, angles, sizes and the words are picked from the date, so the burst is rearranged
 // every day (and stays the same all day). Once a day, about 3 s, any tap or key skips it.
 // Not on shared lookbooks or sign-in links, and not when the device asks for reduced motion.
+import { welcoming } from './FirstWelcome.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import GarmentArt from './GarmentArt.jsx';
@@ -4883,6 +4956,7 @@ function shouldPlay() {
     if (/^#\/share\//.test(h) || /access_token=|error=|type=recovery/.test(h)) return false;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
     if (navigator.webdriver) return false; // automated test browsers (never a real visitor)
+    if (welcoming()) return false;          // a first visit gets the quiet welcome instead
     if (localStorage.getItem(KEY) === dayKey()) return false;
     localStorage.setItem(KEY, dayKey());
     return true;
@@ -4996,8 +5070,8 @@ export default function DayIntro() {
   );
 }
 
-const STAR = 'M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z';
-const STAR_COLORS = ['#E6C76A', '#C9A13A', '#D3121B', '#1B1B1B', '#F3C7C9'];
+export const STAR = 'M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z';
+export const STAR_COLORS = ['#E6C76A', '#C9A13A', '#D3121B', '#1B1B1B', '#F3C7C9'];
 const WORDS = ['Bold', 'Cozy', 'Chic', 'Classic', 'Sporty', 'Romantic', 'Edgy', 'Minimal', 'Playful', 'Polished', 'Boho', 'Smart', 'Breezy', 'Sharp'];
 
 
@@ -5108,6 +5182,100 @@ export function GhostFigure({ name, action, onClick }) {
 
 
 ====================================================================================================
+ FILE: goyu/src/components/FirstWelcome.jsx
+====================================================================================================
+
+// The very first visit: a quiet welcome before anything else, so nobody is dropped straight into the app.
+// Shown once, only to someone new (empty closet, never seen the tour). No clothes are shown or added.
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useStore } from '../store.jsx';
+import { carry } from '../carry.js';
+import { startTour, tourSeen } from './Tour.jsx';
+
+const KEY = carry('goyu.welcomed', 'wearwise.welcomed');
+const DAY = 'goyu.dayIntro';
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function shouldWelcome(owned) {
+  try {
+    if (localStorage.getItem(KEY) === '1' || tourSeen()) return false;
+    const h = window.location.hash;
+    if (/^#\/share\//.test(h) || /access_token=|error=|type=recovery/.test(h)) return false;
+    return owned.length === 0;
+  } catch { return false; }
+}
+/** True on the visit that shows the welcome: the morning clothes burst waits for another day. */
+let showing = false;
+export const welcoming = () => showing;
+
+/** A hanger that draws itself: clothes-related, without showing any clothes. */
+export function Hanger({ className = '' }) {
+  return (
+    <svg className={'hanger ' + className} viewBox="0 0 120 70" aria-hidden="true">
+      <path pathLength="1" d="M60 22 C60 16 66 14 66 9 C66 4 62 1 58 1 C54 1 51 4 51 7 M60 22 L6 56 C2 59 4 64 9 64 L111 64 C116 64 118 59 114 56 Z" />
+    </svg>
+  );
+}
+
+const STEPS = [
+  ['Add your clothes', 'Take photos of what you already own, however messy. Goyu cuts each piece out and notes its details.'],
+  ['Tell it about your day', 'Where you are going and what the weather is like.'],
+  ['Get outfits that work', 'Honest ratings with the reasons, for you and the whole family.'],
+];
+
+export default function FirstWelcome() {
+  const { owned } = useStore();
+  const [phase, setPhase] = useState(() => { showing = shouldWelcome(owned); return showing ? 'in' : 'done'; }); // in → out → done
+  const btn = useRef(null);
+  const finish = (tour) => {
+    try { localStorage.setItem(KEY, '1'); localStorage.setItem(DAY, today()); } catch { /* private mode */ }
+    setPhase('out');
+    setTimeout(() => { setPhase('done'); if (tour) startTour(); }, 600);
+  };
+  useEffect(() => {
+    if (phase !== 'in') return;
+    const t = setTimeout(() => btn.current?.focus({ preventScroll: true }), 900);
+    const onKey = (e) => { if (e.key === 'Escape') finish(false); };
+    window.addEventListener('keydown', onKey);
+    return () => { clearTimeout(t); window.removeEventListener('keydown', onKey); };
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (phase === 'done') return null;
+  return createPortal(
+    <div className={'first-welcome' + (phase === 'out' ? ' out' : '')} role="dialog" aria-modal="true" aria-labelledby="fw-title">
+      <CalmSky />
+      <div className="fw-inner">
+        <Hanger className="fw-hanger" />
+        <p className="fw-name"><b>Goyu</b> <span lang="ko">고유</span></p>
+        <h1 id="fw-title" className="fw-title">Welcome</h1>
+        <p className="fw-lede">Goyu is Korean for “uniquely yours.” It's a personal stylist for the clothes you already own.</p>
+        <ol className="fw-steps">
+          {STEPS.map(([t, d], i) => (
+            <li key={t} style={{ '--d': `${700 + i * 160}ms` }}><span className="fw-num">{i + 1}</span><span><b>{t}</b><span className="fw-step-text">{d}</span></span></li>
+          ))}
+        </ol>
+        <p className="fw-note">Your closet starts empty. Only your own clothes go in it. It's saved in this browser, and you can sign in to keep it on all your devices.</p>
+        <div className="fw-actions">
+          <button ref={btn} type="button" className="btn accent fw-go" onClick={() => finish(false)}>Let's begin</button>
+          <button type="button" className="linklike fw-tour" onClick={() => finish(true)}>Show me around first</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** A soft, slowly drifting backdrop for the calm pages. Still when the visitor prefers less motion. */
+export function CalmSky() {
+  return (
+    <div className="calm-sky" aria-hidden="true">
+      <span className="sky-blob b1" /><span className="sky-blob b2" /><span className="sky-blob b3" />
+    </div>
+  );
+}
+
+
+====================================================================================================
  FILE: goyu/src/components/ForgottenNudge.jsx
 ====================================================================================================
 
@@ -5183,6 +5351,8 @@ const P = {
   coat: 'M68 30 C76 27 84 25 88 24 L100 72 L112 24 C116 25 124 27 132 30 C144 34 152 42 155 56 L170 196 C170.5 200 168 202 164 202.5 L155 203.5 C151 204 148.5 202 148 198.5 L142 112 L143 228 C143 231 140.5 233 137 233 L63 233 C59.5 233 57 231 57 228 L58 112 L52 198.5 C51.5 202 49 204 45 203.5 L36 202.5 C32 202 29.5 200 30 196 L45 56 C48 42 56 34 68 30 Z',
   jacket: 'M68 38 C76 35 84 33 88 32 L100 78 L112 32 C116 33 124 35 132 38 C144 42 152 50 155 64 L168 176 C168.5 180 166 182 162 182.5 L153 183.5 C149 184 146.5 182 146 178.5 L142 116 L142.5 184 C142.5 187 140 189 136.5 189 L63.5 189 C60 189 57.5 187 57.5 184 L58 116 L54 178.5 C53.5 182 51 184 47 183.5 L38 182.5 C34 182 31.5 180 32 176 L45 64 C48 50 56 42 68 38 Z',
   dress: 'M84 22 C90 20 110 20 116 22 L122 40 C126 52 128 62 126 76 L124 92 C130 110 140 150 152 214 C153 219 150 222 145 223 C116 228 84 228 55 223 C50 222 47 219 48 214 C60 150 70 110 76 92 L74 76 C72 62 74 52 78 40 Z',
+  vest: 'M76 40 C82 38 87 37 89 37 L100 96 L111 37 C113 37 118 38 124 40 C126 62 133 90 142 106 L140.5 204 C140.5 209 137 211 132 211 L68 211 C63 211 59.5 209 59.5 204 L58 106 C67 90 74 62 76 40 Z',
+  waistcoat: 'M76 40 C82 38 87 37 89 37 L100 96 L111 37 C113 37 118 38 124 40 C126 62 133 90 142 106 L141 194 L120 213 L100 200 L80 213 L59 194 L58 106 C67 90 74 62 76 40 Z',
   puffer: 'M66 40 C78 34 88 32 90 32 C94 40 106 40 110 32 C112 32 122 34 134 40 C148 47 156 56 159 70 L172 178 C173 184 169 188 163 188.5 L151 189.5 C146 190 142.5 186.5 142 182 L141 120 L142 188 C142 192.5 138.5 195 134 195 L66 195 C61.5 195 58 192.5 58 188 L59 120 L58 182 C57.5 186.5 54 190 49 189.5 L37 188.5 C31 188 27 184 28 178 L41 70 C44 56 52 47 66 40 Z',
 };
 
@@ -5257,8 +5427,35 @@ export function Body({ id, d, c, fab, folds = [], lights = [], children, part = 
 
 const stitch = (c, d, w = 0.7) => <path d={d} fill="none" stroke={shade(c, -0.4)} strokeOpacity=".55" strokeWidth={w} strokeDasharray="2.2 1.6" />;
 
+/** A sleeveless layer: a ribbed sweater vest, or a pointed, buttoned waistcoat when it's dressy. */
+function Vest({ id, item, c, fab }) {
+  const tailored = (item.formality || 2) >= 4 || /waistcoat|suit/i.test(`${item.name || ''} ${item.material || ''}`);
+  const d = tailored ? P.waistcoat : P.vest;
+  const folds = ['M66 120 Q74 150 68 190', 'M134 120 Q126 150 132 190'];
+  return (
+    <g>
+      <Body id={id} d={d} c={c} fab={fab} folds={folds} lights={['M94 110 Q98 150 96 196']}>
+        {!tailored && <rect x="58" y="198" width="84" height="13" fill={shade(c, -0.1)} opacity=".7" />}
+        {!tailored && Array.from({ length: 21 }, (_, i) => <line key={i} x1={60 + i * 4} y1="199" x2={60 + i * 4} y2="211" stroke={shade(c, -0.3)} strokeOpacity=".35" strokeWidth="1" />)}
+        {!tailored && (
+          <g opacity=".45">
+            {[78, 122].map((x) => <path key={x} d={`M${x} 118 C${x + 4} 140 ${x - 4} 165 ${x} 196`} stroke={shade(c, -0.35)} strokeWidth="3" fill="none" />)}
+          </g>
+        )}
+        {tailored && [112, 134, 156, 178].map((y) => <g key={y}><circle cx="100" cy={y} r="2.3" fill={shade(c, -0.45)} /><circle cx="99.4" cy={y - 0.5} r=".6" fill={shade(c, 0.3)} /></g>)}
+        {tailored && <path d="M72 150 L88 148 M112 148 L128 150" stroke={shade(c, -0.45)} strokeOpacity=".5" strokeWidth="1.4" />}
+        {tailored && stitch(c, 'M100 100 L100 200', 0.5)}
+      </Body>
+      {/* the V-neck and armholes edged in rib (sweater vest) or a fine seam (waistcoat) */}
+      <path d="M89 37 L100 96 L111 37" fill="none" stroke={shade(c, tailored ? -0.4 : -0.22)} strokeWidth={tailored ? 1.2 : 5} strokeLinejoin="round" strokeLinecap="round" opacity={tailored ? 0.6 : 1} />
+      <path d="M76 40 C74 62 67 90 58 106 M124 40 C126 62 133 90 142 106" fill="none" stroke={shade(c, tailored ? -0.4 : -0.22)} strokeWidth={tailored ? 1 : 4} strokeLinecap="round" opacity={tailored ? 0.5 : 0.9} />
+    </g>
+  );
+}
+
 function Top({ id, item, c, fab }) {
   const art = item.art;
+  if (art === 'vest') return <Vest id={id} item={item} c={c} fab={fab} />;
   const d = art === 'tee' ? P.tee : art === 'knit' ? P.knit : P.long;
   const folds = art === 'tee'
     ? ['M66 96 Q78 130 70 170', 'M134 96 Q124 135 130 175']
@@ -5589,6 +5786,64 @@ export default function GarmentArt({ item, className = '', style }) {
       <ellipse className="contact-shadow" cx="100" cy="236" rx="74" ry="7" fill="#000" opacity=".10" filter={`url(#${id}s)`} />
       {body}
     </svg>
+  );
+}
+
+
+====================================================================================================
+ FILE: goyu/src/components/HomeDrift.jsx
+====================================================================================================
+
+// The Home page's relaxing backdrop: a few drawn clothes floating slowly in the margins and small stars twinkling.
+// Decoration only. These are drawings of demo pieces, never added to anyone's closet. They stay out of the middle
+// (where the words are), change with the day, and stay still when the device asks for less motion.
+import { useMemo } from 'react';
+import GarmentArt from './GarmentArt.jsx';
+import { DEMO_CLOSET } from '../data/closet.js';
+import { STAR, STAR_COLORS } from './DayIntro.jsx';
+
+// [left %, top %, size px, tilt°] spots around the edges, clear of the centre column
+// [left %, top %, size px, tilt°, where it sits on phones (or 0 = hidden there), on the full page?]
+const SPOTS = [
+  [5, 24, 200, -12, 0, 1], [13, 52, 170, 8, 0, 0], [5, 80, 190, -6, [13, 80], 1], [21, 90, 150, 14, [50, 84], 0], [22, 26, 130, 6, 0, 0],
+  [90, 22, 180, 10, 0, 1], [95, 50, 160, -9, 0, 1], [87, 76, 200, 6, [87, 79], 1], [80, 93, 150, -14, 0, 0], [78, 32, 130, -5, 0, 0],
+  [31, 92, 140, 10, 0, 0], [69, 90, 140, -8, 0, 0],
+];
+const STAR_SPOTS = [[24, 16], [30, 74], [9, 36], [18, 66], [74, 15], [80, 52], [64, 80], [97, 64], [50, 11], [42, 96], [58, 95], [27, 44], [91, 33], [8, 94], [36, 22], [66, 24], [12, 14], [85, 88], [47, 84], [97, 14]];
+const ARTS = ['knit', 'shirt', 'stripe', 'trench', 'dress', 'jeans', 'loafer', 'tote', 'skirt', 'blazer', 'boot', 'turtleneck', 'tee', 'trousers', 'crossbody', 'coat'];
+
+function pick(seed) {
+  // one of each kind where possible, rotated by the date
+  const byArt = ARTS.map((a) => DEMO_CLOSET.find((g) => g.art === a)).filter(Boolean);
+  const start = seed % byArt.length;
+  return Array.from({ length: SPOTS.length }, (_, i) => byArt[(start + i * 3) % byArt.length]);
+}
+
+export default function HomeDrift({ full = false }) {
+  const d = new Date();
+  const seed = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
+  const clothes = useMemo(() => pick(seed), [seed]);
+  return (
+    <div className={'home-drift' + (full ? ' full' : '')} aria-hidden="true">
+      {SPOTS.map(([x, y, size, rot, ph, fu], i) => {
+        const g = clothes[i];
+        if (!g) return null;
+        const item = { ...g, id: `drift-${g.id}`, image: null, aiImage: null }; // always the drawing, never a photo
+        return (
+          <span key={i} className="drift-cloth" data-phone={ph ? 1 : 0} data-full={fu} style={{ left: `${x}%`, top: `${y}%`, '--px': `${ph ? ph[0] : x}%`, '--py': `${ph ? ph[1] : y}%`, width: size * 0.8, height: size, '--r': `${rot}deg`, '--t': `${11 + (i % 4) * 2.5}s`, '--d': `${-i * 1.7}s` }}>
+            <GarmentArt item={item} />
+          </span>
+        );
+      })}
+      {STAR_SPOTS.map(([x, y], i) => {
+        const size = [10, 14, 20, 12, 26, 9, 17][i % 7];
+        return (
+          <svg key={'s' + i} data-mid={x > 4 && x < 96 && y > 18 && y < 62 ? 1 : 0} className="drift-star" viewBox="0 0 24 24" width={size} height={size} style={{ left: `${x}%`, top: `${y}%`, '--t': `${3 + (i % 5) * 0.9}s`, '--d': `${-i * 0.6}s` }}>
+            <path d={STAR} fill={STAR_COLORS[i % STAR_COLORS.length]} />
+          </svg>
+        );
+      })}
+    </div>
   );
 }
 
@@ -6008,7 +6263,7 @@ import GarmentArt from './GarmentArt.jsx';
 import { slotOf } from '../data/closet.js';
 
 const KINDS = [
-  ['top', 'Tops & dresses'], ['bottom', 'Bottoms'], ['outer', 'Layers'], ['shoes', 'Shoes'], ['bag', 'Bags'], ['accessory', 'Accessories'],
+  ['top', 'Tops & dresses'], ['mid', 'Vests'], ['bottom', 'Bottoms'], ['outer', 'Layers'], ['shoes', 'Shoes'], ['bag', 'Bags'], ['accessory', 'Accessories'],
 ];
 
 /** Count how often each piece is used across a set of slot maps: [{ g, n }], each piece once. */
@@ -6349,14 +6604,16 @@ export default function Stage({ outfit, mode = 'flatlay', sceneId = 'studio', cu
   const scenePhoto = photos.scenes[sceneId];
   const scene = SCENES.find((s) => s.id === sceneId) || SCENES[0];
   const onBody = mode === 'mannequin' || mode === 'scene';
-  const KEYS = ['outer', 'bottom', 'top', 'shoes', 'bag', 'accessory'];
+  const KEYS = ['outer', 'bottom', 'top', 'mid', 'shoes', 'bag', 'accessory'];
   const empty = !KEYS.some((k) => o[k]);
 
   let layers;
   if (!onBody) {
     const L = o.top?.category === 'dress' ? DRESS : o.outer ? FLATLAY_WITH_OUTER : FLATLAY;
+    // the middle layer lies over the top: a vest right on it (the collar and sleeves show), a sweater a little offset
+    const midBox = (([l, t, w, h]) => (o.mid?.art === 'vest' ? [l, t + 1, w, h] : [l + w * 0.12, t + h * 0.1, w * 0.88, h * 0.88]))(L.top || FLATLAY.top);
     layers = KEYS.filter((k) => o[k]).map((k, i) => (
-      <div key={k + o[k].id} className="stage-item" style={{ ...box(L[k] || FLATLAY[k]), '--i': i, '--r': `${((i * 37) % 7) - 3}deg` }}>
+      <div key={k + o[k].id} className="stage-item" style={{ ...box(k === 'mid' ? midBox : L[k] || FLATLAY[k]), '--i': i, '--r': `${((i * 37) % 7) - 3}deg` }}>
         <GarmentArt item={o[k]} />
       </div>
     ));
@@ -6371,7 +6628,7 @@ export default function Stage({ outfit, mode = 'flatlay', sceneId = 'studio', cu
       <div className={`stage ${compact ? 'compact' : ''} mode-person`}>
         {person ? <img className="stage-layer cover" src={person} alt={personPhoto ? 'Your photo' : 'Model'} /> : <div className="stage-empty">Add a photo of yourself (or a model you like) to see your outfit beside a real person.</div>}
         <div className="person-card">
-          {['outer', 'top', 'bottom', 'shoes', 'bag', 'accessory'].filter((k) => o[k]).map((k) => <div key={k} className="person-piece"><GarmentArt item={o[k]} /></div>)}
+          {['outer', 'mid', 'top', 'bottom', 'shoes', 'bag', 'accessory'].filter((k) => o[k]).map((k) => <div key={k} className="person-piece"><GarmentArt item={o[k]} /></div>)}
         </div>
         {caption && <div className="stage-caption">{caption}</div>}
       </div>
@@ -7164,6 +7421,51 @@ function WornTop({ item, sleeves = 'down', hemAt }) {
   );
 }
 
+/** The middle layer, over the top and under the jacket. A vest shows the shirt's collar and placket in its V;
+ *  a sweater or cardigan covers the top, with a shirt collar drawn back on top of it. */
+function WornMid({ item, top, sleeves = 'down' }) {
+  const id = 'm' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const c = item.colors?.[0]?.hex || '#999';
+  const fab = fabricFor(item);
+  const collar = top?.art === 'shirt' && (
+    <g fill={shade(top.colors?.[0]?.hex || '#eee', 0.05)} stroke={shade(top.colors?.[0]?.hex || '#eee', -0.4)} strokeOpacity=".5" strokeWidth=".8">
+      <path d="M188 96 L200 116 L192 124 L180 104 Z" /><path d="M212 96 L200 116 L208 124 L220 104 Z" />
+    </g>
+  );
+  if (item.art === 'vest') {
+    const tailored = (item.formality || 2) >= 4 || /waistcoat|suit/i.test(`${item.name || ''} ${item.material || ''}`);
+    const hem = 268;
+    const d = tailored
+      ? `M163 102 C172 99 184 99 190 101 L200 170 L210 101 C216 99 228 99 237 102 C240 122 247 140 256 152 C259 190 260 230 258 ${hem - 4} L226 ${hem + 10} L200 ${hem - 2} L174 ${hem + 10} L142 ${hem - 4} C140 230 141 190 144 152 C153 140 160 122 163 102 Z`
+      : `M163 102 C172 99 184 99 190 101 L200 170 L210 101 C216 99 228 99 237 102 C240 122 247 140 256 152 C259 190 260 230 258 ${hem - 6} C258 ${hem - 2} 255 ${hem} 251 ${hem} L149 ${hem} C145 ${hem} 142 ${hem - 2} 142 ${hem - 6} C140 230 141 190 144 152 C153 140 160 122 163 102 Z`;
+    const edge = shade(c, tailored ? -0.4 : -0.22);
+    return (
+      <g>
+        <Defs id={id} c={c} fab={fab} />
+        <Body id={id} d={d} c={c} fab={fab} folds={['M164 180 Q170 220 164 256', 'M236 180 Q230 220 236 256']} lights={['M186 180 Q190 220 188 256']}>
+          {!tailored && <rect x="140" y={hem - 12} width="120" height="12" fill={shade(c, -0.1)} opacity=".65" />}
+          {!tailored && [168, 232].map((x) => <path key={x} d={`M${x} 176 C${x + 4} 200 ${x - 4} 228 ${x} ${hem - 14}`} stroke={shade(c, -0.3)} strokeOpacity=".45" strokeWidth="3" fill="none" />)}
+          {tailored && [184, 206, 228, 250].map((y) => <circle key={y} cx="200" cy={y} r="2.6" fill={shade(c, -0.5)} />)}
+        </Body>
+        <path d="M190 101 L200 170 L210 101" fill="none" stroke={edge} strokeWidth={tailored ? 1.3 : 4.5} strokeLinejoin="round" strokeLinecap="round" />
+        <path d="M163 102 C160 122 153 140 144 152 M237 102 C240 122 247 140 256 152" fill="none" stroke={edge} strokeWidth={tailored ? 1.2 : 4} strokeLinecap="round" opacity=".9" />
+        {collar}
+      </g>
+    );
+  }
+  // a sweater or cardigan worn as the layer: drawn like a top over the shirt
+  return (
+    <g>
+      <WornTop item={{ ...item, art: 'knit', fit: item.fit || 'regular' }} sleeves={sleeves} hemAt={276} />
+      {item.art === 'cardigan' && <g>
+        <line x1="200" y1="108" x2="200" y2="276" stroke={shade(c, -0.4)} strokeOpacity=".55" strokeWidth="1.4" />
+        {[150, 180, 210, 240].map((y) => <circle key={y} cx="204" cy={y} r="2.6" fill={shade(c, -0.55)} />)}
+      </g>}
+      {collar}
+    </g>
+  );
+}
+
 /** Trouser outline with its hem at y = H; `taper` narrows the hems (to slip into boots). */
 function trouserPath(wide, H = 476, taper = 0) {
   const t = (H - 330) / 146;
@@ -7438,7 +7740,10 @@ export default function Worn({ outfit, photoFor, child = false, size, styling: a
   const tied = drawable('outer') && styling.jacket === 'waist';
   const outerOn = drawable('outer') && !tied;
   const tuck = !isDressTop && drawable('top') && drawable('bottom') ? styling.tuck || 'out' : 'out';
-  const topSleeves = outerOn ? 'down' : styling.sleeves || 'down';
+  const midOn = drawable('mid') && drawable('top');
+  const midSleeved = midOn && o.mid.art !== 'vest';
+  const topSleeves = outerOn || midSleeved ? 'down' : styling.sleeves || 'down';
+  const mid = midOn && <WornMid item={o.mid} top={isDressTop ? null : o.top} sleeves={outerOn ? 'down' : styling.sleeves || 'down'} />;
   const top = drawable('top') && (isDressTop ? <WornDress item={o.top} /> : <WornTop item={o.top} sleeves={topSleeves} hemAt={tuck === 'in' ? 246 : undefined} />);
   const legs = styling.legs === 'boots' && o.shoes?.art !== 'boot' ? 'full' : styling.legs || 'full';
   const bottom = drawable('bottom') && !isDressTop && <WornBottom item={o.bottom} legs={legs} />;
@@ -7454,6 +7759,7 @@ export default function Worn({ outfit, photoFor, child = false, size, styling: a
         {legs === 'boots' && shoes}
         {tuck === 'half' && <g clipPath="url(#front-tuck)">{bottom}</g>}
         {tuck === 'half' && <defs><clipPath id="front-tuck"><path d="M200 236 L262 236 L262 278 L200 262 Z" /></clipPath></defs>}
+        {mid}
         {tied && <TiedFront item={o.outer} />}
         {under && <WornAccessory item={acc} />}
         {outerOn && <WornOuter item={o.outer} sleeves={styling.sleeves || 'down'} buttoned={styling.jacket === 'closed'} fasten={fastening(o.outer)} />}
@@ -7493,6 +7799,7 @@ export const TYPE_DEFAULTS = {
   blazer: { material: 'Wool blend', weight: 'mid', warmth: 2, formality: 4, water: 1, sleeve: 'long', style: 'business', fit: 'fitted' },
   jacket: { material: 'Cotton', weight: 'mid', warmth: 3, formality: 2, water: 2, sleeve: 'long', style: 'casual', fit: 'regular' },
   puffer: { material: 'Nylon, padded', weight: 'heavy', warmth: 5, formality: 1, water: 3, sleeve: 'long', style: 'sporty', fit: 'relaxed' },
+  vest: { material: 'Knit', weight: 'light', warmth: 2, formality: 3, water: 1, sleeve: 'sleeveless', style: 'preppy', fit: 'regular' },
   cardigan: { material: 'Knit', weight: 'mid', warmth: 3, formality: 2, water: 1, sleeve: 'long', style: 'casual', fit: 'relaxed' },
   sneaker: { material: 'Leather', weight: 'mid', warmth: 2, formality: 2, water: 1, style: 'casual', fit: 'regular' },
   loafer: { material: 'Leather', weight: 'mid', warmth: 2, formality: 4, water: 1, style: 'classic', fit: 'regular' },
@@ -7509,7 +7816,7 @@ export const TYPE_DEFAULTS = {
 const TYPE_LABEL = {
   tee: 'T-Shirt', shirt: 'Shirt', turtleneck: 'Turtleneck', knit: 'Sweater', stripe: 'Striped Top', trousers: 'Trousers',
   jeans: 'Jeans', shorts: 'Shorts', skirt: 'Skirt', dress: 'Dress', coat: 'Coat', trench: 'Trench Coat', blazer: 'Blazer',
-  jacket: 'Jacket', puffer: 'Puffer Jacket', cardigan: 'Cardigan', sneaker: 'Sneakers', loafer: 'Loafers', boot: 'Boots',
+  jacket: 'Jacket', puffer: 'Puffer Jacket', cardigan: 'Cardigan', vest: 'Vest', sneaker: 'Sneakers', loafer: 'Loafers', boot: 'Boots',
   sandal: 'Sandals', tote: 'Tote Bag', crossbody: 'Crossbody Bag', scarf: 'Scarf', hat: 'Hat', necklace: 'Necklace', belt: 'Belt',
 };
 export const typeLabel = (art) => TYPE_LABEL[art] || (art ? art.charAt(0).toUpperCase() + art.slice(1) : 'Piece');
@@ -7671,7 +7978,7 @@ export const CATEGORY_LABEL = { top: 'Top', bottom: 'Bottom', dress: 'Dress', ou
 
 /** Shapes the renderer can draw, per category. */
 export const ARTS = {
-  top: ['tee', 'shirt', 'turtleneck', 'knit', 'stripe'],
+  top: ['tee', 'shirt', 'turtleneck', 'knit', 'stripe', 'vest'],
   bottom: ['trousers', 'jeans', 'shorts', 'skirt'],
   dress: ['dress'],
   outer: ['coat', 'trench', 'blazer', 'jacket', 'puffer', 'cardigan'],
@@ -7703,17 +8010,31 @@ export const OCCASIONS = [
 ];
 
 // Outfit slots. A dress goes in the "top" slot and replaces the bottom.
-export const SLOTS = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
-export const SLOT_LABEL = { top: 'Top / Dress', bottom: 'Bottom', outer: 'Outerwear', shoes: 'Shoes', bag: 'Bag', accessory: 'Accessory' };
+// "mid" is the optional middle layer: worn over the top and under the jacket
+// (a sweater vest or waistcoat, or a sweater or cardigan over a shirt).
+export const SLOTS = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
+export const SLOT_LABEL = { top: 'Top / Dress', mid: 'Layer (vest, sweater)', bottom: 'Bottom', outer: 'Outerwear', shoes: 'Shoes', bag: 'Bag', accessory: 'Accessory' };
+/** The pieces that are worn (not carried): used for warmth, formality and the "same outfit" check. */
+export const CORE_SLOTS = ['top', 'mid', 'bottom', 'outer', 'shoes'];
 
 /** Which outfit slot a piece belongs in. */
 export function slotOf(item) {
   if (!item) return null;
   if (item.category === 'dress') return 'top';
+  if (item.art === 'vest') return 'mid';
   if (item.category === 'accessory') return BAG_ARTS.includes(item.art) ? 'bag' : 'accessory';
   return item.category;
 }
-export const fitsSlot = (item, slot) => slotOf(item) === slot;
+/** Sweaters and cardigans can be their own top or outer layer, or go in the middle over a shirt. */
+export const isLayerable = (item) => !!item && (item.art === 'vest' || item.art === 'cardigan' || (item.category === 'top' && item.art === 'knit'));
+export const fitsSlot = (item, slot) => slotOf(item) === slot || (slot === 'mid' && isLayerable(item));
+/** Can this go over that top? A vest or sweater goes over a shirt, tee or turtleneck — not over another sweater.
+ *  Over a dress: a cardigan or a vest, not a pullover. */
+export function canLayer(top, mid) {
+  if (!top || !mid || top.id === mid.id || !isLayerable(mid)) return false;
+  if (top.category === 'dress') return mid.art !== 'knit';
+  return ['tee', 'shirt', 'turtleneck', 'stripe'].includes(top.art);
+}
 
 const ALL = ['spring', 'summer', 'autumn', 'winter'];
 const g = (id, name, category, art, color, hex, rest) => ({
@@ -7745,6 +8066,9 @@ export const DEMO_CLOSET = [
     { material: 'Linen', weight: 'light', warmth: 1, formality: 2, fit: 'relaxed', style: 'minimalist', sleeve: 'long', occasions: ['vacation', 'everyday', 'date'], seasons: ['spring', 'summer'] }),
   g('t-rust-knit', 'Souffle Yarn Crew Sweater', 'top', 'knit', 'rust', '#A4492A',
     { material: 'Acrylic-wool blend', weight: 'mid', warmth: 3, formality: 2, fit: 'relaxed', style: 'casual', sleeve: 'long', occasions: ['everyday', 'school'], seasons: ['autumn', 'winter'] }),
+
+  g('t-camel-vest', 'Merino Sweater Vest', 'top', 'vest', 'camel', '#B8926A',
+    { material: 'Merino wool', weight: 'light', warmth: 2, formality: 3, fit: 'regular', style: 'preppy', sleeve: 'sleeveless', occasions: ['work', 'church', 'school', 'everyday'], seasons: ['autumn', 'winter', 'spring'] }),
 
   // ── Bottoms
   g('b-olive-chino', 'Wide-Fit Pleated Chino Trousers', 'bottom', 'trousers', 'olive', '#5B5F3A',
@@ -8051,8 +8375,8 @@ export const rollWord = (item) => (['knit', 'turtleneck', 'cardigan'].includes(i
 /** Only light layers can be tied around the waist by their sleeves. */
 export const canTie = (outer) => !!outer && ['cardigan', 'jacket'].includes(outer.art) && outer.weight !== 'heavy';
 
-/** The piece whose sleeves show on the arms: the layer when it's worn, else the top. */
-export const armPiece = (o = {}, st = {}) => (o.outer && st.jacket !== 'waist' ? o.outer : o.top);
+/** The piece whose sleeves show on the arms: the jacket when it's worn, else a sweater layer, else the top. */
+export const armPiece = (o = {}, st = {}) => (o.outer && st.jacket !== 'waist' ? o.outer : o.mid && o.mid.art !== 'vest' ? o.mid : o.top);
 
 /** The styling choices that fit this outfit, with words that fit each piece. */
 export function stylingChoices(o = {}, st = {}) {
@@ -8062,7 +8386,7 @@ export function stylingChoices(o = {}, st = {}) {
     const w = rollWord(arm), W = w[0].toUpperCase() + w.slice(1);
     out.push({ id: 'sleeves', label: `Sleeves (${arm.name || 'sleeves'})`, options: [['down', 'Down'], ['rolled', `Both ${w}`], ['left', `Left ${w}`], ['right', `Right ${w}`]], hint: W });
   }
-  if (o.top && o.top.category !== 'dress' && o.bottom) out.push({ id: 'tuck', label: 'Top', options: [['out', 'Untucked'], ['in', 'Tucked in'], ['half', 'Front tuck']] });
+  if (o.top && o.top.category !== 'dress' && o.bottom) out.push({ id: 'tuck', label: o.mid ? `${o.top.name || 'Top'} (under the ${(o.mid.name || 'layer').toLowerCase()})` : 'Top', options: [['out', 'Untucked'], ['in', 'Tucked in'], ['half', 'Front tuck']] });
   if (o.outer) {
     const f = fastening(o.outer);
     const closed = f === 'zip' ? ['closed', 'Zipped up'] : f === 'belt' ? ['closed', 'Belted'] : ['closed', 'Buttoned up'];
@@ -9536,6 +9860,83 @@ button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .worn-effects li.up span { color: #2f7d4f; }
 .worn-effects li.down span { color: #b4553a; }
 
+/* ── Calm backdrop: a soft wash of color that drifts very slowly behind the home page and the welcome */
+.calm-sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: linear-gradient(170deg, #FBF8F3 0%, #F7F5EF 45%, #F1F4F0 100%); }
+.sky-blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; will-change: transform; }
+.sky-blob.b1 { width: 46vmax; height: 46vmax; left: -12vmax; top: -14vmax; background: #F6DCCB; animation: skyDrift1 46s ease-in-out infinite alternate; }
+.sky-blob.b2 { width: 40vmax; height: 40vmax; right: -12vmax; top: 18vh; background: #DCE7DD; animation: skyDrift2 54s ease-in-out infinite alternate; }
+.sky-blob.b3 { width: 34vmax; height: 34vmax; left: 22vw; bottom: -18vmax; background: #E7E1F0; opacity: .45; animation: skyDrift3 62s ease-in-out infinite alternate; }
+@keyframes skyDrift1 { to { transform: translate(8vmax, 6vmax) scale(1.08); } }
+@keyframes skyDrift2 { to { transform: translate(-7vmax, 5vmax) scale(.94); } }
+@keyframes skyDrift3 { to { transform: translate(6vmax, -6vmax) scale(1.06); } }
+.home.calm, .home-start { position: relative; isolation: isolate; }
+body:has(.calm-sky) .topbar { background: rgba(255,255,255,.72); backdrop-filter: saturate(1.2) blur(10px); }
+
+/* The hanger that draws itself */
+.hanger { width: 72px; height: 42px; overflow: visible; }
+.hanger path { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: hangerDraw 1.6s .2s cubic-bezier(.6,.1,.3,1) forwards; }
+@keyframes hangerDraw { to { stroke-dashoffset: 0; } }
+
+/* Empty closet: one calm column */
+.home-start { min-height: calc(100vh - 140px); display: grid; place-items: center; padding: 40px 20px 60px; }
+.start-inner { max-width: 520px; text-align: center; display: grid; justify-items: center; gap: 14px; animation: calmIn .9s ease both; }
+.start-hanger { margin-bottom: 4px; opacity: .85; }
+.start-title { font-size: clamp(30px, 5vw, 46px); font-weight: 600; letter-spacing: -.02em; margin: 0; line-height: 1.12; }
+.start-lede { font-size: 16px; line-height: 1.6; margin: 0 0 8px; max-width: 440px; }
+.start-go { border-radius: 999px; padding: 0 30px; height: 50px; box-shadow: 0 10px 30px rgba(211,18,27,.18); }
+.start-steps { margin: 4px 0 0; letter-spacing: .02em; }
+.start-quiet { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; margin-top: 18px; font-size: 13px; }
+.start-quiet .linklike { color: var(--ink-2, #555); }
+.start-quiet .new-here { margin: 0; }
+
+/* First visit: the welcome */
+.first-welcome { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow-y: auto; padding: 32px 20px; animation: fwIn .7s ease both; }
+.first-welcome .calm-sky { position: absolute; z-index: 0; }
+.first-welcome.out { animation: fwOut .6s ease forwards; }
+@keyframes fwIn { from { opacity: 0; } }
+@keyframes fwOut { to { opacity: 0; transform: scale(1.02); } }
+.fw-inner { position: relative; z-index: 1; max-width: 520px; width: 100%; display: grid; justify-items: center; text-align: center; gap: 12px; }
+.fw-hanger { width: 96px; height: 56px; margin-bottom: 6px; }
+.fw-name { margin: 0; font-size: 15px; letter-spacing: .04em; color: var(--ink-2, #555); animation: calmIn .8s .5s ease both; }
+.fw-name b { color: var(--accent); font-size: 17px; }
+.fw-title { margin: 0; font-size: clamp(40px, 8vw, 60px); font-weight: 600; letter-spacing: -.03em; line-height: 1; animation: calmIn .9s .6s ease both; }
+.fw-lede { margin: 4px 0 10px; font-size: 16px; line-height: 1.6; color: var(--ink-2, #444); animation: calmIn .9s .7s ease both; }
+.fw-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: 100%; text-align: left; }
+.fw-steps li { display: flex; gap: 14px; align-items: flex-start; background: rgba(255,255,255,.7); border-radius: 18px; padding: 14px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 8px 24px rgba(0,0,0,.04); animation: calmIn .8s var(--d) ease both; }
+.fw-steps li b { display: block; font-size: 15px; font-weight: 600; }
+.fw-step-text { display: block; font-size: 13.5px; line-height: 1.5; color: var(--ink-2, #555); }
+.fw-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--ink); color: #fff; margin-top: 1px; }
+.fw-note { margin: 8px 0 0; font-size: 13px; line-height: 1.55; color: var(--ink-3, #777); animation: calmIn .8s 1.3s ease both; }
+.fw-actions { display: grid; justify-items: center; gap: 12px; margin-top: 10px; animation: calmIn .8s 1.45s ease both; }
+.fw-go { border-radius: 999px; height: 50px; padding: 0 36px; box-shadow: 0 10px 30px rgba(211,18,27,.18); }
+.fw-tour { font-size: 14px; }
+@media (prefers-reduced-motion: reduce) {
+  .sky-blob, .first-welcome, .fw-inner *, .start-inner, .hanger path { animation: none !important; }
+  .hanger path { stroke-dashoffset: 0; }
+}
+
+/* Home: drawn clothes drifting in the margins, stars twinkling */
+.home-drift { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.drift-cloth { position: absolute; transform: translate(-50%, -50%) rotate(var(--r)); animation: driftFloat var(--t) ease-in-out var(--d) infinite alternate; opacity: .92; filter: drop-shadow(0 14px 18px rgba(0,0,0,.06)); }
+.drift-cloth svg, .drift-cloth img { width: 100%; height: 100%; }
+.drift-cloth .contact-shadow { display: none; }
+@keyframes driftFloat {
+  from { transform: translate(-50%, -50%) rotate(var(--r)) translateY(0); }
+  to { transform: translate(-50%, -50%) rotate(calc(var(--r) + 4deg)) translateY(-16px); }
+}
+.drift-star { position: absolute; transform: translate(-50%, -50%); animation: twinkle var(--t) ease-in-out var(--d) infinite; }
+@keyframes twinkle { 0%, 100% { opacity: .25; transform: translate(-50%, -50%) scale(.7) rotate(0deg); } 50% { opacity: .95; transform: translate(-50%, -50%) scale(1.1) rotate(20deg); } }
+/* with clothes in the closet, the page is full: a few drawings stay in the side margins, smaller and softer */
+.home-drift.full .drift-cloth { opacity: .6; width: 96px !important; height: 120px !important; }
+.home-drift.full .drift-cloth[data-full="0"] { display: none; }
+@media (max-width: 1279px) { .home-drift.full .drift-cloth { display: none; } }
+@media (max-width: 900px) {
+  .home-drift .drift-cloth { opacity: .8; width: 92px !important; height: 115px !important; left: var(--px) !important; top: var(--py) !important; }
+  .home-drift .drift-cloth[data-phone="0"], .home-drift .drift-star[data-mid="1"] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .drift-cloth, .drift-star { animation: none !important; } }
+.fw-go:focus-visible, .start-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
 
 ====================================================================================================
  FILE: goyu/src/views/Calendar.jsx
@@ -10362,7 +10763,7 @@ import { critiqueWithClaude } from '../ai/stylist.js';
 import { useClaudeStatus } from '../ai/claude.js';
 import { alternatives, isAvailable } from '../ai/generator.js';
 import { SCENES } from '../data/scenes.jsx';
-import { SLOTS, SLOT_LABEL, slotOf } from '../data/closet.js';
+import { SLOTS, SLOT_LABEL, slotOf, canLayer } from '../data/closet.js';
 import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -10403,8 +10804,12 @@ export default function DressingRoom({ go, embedded = false }) {
   const alts = useMemo(() => (complete ? alternatives(outfit, ctx, pool).slice(0, 5) : []), [complete, outfit, ctx, pool]);
   const stage = draft.stage;
 
-  const choices = openSlot ? pool.filter((g) => slotOf(g) === openSlot) : [];
-  const pick = (slot, g) => dispatch({ type: 'SET_SLOT', slot, id: g?.id || null, isDress: isDress(g), topIsDress: isDress(outfit.top) });
+  // the middle layer: whatever can go over the chosen top (vests, and sweaters or cardigans over a shirt)
+  const choices = !openSlot ? [] : openSlot === 'mid' ? pool.filter((g) => canLayer(outfit.top, g) && g.id !== outfit.outer?.id) : pool.filter((g) => slotOf(g) === openSlot && !(openSlot === 'outer' && g.id === outfit.mid?.id));
+  const pick = (slot, g) => {
+    dispatch({ type: 'SET_SLOT', slot, id: g?.id || null, isDress: isDress(g), topIsDress: isDress(outfit.top) });
+    if (slot === 'top' && outfit.mid && g && !canLayer(g, outfit.mid)) dispatch({ type: 'SET_SLOT', slot: 'mid', id: null });
+  };
 
   function applyChoice(c) {
     setChoice(c);
@@ -10472,7 +10877,7 @@ export default function DressingRoom({ go, embedded = false }) {
           )}
 
           <div className="slots">
-            {SLOTS.map((s) => (
+            {SLOTS.filter((s) => s !== 'mid' || outfit.top).map((s) => (
               <button key={s} className={'slot' + (openSlot === s ? ' on' : '')} onClick={() => setOpenSlot(openSlot === s ? null : s)} aria-expanded={openSlot === s}>
                 <div className="slot-art">{outfit[s] ? <GarmentArt item={outfit[s]} /> : <span className="slot-empty">+</span>}</div>
                 <span className="label">{s === 'top' && isDress(outfit.top) ? 'Dress' : SLOT_LABEL[s]}</span>
@@ -10646,17 +11051,18 @@ import { makeImage, familyPrompt, describeStyling } from '../ai/imagine.js';
 import { describePerson } from '../data/body.js';
 import { familyReviewWithAI } from '../ai/stylist.js';
 import { useClaudeStatus } from '../ai/claude.js';
-import { BAG_ARTS } from '../data/closet.js';
+import { canLayer, BAG_ARTS } from '../data/closet.js';
 
-const SLOT_ORDER = ['outer', 'top', 'bottom', 'shoes', 'bag', 'accessory'];
+const SLOT_ORDER = ['outer', 'mid', 'top', 'bottom', 'shoes', 'bag', 'accessory'];
 const piecesOf = (o) => SLOT_ORDER.map((k) => o?.[k]).filter(Boolean);
 const lookKey = (members) => JSON.stringify(members.map((m) => [m.profile.id, toSlots(m.outfit), m.styling || {}]));
 
 // What can go in each slot, from that person's own available clothes.
 const SLOTS = [
-  { id: 'top', label: 'Top or dress', fits: (g) => g.category === 'top' || g.category === 'dress' },
+  { id: 'top', label: 'Top or dress', fits: (g) => (g.category === 'top' && g.art !== 'vest') || g.category === 'dress' },
+  { id: 'mid', label: 'Over the top (vest, sweater)', fits: (g, o) => canLayer(o.top, g) && g.id !== o.outer?.id, optional: true },
   { id: 'bottom', label: 'Bottom', fits: (g) => g.category === 'bottom' },
-  { id: 'outer', label: 'Layer', fits: (g) => g.category === 'outer', optional: true },
+  { id: 'outer', label: 'Jacket or coat', fits: (g, o) => g.category === 'outer' && g.id !== o.mid?.id, optional: true },
   { id: 'shoes', label: 'Shoes', fits: (g) => g.category === 'shoes', optional: true },
   { id: 'bag', label: 'Bag', fits: (g) => g.category === 'accessory' && BAG_ARTS.includes(g.art), optional: true },
   { id: 'accessory', label: 'Accessory', fits: (g) => g.category === 'accessory' && !BAG_ARTS.includes(g.art), optional: true },
@@ -10677,6 +11083,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
   function pick(slot, item) {
     const next = { ...o, [slot]: item };
     if (slot === 'top' && item?.category === 'dress') next.bottom = null;
+    if (slot === 'top' && next.mid && !canLayer(item, next.mid)) next.mid = null; // a sweater can't go over a sweater
     if (slot === 'top' && item && item.category !== 'dress' && !o.bottom) next.bottom = avail.find((g) => g.category === 'bottom') || null;
     onChange({ outfit: next });
   }
@@ -10693,7 +11100,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
         <div className="member-editor-pick">
           {SLOTS.map((s) => {
             if (s.id === 'bottom' && isDress) return <div key={s.id} className="slot-row"><span className="label">{s.label}</span><span className="tiny">Not needed with a dress.</span></div>;
-            const opts = avail.filter(s.fits);
+            const opts = avail.filter((g) => s.fits(g, o));
             if (!opts.length && !o[s.id]) return null;
             return (
               <div key={s.id} className="slot-row">
@@ -11977,9 +12384,10 @@ export default function StyleMe({ id, go }) {
 
 import { Avatar, colorOf } from '../components/Members.jsx';
 import { NewHereLink } from '../components/Tour.jsx';
+import { CalmSky, Hanger } from '../components/FirstWelcome.jsx';
+import HomeDrift from '../components/HomeDrift.jsx';
 // Home: an honest start (empty closet → add clothes or try the demo), then quick actions.
 import { useMemo, useState } from 'react';
-import { HeroShowcase } from '../components/Motion.jsx';
 import { ScoreBadge, PieceList, HeartButton, Verdict, WhyDetails } from '../components/common.jsx';
 import { contextOf, toSlots, DEFAULT_CHOICE, startChoice, LiveWeather, freshen } from '../components/Choose.jsx';
 import { findSavedOutfit, wornToday } from '../store.jsx';
@@ -12040,7 +12448,6 @@ function TodayCard() {
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 
 const QUICK = [['work', 'Work'], ['date', 'Date night'], ['church', 'Church'], ['party', 'Party'], ['vacation', 'Vacation']];
-import { usePhotos } from '../data/photos.js';
 import { missingForOutfit } from '../ai/generator.js';
 import { DemoPreviewButton } from '../components/DemoPreview.jsx';
 
@@ -12049,7 +12456,6 @@ export default function Welcome({ go }) {
   const { state, dispatch, owned, profile, outfitsOf, hasDemo, resolve, historyOf } = useStore();
   const toast = useToast();
   const [uploading, setUploading] = useState(false);
-  const photos = usePhotos();
   const empty = owned.length === 0;
   const missing = missingForOutfit(owned);
   const recent = outfitsOf(profile.id).slice(0, 3);
@@ -12067,6 +12473,8 @@ export default function Welcome({ go }) {
     const goOccasion = (id) => { const choice = startChoice({ occasion: id }); dispatch({ type: 'SET_CONTEXT', context: contextOf(choice), choice }); go('#/create/go'); };
     return (
       <div className="page home calm">
+        <CalmSky />
+        <HomeDrift full />
         <header className="calm-head">
           <span className="calm-hello">{greeting()}{profile.name !== 'Me' ? `, ${profile.name}` : ''}</span>
           <h1 className="h1">{profile.name === 'Me' ? 'What are you dressing for?' : `What is ${profile.name} dressing for?`}</h1>
@@ -12112,24 +12520,20 @@ export default function Welcome({ go }) {
   }
 
   return (
-    <div className="welcome">
-      <div className="welcome-art">
-        <div style={{ width: 'min(440px, 100%)' }}>
-          {photos.hero
-            ? <img src={photos.hero} alt="Goyu look" style={{ width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block' }} />
-            : <HeroShowcase />}
+    <div className="page home-start">
+      <CalmSky />
+      <HomeDrift />
+      <div className="start-inner">
+        <Hanger className="start-hanger" />
+        <span className="calm-hello">{greeting()}</span>
+        <h1 className="h1 start-title">Let's start {who} closet.</h1>
+        <p className="muted start-lede">Add photos of {who} clothes, however messy. Goyu turns them into outfits for the day, the weather and the whole family.</p>
+        <button className="btn accent start-go" onClick={() => setUploading(true)}>Add {who} clothes</button>
+        <p className="tiny muted start-steps">Add clothes <span aria-hidden="true">·</span> pick the occasion <span aria-hidden="true">·</span> get outfits that work</p>
+        <div className="start-quiet">
+          {!hasDemo && <DemoPreviewButton className="linklike" />}
+          <NewHereLink />
         </div>
-      </div>
-      <div className="welcome-copy">
-        <span className="ai-badge">Your personal stylist</span>
-        <h1 className="h1 hero-title"><span>Look your best with</span><span>what you already own.</span></h1>
-        <p className="muted calm-lede">Add photos of {who} clothes, however messy. Goyu turns them into outfits for the day, the weather and the whole family.</p>
-        <div className="calm-cta">
-          <button className="btn accent" onClick={() => setUploading(true)}>Add {who} clothes</button>
-          {!hasDemo && <DemoPreviewButton />}
-        </div>
-        <p className="tiny muted calm-steps">Add clothes <span aria-hidden="true">→</span> pick the occasion <span aria-hidden="true">→</span> get outfits that work</p>
-        <NewHereLink />
       </div>
       {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} />}
     </div>

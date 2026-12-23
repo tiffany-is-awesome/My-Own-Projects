@@ -3,7 +3,7 @@
 // NEVER replaces a photo the user took: it is stored separately (garment.aiImage, outfit.aiLook).
 import { cleanStyling, fastening, armPiece, rollWord } from '../data/styling.js';
 import { loadPuter, puterError } from './claude.js';
-import { CATEGORY_LABEL } from '../data/closet.js';
+import { CATEGORY_LABEL, canLayer } from '../data/closet.js';
 
 // Tried in order; only a missing/unsupported model moves on to the next one.
 const MODELS = ['google/gemini-2.5-flash-image', 'black-forest-labs/flux-1.1-pro', 'black-forest-labs/flux-schnell'];
@@ -100,21 +100,26 @@ export async function makeImage(prompt, { reference } = {}) {
 export function describeStyling(asked = {}, pieces = []) {
   const has = (cat) => pieces.some((p) => p.category === cat);
   const slot = (c) => pieces.find((p) => p.category === c);
-  const o = { top: slot('top') || slot('dress'), bottom: slot('bottom'), outer: slot('outer'), shoes: slot('shoes') };
+  // a vest or a sweater worn over a shirt is also a "top": tell the base top from the layer over it
+  const tops = pieces.filter((p) => p.category === 'top' || p.category === 'dress');
+  const base = tops.find((t) => tops.some((m) => m !== t && canLayer(t, m))) || tops.find((t) => t.art !== 'vest') || tops[0];
+  const mid = tops.find((m) => m !== base && canLayer(base, m)) || null;
+  const o = { top: base, mid, bottom: slot('bottom'), outer: slot('outer'), shoes: slot('shoes') };
   const st = cleanStyling(o, asked);   // only what fits these pieces
   const outer = o.outer;
   const bits = [];
+  if (mid) bits.push(`the ${mid.name.toLowerCase()} layered over the ${base.name.toLowerCase()}${base.art === 'shirt' ? ' (shirt collar showing)' : ''}`);
   const f = fastening(outer);
   if (st.jacket === 'waist' && outer) bits.push(`the ${outer.name.toLowerCase()} tied around the waist by its sleeves (not worn)`);
   else if (st.jacket === 'closed' && outer) bits.push(`the ${outer.name.toLowerCase()} ${f === 'zip' ? 'zipped up' : f === 'belt' ? 'closed with its belt tied' : 'buttoned up'}`);
   else if (outer) bits.push(`the ${outer.name.toLowerCase()} worn open${f === 'zip' ? ' (unzipped)' : ''}`);
   const arm = armPiece(o, st);
   const how = rollWord(arm) === 'pushed up' ? 'pushed up to the forearm' : 'rolled up to the elbow';
-  const sleeveOf = arm === outer ? 'jacket' : 'top';
+  const sleeveOf = arm === outer ? 'jacket' : arm === mid ? 'sweater' : 'top';
   if (st.sleeves === 'rolled') bits.push(`both ${sleeveOf} sleeves ${how}`);
   if (st.sleeves === 'left') bits.push(`only the left ${sleeveOf} sleeve (on the person's own left) ${how}, the right one down`);
   if (st.sleeves === 'right') bits.push(`only the right ${sleeveOf} sleeve (on the person's own right) ${how}, the left one down`);
-  if (has('top') && has('bottom')) {
+  if (base?.category === 'top' && has('bottom')) {
     if (st.tuck === 'in') bits.push('top fully tucked in');
     else if (st.tuck === 'half') bits.push('top loosely tucked in at the front only (a front tuck)');
   }

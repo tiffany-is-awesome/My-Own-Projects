@@ -30,7 +30,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg=b.new_page(viewport={'width':1300,'height':900})
     pg.goto(URL); pg.wait_for_timeout(800)
-    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(800)
+    pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.welcomed','1')"); pg.reload(); pg.wait_for_timeout(800)
     files=[]
     KINDS=['normal','small','edge','lowcontrast','jeans','gradient','whiteonbeige','lint','straps']
     for k in KINDS:

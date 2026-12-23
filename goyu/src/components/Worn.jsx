@@ -160,6 +160,51 @@ function WornTop({ item, sleeves = 'down', hemAt }) {
   );
 }
 
+/** The middle layer, over the top and under the jacket. A vest shows the shirt's collar and placket in its V;
+ *  a sweater or cardigan covers the top, with a shirt collar drawn back on top of it. */
+function WornMid({ item, top, sleeves = 'down' }) {
+  const id = 'm' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const c = item.colors?.[0]?.hex || '#999';
+  const fab = fabricFor(item);
+  const collar = top?.art === 'shirt' && (
+    <g fill={shade(top.colors?.[0]?.hex || '#eee', 0.05)} stroke={shade(top.colors?.[0]?.hex || '#eee', -0.4)} strokeOpacity=".5" strokeWidth=".8">
+      <path d="M188 96 L200 116 L192 124 L180 104 Z" /><path d="M212 96 L200 116 L208 124 L220 104 Z" />
+    </g>
+  );
+  if (item.art === 'vest') {
+    const tailored = (item.formality || 2) >= 4 || /waistcoat|suit/i.test(`${item.name || ''} ${item.material || ''}`);
+    const hem = 268;
+    const d = tailored
+      ? `M163 102 C172 99 184 99 190 101 L200 170 L210 101 C216 99 228 99 237 102 C240 122 247 140 256 152 C259 190 260 230 258 ${hem - 4} L226 ${hem + 10} L200 ${hem - 2} L174 ${hem + 10} L142 ${hem - 4} C140 230 141 190 144 152 C153 140 160 122 163 102 Z`
+      : `M163 102 C172 99 184 99 190 101 L200 170 L210 101 C216 99 228 99 237 102 C240 122 247 140 256 152 C259 190 260 230 258 ${hem - 6} C258 ${hem - 2} 255 ${hem} 251 ${hem} L149 ${hem} C145 ${hem} 142 ${hem - 2} 142 ${hem - 6} C140 230 141 190 144 152 C153 140 160 122 163 102 Z`;
+    const edge = shade(c, tailored ? -0.4 : -0.22);
+    return (
+      <g>
+        <Defs id={id} c={c} fab={fab} />
+        <Body id={id} d={d} c={c} fab={fab} folds={['M164 180 Q170 220 164 256', 'M236 180 Q230 220 236 256']} lights={['M186 180 Q190 220 188 256']}>
+          {!tailored && <rect x="140" y={hem - 12} width="120" height="12" fill={shade(c, -0.1)} opacity=".65" />}
+          {!tailored && [168, 232].map((x) => <path key={x} d={`M${x} 176 C${x + 4} 200 ${x - 4} 228 ${x} ${hem - 14}`} stroke={shade(c, -0.3)} strokeOpacity=".45" strokeWidth="3" fill="none" />)}
+          {tailored && [184, 206, 228, 250].map((y) => <circle key={y} cx="200" cy={y} r="2.6" fill={shade(c, -0.5)} />)}
+        </Body>
+        <path d="M190 101 L200 170 L210 101" fill="none" stroke={edge} strokeWidth={tailored ? 1.3 : 4.5} strokeLinejoin="round" strokeLinecap="round" />
+        <path d="M163 102 C160 122 153 140 144 152 M237 102 C240 122 247 140 256 152" fill="none" stroke={edge} strokeWidth={tailored ? 1.2 : 4} strokeLinecap="round" opacity=".9" />
+        {collar}
+      </g>
+    );
+  }
+  // a sweater or cardigan worn as the layer: drawn like a top over the shirt
+  return (
+    <g>
+      <WornTop item={{ ...item, art: 'knit', fit: item.fit || 'regular' }} sleeves={sleeves} hemAt={276} />
+      {item.art === 'cardigan' && <g>
+        <line x1="200" y1="108" x2="200" y2="276" stroke={shade(c, -0.4)} strokeOpacity=".55" strokeWidth="1.4" />
+        {[150, 180, 210, 240].map((y) => <circle key={y} cx="204" cy={y} r="2.6" fill={shade(c, -0.55)} />)}
+      </g>}
+      {collar}
+    </g>
+  );
+}
+
 /** Trouser outline with its hem at y = H; `taper` narrows the hems (to slip into boots). */
 function trouserPath(wide, H = 476, taper = 0) {
   const t = (H - 330) / 146;
@@ -434,7 +479,10 @@ export default function Worn({ outfit, photoFor, child = false, size, styling: a
   const tied = drawable('outer') && styling.jacket === 'waist';
   const outerOn = drawable('outer') && !tied;
   const tuck = !isDressTop && drawable('top') && drawable('bottom') ? styling.tuck || 'out' : 'out';
-  const topSleeves = outerOn ? 'down' : styling.sleeves || 'down';
+  const midOn = drawable('mid') && drawable('top');
+  const midSleeved = midOn && o.mid.art !== 'vest';
+  const topSleeves = outerOn || midSleeved ? 'down' : styling.sleeves || 'down';
+  const mid = midOn && <WornMid item={o.mid} top={isDressTop ? null : o.top} sleeves={outerOn ? 'down' : styling.sleeves || 'down'} />;
   const top = drawable('top') && (isDressTop ? <WornDress item={o.top} /> : <WornTop item={o.top} sleeves={topSleeves} hemAt={tuck === 'in' ? 246 : undefined} />);
   const legs = styling.legs === 'boots' && o.shoes?.art !== 'boot' ? 'full' : styling.legs || 'full';
   const bottom = drawable('bottom') && !isDressTop && <WornBottom item={o.bottom} legs={legs} />;
@@ -450,6 +498,7 @@ export default function Worn({ outfit, photoFor, child = false, size, styling: a
         {legs === 'boots' && shoes}
         {tuck === 'half' && <g clipPath="url(#front-tuck)">{bottom}</g>}
         {tuck === 'half' && <defs><clipPath id="front-tuck"><path d="M200 236 L262 236 L262 278 L200 262 Z" /></clipPath></defs>}
+        {mid}
         {tied && <TiedFront item={o.outer} />}
         {under && <WornAccessory item={acc} />}
         {outerOn && <WornOuter item={o.outer} sleeves={styling.sleeves || 'down'} buttoned={styling.jacket === 'closed'} fasten={fastening(o.outer)} />}

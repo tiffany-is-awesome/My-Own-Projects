@@ -6,7 +6,7 @@ import { usePhotos } from '../data/photos.js';
 import { useStore } from '../store.jsx';
 import { useToast } from './common.jsx';
 
-const SLOT_KEYS = ['outer', 'top', 'bottom', 'shoes', 'bag', 'accessory'];
+const SLOT_KEYS = ['outer', 'mid', 'top', 'bottom', 'shoes', 'bag', 'accessory'];
 export const lookKey = (pieces) => pieces.map((p) => p.id).sort().join('|');
 
 function errorText(e) {

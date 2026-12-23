@@ -3,6 +3,7 @@
 // Which clothes, their colours, angles, sizes and the words are picked from the date, so the burst is rearranged
 // every day (and stays the same all day). Once a day, about 3 s, any tap or key skips it.
 // Not on shared lookbooks or sign-in links, and not when the device asks for reduced motion.
+import { welcoming } from './FirstWelcome.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import GarmentArt from './GarmentArt.jsx';
@@ -18,6 +19,7 @@ function shouldPlay() {
     if (/^#\/share\//.test(h) || /access_token=|error=|type=recovery/.test(h)) return false;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
     if (navigator.webdriver) return false; // automated test browsers (never a real visitor)
+    if (welcoming()) return false;          // a first visit gets the quiet welcome instead
     if (localStorage.getItem(KEY) === dayKey()) return false;
     localStorage.setItem(KEY, dayKey());
     return true;
@@ -131,6 +133,6 @@ export default function DayIntro() {
   );
 }
 
-const STAR = 'M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z';
-const STAR_COLORS = ['#E6C76A', '#C9A13A', '#D3121B', '#1B1B1B', '#F3C7C9'];
+export const STAR = 'M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z';
+export const STAR_COLORS = ['#E6C76A', '#C9A13A', '#D3121B', '#1B1B1B', '#F3C7C9'];
 const WORDS = ['Bold', 'Cozy', 'Chic', 'Classic', 'Sporty', 'Romantic', 'Edgy', 'Minimal', 'Playful', 'Polished', 'Boho', 'Smart', 'Breezy', 'Sharp'];

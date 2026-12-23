@@ -1,4 +1,5 @@
 import DayIntro from './components/DayIntro.jsx';
+import FirstWelcome from './components/FirstWelcome.jsx';
 import Wiggles from './components/Wiggles.jsx';
 import QuickActions from './components/QuickActions.jsx';
 import Tour, { startTour } from './components/Tour.jsx';
@@ -141,6 +142,7 @@ export default function App() {
       <main key={route || 'home'} className="view-enter">{view}</main>
       <AutoDemoPhotos />
       <Tour />
+      <FirstWelcome />
       <DayIntro />
       <Wiggles />
       <QuickActions route={route} go={go} />

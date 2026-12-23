@@ -23,7 +23,7 @@ export const CATEGORY_LABEL = { top: 'Top', bottom: 'Bottom', dress: 'Dress', ou
 
 /** Shapes the renderer can draw, per category. */
 export const ARTS = {
-  top: ['tee', 'shirt', 'turtleneck', 'knit', 'stripe'],
+  top: ['tee', 'shirt', 'turtleneck', 'knit', 'stripe', 'vest'],
   bottom: ['trousers', 'jeans', 'shorts', 'skirt'],
   dress: ['dress'],
   outer: ['coat', 'trench', 'blazer', 'jacket', 'puffer', 'cardigan'],
@@ -55,17 +55,31 @@ export const OCCASIONS = [
 ];
 
 // Outfit slots. A dress goes in the "top" slot and replaces the bottom.
-export const SLOTS = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
-export const SLOT_LABEL = { top: 'Top / Dress', bottom: 'Bottom', outer: 'Outerwear', shoes: 'Shoes', bag: 'Bag', accessory: 'Accessory' };
+// "mid" is the optional middle layer: worn over the top and under the jacket
+// (a sweater vest or waistcoat, or a sweater or cardigan over a shirt).
+export const SLOTS = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
+export const SLOT_LABEL = { top: 'Top / Dress', mid: 'Layer (vest, sweater)', bottom: 'Bottom', outer: 'Outerwear', shoes: 'Shoes', bag: 'Bag', accessory: 'Accessory' };
+/** The pieces that are worn (not carried): used for warmth, formality and the "same outfit" check. */
+export const CORE_SLOTS = ['top', 'mid', 'bottom', 'outer', 'shoes'];
 
 /** Which outfit slot a piece belongs in. */
 export function slotOf(item) {
   if (!item) return null;
   if (item.category === 'dress') return 'top';
+  if (item.art === 'vest') return 'mid';
   if (item.category === 'accessory') return BAG_ARTS.includes(item.art) ? 'bag' : 'accessory';
   return item.category;
 }
-export const fitsSlot = (item, slot) => slotOf(item) === slot;
+/** Sweaters and cardigans can be their own top or outer layer, or go in the middle over a shirt. */
+export const isLayerable = (item) => !!item && (item.art === 'vest' || item.art === 'cardigan' || (item.category === 'top' && item.art === 'knit'));
+export const fitsSlot = (item, slot) => slotOf(item) === slot || (slot === 'mid' && isLayerable(item));
+/** Can this go over that top? A vest or sweater goes over a shirt, tee or turtleneck — not over another sweater.
+ *  Over a dress: a cardigan or a vest, not a pullover. */
+export function canLayer(top, mid) {
+  if (!top || !mid || top.id === mid.id || !isLayerable(mid)) return false;
+  if (top.category === 'dress') return mid.art !== 'knit';
+  return ['tee', 'shirt', 'turtleneck', 'stripe'].includes(top.art);
+}
 
 const ALL = ['spring', 'summer', 'autumn', 'winter'];
 const g = (id, name, category, art, color, hex, rest) => ({
@@ -97,6 +111,9 @@ export const DEMO_CLOSET = [
     { material: 'Linen', weight: 'light', warmth: 1, formality: 2, fit: 'relaxed', style: 'minimalist', sleeve: 'long', occasions: ['vacation', 'everyday', 'date'], seasons: ['spring', 'summer'] }),
   g('t-rust-knit', 'Souffle Yarn Crew Sweater', 'top', 'knit', 'rust', '#A4492A',
     { material: 'Acrylic-wool blend', weight: 'mid', warmth: 3, formality: 2, fit: 'relaxed', style: 'casual', sleeve: 'long', occasions: ['everyday', 'school'], seasons: ['autumn', 'winter'] }),
+
+  g('t-camel-vest', 'Merino Sweater Vest', 'top', 'vest', 'camel', '#B8926A',
+    { material: 'Merino wool', weight: 'light', warmth: 2, formality: 3, fit: 'regular', style: 'preppy', sleeve: 'sleeveless', occasions: ['work', 'church', 'school', 'everyday'], seasons: ['autumn', 'winter', 'spring'] }),
 
   // ── Bottoms
   g('b-olive-chino', 'Wide-Fit Pleated Chino Trousers', 'bottom', 'trousers', 'olive', '#5B5F3A',
