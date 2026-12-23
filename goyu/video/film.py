@@ -188,7 +188,7 @@ async def main():
             await look(F.locator('.fw-steps').first, s=1.25, after=1.6)
             await reset()
             await click(F.get_by_role('button', name="Let's begin"), after=1.2)
-            await cap(1, 'A calm Home', ['Your closet starts empty: only your own clothes go in it.'], hold=0.2, keep=['.home-hero-copy h1', '.hero-buttons'])
+            await cap(1, 'A calm Home', ['Your closet starts empty: only your own clothes go in it.'], hold=0.2, keep=['.home-hero-copy h1', '.hero-buttons', '.hero-quiet', '.hero-lede'])
             await wait(1.6)
 
         # ═══ 2 · Add clothes (≈12 s)
@@ -270,6 +270,13 @@ async def main():
             await look(F.locator('.profile-figure').first, s=1.5, after=1.4)
             await reset()
             await click(F.locator('.profile-modal .close'), after=0.5)
+            # say thanks: the milk tea, further down Settings
+            await F.locator('#milk-tea').evaluate("e => e.scrollIntoView({ behavior: 'smooth', block: 'center' })")
+            await wait(0.9)
+            await cap(5, 'Say thanks', ['A milk tea for the developer, if Goyu helps. Completely optional.'], hold=0.1, keep=['#milk-tea'])
+            await look(F.locator('#milk-tea').first, s=1.3, after=1.4)
+            await reset()
+            await scroll_to(0, 0.5)
             await click(F.locator('nav.nav a[href="#/closet"]'), after=1.0)
             await click(F.locator('.member', has_text='Me'), after=0.9)
             await cap(5, 'Rediscover', ['Forgotten pieces come back. “Style it” builds outfits around one.'], hold=0.1, keep=['.nudge'])

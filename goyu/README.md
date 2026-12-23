@@ -2,7 +2,7 @@
 
 Your closet, run like a clean, minimalist boutique. Photograph your clothes (however messy),
 mix outfits for real weather and places, get an honest four-pillar critique, and save looks
-into shareable lookbooks.
+into lookbooks.
 
 **Live app:** `goyu.html` at the repo root (GitHub Pages:
 https://tiffany-is-awesome.github.io/My-Own-Projects/goyu.html)
@@ -28,7 +28,6 @@ https://tiffany-is-awesome.github.io/My-Own-Projects/goyu.html)
 | Mix & Match: **the AI stylist builds 3 outfits from your closet** (anchor lock); rules engine fallback | ✅ |
 | Scenes: soft-focus backdrops (photo slots for Gemini images), or upload your own background | ✅ |
 | Lookbooks & trips with versatility score and packing list | ✅ |
-| Read-only share links (the lookbook is encoded in the URL) | ✅ |
 | Inspiration Bridge: upload a screenshot → **the AI lists the pieces** → "You own 75% of this look" | ✅ |
 
 Your closet saves in the browser, and **syncs to your account when you sign in** (Supabase, shared with Tiffo).
