@@ -1,3 +1,5 @@
+import HowWorn from '../components/HowWorn.jsx';
+import { cleanStyling } from '../data/styling.js';
 import { OutfitAiLook, outfitPieces } from '../components/AiPhoto.jsx';
 import { useMemo, useRef, useState } from 'react';
 import { useStore, findSavedOutfit } from '../store.jsx';
@@ -30,7 +32,8 @@ export default function DressingRoom({ go, embedded = false }) {
   const [showCtx, setShowCtx] = useState(false);
   const bgRef = useRef();
 
-  const rules = useMemo(() => critique(outfit, ctx), [outfit, ctx]);
+  const styling = useMemo(() => cleanStyling(outfit, draft.styling || {}), [outfit, draft.styling]);
+  const rules = useMemo(() => critique(outfit, ctx, styling), [outfit, ctx, styling]);
   const ai = useClaudeStatus();
   const lookKey = JSON.stringify([draft.slots, ctx.prompt]);
   const [aiCrit, setAiCrit] = useState(() => (state.aiCritiques?.[lookKey] ? { key: lookKey, critique: state.aiCritiques[lookKey] } : null));
@@ -87,9 +90,10 @@ export default function DressingRoom({ go, embedded = false }) {
           </div>
 
           <Stage outfit={outfit} mode={stage.mode} sceneId={stage.scene} customBg={stage.customBg} personPhoto={stage.personPhoto}
-            child={child}
+            child={child} styling={styling}
             caption={stage.mode === 'scene' && !stage.customBg ? 'Illustrated backdrop · not a photo' : stage.mode === 'mannequin' ? (child ? "Child's mannequin · a styling guide, not a try-on" : 'Mannequin · a styling guide, not a virtual try-on') : stage.mode === 'person' ? 'Not a try-on: the pieces are shown beside the photo' : null} />
           {(stage.mode === 'mannequin' || stage.mode === 'scene') && <p className="tiny" style={{ marginTop: 6 }}>Illustrated preview. Colors are taken from each item; uploaded photos are shown as they are, never recolored.</p>}
+          {complete && <HowWorn outfit={outfit} styling={styling} ctx={ctx} onChange={(st) => { dispatch({ type: 'SET_STYLING', styling: st }); if (stage.mode === 'flatlay') dispatch({ type: 'SET_STAGE', stage: { mode: 'mannequin' } }); }} />}
           <OutfitAiLook pieces={outfitPieces(outfit)} />
 
           {stage.mode === 'person' && (
@@ -198,7 +202,7 @@ export default function DressingRoom({ go, embedded = false }) {
           {complete && (() => {
             const best = alts.filter((a) => a.delta > 0).sort((a, b) => b.delta - a.delta)[0];
             return best ? (
-              <button className="improve-btn" onClick={() => { dispatch({ type: 'LOAD_DRAFT', draft: { slots: toSlots(best.outfit) } }); toast(`Improved: ${best.label.toLowerCase()} (+${best.delta})`); }}>
+              <button className="improve-btn" onClick={() => { dispatch({ type: 'LOAD_DRAFT', draft: { slots: toSlots(best.outfit), keepStyling: true } }); toast(`Improved: ${best.label.toLowerCase()} (+${best.delta})`); }}>
                 <span className="spark" aria-hidden="true">✦</span>
                 <span><b>Improve this outfit</b><span className="tiny">{best.label} · +{best.delta} points</span></span>
               </button>
@@ -208,7 +212,7 @@ export default function DressingRoom({ go, embedded = false }) {
             <div className="alts builder-alts">
               <span className="label">Other ideas (from this closet)</span>
               {alts.map((a) => (
-                <button key={a.id} className="alt" onClick={() => { dispatch({ type: 'LOAD_DRAFT', draft: { slots: toSlots(a.outfit) } }); toast(a.label); }}>
+                <button key={a.id} className="alt" onClick={() => { dispatch({ type: 'LOAD_DRAFT', draft: { slots: toSlots(a.outfit), keepStyling: true } }); toast(a.label); }}>
                   <span>{a.label}</span>
                   <span className={'tiny ' + (a.delta >= 0 ? 'up' : 'down')}>{a.score} ({a.delta >= 0 ? '+' : ''}{a.delta})</span>
                 </button>

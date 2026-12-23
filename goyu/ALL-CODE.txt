@@ -6,7 +6,7 @@ Stack: React 18 + Vite, built into one self-contained HTML file. No backend of i
   styling logic = rules engine (src/ai/critic.js scores outfits, src/ai/generator.js builds them), data = src/store.jsx.
 Unit tests live in src/**/*.test.js (not included here). Change history: CHANGELOG.md.
 
-FILES (71):
+FILES (72):
   src/main.jsx
   src/App.jsx
   src/store.jsx
@@ -38,6 +38,7 @@ FILES (71):
   src/components/FamilyLineup.jsx
   src/components/ForgottenNudge.jsx
   src/components/GarmentArt.jsx
+  src/components/HowWorn.jsx
   src/components/ItemForm.jsx
   src/components/LatestLook.jsx
   src/components/Members.jsx
@@ -472,17 +473,24 @@ export function reducer(state, a) {
       if (a.slot === 'bottom' && a.id && a.topIsDress) slots.top = null; // choosing a bottom drops the dress
       return { ...state, draft: { ...state.draft, slots } };
     }
-    case 'LOAD_DRAFT': return { ...state, draft: { ...state.draft, ...a.draft, slots: { ...emptySlots(), ...(a.draft.slots || state.draft.slots) } } };
+    case 'LOAD_DRAFT': {
+      // a new look starts plainly worn; the builder's own swaps keep how it's worn; a saved look brings its own
+      const { keepStyling, ...d } = a.draft;
+      const styling = 'styling' in d ? d.styling || {} : keepStyling ? state.draft.styling || {} : {};
+      return { ...state, draft: { ...state.draft, ...d, styling, slots: { ...emptySlots(), ...(d.slots || state.draft.slots) } } };
+    }
     case 'SET_CONTEXT': return { ...state, draft: { ...state.draft, context: a.context, choice: a.choice || state.draft.choice } };
     case 'SET_STAGE': return { ...state, draft: { ...state.draft, stage: { ...state.draft.stage, ...a.stage } } };
     case 'SET_NAME': return { ...state, draft: { ...state.draft, name: a.name } };
+    case 'SET_STYLING': return { ...state, draft: { ...state.draft, styling: a.styling } };
 
     // ── saved outfits
     case 'SAVE_OUTFIT': {
-      const src = a.outfit || { slots: state.draft.slots, context: state.draft.context, stage: state.draft.stage };
+      const src = a.outfit || { slots: state.draft.slots, context: state.draft.context, stage: state.draft.stage, styling: state.draft.styling };
       const outfit = {
         id: src.id || uid('o'), name: a.name || src.name || 'Untitled look', ...(src.wardrobe ? { wardrobe: src.wardrobe } : {}), profileId: a.profileId || me, favorite: !!(a.favorite || src.favorite),
         ...(src.why ? { why: src.why } : {}), ...(src.source ? { source: src.source } : {}), ...(src.aiLook ? { aiLook: src.aiLook } : {}),
+        ...(src.styling && Object.keys(src.styling).length ? { styling: src.styling } : {}),
         slots: { ...emptySlots(), ...src.slots }, context: src.context || state.draft.context,
         stage: { ...(src.stage || { mode: 'flatlay' }), mode: src.stage?.mode === 'person' ? 'flatlay' : (src.stage?.mode || 'flatlay'), customBg: null, personPhoto: null },
         createdAt: Date.now(),
@@ -1519,6 +1527,7 @@ export const EXAMPLE_PROMPTS = [
 // It produces scores + specific findings. The AI stylist (Gemini) may add taste on top, but is
 // told not to contradict these facts. See docs/ARCHITECTURE.md §4.2.
 
+import { cleanStyling, fastening } from '../data/styling.js';
 import { hexToHsl, hueDistance, isNeutral, temperature } from './color.js';
 import { slotOf } from '../data/closet.js';
 
@@ -1952,7 +1961,8 @@ export const GOOD = 76;
 
 export function verdictOf(c) {
   const worst = c.pillars.slice().sort((a, b) => a.score - b.score)[0];
-  const firstCon = worst?.cons?.[0];
+  // a styling fix ("tuck it in") is never hidden behind "nothing to fix"
+  const firstCon = worst?.cons?.[0] || c.styling?.find((e) => e.delta < 0)?.text;
   if (c.dealBreakers?.length) return { label: "Doesn't work", tone: 'no', line: c.dealBreakers[0] };
   if (c.overall >= 88) return { label: 'Great look', tone: 'great', line: firstCon ? `Small note: ${firstCon.charAt(0).toLowerCase()}${firstCon.slice(1)}` : 'Nothing to fix.' };
   if (c.overall >= GOOD) return { label: 'Good outfit', tone: 'good', line: firstCon || 'Solid and easy to wear.' };
@@ -2010,7 +2020,74 @@ export const PILLARS = [
   { id: 'finish', label: 'Style, Shoes & Accessories', weight: 0.18 },
 ];
 
-export function critique(outfit, ctx) {
+/**
+ * How the outfit is worn changes the verdict: a tucked-in shirt is more polished, rolled sleeves cooler but more
+ * casual, a jacket buttoned up warmer, trousers rolled up safer in puddles. Each effect nudges one category and says
+ * why. Only styling that fits these pieces counts (cleanStyling).
+ */
+export function stylingEffects(o, asked, ctx) {
+  const st = cleanStyling(o, asked || {});
+  const out = [];
+  const add = (pillar, delta, text) => out.push({ pillar, delta, text });
+  const f = ctx.formality || 2, t = ctx.tempC, wet = (ctx.rain || 0) >= 0.6;
+  const top = o.top, bottom = o.bottom, outer = o.outer;
+  const name = (i) => short(i);
+  const crisp = top && ['shirt', 'blouse', 'turtleneck', 'polo'].includes(top.art);
+  const bulky = top && (top.art === 'knit' || top.weight === 'heavy' || top.fit === 'oversized');
+  const highRise = bottom && (bottom.art === 'skirt' || bottom.fit === 'wide' || bottom.fit === 'relaxed' || bottom.rise === 'high');
+  // tucking
+  if (st.tuck === 'in') {
+    if (crisp && f >= 3) add('occasion', 6, `The tucked-in ${name(top)} looks polished for ${occ(ctx)}.`);
+    if (bulky) add('proportions', -6, `A ${name(top)} bunches up when fully tucked in. A front tuck keeps the shape without the bulk.`);
+    else if (highRise) add('proportions', 4, `Tucking in shows the waist and balances the ${name(bottom)}.`);
+  } else if (st.tuck === 'half') {
+    if (bulky || top?.fit === 'relaxed') add('proportions', 5, `A front tuck gives the loose ${name(top)} some shape.`);
+    if (f >= 4) add('occasion', -4, `A front tuck is a casual touch for ${occ(ctx)}. Tuck it in fully.`);
+  } else if (st.tuck === 'out' && top && bottom) {
+    if (crisp && top.formality >= 3 && f >= 3.5) add('occasion', -6, `An untucked ${name(top)} looks casual for ${occ(ctx)}. Tuck it in.`);
+    if (highRise && top.fit === 'oversized') add('proportions', -3, `Left out, the ${name(top)} hides the waist of the ${name(bottom)}.`);
+  }
+  // sleeves
+  if (st.sleeves && st.sleeves !== 'down') {
+    const both = st.sleeves === 'rolled';
+    if (t >= 26) add('fabric', both ? 4 : 2, `${both ? 'Rolled-up sleeves keep' : 'A rolled sleeve keeps'} you a little cooler at ${t}°C.`);
+    if (f >= 4) add('occasion', -5, `Rolled sleeves read casual for ${occ(ctx)}.`);
+    else if (f <= 2.5) add('finish', 2, `${both ? 'Rolled sleeves add' : 'One rolled sleeve adds'} an easy, relaxed touch.`);
+    if (t <= 12) add('fabric', -3, `Rolled sleeves let the cold in at ${t}°C.`);
+  }
+  // the jacket or layer
+  if (outer && st.jacket) {
+    const closedWord = fastening(outer) === 'zip' ? 'Zipped up' : fastening(outer) === 'belt' ? 'Belted' : 'Buttoned up';
+    if (st.jacket === 'closed') {
+      if (t <= 14 || wet) add('fabric', 5, `${closedWord}, the ${name(outer)} keeps out the ${wet ? 'rain' : 'cold'}.`);
+      if (t >= 26) add('fabric', -5, `${closedWord} at ${t}°C is warm. Wear it open.`);
+      if (outer.art === 'blazer' && f >= 3.5) add('occasion', 3, `A buttoned blazer looks sharp for ${occ(ctx)}.`);
+    } else if (st.jacket === 'open') {
+      if (t <= 8) add('fabric', -4, `Wear the ${name(outer)} closed in this cold.`);
+    } else if (st.jacket === 'waist') {
+      if (t <= 15 || wet) add('fabric', -6, `Tied around the waist, the ${name(outer)} won't keep you ${wet ? 'dry' : 'warm'}.`);
+      if (f >= 3.5) add('occasion', -6, `A jacket tied around the waist is too casual for ${occ(ctx)}.`);
+      else if (t >= 20) add('finish', 3, `Tied at the waist: easy and sporty, and there if it cools down.`);
+    }
+  }
+  // trouser legs
+  if (bottom && st.legs && st.legs !== 'full') {
+    const shoes = o.shoes;
+    if (st.legs === 'cuffed') {
+      if (shoes && ['loafer', 'sneaker', 'boot'].includes(shoes.art) && f <= 3.5) add('finish', 3, `A neat cuff shows off the ${name(shoes)}.`);
+      if (f >= 4.5) add('occasion', -2, `Cuffed hems are a little casual for ${occ(ctx)}.`);
+    } else if (st.legs === 'rolled') {
+      if (wet) add('fabric', 4, `Rolled up, the ${name(bottom)} stay out of the puddles.`);
+      if (f >= 3) add('occasion', -6, `Trousers rolled to mid-calf look too casual for ${occ(ctx)}.`);
+    } else if (st.legs === 'boots') {
+      if (wet || t <= 10) add('fabric', 4, `Tucked into the boots, the ${name(bottom)} stay dry and warm.`);
+      if (f >= 3.5) add('occasion', -3, `Trousers tucked into boots read casual for ${occ(ctx)}.`);
+    }
+  }
+  return out;
+}
+
+export function critique(outfit, ctx, styling = null) {
   const results = {
     proportions: proportions(outfit),
     fabric: fabricWeather(outfit, ctx),
@@ -2018,6 +2095,15 @@ export function critique(outfit, ctx) {
     occasion: occasionFit(outfit, ctx),
     finish: finish(outfit, ctx),
   };
+  // how it's worn (tucked, rolled, buttoned…) nudges the categories it affects
+  const effects = styling && Object.keys(styling).length ? stylingEffects(outfit, styling, ctx) : [];
+  if (effects.length) {
+    for (const e of effects) {
+      const r = results[e.pillar];
+      r.score = clamp(r.score + e.delta);
+      (e.delta >= 0 ? r.pros : r.cons).unshift(e.text);
+    }
+  }
   // Deal-breakers: serious flaws cap the score instead of being averaged away by good pillars.
   const breakers = dealBreakers(outfit, ctx);
   for (const b of breakers) {
@@ -2027,11 +2113,14 @@ export function critique(outfit, ctx) {
   }
   let overall = clamp(PILLARS.reduce((sum, p) => sum + results[p.id].score * p.weight, 0));
   if (breakers.length) overall = Math.min(overall, breakers.length > 1 ? 60 : 68);
+  // …and always shows in the overall rating (even when a bigger problem caps it, or a category is already full)
+  if (effects.length) overall = clamp(overall + Math.round(effects.reduce((sum, e) => sum + e.delta, 0) * 0.5));
   const items = pieces(outfit);
   const seasons = ['spring', 'summer', 'autumn', 'winter'].filter((s) => items.filter((i) => i.category !== 'accessory').every((i) => !i.seasons || i.seasons.includes(s)));
   const avgF = results.occasion.avg || 0;
 
   return {
+    ...(effects.length ? { styling: effects } : {}),
     overall,
     dealBreakers: breakers.map((b) => b.text),
     pillars: PILLARS.map((p) => ({ ...p, ...results[p.id] })),
@@ -5500,6 +5589,45 @@ export default function GarmentArt({ item, className = '', style }) {
       <ellipse className="contact-shadow" cx="100" cy="236" rx="74" ry="7" fill="#000" opacity=".10" filter={`url(#${id}s)`} />
       {body}
     </svg>
+  );
+}
+
+
+====================================================================================================
+ FILE: goyu/src/components/HowWorn.jsx
+====================================================================================================
+
+// "How it's worn": the styling choices that fit these pieces (sleeves, tuck, jacket, trouser legs).
+// Used in Family Looks and the outfit builder. Changing a choice changes the mannequin and the verdict.
+import { stylingChoices } from '../data/styling.js';
+import { stylingEffects } from '../ai/critic.js';
+
+export default function HowWorn({ outfit, styling = {}, onChange, note, ctx }) {
+  const choices = stylingChoices(outfit, styling);
+  if (!choices.length) return null;
+  // what these choices do to the rating, said plainly (the scores themselves may be hidden)
+  const effects = ctx ? stylingEffects(outfit, styling, ctx) : [];
+  return (
+    <div className="styling-box">
+      <span className="label">How it's worn</span>
+      {choices.map((c) => (
+        <div key={c.id} className="styling-row">
+          <span className="small">{c.label}</span>
+          <div className="chips">
+            {c.options.map(([v, l]) => {
+              const on = (styling[c.id] || c.options[0][0]) === v;
+              return <button key={v} type="button" className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => onChange({ ...styling, [c.id]: v })}>{l}</button>;
+            })}
+          </div>
+        </div>
+      ))}
+      {effects.length > 0 && (
+        <ul className="worn-effects" aria-live="polite">
+          {effects.map((e, i) => <li key={i} className={e.delta > 0 ? 'up' : 'down'}><span aria-hidden="true">{e.delta > 0 ? '↑' : '↓'}</span> {e.text}</li>)}
+        </ul>
+      )}
+      <p className="tiny">{note || 'Shown on the mannequin, followed in AI photos, and part of the verdict: tucking, rolling or buttoning can make an outfit better (or worse) for the day.'}</p>
+    </div>
   );
 }
 
@@ -9400,6 +9528,13 @@ button.lineup-fig:focus-visible { outline: 2px solid var(--ink); outline-offset:
 @media (max-width: 600px) { .profile-card { grid-template-columns: 1fr; } .profile-figure { max-width: 220px; margin: 0 auto; width: 100%; } }
 .member { position: relative; }
 .member-edit { position: absolute; top: 2px; right: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11px; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; }
+.worn-effects { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.worn-effects li { font-size: 13px; line-height: 1.35; padding: 6px 9px; border-radius: 8px; }
+.worn-effects li.up { background: color-mix(in srgb, #2f7d4f 10%, transparent); color: var(--ink, #222); }
+.worn-effects li.down { background: color-mix(in srgb, #b4553a 10%, transparent); color: var(--ink, #222); }
+.worn-effects li span { font-weight: 700; margin-right: 2px; }
+.worn-effects li.up span { color: #2f7d4f; }
+.worn-effects li.down span { color: #b4553a; }
 
 
 ====================================================================================================
@@ -10213,6 +10348,8 @@ export default function Create({ go, autoRun = false }) {
  FILE: goyu/src/views/DressingRoom.jsx
 ====================================================================================================
 
+import HowWorn from '../components/HowWorn.jsx';
+import { cleanStyling } from '../data/styling.js';
 import { OutfitAiLook, outfitPieces } from '../components/AiPhoto.jsx';
 import { useMemo, useRef, useState } from 'react';
 import { useStore, findSavedOutfit } from '../store.jsx';
@@ -10245,7 +10382,8 @@ export default function DressingRoom({ go, embedded = false }) {
   const [showCtx, setShowCtx] = useState(false);
   const bgRef = useRef();
 
-  const rules = useMemo(() => critique(outfit, ctx), [outfit, ctx]);
+  const styling = useMemo(() => cleanStyling(outfit, draft.styling || {}), [outfit, draft.styling]);
+  const rules = useMemo(() => critique(outfit, ctx, styling), [outfit, ctx, styling]);
   const ai = useClaudeStatus();
   const lookKey = JSON.stringify([draft.slots, ctx.prompt]);
   const [aiCrit, setAiCrit] = useState(() => (state.aiCritiques?.[lookKey] ? { key: lookKey, critique: state.aiCritiques[lookKey] } : null));
@@ -10302,9 +10440,10 @@ export default function DressingRoom({ go, embedded = false }) {
           </div>
 
           <Stage outfit={outfit} mode={stage.mode} sceneId={stage.scene} customBg={stage.customBg} personPhoto={stage.personPhoto}
-            child={child}
+            child={child} styling={styling}
             caption={stage.mode === 'scene' && !stage.customBg ? 'Illustrated backdrop · not a photo' : stage.mode === 'mannequin' ? (child ? "Child's mannequin · a styling guide, not a try-on" : 'Mannequin · a styling guide, not a virtual try-on') : stage.mode === 'person' ? 'Not a try-on: the pieces are shown beside the photo' : null} />
           {(stage.mode === 'mannequin' || stage.mode === 'scene') && <p className="tiny" style={{ marginTop: 6 }}>Illustrated preview. Colors are taken from each item; uploaded photos are shown as they are, never recolored.</p>}
+          {complete && <HowWorn outfit={outfit} styling={styling} ctx={ctx} onChange={(st) => { dispatch({ type: 'SET_STYLING', styling: st }); if (stage.mode === 'flatlay') dispatch({ type: 'SET_STAGE', stage: { mode: 'mannequin' } }); }} />}
           <OutfitAiLook pieces={outfitPieces(outfit)} />
 
           {stage.mode === 'person' && (
@@ -10413,7 +10552,7 @@ export default function DressingRoom({ go, embedded = false }) {
           {complete && (() => {
             const best = alts.filter((a) => a.delta > 0).sort((a, b) => b.delta - a.delta)[0];
             return best ? (
-              <button className="improve-btn" onClick={() => { dispatch({ type: 'LOAD_DRAFT', draft: { slots: toSlots(best.outfit) } }); toast(`Improved: ${best.label.toLowerCase()} (+${best.delta})`); }}>
+              <button className="improve-btn" onClick={() => { dispatch({ type: 'LOAD_DRAFT', draft: { slots: toSlots(best.outfit), keepStyling: true } }); toast(`Improved: ${best.label.toLowerCase()} (+${best.delta})`); }}>
                 <span className="spark" aria-hidden="true">✦</span>
                 <span><b>Improve this outfit</b><span className="tiny">{best.label} · +{best.delta} points</span></span>
               </button>
@@ -10423,7 +10562,7 @@ export default function DressingRoom({ go, embedded = false }) {
             <div className="alts builder-alts">
               <span className="label">Other ideas (from this closet)</span>
               {alts.map((a) => (
-                <button key={a.id} className="alt" onClick={() => { dispatch({ type: 'LOAD_DRAFT', draft: { slots: toSlots(a.outfit) } }); toast(a.label); }}>
+                <button key={a.id} className="alt" onClick={() => { dispatch({ type: 'LOAD_DRAFT', draft: { slots: toSlots(a.outfit), keepStyling: true } }); toast(a.label); }}>
                   <span>{a.label}</span>
                   <span className={'tiny ' + (a.delta >= 0 ? 'up' : 'down')}>{a.score} ({a.delta >= 0 ? '+' : ''}{a.delta})</span>
                 </button>
@@ -10497,8 +10636,9 @@ import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice
 import { familyLook, reworkMember, familyVerdict, coordination, memberContext, isAvailable, coreKey, missingForOutfit } from '../ai/generator.js';
 import { critique, verdictOf } from '../ai/critic.js';
 import { FamilyStrip } from '../components/Members.jsx';
-import { stylingChoices } from '../data/styling.js';
+import { stylingChoices, cleanStyling } from '../data/styling.js';
 import { ProfileCard } from '../components/ProfileCard.jsx';
+import HowWorn from '../components/HowWorn.jsx';
 import FamilyLineup, { GhostFigure } from '../components/FamilyLineup.jsx';
 import UploadModal from '../components/UploadModal.jsx';
 import { useAiMaker } from '../components/AiPhoto.jsx';
@@ -10570,21 +10710,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
             );
           })}
           {choices.length > 0 && (
-            <div className="styling-box">
-              <span className="label">How it's worn</span>
-              {choices.map((c) => (
-                <div key={c.id} className="styling-row">
-                  <span className="small">{c.label}</span>
-                  <div className="chips">
-                    {c.options.map(([v, l]) => {
-                      const on = (styling[c.id] || c.options[0][0]) === v;
-                      return <button key={v} type="button" className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => onChange({ styling: { ...styling, [c.id]: v } })}>{l}</button>;
-                    })}
-                  </div>
-                </div>
-              ))}
-              <p className="tiny">Shown on the mannequin and followed in AI photos. A piece with a photo switches to a drawing of it while restyled, so you can see the change.</p>
-            </div>
+            <HowWorn outfit={o} styling={styling} ctx={member.ctx} onChange={(st) => onChange({ styling: st })} note="Shown on the mannequin, followed in AI photos, and part of the verdict. A piece with a photo switches to a drawing of it while restyled, so you can see the change." />
           )}
         </div>
       </div>
@@ -10709,7 +10835,7 @@ export default function Family({ go }) {
       if (!profile) return null;
       const outfit = resolve(m.slots);
       const ctx = memberContext(profile, e.context);
-      return { profile, outfit, ctx, critique: critique(outfit, ctx), styling: m.styling || {} };
+      return { profile, outfit, ctx, critique: critique(outfit, ctx, m.styling), styling: m.styling || {} };
     }).filter(Boolean);
     setRes({ members, ctx: e.context, savedId: e.id, aiLook: e.aiLook || null, missing: [] });
     setSavedKey(lookKey(members)); setTried({}); setEditing(null);
@@ -10721,10 +10847,10 @@ export default function Family({ go }) {
       members: r.members.map((m) => {
         if (m.profile.id !== id) return m;
         const next = { ...m, ...patch };
-        if (patch.outfit) next.critique = critique(next.outfit, next.ctx);
-        // drop styling that no longer applies (e.g. no jacket any more)
-        const valid = new Set(stylingChoices(next.outfit).map((c) => c.id));
-        next.styling = Object.fromEntries(Object.entries(next.styling || {}).filter(([k]) => valid.has(k)));
+        // drop styling that no longer applies (e.g. no jacket any more, or a t-shirt's sleeves), then re-rate:
+        // how it's worn (tucked, rolled, buttoned…) changes the verdict
+        next.styling = cleanStyling(next.outfit, next.styling || {});
+        if (patch.outfit || patch.styling) next.critique = critique(next.outfit, next.ctx, next.styling);
         return next;
       }),
     }));
@@ -11362,7 +11488,7 @@ export function LookbookDetail({ id, go }) {
   }
 
   function edit(o) {
-    dispatch({ type: 'LOAD_DRAFT', draft: { slots: o.slots, context: o.context, name: o.name, stage: { mode: o.stage?.mode || 'flatlay', scene: o.stage?.scene || 'studio', customBg: null } } });
+    dispatch({ type: 'LOAD_DRAFT', draft: { slots: o.slots, context: o.context, name: o.name, styling: o.styling || {}, stage: { mode: o.stage?.mode || 'flatlay', scene: o.stage?.scene || 'studio', customBg: null } } });
     go('#/builder');
   }
 
@@ -11542,7 +11668,7 @@ export default function Saved({ go, embedded = false }) {
             const score = scoreOf(o);
             return (
               <div key={o.id} className="card saved-card">
-                <button className="card" onClick={() => { dispatch({ type: 'LOAD_DRAFT', draft: { slots: o.slots, name: o.name, context: o.context, stage: o.stage } }); go('#/builder'); }} aria-label={`Open ${o.name}`}>
+                <button className="card" onClick={() => { dispatch({ type: 'LOAD_DRAFT', draft: { slots: o.slots, name: o.name, context: o.context, stage: o.stage, styling: o.styling || {} } }); go('#/builder'); }} aria-label={`Open ${o.name}`}>
                   <div className="card-stage">{o.aiLook && o.aiLook.key === lookKey(outfitPieces(resolve(o.slots)))
                     ? <><img className="garment-img" style={{ objectFit: 'cover', width: '100%', height: '100%' }} src={o.aiLook.image} alt="AI-made photo of this outfit" /><span className="card-flag ai">✦ AI impression</span></>
                     : <OutfitThumb outfit={o} resolve={resolve} child={child} />}{o.demo && <span className="card-flag basic">Demo</span>}</div>

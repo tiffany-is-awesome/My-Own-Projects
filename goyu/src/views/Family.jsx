@@ -9,8 +9,9 @@ import { ContextPicker, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice
 import { familyLook, reworkMember, familyVerdict, coordination, memberContext, isAvailable, coreKey, missingForOutfit } from '../ai/generator.js';
 import { critique, verdictOf } from '../ai/critic.js';
 import { FamilyStrip } from '../components/Members.jsx';
-import { stylingChoices } from '../data/styling.js';
+import { stylingChoices, cleanStyling } from '../data/styling.js';
 import { ProfileCard } from '../components/ProfileCard.jsx';
+import HowWorn from '../components/HowWorn.jsx';
 import FamilyLineup, { GhostFigure } from '../components/FamilyLineup.jsx';
 import UploadModal from '../components/UploadModal.jsx';
 import { useAiMaker } from '../components/AiPhoto.jsx';
@@ -82,21 +83,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
             );
           })}
           {choices.length > 0 && (
-            <div className="styling-box">
-              <span className="label">How it's worn</span>
-              {choices.map((c) => (
-                <div key={c.id} className="styling-row">
-                  <span className="small">{c.label}</span>
-                  <div className="chips">
-                    {c.options.map(([v, l]) => {
-                      const on = (styling[c.id] || c.options[0][0]) === v;
-                      return <button key={v} type="button" className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => onChange({ styling: { ...styling, [c.id]: v } })}>{l}</button>;
-                    })}
-                  </div>
-                </div>
-              ))}
-              <p className="tiny">Shown on the mannequin and followed in AI photos. A piece with a photo switches to a drawing of it while restyled, so you can see the change.</p>
-            </div>
+            <HowWorn outfit={o} styling={styling} ctx={member.ctx} onChange={(st) => onChange({ styling: st })} note="Shown on the mannequin, followed in AI photos, and part of the verdict. A piece with a photo switches to a drawing of it while restyled, so you can see the change." />
           )}
         </div>
       </div>
@@ -221,7 +208,7 @@ export default function Family({ go }) {
       if (!profile) return null;
       const outfit = resolve(m.slots);
       const ctx = memberContext(profile, e.context);
-      return { profile, outfit, ctx, critique: critique(outfit, ctx), styling: m.styling || {} };
+      return { profile, outfit, ctx, critique: critique(outfit, ctx, m.styling), styling: m.styling || {} };
     }).filter(Boolean);
     setRes({ members, ctx: e.context, savedId: e.id, aiLook: e.aiLook || null, missing: [] });
     setSavedKey(lookKey(members)); setTried({}); setEditing(null);
@@ -233,10 +220,10 @@ export default function Family({ go }) {
       members: r.members.map((m) => {
         if (m.profile.id !== id) return m;
         const next = { ...m, ...patch };
-        if (patch.outfit) next.critique = critique(next.outfit, next.ctx);
-        // drop styling that no longer applies (e.g. no jacket any more)
-        const valid = new Set(stylingChoices(next.outfit).map((c) => c.id));
-        next.styling = Object.fromEntries(Object.entries(next.styling || {}).filter(([k]) => valid.has(k)));
+        // drop styling that no longer applies (e.g. no jacket any more, or a t-shirt's sleeves), then re-rate:
+        // how it's worn (tucked, rolled, buttoned…) changes the verdict
+        next.styling = cleanStyling(next.outfit, next.styling || {});
+        if (patch.outfit || patch.styling) next.critique = critique(next.outfit, next.ctx, next.styling);
         return next;
       }),
     }));
