@@ -85,7 +85,8 @@ export async function versatilityAsync(pool, onProgress = () => {}, contexts = V
 export function whyHardToStyle(item, pool) {
   const avail = pool.filter(isAvailable);
   const s = slotOf(item);
-  const need = s === 'shoes' ? ['top', 'bottom'] : s === 'outer' ? ['top', 'shoes'] : s === 'top' && item.category === 'dress' ? ['shoes'] : s === 'top' ? ['bottom', 'shoes'] : ['top', 'shoes'];
+  // shoes are optional, so a missing pair never makes a piece "hard to style"
+  const need = s === 'shoes' ? ['top', 'bottom'] : s === 'outer' ? ['top'] : s === 'top' && item.category === 'dress' ? [] : s === 'top' ? ['bottom'] : ['top'];
   const lacking = need.filter((slot) => {
     const options = avail.filter((g) => slotOf(g) === slot);
     return !options.some((g) => Math.abs((g.formality || 2) - (item.formality || 2)) <= 1.5);

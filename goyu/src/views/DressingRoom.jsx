@@ -46,7 +46,7 @@ export default function DressingRoom({ go, embedded = false }) {
     if (r?.critique) { setAiCrit({ key: lookKey, critique: r.critique }); setSource('claude'); dispatch({ type: 'CACHE_CRITIQUE', key: lookKey, critique: r.critique }); }
     else setAiErr(r?.error || 'The AI stylist is not available here, so the rules engine critique is shown.');
   }
-  const complete = !!(outfit.top && (outfit.bottom || isDress(outfit.top)) && outfit.shoes);
+  const complete = !!(outfit.top && (outfit.bottom || isDress(outfit.top)));   // shoes are optional
   const alts = useMemo(() => (complete ? alternatives(outfit, ctx, pool).slice(0, 5) : []), [complete, outfit, ctx, pool]);
   const stage = draft.stage;
 

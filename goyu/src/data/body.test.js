@@ -35,8 +35,10 @@ describe('AI family photo description', () => {
   const coat = { id: 'c', name: 'Camel Coat', category: 'outer', art: 'coat', colors: [{ name: 'camel' }] };
   it('puts styling choices into words', () => {
     expect(describeStyling({ sleeves: 'left', tuck: 'in' }, [shirt, jeans])).toMatch(/only the left top sleeve.*rolled up.*top fully tucked in/);
-    expect(describeStyling({ jacket: 'waist', sleeves: 'rolled' }, [shirt, jeans, coat])).toMatch(/tied around the waist.*both top sleeves rolled/);
-    expect(describeStyling({ jacket: 'closed' }, [shirt, coat])).toMatch(/buttoned or zipped closed/);
+    const denim = { id: 'dj', name: 'Denim Jacket', category: 'outer', art: 'jacket', weight: 'mid', colors: [{ name: 'blue' }] };
+    expect(describeStyling({ jacket: 'waist', sleeves: 'rolled' }, [shirt, jeans, denim])).toMatch(/tied around the waist.*both top sleeves rolled/);
+    expect(describeStyling({ jacket: 'waist' }, [shirt, jeans, coat])).not.toMatch(/tied around the waist/);   // a heavy coat isn't tied at the waist
+    expect(describeStyling({ jacket: 'closed' }, [shirt, coat])).toMatch(/buttoned up/);
   });
   it('describes how trousers are worn', () => {
     const boot = { id: 'b', name: 'Chelsea Boots', category: 'shoes', art: 'boot', colors: [{ name: 'brown' }] };

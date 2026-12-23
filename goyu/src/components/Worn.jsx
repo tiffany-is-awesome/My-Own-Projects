@@ -3,6 +3,7 @@
 // shoulders, sleeves down the arms, trousers from the waist, shoes on the feet,
 // a tote in the hand, a crossbody across the chest, a scarf around the neck.
 // Pieces with only a photo (your uploads, Gemini photos) are placed as cut-outs on top.
+import { cleanStyling, fastening } from '../data/styling.js';
 import { useId } from 'react';
 import { shade } from '../ai/color.js';
 import { Body, Defs, fabricFor } from './GarmentArt.jsx';
@@ -212,7 +213,7 @@ function WornBottom({ item, legs = 'full' }) {
   );
 }
 
-function WornOuter({ item, sleeves = 'down', buttoned = false }) {
+function WornOuter({ item, sleeves = 'down', buttoned = false, fasten = 'button' }) {
   const id = 'w' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const c = item.colors?.[0]?.hex || '#999';
   const fab = fabricFor(item);
@@ -234,7 +235,13 @@ function WornOuter({ item, sleeves = 'down', buttoned = false }) {
         lights={['M176 120 Q172 200 170 ' + (hem - 20), 'M144 120 Q138 170 134 210']}>
         {art === 'puffer' && [130, 160, 190, 220, 250].filter((y) => y < hem - 10).map((y) => <path key={y} d={`M110 ${y} Q200 ${y + 5} 290 ${y}`} stroke={shade(c, -0.6)} strokeOpacity=".5" strokeWidth="2" fill="none" filter={`url(#${id}b)`} />)}
         {closed && <line x1="200" y1="104" x2="200" y2={hem} stroke={shade(c, -0.6)} strokeOpacity=".7" strokeWidth="1.4" />}
-        {buttoned && art !== 'puffer' && [130, 166, 202, 238].filter((y) => y < hem - 12).map((y) => <circle key={y} cx="204" cy={y} r="3" fill={shade(c, -0.55)} />)}
+        {buttoned && fasten === 'button' && [130, 166, 202, 238].filter((y) => y < hem - 12).map((y) => <circle key={y} cx="204" cy={y} r="3" fill={shade(c, -0.55)} />)}
+        {closed && fasten === 'zip' && (
+          <g>
+            <line x1="200" y1="104" x2="200" y2={hem} stroke={shade(c, -0.7)} strokeOpacity=".9" strokeWidth="2.6" strokeDasharray="1.6 1.4" />
+            <rect x="196.5" y="112" width="7" height="13" rx="2" fill="#b9b9b9" stroke={shade(c, -0.7)} strokeWidth=".8" />
+          </g>
+        )}
         {art === 'trench' && <g><rect x="128" y="252" width="144" height="9" fill={shade(c, -0.06)} /><rect x="214" y="250" width="9" height="13" fill="none" stroke={shade(c, -0.45)} strokeWidth="1.4" /></g>}
         {art === 'cardigan' && [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => <line key={i} x1={136 + i * 10} y1={hem - 10} x2={136 + i * 10} y2={hem} stroke={shade(c, -0.3)} strokeOpacity=".35" />)}
       </Parts>
@@ -412,10 +419,11 @@ const FLOOR = 466;
 const placeFor = (s) => ({ tx: (400 - 400 * s) / 2, ty: FLOOR - 500 * s });
 
 /** size: 1 = a standard adult (175 cm); a child is drawn smaller. Defaults to a typical child size when child is set. */
-export default function Worn({ outfit, photoFor, child = false, size, styling = {} }) {
+export default function Worn({ outfit, photoFor, child = false, size, styling: asked = {} }) {
   const s = 0.9 * (size || (child ? 0.711 : 1));
   const { tx, ty } = placeFor(s);
   const o = outfit || {};
+  const styling = cleanStyling(o, asked);   // only what fits these pieces (no rolled t-shirt sleeves)
   // Every piece is drawn on the mannequin, shaped to the body in its own colors, pattern and fabric, so it always fits
   // and every styling choice shows. (Photos are shown everywhere else: closet, lists, outfit cards.)
   const drawable = (k) => !!o[k];
@@ -444,7 +452,7 @@ export default function Worn({ outfit, photoFor, child = false, size, styling = 
         {tuck === 'half' && <defs><clipPath id="front-tuck"><path d="M200 236 L262 236 L262 278 L200 262 Z" /></clipPath></defs>}
         {tied && <TiedFront item={o.outer} />}
         {under && <WornAccessory item={acc} />}
-        {outerOn && <WornOuter item={o.outer} sleeves={styling.sleeves || 'down'} buttoned={styling.jacket === 'closed'} />}
+        {outerOn && <WornOuter item={o.outer} sleeves={styling.sleeves || 'down'} buttoned={styling.jacket === 'closed'} fasten={fastening(o.outer)} />}
         {drawable('bag') && <WornAccessory item={o.bag} />}
         {acc && !under && <WornAccessory item={acc} />}
         </g>

@@ -33,6 +33,23 @@
 
 
 
+
+## 2026-12-23 · Shoes truly optional; styling choices that fit each piece
+
+**Why:** the owner asked whether shoes really are optional, whether mannequins need shoes, and pointed out that how you can wear something depends on the piece (a jacket zips, a t-shirt has no sleeves to roll).
+
+**Fixed (a real bug):** the outfit builder still required shoes for its verdict and for **Save outfit**, **Add to lookbook** and **I wore this**, even though its note said "Shoes are optional". It now only needs a top and a bottom, or a dress. Closet insights no longer blame missing shoes when explaining why a piece is hard to style. The builder's swap suggestion says "Add shoes" when there are none (was "Different shoes").
+
+**Checked:** `tests/e2e/noshoes.py` (new, 12 checks) removes every pair of shoes from every closet and confirms that Home, Create, the builder (including saving), Family Looks and trip planning all still work. On the old site it fails 4 checks, all in the builder. Mannequins with no shoes stand on their own feet.
+
+**Styling choices now fit each piece** (`src/data/styling.js`, one set of rules shared by the choices, the mannequin drawing and the AI photo wording):
+- Sleeves roll only on long sleeves: no rolling for t-shirts, tank tops or sleeveless pieces, and never for puffers or heavy coats. Knits say "pushed up". The sleeves follow what's on the arms: the jacket, or the top when the jacket is tied at the waist.
+- Closing a layer: zip-ups (bombers, puffers, hoodies, anything named "zip") say **Zipped up / Unzipped** and the mannequin shows a zipper. Trenches say **Belted**. Coats, blazers, cardigans and button jackets say **Buttoned up**.
+- Only light layers (cardigans, jackets) can be tied around the waist.
+- Choices that no longer fit after a swap (rolled sleeves on a t-shirt) are dropped.
+
+**Files:** `src/data/styling.js` (new), `src/data/styling.test.js` (new, 6 tests), `src/views/Family.jsx`, `src/components/Worn.jsx`, `src/ai/imagine.js`, `src/views/DressingRoom.jsx`, `src/ai/insights.js`, `src/ai/generator.js`, `src/data/body.test.js`, `tests/e2e/noshoes.py`, `tests/e2e/family.py`.
+
 ## 2026-12-23 · Trip days stay in the trip; video captions placed comfortably
 
 **Why:** the owner asked whether the packing list follows the outfits planned for the trip, and what happens when the same piece (one trench coat) or the same outfit is used on several days. Checking turned up a bug. They also asked for captions that are placed conveniently (not too close, not too far, not over anything important) and clothes that never block the words.
