@@ -5,6 +5,7 @@
 
 import { nearestNamedColor, rgbToHex } from './color.js';
 import { autofill } from '../data/autofill.js';
+import { checkPhoto } from './photocheck.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -145,7 +146,7 @@ export function refineCutout(canvas, original) {
   detachSpecks(px, w, h);
   const label = new Int32Array(N).fill(-1);
   let best = -1, bestSize = 0, comp = 0;
-  const stack = [];
+  const stack = [], sizes = [];
   for (let p0 = 0; p0 < N; p0++) {
     if (label[p0] !== -1 || px[p0 * 4 + 3] === 0) continue;
     let size = 0; stack.push(p0); label[p0] = comp;
@@ -156,6 +157,7 @@ export function refineCutout(canvas, original) {
       for (const q of nb) if (q >= 0 && label[q] === -1 && px[q * 4 + 3] !== 0) { label[q] = comp; stack.push(q); }
     }
     if (size > bestSize) { bestSize = size; best = comp; }
+    sizes.push(size);
     comp++;
   }
   const coverage = bestSize / N;
@@ -165,10 +167,17 @@ export function refineCutout(canvas, original) {
     return { canvas, data: original, cut: 'kept-original', aspect: h / w, reason: coverage > 0.97 ? 'too-much' : 'too-little' };
   }
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  const edge = { l: 0, r: 0, t: 0, b: 0 };   // how much of the piece lies along each edge of the photo
   for (let p = 0; p < N; p++) {
-    if (label[p] === best) { const x = p % w, y = (p / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    else px[p * 4 + 3] = 0;
+    if (label[p] === best) {
+      const x = p % w, y = (p / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x === 0) edge.l++; if (x === w - 1) edge.r++; if (y === 0) edge.t++; if (y === h - 1) edge.b++;
+    } else px[p * 4 + 3] = 0;
   }
+  // the piece runs off the photo on a side when it covers a good part of that edge
+  const touches = (edge.l > h * 0.2) + (edge.r > h * 0.2) + (edge.t > w * 0.2) + (edge.b > w * 0.2);
+  // other big separate shapes: probably another piece in the same photo
+  const pieces = sizes.filter((n) => n >= bestSize * 0.3 && n >= N * 0.02).length;
   ctx.putImageData(data, 0, 0);
   const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03);
   x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
@@ -177,7 +186,7 @@ export function refineCutout(canvas, original) {
   out.width = cw; out.height = ch;
   const octx = out.getContext('2d', { willReadFrequently: true });
   octx.drawImage(canvas, x0, y0, cw, ch, 0, 0, cw, ch);
-  return { canvas: out, data: octx.getImageData(0, 0, cw, ch), cut: 'clean', aspect: ch / cw, coverage };
+  return { canvas: out, data: octx.getImageData(0, 0, cw, ch), cut: 'clean', aspect: ch / cw, coverage, touches, pieces };
 }
 
 /** Dominant color of the opaque pixels (tiny k-means, k=3). */
@@ -290,11 +299,14 @@ export async function processUpload(file, onStep = () => {}) {
   const hint = KEYWORDS.find((k) => k.re.test(fname)) || guessFromShape(refined.aspect, refined.cut === 'clean' ? shapeHint(data) : null);
   await wait(500);
 
+  // Does the photo need retaking? (too dark, blurry, cut off…) Checked on the full resized photo, before the cut-out.
+  const photoIssues = checkPhoto(original, { origWidth: img.width, origHeight: img.height, cut: refined });
+
   // The device only *measures* colors. The type is a guess (from the file name or the outline); fabric, fit, warmth,
   // formality and the rest are then filled with what's typical for that type (data/autofill.js). All of these stay
   // marked "not checked" so it's clear they're assumptions, and she can correct any of them.
   const { re, material: _m, water: _w, ...tags } = hint;
-  return autofill({
+  const draft = autofill({
     id: 'u-' + Date.now().toString(36),
     name: `${named.name.replace(/\b\w/g, (c) => c.toUpperCase())} ${tags.art === 'tee' ? 'T-Shirt' : tags.art.charAt(0).toUpperCase() + tags.art.slice(1)}`,
     colors: [{ name: named.name, hex: rgbToHex(rgb) }],
@@ -312,4 +324,5 @@ export async function processUpload(file, onStep = () => {}) {
     unverified: ['category', 'art', 'pattern', 'material', 'fit', 'warmth', 'formality', 'water', 'style'],
     confidence: KEYWORDS.some((k) => k.re.test(fname)) ? 0.5 : 0.25,
   }, { force: ['name', 'material', 'weight', 'warmth', 'formality', 'water', 'sleeve', 'style', 'fit', 'pattern', 'seasons', 'occasions'] });
+  return { ...draft, photoIssues };
 }

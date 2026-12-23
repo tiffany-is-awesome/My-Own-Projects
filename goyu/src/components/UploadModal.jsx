@@ -4,6 +4,7 @@ import { useStore } from '../store.jsx';
 import { fingerprint } from '../photos.js';
 import GarmentArt from './GarmentArt.jsx';
 import { processUpload } from '../ai/tagger.js';
+import { PHOTO_TIPS } from '../ai/photocheck.js';
 import { tagGarment } from '../ai/stylist.js';
 import ItemForm, { blankItem } from './ItemForm.jsx';
 import { autofill, nameFor } from '../data/autofill.js';
@@ -36,6 +37,17 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
   const [error, setError] = useState('');
   const inputRef = useRef();
   const patch = (key, p) => setQueue((q) => q.map((x) => (x.key === key ? { ...x, ...p } : x)));
+  // what's worth flagging about a photo: the on-device check, plus the AI's (if it ran). Kept on the job, not the piece.
+  const AI_PROBLEM = { blurry: 'blurry', 'too dark': 'dark', 'washed out': 'bright', 'cut off': 'cutoff', 'several items': 'several' };
+  function issuesFor(device = [], item) {
+    const ids = new Set(device.map((i) => i.id));
+    const out = [...device];
+    const ai = item?.aiPhoto;
+    if (ai && !ai.isClothing) out.unshift({ id: 'notclothing', ...PHOTO_TIPS.notclothing });
+    if (ai?.problem && AI_PROBLEM[ai.problem] && !ids.has(AI_PROBLEM[ai.problem])) out.push({ id: AI_PROBLEM[ai.problem], ...PHOTO_TIPS[AI_PROBLEM[ai.problem]] });
+    return out;
+  }
+  const clean = (it) => { const { photoIssues: _p, aiPhoto: _a, ...rest } = it; return rest; };
 
   async function runAll(fileList) {
     const files = [...(fileList || [])].filter((f) => f.type.startsWith('image/')).slice(0, 12);
@@ -43,34 +55,47 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
     setError('');
     const jobs = files.map((file, i) => ({ key: Date.now() + '-' + i, file, state: 'waiting', step: 0 }));
     setQueue(jobs); setSel(0); setPhase('working');
-    for (const job of jobs) { // one at a time keeps the browser responsive and the AI within rate limits
+    for (const job of jobs) await readOne(job);   // one at a time keeps the browser responsive and the AI within rate limits
+    setPhase('review');
+  }
+
+  /** Retake: swap one photo for a new one and read it again, keeping the others. */
+  async function retake(job, file) {
+    if (!file) return;
+    patch(job.key, { file, state: 'working', step: 0, issues: [], item: null, error: '', kept: false });
+    await readOne({ ...job, file });
+  }
+
+  async function readOne(job) {
+    {
       patch(job.key, { state: 'working' });
       try {
-        const g = await processUpload(job.file, (label) => patch(job.key, { step: STEPS.indexOf(label) }));
+        const g0 = await processUpload(job.file, (label) => patch(job.key, { step: STEPS.indexOf(label) }));
+        const device = g0.photoIssues || [];
+        const g = clean(g0);
         g.id = 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         g.status = 'available';
         if (g.cutout === 'kept-original') {
           // The cut-out failed, so the "image" is her whole original photo. Never send that without asking.
-          patch(job.key, { state: 'done', item: g, taggedBy: '', needsConsent: true });
+          patch(job.key, { state: 'done', item: g, taggedBy: '', needsConsent: true, issues: issuesFor(device) });
         } else {
           const blob = await (await fetch(g.image)).blob();
           const ai = await tagGarment(blob, g);
           // Gemini's reading wins; typical values for the type only fill what it left empty (often the occasions).
-          if (ai?.garment) patch(job.key, { state: 'done', item: autofill({ ...ai.garment, autoFields: [] }), taggedBy: ai.provider, sent: 'cut-out' });
-          else patch(job.key, { state: 'done', item: g, taggedBy: '', error: ai?.offline ? '' : ai?.error || '' });
+          if (ai?.garment) patch(job.key, { state: 'done', item: clean(autofill({ ...ai.garment, autoFields: [] })), taggedBy: ai.provider, sent: 'cut-out', issues: issuesFor(device, ai.garment) });
+          else patch(job.key, { state: 'done', item: g, taggedBy: '', error: ai?.offline ? '' : ai?.error || '', issues: issuesFor(device) });
         }
       } catch {
         patch(job.key, { state: 'failed', error: 'This photo could not be read.' });
       }
     }
-    setPhase('review');
   }
 
   async function askWithFullPhoto(job) {
     patch(job.key, { asking: true });
     const blob = await (await fetch(job.item.image)).blob();
     const ai = await tagGarment(blob, job.item);
-    if (ai?.garment) patch(job.key, { asking: false, needsConsent: false, item: autofill({ ...ai.garment, cutout: 'kept-original', autoFields: [] }), taggedBy: ai.provider, sent: 'full photo', error: '' });
+    if (ai?.garment) patch(job.key, { asking: false, needsConsent: false, item: clean(autofill({ ...ai.garment, cutout: 'kept-original', autoFields: [] })), taggedBy: ai.provider, sent: 'full photo', error: '', issues: issuesFor(job.issues || [], ai.garment) });
     else patch(job.key, { asking: false, error: ai?.error || 'Gemini is not available right now. Please fill in the details yourself.' });
   }
 
@@ -149,13 +174,29 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId }) {
           {queue.length > 1 && (
             <div className="review-list" role="tablist" aria-label="Uploaded pieces">
               {queue.map((x, i) => (
-                <button key={x.key} role="tab" aria-selected={i === sel} className={'review-thumb' + (i === sel ? ' on' : '') + (x.state === 'failed' ? ' failed' : '')} onClick={() => setSel(i)}>
-                  {x.item ? <GarmentArt item={x.item} /> : <span className="tiny">Failed</span>}
+                <button key={x.key} role="tab" aria-selected={i === sel} className={'review-thumb' + (i === sel ? ' on' : '') + (x.state === 'failed' ? ' failed' : '')} onClick={() => setSel(i)} aria-label={`Piece ${i + 1}${x.issues?.length && !x.kept ? ': photo may need retaking' : ''}`}>
+                  {x.item ? <GarmentArt item={x.item} /> : <span className="tiny">{x.state === 'working' ? '…' : 'Failed'}</span>}
+                  {x.issues?.length > 0 && !x.kept && <span className="thumb-warn" aria-hidden="true">!</span>}
                 </button>
               ))}
             </div>
           )}
-          {current.state === 'failed' ? (
+          {current.state !== 'working' && current.issues?.length > 0 && !current.kept && (
+            <div className="photo-check" role="alert">
+              <b>This photo might need retaking</b>
+              <ul>{current.issues.map((i) => <li key={i.id}><b>{/[?!.]$/.test(i.title) ? i.title : i.title + '.'}</b> {i.tip}</li>)}</ul>
+              <div className="photo-check-actions">
+                <label className="btn sm accent">📷 Retake or choose another photo
+                  <input type="file" accept="image/*" hidden onChange={(e) => retake(current, e.target.files?.[0])} />
+                </label>
+                <button type="button" className="btn sm" onClick={() => patch(current.key, { kept: true })}>Keep it anyway</button>
+                {current.issues.some((i) => i.id === 'notclothing' || i.id === 'nothing') && queue.length > 1 && <button type="button" className="btn sm ghost" onClick={() => { setQueue((q) => q.filter((x) => x.key !== current.key)); setSel(0); }}>Skip this one</button>}
+              </div>
+            </div>
+          )}
+          {current.state === 'working' ? (
+            <div className="empty"><div className="loading-bar"><i /></div><p className="small">Reading the new photo…</p></div>
+          ) : current.state === 'failed' ? (
             <div className="empty"><p className="small">{current.error} Try another photo, or add the piece without one.</p></div>
           ) : (
             <div className="confirm">
