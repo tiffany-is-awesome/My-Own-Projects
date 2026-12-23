@@ -4,7 +4,7 @@ import GarmentArt from './GarmentArt.jsx';
 import { slotOf } from '../data/closet.js';
 
 const KINDS = [
-  ['top', 'Tops & dresses'], ['bottom', 'Bottoms'], ['outer', 'Layers'], ['shoes', 'Shoes'], ['bag', 'Bags'], ['accessory', 'Accessories'],
+  ['top', 'Tops & dresses'], ['mid', 'Vests'], ['bottom', 'Bottoms'], ['outer', 'Layers'], ['shoes', 'Shoes'], ['bag', 'Bags'], ['accessory', 'Accessories'],
 ];
 
 /** Count how often each piece is used across a set of slot maps: [{ g, n }], each piece once. */

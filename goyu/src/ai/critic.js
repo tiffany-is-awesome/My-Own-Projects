@@ -5,7 +5,7 @@
 
 import { cleanStyling, fastening } from '../data/styling.js';
 import { hexToHsl, hueDistance, isNeutral, temperature } from './color.js';
-import { slotOf } from '../data/closet.js';
+import { canLayer, slotOf } from '../data/closet.js';
 
 const NOUN = {
   tee: 'tee', turtleneck: 'turtleneck', shirt: 'shirt', stripe: 'striped tee', knit: 'sweater',
@@ -38,7 +38,7 @@ export const occ = (ctx) => {
 };
 const aAn = (w) => (/^[aeiou]/i.test(w) ? 'an' : 'a');
 const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(v)));
-const pieces = (o) => ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].map((k) => o[k]).filter(Boolean);
+const pieces = (o) => ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].map((k) => o[k]).filter(Boolean);
 export const isDress = (item) => item?.category === 'dress';
 /** True when the outfit has the essentials: (top + bottom) or a dress. Shoes are optional. */
 export const isComplete = (o) => !!(o.top && (o.bottom || isDress(o.top)));
@@ -94,7 +94,7 @@ function proportions(o) {
 
 // ───────────────────────────────── Pillar 2: Fabric & Weather Practicality
 export function warmthOf(o) {
-  return (o.top?.warmth || 0) + (isDress(o.top) ? 0.5 * (o.top?.warmth || 0) : 0) + (o.outer?.warmth || 0) + 0.5 * (o.bottom?.warmth || 0) + 0.3 * (o.shoes?.warmth || 0) + (o.accessory?.warmth || 0);
+  return (o.top?.warmth || 0) + (isDress(o.top) ? 0.5 * (o.top?.warmth || 0) : 0) + (o.mid?.warmth || 0) * (o.mid?.art === 'vest' ? 0.6 : 0.85) + (o.outer?.warmth || 0) + 0.5 * (o.bottom?.warmth || 0) + 0.3 * (o.shoes?.warmth || 0) + (o.accessory?.warmth || 0);
 }
 export function warmthNeeded(tempC) {
   return Math.max(1.5, Math.min(12, 3 + (22 - tempC) / 2.5));
@@ -229,7 +229,7 @@ function colorHarmony(o, ctx = {}) {
 // ───────────────────────────────── Pillar 4: Occasion Fit
 function occasionFit(o, ctx) {
   const pros = [], cons = [];
-  const core = ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
+  const core = ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
   if (!core.length) return { score: 0, pros, cons: ['Add pieces to judge the occasion fit.'] };
   const f = core.map((i) => i.formality);
   const avg = f.reduce((a, b) => a + b, 0) / f.length;
@@ -257,7 +257,7 @@ function occasionFit(o, ctx) {
 const known = (i, field) => i && i[field] != null && !(i.unverified || []).includes(field);
 const LUXE = /silk|satin|velvet|sequin|lace|chiffon|organza|leather/;
 function occasionCharacter(o, ctx, pros, cons) {
-  const core = ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
+  const core = ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
   const all = pieces(o);
   if (!core.length) return 0;
   const styleOf = (i) => (known(i, 'style') ? i.style : null);
@@ -347,7 +347,7 @@ const styleName = (x) => (x === 'business' ? 'business-casual' : x);
 function finish(o, ctx) {
   const pros = [], cons = [];
   let s = 80;
-  const core = ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
+  const core = ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
   const styled = core.filter((i) => i.style);
   const fams = [...new Set(styled.map((i) => STYLE_FAMILY[i.style]).filter(Boolean))];
   const clash = CLASHES.find(([a, b]) => fams.includes(a) && fams.includes(b));
@@ -404,7 +404,7 @@ function finish(o, ctx) {
     if (/linen|cotton|poplin|oxford|twill|chino|gabardine|crepe|suiting/.test(m)) return 'crisp';
     return null;
   };
-  const worn = ['top', 'bottom', 'outer'].map((k) => o[k]).filter(Boolean);
+  const worn = ['top', 'mid', 'bottom', 'outer'].map((k) => o[k]).filter(Boolean);
   const textures = worn.map((i) => [i, tex(i)]).filter(([, t]) => t);
   const luxe = textures.find(([, t]) => t === 'luxe'), sport = textures.find(([, t]) => t === 'sport');
   if (luxe && sport) { s -= 12; cons.push(`The ${(luxe[0].material || '').toLowerCase()} ${NOUN[luxe[0].art] || 'piece'} and the ${(sport[0].material || '').toLowerCase()} ${NOUN[sport[0].art] || 'piece'} are fabrics from different worlds; one of them makes the other look accidental.`); }
@@ -452,7 +452,7 @@ const ATHLETIC = (i) => i && i.art === 'sneaker' && (i.style === 'sporty' || /ru
 export function dealBreakers(o, ctx) {
   const out = [];
   const add = (pillar, text) => out.push({ pillar, text });
-  const core = ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
+  const core = ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
   if (!o.top) return out;
   const sh = o.shoes; // optional: the shoe checks below only apply when there are shoes
   // weather
@@ -563,6 +563,40 @@ export function stylingEffects(o, asked, ctx) {
   return out;
 }
 
+/**
+ * Layering: what a stylist says about a vest or sweater worn over the top (and under the jacket).
+ * Each effect is { pillar, delta, text }, like stylingEffects.
+ */
+export function layeringEffects(o, ctx) {
+  const out = [];
+  const { top, mid, outer } = o;
+  if (!mid) return out;
+  const add = (pillar, delta, text) => out.push({ pillar, delta, text });
+  if (!canLayer(top, mid)) {
+    add('finish', -12, top ? `The ${short(mid)} doesn't layer well over the ${short(top)}. Wear it over a shirt, tee or turtleneck instead.` : `Add a top to wear under the ${short(mid)}.`);
+    return out;
+  }
+  const f = ctx.formality || 2, vest = mid.art === 'vest', collared = top.art === 'shirt';
+  const fm = mid.formality || 2;
+  // the neat collared layer suits work, school and church most; at a party or on holiday it's just tidy
+  const neatFits = ['work', 'church', 'school'].includes(ctx.occasion) || (f >= 3 && f <= 4 && !['party', 'date'].includes(ctx.occasion));
+  if (collared) add('finish', neatFits ? 5 : 1, vest ? `The shirt collar over the ${short(mid)} is a classic, put-together layer.` : `The collar of the ${short(top)} peeking out of the ${short(mid)} looks neat and considered.`);
+  else if (top.art === 'turtleneck' && !vest) add('finish', -2, `A sweater over a turtleneck is a lot of knit at the neck; a shirt underneath would look lighter.`);
+  else if (top.art === 'turtleneck') add('finish', 3, `A vest over a turtleneck: smart and warm.`);
+  if (vest && fm >= 4 && top.art === 'tee') add('occasion', -5, `A tailored waistcoat over a t-shirt mixes dressy and casual. A collared shirt underneath would suit it.`);
+  if (vest && fm >= 4 && f >= 3.5 && collared) add('occasion', 4, `A waistcoat over a shirt dresses the outfit up nicely for ${occ(ctx)}.`);
+  if (vest && fm <= 3 && f <= 3 && neatFits) add('finish', 2, `A sweater vest adds a preppy, layered touch without much bulk.`);
+  if (vest && fm <= 3 && ['party', 'date'].includes(ctx.occasion)) add('occasion', -3, `A sweater vest reads more office or school than ${occ(ctx)}.`);
+  if (outer) {
+    const bulky = mid.weight === 'heavy' || mid.fit === 'oversized' || (mid.art === 'knit' && (mid.warmth || 0) >= 4);
+    if (bulky && (outer.art === 'blazer' || outer.fit === 'fitted')) add('proportions', -6, `A chunky ${short(mid)} under a fitted ${short(outer)} bunches up at the arms and shoulders. A thinner knit or a vest fits under it better.`);
+    else if (vest && ['blazer', 'coat', 'trench'].includes(outer.art)) add('proportions', 3, `The ${short(mid)} sits flat under the ${short(outer)}: three layers without the bulk.`);
+    if (mid.art === 'cardigan' && outer.art === 'cardigan') add('finish', -6, 'Two cardigans on top of each other look like a mix-up.');
+  }
+  if (ctx.tempC >= 28) add('fabric', vest ? -3 : -6, `Layering the ${short(mid)} at ${ctx.tempC}°C will be warm.`);
+  return out;
+}
+
 export function critique(outfit, ctx, styling = null) {
   const results = {
     proportions: proportions(outfit),
@@ -572,7 +606,7 @@ export function critique(outfit, ctx, styling = null) {
     finish: finish(outfit, ctx),
   };
   // how it's worn (tucked, rolled, buttoned…) nudges the categories it affects
-  const effects = styling && Object.keys(styling).length ? stylingEffects(outfit, styling, ctx) : [];
+  const effects = [...layeringEffects(outfit, ctx), ...(styling && Object.keys(styling).length ? stylingEffects(outfit, styling, ctx) : [])];
   if (effects.length) {
     for (const e of effects) {
       const r = results[e.pillar];
@@ -612,16 +646,19 @@ export function critique(outfit, ctx, styling = null) {
 export function suggestSwap(outfit, ctx, pool) {
   const base = critique(outfit, ctx).overall;
   let best = null;
-  for (const slot of ['top', 'bottom', 'outer', 'shoes']) {
+  for (const slot of ['top', 'mid', 'bottom', 'outer', 'shoes']) {
     if (slot === 'bottom' && isDress(outfit.top)) continue;
-    const candidates = pool.filter((g) => slotOf(g) === slot && g.id !== outfit[slot]?.id && (slot !== 'top' || isDress(g) === isDress(outfit.top)));
+    const taken = new Set(['top', 'mid', 'outer'].map((k) => outfit[k]?.id).filter(Boolean));
+    const candidates = slot === 'mid'
+      ? pool.filter((g) => !taken.has(g.id) && canLayer(outfit.top, g))
+      : pool.filter((g) => slotOf(g) === slot && g.id !== outfit[slot]?.id && !(slot === 'outer' && taken.has(g.id)) && (slot !== 'top' || isDress(g) === isDress(outfit.top)) && (slot !== 'top' || !outfit.mid || canLayer(g, outfit.mid)));
     for (const c of candidates) {
       const score = critique({ ...outfit, [slot]: c }, ctx).overall;
       if (!best || score > best.score) best = { slot, to: c, from: outfit[slot] || null, score };
     }
-    if (slot === 'outer' && outfit.outer) {
-      const score = critique({ ...outfit, outer: null }, ctx).overall;
-      if (!best || score > best.score) best = { slot, to: null, from: outfit.outer, score };
+    if ((slot === 'outer' || slot === 'mid') && outfit[slot]) {
+      const score = critique({ ...outfit, [slot]: null }, ctx).overall;
+      if (!best || score > best.score) best = { slot, to: null, from: outfit[slot], score };
     }
   }
   if (!best || best.score - base < 3) return null;

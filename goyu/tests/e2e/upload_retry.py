@@ -9,7 +9,7 @@ open('/tmp/goyu-e2e/broken.jpg','wb').write(b'not really a jpeg')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg=b.new_page(viewport={'width':1280,'height':900})
-    pg.goto(URL); pg.wait_for_timeout(500); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(600)
+    pg.goto(URL); pg.wait_for_timeout(500); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.welcomed','1')"); pg.reload(); pg.wait_for_timeout(600)
     pg.goto(URL+'#/closet'); pg.wait_for_timeout(300)
     pg.get_by_role('button', name='+ Add clothes').first.click()
     pg.locator('input[type=file][multiple]').set_input_files(['/tmp/goyu-e2e/broken.jpg'])

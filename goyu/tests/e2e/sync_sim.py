@@ -56,7 +56,7 @@ def device(b, name):
     ctx.route(re.compile(r'https://[a-z]+\.supabase\.co/.*'), handle)
     pg = ctx.new_page()
     pg.goto(URL); pg.wait_for_timeout(400)
-    pg.evaluate("s => { localStorage.clear(); localStorage.setItem('goyu.auth', s); }", json.dumps(SESSION))
+    pg.evaluate("s => { localStorage.clear(); localStorage.setItem('goyu.welcomed','1'); localStorage.setItem('goyu.auth', s); }", json.dumps(SESSION))
     return ctx, pg
 
 def garments(pg): return pg.evaluate("JSON.parse(localStorage.getItem('goyu.v1') || '{}').garments?.length || 0")

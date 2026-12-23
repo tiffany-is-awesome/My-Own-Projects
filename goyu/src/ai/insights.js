@@ -44,12 +44,12 @@ function versatilityOf(item, avail, contexts) {
   for (const ctx of contexts) {
     const list = candidates(avail, ctx, item, 400).filter(({ o }) => strong(o, ctx));
     combos += list.length;
-    for (const { o } of list) for (const k of ['top', 'bottom', 'outer', 'shoes']) if (o[k] && o[k].id !== item.id) partners.add(o[k].id);
+    for (const { o } of list) for (const k of ['top', 'mid', 'bottom', 'outer', 'shoes']) if (o[k] && o[k].id !== item.id) partners.add(o[k].id);
     if (list.length) where.push(ctx.occasionLabel + (ctx.weather === 'Hot' || ctx.weather === 'Cool' ? ` (${ctx.weather.toLowerCase()})` : ''));
   }
   return { item, combos, partners: partners.size, contexts: [...new Set(where)] };
 }
-const coreOf = (pool) => pool.filter(isAvailable).filter((g) => ['top', 'bottom', 'outer', 'shoes'].includes(slotOf(g)));
+const coreOf = (pool) => pool.filter(isAvailable).filter((g) => ['top', 'mid', 'bottom', 'outer', 'shoes'].includes(slotOf(g)));
 function summarize(rows) {
   const items = rows.sort((a, b) => b.partners - a.partners || b.combos - a.combos);
   const working = items.filter((x) => x.contexts.length >= 2 && x.partners >= 3).length;
@@ -102,7 +102,7 @@ export function whyHardToStyle(item, pool) {
 export function forgottenPieces(pool, history, { now = today(), minDays = 30 } = {}) {
   const stats = wearStats(history);
   return pool.filter(isAvailable)
-    .filter((g) => ['top', 'bottom', 'outer', 'shoes'].includes(slotOf(g)))
+    .filter((g) => ['top', 'mid', 'bottom', 'outer', 'shoes'].includes(slotOf(g)))
     .filter((g) => !g.addedAt || daysBetween(g.addedAt, now) >= 14)
     .map((g) => ({ item: g, last: stats[g.id]?.last || null, wears: stats[g.id]?.wears || 0 }))
     .filter((x) => !x.last || daysBetween(x.last, now) >= minDays)
@@ -127,7 +127,7 @@ export function rediscover(pool, history, { now = today(), ctx = null, contexts 
       const options = [...styleWithThis(avail, f.item, c).outfits, ...generateOutfits(avail, c, f.item).outfits]
         .filter((o) => !o.critique.dealBreakers.length && o.critique.overall >= 75);
       for (const o of options) {
-        const repeat = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].reduce((a, k) => a + (o.outfit[k] && o.outfit[k].id !== f.item.id ? usedPartners.get(o.outfit[k].id) || 0 : 0), 0);
+        const repeat = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].reduce((a, k) => a + (o.outfit[k] && o.outfit[k].id !== f.item.id ? usedPartners.get(o.outfit[k].id) || 0 : 0), 0);
         const val = o.critique.overall - repeat * 4;
         if (!best || val > best.val) best = { ...o, val, ctx: o.ctx || c };
       }

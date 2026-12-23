@@ -10,8 +10,8 @@ export function daysBetween(start, end) {
   return out;
 }
 
-const PACK_KEYS = ['top', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
-const coreKey = (o) => ['top', 'bottom', 'outer', 'shoes'].map((k) => o[k]?.id || '-').join('|');
+const PACK_KEYS = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
+const coreKey = (o) => ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o[k]?.id || '-').join('|');
 const coreKeyOf = (x) => coreKey(x.outfit || x);
 
 /**

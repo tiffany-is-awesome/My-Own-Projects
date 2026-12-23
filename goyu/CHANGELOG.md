@@ -37,6 +37,19 @@
 
 
 
+## A welcome, and a relaxing Home (2026-12-23)
+- First visit: a quiet welcome screen before anything else: a hanger that draws itself, what "Goyu" means, three steps, and "Let's begin" or "Show me around first". No clothes are shown, and the closet starts empty. Shown once, only to new visitors. The morning clothes burst waits until another day.
+- Home is now relaxing: a soft wash of color drifting very slowly, drawn clothes floating in the margins and small stars twinkling. They're drawings only, never added to anyone's closet, and they stay clear of the words and buttons. With a full closet, a few softer drawings stay in the side margins. Everything holds still when the device asks for less motion.
+- The empty Home is one calm column: "Let's start your closet" with one button; the optional quick look and the tour are quiet links.
+- Tests: welcome.py (31 checks); older tests that start fresh now mark the welcome as seen.
+
+## Layering: vests and sweaters over a shirt (2026-12-23)
+- New "Layer (vest, sweater)" slot between the top and the jacket: a sweater vest or waistcoat, or a sweater or cardigan over a shirt, tee or turtleneck (never a sweater over a sweater). New "vest" type, drawn as a ribbed sweater vest or a pointed, buttoned waistcoat.
+- Drawn on the mannequin over the shirt (collar and placket in the V; a sweater shows the shirt collar) and laid over the shirt in the flat-lay.
+- The critic judges layers: a collar over a vest, a waistcoat over a shirt for a wedding (and against it over a tee), a chunky knit bunching under a fitted blazer, extra warmth, too warm in the heat.
+- Suggestions add a layer when it helps; "Add a layer" and "Without the vest" alternatives; the AI stylist can pick one (checked by the rules); styling sleeves follow the sweater; AI photos are told "the vest layered over the shirt"; packing lists list vests. One sweater vest added to the optional demo closet.
+- Tests: layering.test.js (11), layering.py (11).
+
 ## How it's worn now changes the rating (2026-12-23)
 - Tucking, front-tucking, rolling sleeves, closing or opening a jacket, tying it at the waist, and cuffing or rolling trousers now change the score, the way a stylist would judge it for the occasion and weather (an untucked dress shirt at church goes down; a chunky knit bunches up fully tucked; a trench belted in the rain goes up).
 - Works for each family member separately in Family Looks, and in the outfit builder, which now has its own "How it's worn" box.

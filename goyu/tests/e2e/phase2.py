@@ -6,7 +6,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg=b.new_page(viewport={'width':1360,'height':900})
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(800)
+    pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.welcomed','1')"); pg.reload(); pg.wait_for_timeout(800)
     pg.goto(URL+'#/organize'); pg.wait_for_timeout(300)
     pg.get_by_role('button', name='Add the demo closet').click(); pg.wait_for_timeout(300)
     # locations

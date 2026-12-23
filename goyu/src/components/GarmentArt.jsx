@@ -18,6 +18,8 @@ const P = {
   coat: 'M68 30 C76 27 84 25 88 24 L100 72 L112 24 C116 25 124 27 132 30 C144 34 152 42 155 56 L170 196 C170.5 200 168 202 164 202.5 L155 203.5 C151 204 148.5 202 148 198.5 L142 112 L143 228 C143 231 140.5 233 137 233 L63 233 C59.5 233 57 231 57 228 L58 112 L52 198.5 C51.5 202 49 204 45 203.5 L36 202.5 C32 202 29.5 200 30 196 L45 56 C48 42 56 34 68 30 Z',
   jacket: 'M68 38 C76 35 84 33 88 32 L100 78 L112 32 C116 33 124 35 132 38 C144 42 152 50 155 64 L168 176 C168.5 180 166 182 162 182.5 L153 183.5 C149 184 146.5 182 146 178.5 L142 116 L142.5 184 C142.5 187 140 189 136.5 189 L63.5 189 C60 189 57.5 187 57.5 184 L58 116 L54 178.5 C53.5 182 51 184 47 183.5 L38 182.5 C34 182 31.5 180 32 176 L45 64 C48 50 56 42 68 38 Z',
   dress: 'M84 22 C90 20 110 20 116 22 L122 40 C126 52 128 62 126 76 L124 92 C130 110 140 150 152 214 C153 219 150 222 145 223 C116 228 84 228 55 223 C50 222 47 219 48 214 C60 150 70 110 76 92 L74 76 C72 62 74 52 78 40 Z',
+  vest: 'M76 40 C82 38 87 37 89 37 L100 96 L111 37 C113 37 118 38 124 40 C126 62 133 90 142 106 L140.5 204 C140.5 209 137 211 132 211 L68 211 C63 211 59.5 209 59.5 204 L58 106 C67 90 74 62 76 40 Z',
+  waistcoat: 'M76 40 C82 38 87 37 89 37 L100 96 L111 37 C113 37 118 38 124 40 C126 62 133 90 142 106 L141 194 L120 213 L100 200 L80 213 L59 194 L58 106 C67 90 74 62 76 40 Z',
   puffer: 'M66 40 C78 34 88 32 90 32 C94 40 106 40 110 32 C112 32 122 34 134 40 C148 47 156 56 159 70 L172 178 C173 184 169 188 163 188.5 L151 189.5 C146 190 142.5 186.5 142 182 L141 120 L142 188 C142 192.5 138.5 195 134 195 L66 195 C61.5 195 58 192.5 58 188 L59 120 L58 182 C57.5 186.5 54 190 49 189.5 L37 188.5 C31 188 27 184 28 178 L41 70 C44 56 52 47 66 40 Z',
 };
 
@@ -92,8 +94,35 @@ export function Body({ id, d, c, fab, folds = [], lights = [], children, part = 
 
 const stitch = (c, d, w = 0.7) => <path d={d} fill="none" stroke={shade(c, -0.4)} strokeOpacity=".55" strokeWidth={w} strokeDasharray="2.2 1.6" />;
 
+/** A sleeveless layer: a ribbed sweater vest, or a pointed, buttoned waistcoat when it's dressy. */
+function Vest({ id, item, c, fab }) {
+  const tailored = (item.formality || 2) >= 4 || /waistcoat|suit/i.test(`${item.name || ''} ${item.material || ''}`);
+  const d = tailored ? P.waistcoat : P.vest;
+  const folds = ['M66 120 Q74 150 68 190', 'M134 120 Q126 150 132 190'];
+  return (
+    <g>
+      <Body id={id} d={d} c={c} fab={fab} folds={folds} lights={['M94 110 Q98 150 96 196']}>
+        {!tailored && <rect x="58" y="198" width="84" height="13" fill={shade(c, -0.1)} opacity=".7" />}
+        {!tailored && Array.from({ length: 21 }, (_, i) => <line key={i} x1={60 + i * 4} y1="199" x2={60 + i * 4} y2="211" stroke={shade(c, -0.3)} strokeOpacity=".35" strokeWidth="1" />)}
+        {!tailored && (
+          <g opacity=".45">
+            {[78, 122].map((x) => <path key={x} d={`M${x} 118 C${x + 4} 140 ${x - 4} 165 ${x} 196`} stroke={shade(c, -0.35)} strokeWidth="3" fill="none" />)}
+          </g>
+        )}
+        {tailored && [112, 134, 156, 178].map((y) => <g key={y}><circle cx="100" cy={y} r="2.3" fill={shade(c, -0.45)} /><circle cx="99.4" cy={y - 0.5} r=".6" fill={shade(c, 0.3)} /></g>)}
+        {tailored && <path d="M72 150 L88 148 M112 148 L128 150" stroke={shade(c, -0.45)} strokeOpacity=".5" strokeWidth="1.4" />}
+        {tailored && stitch(c, 'M100 100 L100 200', 0.5)}
+      </Body>
+      {/* the V-neck and armholes edged in rib (sweater vest) or a fine seam (waistcoat) */}
+      <path d="M89 37 L100 96 L111 37" fill="none" stroke={shade(c, tailored ? -0.4 : -0.22)} strokeWidth={tailored ? 1.2 : 5} strokeLinejoin="round" strokeLinecap="round" opacity={tailored ? 0.6 : 1} />
+      <path d="M76 40 C74 62 67 90 58 106 M124 40 C126 62 133 90 142 106" fill="none" stroke={shade(c, tailored ? -0.4 : -0.22)} strokeWidth={tailored ? 1 : 4} strokeLinecap="round" opacity={tailored ? 0.5 : 0.9} />
+    </g>
+  );
+}
+
 function Top({ id, item, c, fab }) {
   const art = item.art;
+  if (art === 'vest') return <Vest id={id} item={item} c={c} fab={fab} />;
   const d = art === 'tee' ? P.tee : art === 'knit' ? P.knit : P.long;
   const folds = art === 'tee'
     ? ['M66 96 Q78 130 70 170', 'M134 96 Q124 135 130 175']

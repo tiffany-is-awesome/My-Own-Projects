@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('console', lambda m: m.type=='error' and 'ERR_TUNNEL' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text))
     pg.goto(URL); pg.wait_for_timeout(1200)
-    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(1200)
+    pg.evaluate("localStorage.clear(); localStorage.setItem('goyu.welcomed','1')"); pg.reload(); pg.wait_for_timeout(1200)
     ok('first visit: empty closet, no demo clothes', pg.evaluate("(JSON.parse(localStorage.getItem('goyu.v1')||'{}').garments||[]).length")==0)
     pg.get_by_role('button', name='Take a quick look').first.click(); pg.wait_for_timeout(400)
     ok('optional preview shows sample clothes and explains the photos', pg.locator('.demo-piece').count()>=6 and 'About the sample photos' in pg.locator('.demo-preview').inner_text())

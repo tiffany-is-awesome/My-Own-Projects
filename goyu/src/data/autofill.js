@@ -21,6 +21,7 @@ export const TYPE_DEFAULTS = {
   blazer: { material: 'Wool blend', weight: 'mid', warmth: 2, formality: 4, water: 1, sleeve: 'long', style: 'business', fit: 'fitted' },
   jacket: { material: 'Cotton', weight: 'mid', warmth: 3, formality: 2, water: 2, sleeve: 'long', style: 'casual', fit: 'regular' },
   puffer: { material: 'Nylon, padded', weight: 'heavy', warmth: 5, formality: 1, water: 3, sleeve: 'long', style: 'sporty', fit: 'relaxed' },
+  vest: { material: 'Knit', weight: 'light', warmth: 2, formality: 3, water: 1, sleeve: 'sleeveless', style: 'preppy', fit: 'regular' },
   cardigan: { material: 'Knit', weight: 'mid', warmth: 3, formality: 2, water: 1, sleeve: 'long', style: 'casual', fit: 'relaxed' },
   sneaker: { material: 'Leather', weight: 'mid', warmth: 2, formality: 2, water: 1, style: 'casual', fit: 'regular' },
   loafer: { material: 'Leather', weight: 'mid', warmth: 2, formality: 4, water: 1, style: 'classic', fit: 'regular' },
@@ -37,7 +38,7 @@ export const TYPE_DEFAULTS = {
 const TYPE_LABEL = {
   tee: 'T-Shirt', shirt: 'Shirt', turtleneck: 'Turtleneck', knit: 'Sweater', stripe: 'Striped Top', trousers: 'Trousers',
   jeans: 'Jeans', shorts: 'Shorts', skirt: 'Skirt', dress: 'Dress', coat: 'Coat', trench: 'Trench Coat', blazer: 'Blazer',
-  jacket: 'Jacket', puffer: 'Puffer Jacket', cardigan: 'Cardigan', sneaker: 'Sneakers', loafer: 'Loafers', boot: 'Boots',
+  jacket: 'Jacket', puffer: 'Puffer Jacket', cardigan: 'Cardigan', vest: 'Vest', sneaker: 'Sneakers', loafer: 'Loafers', boot: 'Boots',
   sandal: 'Sandals', tote: 'Tote Bag', crossbody: 'Crossbody Bag', scarf: 'Scarf', hat: 'Hat', necklace: 'Necklace', belt: 'Belt',
 };
 export const typeLabel = (art) => TYPE_LABEL[art] || (art ? art.charAt(0).toUpperCase() + art.slice(1) : 'Piece');

@@ -210,6 +210,7 @@ function dominantColor(data) {
 }
 
 const KEYWORDS = [
+  { re: /waistcoat|sweater.?vest|knit.?vest|vest|gilet/, category: 'top', art: 'vest', material: 'Knit', weight: 'light', warmth: 2, formality: 3, sleeve: 'sleeveless' },
   { re: /tee|t-shirt|tshirt/, category: 'top', art: 'tee', material: 'Cotton jersey', weight: 'light', warmth: 1, formality: 1 },
   { re: /turtle/, category: 'top', art: 'turtleneck', material: 'Knit', weight: 'mid', warmth: 3, formality: 3 },
   { re: /shirt|blouse|oxford/, category: 'top', art: 'shirt', material: 'Cotton', weight: 'light', warmth: 2, formality: 3 },

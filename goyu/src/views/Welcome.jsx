@@ -1,8 +1,9 @@
 import { Avatar, colorOf } from '../components/Members.jsx';
 import { NewHereLink } from '../components/Tour.jsx';
+import { CalmSky, Hanger } from '../components/FirstWelcome.jsx';
+import HomeDrift from '../components/HomeDrift.jsx';
 // Home: an honest start (empty closet → add clothes or try the demo), then quick actions.
 import { useMemo, useState } from 'react';
-import { HeroShowcase } from '../components/Motion.jsx';
 import { ScoreBadge, PieceList, HeartButton, Verdict, WhyDetails } from '../components/common.jsx';
 import { contextOf, toSlots, DEFAULT_CHOICE, startChoice, LiveWeather, freshen } from '../components/Choose.jsx';
 import { findSavedOutfit, wornToday } from '../store.jsx';
@@ -63,7 +64,6 @@ function TodayCard() {
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 
 const QUICK = [['work', 'Work'], ['date', 'Date night'], ['church', 'Church'], ['party', 'Party'], ['vacation', 'Vacation']];
-import { usePhotos } from '../data/photos.js';
 import { missingForOutfit } from '../ai/generator.js';
 import { DemoPreviewButton } from '../components/DemoPreview.jsx';
 
@@ -72,7 +72,6 @@ export default function Welcome({ go }) {
   const { state, dispatch, owned, profile, outfitsOf, hasDemo, resolve, historyOf } = useStore();
   const toast = useToast();
   const [uploading, setUploading] = useState(false);
-  const photos = usePhotos();
   const empty = owned.length === 0;
   const missing = missingForOutfit(owned);
   const recent = outfitsOf(profile.id).slice(0, 3);
@@ -90,6 +89,8 @@ export default function Welcome({ go }) {
     const goOccasion = (id) => { const choice = startChoice({ occasion: id }); dispatch({ type: 'SET_CONTEXT', context: contextOf(choice), choice }); go('#/create/go'); };
     return (
       <div className="page home calm">
+        <CalmSky />
+        <HomeDrift full />
         <header className="calm-head">
           <span className="calm-hello">{greeting()}{profile.name !== 'Me' ? `, ${profile.name}` : ''}</span>
           <h1 className="h1">{profile.name === 'Me' ? 'What are you dressing for?' : `What is ${profile.name} dressing for?`}</h1>
@@ -135,24 +136,20 @@ export default function Welcome({ go }) {
   }
 
   return (
-    <div className="welcome">
-      <div className="welcome-art">
-        <div style={{ width: 'min(440px, 100%)' }}>
-          {photos.hero
-            ? <img src={photos.hero} alt="Goyu look" style={{ width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block' }} />
-            : <HeroShowcase />}
+    <div className="page home-start">
+      <CalmSky />
+      <HomeDrift />
+      <div className="start-inner">
+        <Hanger className="start-hanger" />
+        <span className="calm-hello">{greeting()}</span>
+        <h1 className="h1 start-title">Let's start {who} closet.</h1>
+        <p className="muted start-lede">Add photos of {who} clothes, however messy. Goyu turns them into outfits for the day, the weather and the whole family.</p>
+        <button className="btn accent start-go" onClick={() => setUploading(true)}>Add {who} clothes</button>
+        <p className="tiny muted start-steps">Add clothes <span aria-hidden="true">·</span> pick the occasion <span aria-hidden="true">·</span> get outfits that work</p>
+        <div className="start-quiet">
+          {!hasDemo && <DemoPreviewButton className="linklike" />}
+          <NewHereLink />
         </div>
-      </div>
-      <div className="welcome-copy">
-        <span className="ai-badge">Your personal stylist</span>
-        <h1 className="h1 hero-title"><span>Look your best with</span><span>what you already own.</span></h1>
-        <p className="muted calm-lede">Add photos of {who} clothes, however messy. Goyu turns them into outfits for the day, the weather and the whole family.</p>
-        <div className="calm-cta">
-          <button className="btn accent" onClick={() => setUploading(true)}>Add {who} clothes</button>
-          {!hasDemo && <DemoPreviewButton />}
-        </div>
-        <p className="tiny muted calm-steps">Add clothes <span aria-hidden="true">→</span> pick the occasion <span aria-hidden="true">→</span> get outfits that work</p>
-        <NewHereLink />
       </div>
       {uploading && <UploadModal onClose={() => setUploading(false)} onSaved={added} ownerName={profile.name} />}
     </div>
