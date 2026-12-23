@@ -21,7 +21,7 @@ window.puter = {
 COUNT = "() => { const g = JSON.parse(localStorage.getItem('goyu.v1')).garments.filter(g => g.demo); return { demo: g.length, ai: g.filter(x => x.aiImage).length }; }"
 def fresh(b, signed, limit=-1):
     c = b.new_context(viewport={'width': 1280, 'height': 900}); c.add_init_script(FAKE % ('true' if signed else 'false', limit))
-    pg = c.new_page(); pg.goto(URL); pg.wait_for_timeout(400); pg.evaluate("() => localStorage.clear(); localStorage.setItem('goyu.welcomed','1')"); pg.reload(); pg.wait_for_timeout(500)
+    pg = c.new_page(); pg.goto(URL); pg.wait_for_timeout(400); pg.evaluate("() => { localStorage.clear(); localStorage.setItem('goyu.welcomed','1') }"); pg.reload(); pg.wait_for_timeout(500)
     pg.goto(URL + '#/organize'); pg.wait_for_timeout(300); pg.get_by_role('button', name='Add the demo closet').click(); pg.wait_for_timeout(500)
     return c, pg
 

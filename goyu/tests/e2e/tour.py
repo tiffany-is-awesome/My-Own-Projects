@@ -52,7 +52,7 @@ with sync_playwright() as p:
         c.close()
     # empty closet: last step opens "Add clothes"
     c = b.new_context(viewport={'width': 1280, 'height': 860}); pg = c.new_page()
-    pg.goto(URL); pg.wait_for_timeout(400); pg.evaluate("() => localStorage.clear(); localStorage.setItem('goyu.welcomed','1')"); pg.reload(); pg.wait_for_timeout(600)
+    pg.goto(URL); pg.wait_for_timeout(400); pg.evaluate("() => { localStorage.clear(); localStorage.setItem('goyu.welcomed','1') }"); pg.reload(); pg.wait_for_timeout(600)
     pg.locator('.footer').get_by_role('button', name='How to use').click(); pg.wait_for_timeout(400)
     for k in range(13): pg.locator('.tour-tip .btn.accent').click(); pg.wait_for_timeout(350)
     ok('empty closet: "Your turn!" opens Add clothes', pg.locator('.modal').count() == 1 and pg.locator('.tour').count() == 0)
