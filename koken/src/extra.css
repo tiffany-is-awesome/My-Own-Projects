@@ -1066,3 +1066,80 @@ body:not(.first-run) #view-home .daily{margin-top:18px}
 #authModal.video-open .walk-video{flex:1;min-height:0;width:100%;max-width:none;max-height:none;height:auto;aspect-ratio:auto;margin:0;border-radius:12px}
 #authModal.video-open .walk-note{text-align:center;font-size:18px}
 .howto{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center}
+
+/* ===== Colour roles: the background stays green, but each kind of button has its own colour so they're easy to tell apart =====
+   honey  = the main "do it" button on a screen      cream = everyday buttons and choices
+   sky    = shopping list                             lavender = AI and suggestions
+   peach  = the evening check-in                      coral = food to use today                          */
+html.kg{--honey:#F2BE6E;--honey-ink:#2B1E0B;--honey-soft:rgba(242,190,110,.16);
+  --creamb:#F4EEDF;--creamb-ink:#1D2B20;--creamb-soft:rgba(244,238,223,.08);--creamb-line:rgba(244,238,223,.42);
+  --sky:#9FCBEA;--sky-ink:#0F2536;--sky-soft:rgba(159,203,234,.14);
+  --lav:#CDB8FF;--lav-ink:#231838;--lav-soft:rgba(205,184,255,.14);
+  --peach:#F6AD8D;--peach-ink:#3A1A0D;--peach-soft:rgba(246,173,141,.13)}
+/* main action */
+html.kg .btn.primary{background:var(--honey);border-color:var(--honey);color:var(--honey-ink)}
+html.kg .btn.primary .ic{color:var(--honey-ink)}
+html.kg .btn.primary:hover{box-shadow:0 6px 16px rgba(242,190,110,.28)}
+/* everyday buttons */
+html.kg .btn:not(.primary):not(.danger):not(.checkin-btn){background:var(--creamb-soft);border-color:var(--creamb-line);color:var(--creamb)}
+html.kg .btn:not(.primary):not(.danger):not(.checkin-btn):hover{background:rgba(244,238,223,.14)}
+/* choices that are switched on: filled cream, so "on" never looks like a main button */
+html.kg .seg button[aria-pressed="true"]{background:var(--creamb);color:var(--creamb-ink)}
+html.kg .filters button[aria-pressed="true"]{background:var(--creamb);border-color:var(--creamb);color:var(--creamb-ink)}
+html.kg .modes button[aria-pressed="true"]{background:var(--honey-soft);border-color:var(--honey)}
+html.kg .modes button[aria-pressed="true"] b{color:var(--honey)}
+html.kg .pinbtn[aria-pressed="true"]{background:var(--creamb);border-color:var(--creamb);color:var(--creamb-ink)}
+/* where you are: the bottom tabs */
+html.kg nav button[aria-current="page"]{color:var(--honey)}
+html.kg .nav-ind{background:var(--honey)}
+/* search box: warm and light, so it reads as a place to type */
+html.kg #findForm input{background:rgba(244,238,223,.10);border-color:var(--creamb-line)}
+/* the evening check-in */
+html.kg .btn.checkin-btn{border-color:var(--peach);background:var(--peach-soft);color:var(--ink)}
+html.kg .checkin-btn .ci-ic{background:var(--peach);color:var(--peach-ink)}
+/* shopping list */
+html.kg .btn[data-act=pl-shop]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=out-add]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=out-all]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=find-shop]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=shop-to-kitchen]:not(.primary):not(.danger):not(.checkin-btn){background:var(--sky-soft);border-color:var(--sky);color:var(--sky)}
+html.kg .btn[data-act=pl-shop]:not(.primary):not(.danger):not(.checkin-btn) .ic,html.kg .btn[data-act=out-add]:not(.primary):not(.danger):not(.checkin-btn) .ic,html.kg .btn[data-act=find-shop]:not(.primary):not(.danger):not(.checkin-btn) .ic{color:var(--sky)}
+/* AI and suggestions */
+html.kg .btn[data-act=pl-auto]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=pl-auto-again]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=ai-more]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=ai-ideas]:not(.primary):not(.danger):not(.checkin-btn){background:var(--lav-soft);border-color:var(--lav);color:var(--lav)}
+html.kg .btn[data-act=pl-auto]:not(.primary):not(.danger):not(.checkin-btn) .ic,html.kg .btn[data-act=ai-more]:not(.primary):not(.danger):not(.checkin-btn) .ic{color:var(--lav)}
+html.kg .linkbtn[data-act=scan-photo],html.kg .linkbtn[data-act=scan-receipt]{color:var(--lav)}
+html.kg .linkbtn[data-act=scan-photo] .ic,html.kg .linkbtn[data-act=scan-receipt] .ic{color:var(--lav)}
+/* food to use today */
+html.kg .rescue-bar.bad{border-left-color:var(--peach)}
+html.kg .cook-switch button[aria-selected="true"]{background:var(--creamb);color:var(--creamb-ink)}
+html.kg .cook-switch button[aria-selected="true"] .count{background:var(--creamb-ink);color:var(--creamb)}
+html.kg .filters button[aria-pressed="true"] *{color:var(--creamb-ink)}
+/* Recipe cards: just the cooking time, clearly */
+.rcard .meta{display:inline-flex;align-items:center;gap:6px;font-size:20px;color:var(--ink)}
+.rcard .meta .ic{width:20px;height:20px;margin:0;color:var(--honey,#F2BE6E)}
+/* Little footnotes: quieter and smaller */
+html.kg footer,html.kg footer .wrap{font-size:17px;line-height:1.5;color:var(--muted)}
+html.kg .ai-more small,html.kg .waiting-note{font-size:17px;line-height:1.45;color:var(--muted)}
+.plan-layout.plan-one{grid-template-columns:minmax(0,1fr)}
+/* Shopping list: a notepad-style list with lines and big ticks, above the planned meals */
+.plan-shop{margin:4px 0 22px}
+.shoplist{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--sky,#9FCBEA);border-radius:var(--r);padding:16px 18px 14px}
+.shoplist-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px}
+.shoplist-head h2{display:flex;align-items:center;gap:10px;margin:0;font-size:26px}
+.shoplist-head h2 .ic{width:26px;height:26px;color:var(--sky,#9FCBEA)}
+.shoplist-count{font-weight:700;color:var(--sky,#9FCBEA);white-space:nowrap}
+.shoplines{list-style:none;margin:0 0 10px;padding:0;border-top:2px solid rgba(159,203,234,.35)}
+.shoplines li{position:relative;border-bottom:2px solid rgba(159,203,234,.35);padding-right:52px}
+.shoplines label{display:flex;align-items:center;gap:14px;min-height:60px;padding:6px 0;cursor:pointer}
+.shoplines input{position:absolute;opacity:0;width:1px;height:1px}
+.shoplines .tick{flex:0 0 auto;width:34px;height:34px;border-radius:9px;border:3px solid var(--sky,#9FCBEA);display:grid;place-items:center;background:transparent;transition:background-color .15s}
+.shoplines .tick .ic{width:22px;height:22px;margin:0;stroke-width:3;color:var(--sky-ink,#0F2536);opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s}
+.shoplines input:checked + .tick{background:var(--sky,#9FCBEA)}
+.shoplines input:checked + .tick .ic{opacity:1;transform:none}
+.shoplines input:focus-visible + .tick{outline:3px solid var(--honey,#F2BE6E);outline-offset:2px}
+.shoplines .nm{font-size:22px;font-weight:600;color:var(--ink)}
+.shoplines .amt{margin-left:auto;color:var(--muted);font-size:19px;white-space:nowrap}
+.shoplines li.done .nm,.shoplines li.done .amt{text-decoration:line-through;text-decoration-thickness:2px;color:var(--muted)}
+.shoplines .shop-x{position:absolute;right:0;top:50%;transform:translateY(-50%)}
+.shoplist-empty{margin:6px 0 12px;color:var(--muted)}
+.shoplist-note{font-size:17px;color:var(--muted);margin:0 0 10px}
+.shoplist-add{margin:6px 0 10px}
+.shoplist .form-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:4px}
+.shoplist .form-actions .btn{white-space:normal;max-width:100%;text-align:left;line-height:1.25}
+.plan-shop{scroll-margin-top:96px}

@@ -197,7 +197,7 @@ function renderRescue() {
   const unsafe = list.filter(x => x.f.group === "check").length, n = list.length;
   wrap.classList.toggle("open", !!S.ui.rescueOpen);
   if (!S.ui.rescueOpen) {
-    $("#rescueBody").innerHTML = `<button class="rescue-bar${unsafe ? " bad" : ""}" data-act="rescue-toggle" aria-expanded="false" aria-controls="rescueBody">${icon(unsafe ? "stop" : "alert")}<span><b>${unsafe ? `${unsafe} food${unsafe > 1 ? "s" : ""} may not be safe` : `${n} food${n > 1 ? "s" : ""} need${n > 1 ? "" : "s"} using soon`}</b>${unsafe && n > unsafe ? ` · ${n - unsafe} more to use soon` : ""}</span><span class="rb-go">Show me how ${icon("right")}</span></button>`;
+    $("#rescueBody").innerHTML = ""; if (wrap) wrap.hidden = true;
     return;
   }
   if (!S.ui.rescueId || !list.some(x => x.p.id === S.ui.rescueId)) S.ui.rescueId = list[0].p.id;
@@ -339,15 +339,11 @@ function renderPlan() {
   S.ui.planStart = S.ui.planStart && S.ui.planStart >= E.todayISO() ? S.ui.planStart : E.todayISO();
   const days = planDays(), sim = simulatePlan();
   const planned = days.reduce((n, d) => n + SLOTS.reduce((m, [k]) => m + ((S.plan.days[d] || {})[k] || []).length, 0), 0);
-  const urgentLeft = rescueList().filter(x => x.f.group !== "check" && !Object.values(sim.status).some(s => (s.urgent || []).includes(x.p.name)));
   $("#planTools").innerHTML = `<div class="seg" role="group" aria-label="Plan length"><button data-act="pl-range" data-v="day" aria-pressed="${S.ui.planRange === "day"}">Today</button><button data-act="pl-range" data-v="week" aria-pressed="${S.ui.planRange !== "day"}">7 days</button></div>
     <button class="btn" data-act="pl-auto">${icon("spark")}Suggest meals</button>
-    <button class="btn" data-act="pl-shop">${icon("cart")}Shopping list${sim.shop.length ? ` <span class="count-pill">${sim.shop.length}</span>` : ""}</button>
     ${planned ? `<button class="linkbtn" data-act="pl-clear">Clear plan</button>` : ""}`;
-  $("#planSide").innerHTML = `<div class="card plan-side"><span class="label">Kitchen check</span>
-    <h3>${planned ? `${Object.values(sim.status).filter(s => s.state === "ready").length} of ${Object.values(sim.status).filter(s => s.state !== "gone").length} planned meals ready` : "No meals planned yet"}</h3>
-    <p class="small muted">${planned ? "Each meal gets its own share of your food, in date order, so two meals never count on the same ingredients." : "Tap “Suggest meals” and I'll fill lunches and dinners from what you have, using what needs using first."}</p>
-    ${urgentLeft.length ? `<span class="label" style="margin-top:12px">Needs using, not planned yet</span><ul class="mini">${urgentLeft.slice(0, 6).map(x => `<li>${foodArt(x.p, "sm")}<span>${esc(x.p.name)}</span>${freshBadge(x.f)}</li>`).join("")}</ul>` : ""}</div>`;
+  $("#planSide").innerHTML = "";
+  renderShopList();
   $("#planDays").innerHTML = days.map(d => {
     const day = S.plan.days[d] || {};
     const isToday = d === E.todayISO();
@@ -437,16 +433,27 @@ function shopRows() {
   Object.keys(sh.checked).forEach(k => { if (!live.has(k)) delete sh.checked[k]; }); // ticks for things no longer on the list go
   return { rows: auto.concat(sh.extra.map(x => ({ key: x.key, name: x.name, amt: "", why: "Added by you", plan: false }))), hiddenN: sim.shop.filter(n => sh.hidden[n.key]).length };
 }
-function openShopList() {
+/* The shopping list lives on the Planner page, just above the planned meals: a plain list with lines and big ticks. */
+function renderShopList() {
+  const box = $("#planShop"); if (!box) return;
   const sh = shopState(), { rows, hiddenN } = shopRows();
   const text = rows.map(n => n.name + (n.amt ? `: ${n.amt}` : "")).join("\n");
-  openModal(`<h2 id="authTitle">Shopping list</h2><p>${rows.some(r => r.plan) ? "What your planned meals are missing, after counting what you already have." : "Every planned meal can be made from what's already in your kitchen."}</p>
-    ${rows.length ? `<ul class="shop">${rows.map(n => `<li><label><input type="checkbox" data-act="shop-check" data-key="${esc(n.key)}"${sh.checked[n.key] ? " checked" : ""}> <b>${esc(n.name)}</b>${n.amt ? ` <span class="amt">${esc(n.amt)}</span>` : ""}</label>
-      <small class="muted">${esc(n.why)}</small><button class="iconbtn shop-x" data-act="shop-remove" data-key="${esc(n.key)}" data-name="${esc(n.name)}" aria-label="Remove ${esc(n.name)} from the list">${icon("close")}</button></li>`).join("")}</ul>` : ""}
-    ${hiddenN ? `<p class="small muted">${hiddenN} item${hiddenN > 1 ? "s" : ""} you removed. <button class="linkbtn" data-act="shop-restore">Show again</button></p>` : ""}
-    <form class="add-basic" id="shopAdd" novalidate><label class="sr" for="shopAddText">Add to the shopping list</label><input type="text" id="shopAddText" placeholder="Add something, e.g. bread" autocomplete="off" maxlength="80"><button class="btn small" type="submit">${icon("plus")}Add</button></form>
-    <div class="form-actions"><button class="btn primary" data-act="shop-to-kitchen" id="shopToKitchen"></button>${rows.length ? `<button class="btn" data-act="pl-copy" data-text="${esc(text)}">${icon("copy")}Copy list</button>` : ""}<button class="linkbtn" data-act="auth-close">Close</button></div>`);
+  const left = rows.filter(r => !sh.checked[r.key]).length;
+  box.innerHTML = `<div class="shoplist">
+    <div class="shoplist-head"><h2>${icon("cart")}Shopping list</h2>${rows.length ? `<span class="shoplist-count">${left ? `${left} to buy` : "All ticked"}</span>` : ""}</div>
+    ${rows.length ? `<ul class="shoplines">${rows.map(n => `<li class="${sh.checked[n.key] ? "done" : ""}"><label><input type="checkbox" data-act="shop-check" data-key="${esc(n.key)}"${sh.checked[n.key] ? " checked" : ""}><span class="tick" aria-hidden="true">${icon("check")}</span><span class="nm">${esc(n.name)}</span>${n.amt ? `<span class="amt">${esc(n.amt)}</span>` : ""}</label><button class="iconbtn shop-x" data-act="shop-remove" data-key="${esc(n.key)}" data-name="${esc(n.name)}" aria-label="Remove ${esc(n.name)} from the list">${icon("close")}</button></li>`).join("")}</ul>`
+      : `<p class="shoplist-empty">Nothing to buy. Add something below, or plan meals and Koken adds what they need.</p>`}
+    ${hiddenN ? `<p class="shoplist-note">${hiddenN} item${hiddenN > 1 ? "s" : ""} you removed. <button class="linkbtn" data-act="shop-restore">Show again</button></p>` : ""}
+    <form class="add-basic shoplist-add" id="shopAdd" novalidate><label class="sr" for="shopAddText">Add to the shopping list</label><input type="text" id="shopAddText" placeholder="Add something, e.g. bread" autocomplete="off" maxlength="80"><button class="btn small" type="submit">${icon("plus")}Add</button></form>
+    ${rows.length ? `<div class="form-actions"><button class="btn primary" data-act="shop-to-kitchen" id="shopToKitchen"></button><button class="btn" data-act="pl-copy" data-text="${esc(text)}">${icon("copy")}Copy list</button></div>` : ""}
+  </div>`;
   updateShopButton();
+}
+/* Anything that "opens the shopping list" now goes to the Planner and shows it. */
+function openShopList() {
+  if ($("#authModal") && !$("#authModal").hidden) closeAuth();
+  if (S.tab !== "plan") setTab("plan"); else renderShopList();
+  requestAnimationFrame(() => { const b = $("#planShop"); if (b) b.scrollIntoView({ behavior: "smooth", block: "start" }); });
 }
 function updateShopButton() {
   const b = $("#shopToKitchen"); if (!b) return;
@@ -456,7 +463,7 @@ function updateShopButton() {
 function addShopItem(text) {
   const sh = shopState(), names = String(text || "").split(/\s*[,;\n]\s*/).map(x => x.trim()).filter(Boolean).slice(0, 10);
   names.forEach(n => { const key = "x:" + E.norm(n); if (!sh.extra.some(x => x.key === key)) sh.extra.push({ key, name: n.charAt(0).toUpperCase() + n.slice(1) }); });
-  if (names.length) { persist(); openShopList(); renderPlanTools(); const i = $("#shopAddText"); if (i) i.focus(); }
+  if (names.length) { persist(); renderShopList(); const i = $("#shopAddText"); if (i) i.focus(); }
 }
 /* Ticked items go through the usual "check before adding" step, so you set the real amount and where it's kept. */
 function shopToKitchen() {
@@ -499,13 +506,16 @@ function planAct(act, t) {
       persist(); renderPlan(); requestAnimationFrame(() => document.querySelectorAll(".pentry").forEach((el, i) => i < 6 && setTimeout(() => sparkle(el, 3), i * 110)));
       toast(`Planned ${prop.length} meal${prop.length > 1 ? "s" : ""}. The shopping list follows the plan.`); return true; }
     case "pl-auto-again": S.ui.autoTry = (S.ui.autoTry || 0) + 1; autoPlan(); return true;
-    case "shop-check": { const it = t.dataset.key; S.shop.checked[it] = t.checked; if (!t.checked) delete S.shop.checked[it]; persist(); updateShopButton(); return true; }
+    case "shop-check": { const it = t.dataset.key; S.shop.checked[it] = t.checked; if (!t.checked) delete S.shop.checked[it]; persist();
+      const li = t.closest("li"); if (li) li.classList.toggle("done", t.checked);
+      const c = document.querySelector(".shoplist-count"); if (c) { const n = document.querySelectorAll(".shoplines li:not(.done)").length; c.textContent = n ? `${n} to buy` : "All ticked"; }
+      updateShopButton(); return true; }
     case "shop-remove": { const key = t.dataset.key, extra = S.shop.extra.find(x => x.key === key);
       if (extra) S.shop.extra = S.shop.extra.filter(x => x !== extra); else S.shop.hidden[key] = true;
-      delete S.shop.checked[key]; persist(); openShopList(); renderPlanTools();
+      delete S.shop.checked[key]; persist(); renderShopList();
       undoable(`Removed ${t.dataset.name} from the list.`, () => { if (extra) S.shop.extra.push(extra); else delete S.shop.hidden[key]; });
       return true; }
-    case "shop-restore": S.shop.hidden = {}; persist(); openShopList(); renderPlanTools(); return true;
+    case "shop-restore": S.shop.hidden = {}; persist(); renderShopList(); return true;
     case "shop-to-kitchen": shopToKitchen(); return true;
     case "pl-copy": navigator.clipboard && navigator.clipboard.writeText(t.dataset.text).then(() => toast("Shopping list copied."), () => toast("Couldn't copy. Select the list and copy it instead.")); return true;
   }

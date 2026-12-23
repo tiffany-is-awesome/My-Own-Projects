@@ -224,7 +224,7 @@ function celebrate() {
 let tt; function toast(m, action) {
   const t = $("#toast"); t.textContent = m;
   if (action) { const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.dataset.act = action.act; b.textContent = action.label; t.append(" ", b); }
-  t.classList.toggle("has-act", !!action); t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), action ? 8000 : 3800);
+  t.classList.toggle("has-act", !!action); t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), action ? 5000 : 2500);
 }
 /* Undo: a removal can be taken back from the message that confirms it. */
 let undoFn = null;
@@ -665,8 +665,8 @@ function ideaCard(m, extra = "") {
   const r = m.recipe;
   return `<button class="pick" data-act="pick" data-id="${esc(r.id)}" aria-pressed="${S.ui.currentId === r.id}">
     <canvas width="128" height="160" data-pthumb="${esc(r.id)}" aria-hidden="true"></canvas>
-    <span class="pt"><span class="ready-tag${m.unconfirmed && m.unconfirmed.length ? " check" : ""}">${m.unconfirmed && m.unconfirmed.length ? "Check amounts" : "Ready to cook"}</span><span class="label">${esc(r.cuisine)} · ${styleLabel(r)}${isSaved(r) ? ' · <span class="savedmark">Saved</span>' : ""}</span><strong>${esc(r.title)}</strong>
-    <span class="meta">${r.prep + r.cook} min · ${esc(r.difficulty || "Easy")} · uses ${m.usedCount} of yours${m.urgentUsed.length ? ` · <span class="urg">saves ${m.urgentUsed.length} that need using</span>` : ""}${m.swaps.length ? " · " + m.swaps.length + " swap" + (m.swaps.length > 1 ? "s" : "") : ""}${m.scaledDown ? " · smaller batch" : ""}${m.unconfirmed && m.unconfirmed.length ? ` · <span class="urg">check ${m.unconfirmed.length} amount${m.unconfirmed.length > 1 ? "s" : ""}</span>` : ""}</span>${extra}</span></button>`;
+    <span class="pt"><span class="ready-tag${m.unconfirmed && m.unconfirmed.length ? " check" : ""}">${m.unconfirmed && m.unconfirmed.length ? "Check amounts" : "Ready to cook"}</span><strong>${esc(r.title)}</strong>
+    <span class="meta">${icon("clock")}${r.prep + r.cook} min</span>${extra}</span></button>`;
 }
 function styleLabel(r) { return r.ai ? "AI recipe" : esc(r.style || "Classic"); }
 /* "Almost there": dishes that only need a basic or two you haven't ticked. One tap says you have it. */
@@ -692,9 +692,8 @@ function renderIdeas() {
   if (res.plan) {
     const { dishes, covered, left } = res.plan;
     const total = covered.length + left.length;
-    html += `<div class="plan-head"><b>${dishes.length ? dishes.length + " dish" + (dishes.length > 1 ? "es" : "") + " use " + covered.length + " of your " + total + " foods" : "No good combination yet"}</b><span>Separate dishes taste better than forcing everything into one.</span></div>`;
+    if (!dishes.length) html += `<div class="empty">No good way to use these together yet. Try “Save urgent food”.</div>`;
     html += dishes.map((m, i) => ideaCard(m, `<span class="meta">Dish ${i + 1}</span>`)).join("");
-    if (left.length) html += `<div class="leftover-box"><b>Keep these for another day</b><ul>${left.map(p => `<li>${esc(p.name)}: ${esc((E.ING[p.key] || {}).fz || (p.loc === "pantry" ? "Store cool and dry; it keeps." : "Keep it cold and use it in the next few days."))}</li>`).join("")}</ul></div>`;
     S.ui.lastList = dishes;
   } else {
     const list = res.list;
@@ -952,7 +951,7 @@ function saveCurrent(col) {
   if (ex) ex.col = col || "";
   else S.saved.push(r.ai ? { id: uid(), recipe: r, col: col || "", at: Date.now() } : { id: uid(), rid: r.id, col: col || "", at: Date.now() });
   persist(); renderDetail(); renderNavCounts();
-  document.querySelectorAll(".pick[data-act=pick]").forEach(b => { if (b.dataset.id === r.id && !b.querySelector(".savedmark")) b.querySelector(".label").insertAdjacentHTML("beforeend", ' · <span class="savedmark">Saved</span>'); });
+  document.querySelectorAll(".pick[data-act=pick]").forEach(b => { if (b.dataset.id === r.id && !b.querySelector(".savedmark")) { const at = b.querySelector(".meta") || b.querySelector("strong"); if (at) at.insertAdjacentHTML("beforeend", ' · <span class="savedmark">Saved</span>'); } });
   toast(col ? `Saved to ${col}.` : "Saved. Find it in Cookbooks.");
   requestAnimationFrame(() => { sparkle("#detail .btn.saved, #detail .save-wrap", 5); sparkle("#navSaved", 3); });
 }
@@ -1007,20 +1006,25 @@ function renderSaved() {
     .filter(x => S.ui.savedCol === "all" || (S.ui.savedCol === "" ? !x.z.col : x.z.col === S.ui.savedCol))
     .filter(x => !q || [x.r.title, x.r.cuisine, x.r.desc, ...x.r.ingredients.map(i => E.ingName(i.k) || i.n || "")].join(" ").toLowerCase().includes(q))
     .map(x => ({ ...x, m: match(x.r) }));
+  // The rule: only recipes made from what's in the kitchen. Saved ones that need other food wait quietly until you have it.
+  const waiting = list.filter(x => !x.m.ok).length;
+  list = list.filter(x => x.m.ok);
   const mins = x => x.r.prep + x.r.cook;
   list.sort({ new: (a, b) => (b.z.at || 0) - (a.z.at || 0), ready: (a, b) => (a.m.ok ? 0 : 1) - (b.m.ok ? 0 : 1) || mins(a) - mins(b), quick: (a, b) => mins(a) - mins(b), az: (a, b) => a.r.title.localeCompare(b.r.title) }[S.ui.savedSort]);
   $("#savedGrid").innerHTML = list.length ? list.map(({ z, r, m }) => `<div class="rcard"><canvas width="400" height="500" data-thumb="${z.id}" aria-hidden="true"></canvas>
-      <div class="body"><span class="label">${esc(r.cuisine)} · ${r.prep + r.cook} min · ${styleLabel(r)}</span><strong>${esc(r.title)}</strong>
-      <span class="status-line" style="color:${m.ok ? "var(--accent)" : "var(--urgent)"}">${m.ok ? "Ready to cook from your kitchen" : "Missing now: " + esc(m.missing.join(", "))}</span>
+      <div class="body"><strong>${esc(r.title)}</strong>
+      <span class="meta">${icon("clock")}${r.prep + r.cook} min</span>
       <select data-move="${z.id}" aria-label="Cookbook for ${esc(r.title)}"><option value="">Unsorted</option>${cols.map(c => `<option${z.col === c ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
       <div class="actions">${m.ok ? `<button class="btn small primary" data-act="open-saved" data-id="${z.id}">Cook</button>` : `<button class="btn small" data-act="open-saved" data-id="${z.id}">Open</button>`}<button class="btn small" data-act="plan-saved" data-id="${z.id}">${icon("calendar")}Add to plan</button>
       ${z.col && S.ui.savedCol === z.col ? `<button class="linkbtn" data-act="uncol" data-id="${z.id}">Take out of this cookbook</button>` : `<button class="linkbtn" data-act="unsave" data-id="${z.id}" aria-label="Delete ${esc(r.title)} from your saved recipes">Delete from saved</button>`}</div></div></div>`).join("")
+    + (waiting ? `<p class="small muted waiting-note" style="grid-column:1/-1">${waiting} saved recipe${waiting > 1 ? "s need" : " needs"} food you don't have right now. ${waiting > 1 ? "They" : "It"}'ll show here when you do.</p>` : "")
+    : waiting ? `<div class="empty" style="grid-column:1/-1">None of your saved recipes can be made with what's in your kitchen right now. ${waiting > 1 ? "They" : "It"}'ll show here when you have the food.</div>`
     : `<div class="empty" style="grid-column:1/-1">${S.ui.savedQ ? "No recipes in this cookbook match your search." : S.saved.length ? (S.ui.savedCol === "all" ? "Nothing saved yet." : "This cookbook is empty. Save a recipe in Cook and choose this cookbook, or move one here from another.") : "Nothing saved yet. Tap “Save recipe” on any dish in Cook."}</div>`;
   document.querySelectorAll("canvas[data-thumb]").forEach(cv => { const z = S.saved.find(x => x.id === cv.dataset.thumb); if (z) paint(cv, savedRecipe(z)); });
   renderWeek(); renderNavCounts();
 }
 function renderWeek() {
-  const picked = S.saved.filter(z => S.week.includes(z.id) && savedRecipe(z)).map(z => ({ z, r: savedRecipe(z), m: match(savedRecipe(z)) }));
+  const picked = S.saved.filter(z => S.week.includes(z.id) && savedRecipe(z)).map(z => ({ z, r: savedRecipe(z), m: match(savedRecipe(z)) })).filter(x => x.m.ok);
   const use = new Map();
   picked.forEach(({ r, m }) => m.lines.forEach(l => (l.items || []).forEach(x => { if (!use.has(x.p.id)) use.set(x.p.id, { p: x.p, by: new Set() }); use.get(x.p.id).by.add(r.title); })));
   const shared = [...use.values()].filter(v => v.by.size > 1);
@@ -1028,8 +1032,7 @@ function renderWeek() {
   const ready = picked.filter(x => x.m.ok).length;
   $("#weekPanel").hidden = !picked.length; // the old "This week" ticks; planning now happens in the Planner
   $("#weekPanel").innerHTML = `<span class="label">This week · kitchen check</span><h3 style="margin-top:4px">${picked.length} meal${picked.length === 1 ? "" : "s"} planned</h3>
-   <p class="small muted">${picked.length ? `${ready} of ${picked.length} ready to cook from what you have.` : "Tick “This week” on a few recipes to plan them."}</p>
-   ${picked.length ? `<ul class="plan">${picked.map(({ r, m }) => `<li>${esc(r.title)}<span style="color:${m.ok ? "var(--accent)" : "var(--urgent)"}">${m.ok ? "Ready to cook" : "Missing now: " + esc(m.missing.join(", "))}</span></li>`).join("")}</ul>` : ""}
+   ${picked.length ? `<ul class="plan">${picked.map(({ r }) => `<li>${esc(r.title)}<span>${r.prep + r.cook} min</span></li>`).join("")}</ul>` : ""}
    ${shared.length ? `<span class="label">Used by more than one meal</span><ul class="plan">${shared.map(v => `<li>${esc(v.p.name)}<span>${v.by.size} meals share ${esc(amountLabel(v.p))}. Check there's enough.</span></li>`).join("")}</ul>` : ""}
    ${unused.length ? `<span class="label">Needs using, not planned yet</span><ul class="plan">${unused.map(p => `<li>${esc(p.name)}<span>${esc(fr(p).note)}</span></li>`).join("")}</ul><button class="btn small" data-act="cook-today">Find recipes for these</button>` : ""}`;
 }

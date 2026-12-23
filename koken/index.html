@@ -1401,6 +1401,83 @@ body:not(.first-run) #view-home .daily{margin-top:18px}
 #authModal.video-open .walk-note{text-align:center;font-size:18px}
 .howto{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center}
 
+/* ===== Colour roles: the background stays green, but each kind of button has its own colour so they're easy to tell apart =====
+   honey  = the main "do it" button on a screen      cream = everyday buttons and choices
+   sky    = shopping list                             lavender = AI and suggestions
+   peach  = the evening check-in                      coral = food to use today                          */
+html.kg{--honey:#F2BE6E;--honey-ink:#2B1E0B;--honey-soft:rgba(242,190,110,.16);
+  --creamb:#F4EEDF;--creamb-ink:#1D2B20;--creamb-soft:rgba(244,238,223,.08);--creamb-line:rgba(244,238,223,.42);
+  --sky:#9FCBEA;--sky-ink:#0F2536;--sky-soft:rgba(159,203,234,.14);
+  --lav:#CDB8FF;--lav-ink:#231838;--lav-soft:rgba(205,184,255,.14);
+  --peach:#F6AD8D;--peach-ink:#3A1A0D;--peach-soft:rgba(246,173,141,.13)}
+/* main action */
+html.kg .btn.primary{background:var(--honey);border-color:var(--honey);color:var(--honey-ink)}
+html.kg .btn.primary .ic{color:var(--honey-ink)}
+html.kg .btn.primary:hover{box-shadow:0 6px 16px rgba(242,190,110,.28)}
+/* everyday buttons */
+html.kg .btn:not(.primary):not(.danger):not(.checkin-btn){background:var(--creamb-soft);border-color:var(--creamb-line);color:var(--creamb)}
+html.kg .btn:not(.primary):not(.danger):not(.checkin-btn):hover{background:rgba(244,238,223,.14)}
+/* choices that are switched on: filled cream, so "on" never looks like a main button */
+html.kg .seg button[aria-pressed="true"]{background:var(--creamb);color:var(--creamb-ink)}
+html.kg .filters button[aria-pressed="true"]{background:var(--creamb);border-color:var(--creamb);color:var(--creamb-ink)}
+html.kg .modes button[aria-pressed="true"]{background:var(--honey-soft);border-color:var(--honey)}
+html.kg .modes button[aria-pressed="true"] b{color:var(--honey)}
+html.kg .pinbtn[aria-pressed="true"]{background:var(--creamb);border-color:var(--creamb);color:var(--creamb-ink)}
+/* where you are: the bottom tabs */
+html.kg nav button[aria-current="page"]{color:var(--honey)}
+html.kg .nav-ind{background:var(--honey)}
+/* search box: warm and light, so it reads as a place to type */
+html.kg #findForm input{background:rgba(244,238,223,.10);border-color:var(--creamb-line)}
+/* the evening check-in */
+html.kg .btn.checkin-btn{border-color:var(--peach);background:var(--peach-soft);color:var(--ink)}
+html.kg .checkin-btn .ci-ic{background:var(--peach);color:var(--peach-ink)}
+/* shopping list */
+html.kg .btn[data-act=pl-shop]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=out-add]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=out-all]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=find-shop]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=shop-to-kitchen]:not(.primary):not(.danger):not(.checkin-btn){background:var(--sky-soft);border-color:var(--sky);color:var(--sky)}
+html.kg .btn[data-act=pl-shop]:not(.primary):not(.danger):not(.checkin-btn) .ic,html.kg .btn[data-act=out-add]:not(.primary):not(.danger):not(.checkin-btn) .ic,html.kg .btn[data-act=find-shop]:not(.primary):not(.danger):not(.checkin-btn) .ic{color:var(--sky)}
+/* AI and suggestions */
+html.kg .btn[data-act=pl-auto]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=pl-auto-again]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=ai-more]:not(.primary):not(.danger):not(.checkin-btn),html.kg .btn[data-act=ai-ideas]:not(.primary):not(.danger):not(.checkin-btn){background:var(--lav-soft);border-color:var(--lav);color:var(--lav)}
+html.kg .btn[data-act=pl-auto]:not(.primary):not(.danger):not(.checkin-btn) .ic,html.kg .btn[data-act=ai-more]:not(.primary):not(.danger):not(.checkin-btn) .ic{color:var(--lav)}
+html.kg .linkbtn[data-act=scan-photo],html.kg .linkbtn[data-act=scan-receipt]{color:var(--lav)}
+html.kg .linkbtn[data-act=scan-photo] .ic,html.kg .linkbtn[data-act=scan-receipt] .ic{color:var(--lav)}
+/* food to use today */
+html.kg .rescue-bar.bad{border-left-color:var(--peach)}
+html.kg .cook-switch button[aria-selected="true"]{background:var(--creamb);color:var(--creamb-ink)}
+html.kg .cook-switch button[aria-selected="true"] .count{background:var(--creamb-ink);color:var(--creamb)}
+html.kg .filters button[aria-pressed="true"] *{color:var(--creamb-ink)}
+/* Recipe cards: just the cooking time, clearly */
+.rcard .meta{display:inline-flex;align-items:center;gap:6px;font-size:20px;color:var(--ink)}
+.rcard .meta .ic{width:20px;height:20px;margin:0;color:var(--honey,#F2BE6E)}
+/* Little footnotes: quieter and smaller */
+html.kg footer,html.kg footer .wrap{font-size:17px;line-height:1.5;color:var(--muted)}
+html.kg .ai-more small,html.kg .waiting-note{font-size:17px;line-height:1.45;color:var(--muted)}
+.plan-layout.plan-one{grid-template-columns:minmax(0,1fr)}
+/* Shopping list: a notepad-style list with lines and big ticks, above the planned meals */
+.plan-shop{margin:4px 0 22px}
+.shoplist{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--sky,#9FCBEA);border-radius:var(--r);padding:16px 18px 14px}
+.shoplist-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px}
+.shoplist-head h2{display:flex;align-items:center;gap:10px;margin:0;font-size:26px}
+.shoplist-head h2 .ic{width:26px;height:26px;color:var(--sky,#9FCBEA)}
+.shoplist-count{font-weight:700;color:var(--sky,#9FCBEA);white-space:nowrap}
+.shoplines{list-style:none;margin:0 0 10px;padding:0;border-top:2px solid rgba(159,203,234,.35)}
+.shoplines li{position:relative;border-bottom:2px solid rgba(159,203,234,.35);padding-right:52px}
+.shoplines label{display:flex;align-items:center;gap:14px;min-height:60px;padding:6px 0;cursor:pointer}
+.shoplines input{position:absolute;opacity:0;width:1px;height:1px}
+.shoplines .tick{flex:0 0 auto;width:34px;height:34px;border-radius:9px;border:3px solid var(--sky,#9FCBEA);display:grid;place-items:center;background:transparent;transition:background-color .15s}
+.shoplines .tick .ic{width:22px;height:22px;margin:0;stroke-width:3;color:var(--sky-ink,#0F2536);opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s}
+.shoplines input:checked + .tick{background:var(--sky,#9FCBEA)}
+.shoplines input:checked + .tick .ic{opacity:1;transform:none}
+.shoplines input:focus-visible + .tick{outline:3px solid var(--honey,#F2BE6E);outline-offset:2px}
+.shoplines .nm{font-size:22px;font-weight:600;color:var(--ink)}
+.shoplines .amt{margin-left:auto;color:var(--muted);font-size:19px;white-space:nowrap}
+.shoplines li.done .nm,.shoplines li.done .amt{text-decoration:line-through;text-decoration-thickness:2px;color:var(--muted)}
+.shoplines .shop-x{position:absolute;right:0;top:50%;transform:translateY(-50%)}
+.shoplist-empty{margin:6px 0 12px;color:var(--muted)}
+.shoplist-note{font-size:17px;color:var(--muted);margin:0 0 10px}
+.shoplist-add{margin:6px 0 10px}
+.shoplist .form-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:4px}
+.shoplist .form-actions .btn{white-space:normal;max-width:100%;text-align:left;line-height:1.25}
+.plan-shop{scroll-margin-top:96px}
+
 </style>
 </head>
 <body>
@@ -1498,7 +1575,6 @@ body:not(.first-run) #view-home .daily{margin-top:18px}
     </div>
     <div class="home-foot">
       <div id="installNudge" class="install-nudge" hidden></div>
-      <div id="howToUse" class="howto"></div>
     </div>
     <div class="tipjar-slot"></div>
   </section>
@@ -1592,7 +1668,8 @@ body:not(.first-run) #view-home .daily{margin-top:18px}
   <section class="view" id="view-plan" hidden>
     <div class="headline"><div><h1>Meal planner</h1><p>Plan meals from what you have. The shopping list shows only what's missing.</p></div></div>
     <div class="plan-tools" id="planTools"></div>
-    <div class="plan-layout"><div id="planDays" class="plan-days"></div><aside id="planSide"></aside></div>
+    <section id="planShop" class="plan-shop" aria-label="Shopping list"></section>
+    <div class="plan-layout plan-one"><div id="planDays" class="plan-days"></div><aside id="planSide" hidden></aside></div>
   </section>
 
 
@@ -4391,7 +4468,7 @@ function celebrate() {
 let tt; function toast(m, action) {
   const t = $("#toast"); t.textContent = m;
   if (action) { const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.dataset.act = action.act; b.textContent = action.label; t.append(" ", b); }
-  t.classList.toggle("has-act", !!action); t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), action ? 8000 : 3800);
+  t.classList.toggle("has-act", !!action); t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), action ? 5000 : 2500);
 }
 /* Undo: a removal can be taken back from the message that confirms it. */
 let undoFn = null;
@@ -4904,10 +4981,8 @@ function ideaCard(m, extra = "") {
   return `<button class="pick" data-act="pick" data-id="${esc(r.id)}" aria-pressed="${S.ui.currentId === r.id}">
     <canvas width="128" height="160" data-pthumb="${esc(r.id)}" aria-hidden="true"></canvas>
     <span class="pt"><span class="ready-tag${m.unconfirmed && m.unconfirmed.length ? " check" : ""}">${m.unconfirmed && m.unconfirmed.length ? 
-      "Check amounts" : "Ready to cook"}</span><span class="label">${esc(r.cuisine)} · ${styleLabel(r)}${isSaved(r) ? 
-      ' · <span class="savedmark">Saved</span>' : ""}</span><strong>${esc(r.title)}</strong>
-    <span class="meta">${r.prep + r.cook} min · ${esc(r.difficulty || "Easy")} · uses ${m.usedCount} of yours${m.urgentUsed.length ? ` · <span class="urg">saves ${m.urgentUsed.length} that need using</span>` : ""}${m.swaps.length ? " · " + m.swaps.length + 
-      " swap" + (m.swaps.length > 1 ? "s" : "") : ""}${m.scaledDown ? " · smaller batch" : ""}${m.unconfirmed && m.unconfirmed.length ? ` · <span class="urg">check ${m.unconfirmed.length} amount${m.unconfirmed.length > 1 ? "s" : ""}</span>` : ""}</span>${extra}</span></button>`;
+      "Check amounts" : "Ready to cook"}</span><strong>${esc(r.title)}</strong>
+    <span class="meta">${icon("clock")}${r.prep + r.cook} min</span>${extra}</span></button>`;
 }
 function styleLabel(r) { return r.ai ? "AI recipe" : esc(r.style || "Classic"); }
 /* "Almost there": dishes that only need a basic or two you haven't ticked. One tap says you have it. */
@@ -4935,12 +5010,8 @@ function renderIdeas() {
   if (res.plan) {
     const { dishes, covered, left } = res.plan;
     const total = covered.length + left.length;
-    html += `<div class="plan-head"><b>${dishes.length ? dishes.length + " dish" + (dishes.length > 1 ? "es" : "") + 
-      " use " + covered.length + " of your " + total + " foods" : "No good combination yet"}</b><span>Separate dishes taste better than forcing everything into one.</span></div>`;
+    if (!dishes.length) html += `<div class="empty">No good way to use these together yet. Try “Save urgent food”.</div>`;
     html += dishes.map((m, i) => ideaCard(m, `<span class="meta">Dish ${i + 1}</span>`)).join("");
-    if (left.length) html += `<div class="leftover-box"><b>Keep these for another day</b><ul>${left.map(p => `<li>${esc(p.name)}: ${esc((E.ING[p.key] || {}).fz || (p.loc === 
-      "pantry" ? "Store cool and dry; it keeps." : 
-      "Keep it cold and use it in the next few days."))}</li>`).join("")}</ul></div>`;
     S.ui.lastList = dishes;
   } else {
     const list = res.list;
@@ -5234,8 +5305,8 @@ function saveCurrent(col) {
   else S.saved.push(r.ai ? { id: uid(), recipe: r, col: col || "", at: Date.now() } : { id: uid(), rid: r.id, col: col || "", at: Date.now() });
   persist(); renderDetail(); renderNavCounts();
   document.querySelectorAll(".pick[data-act=pick]").forEach(b => { if (b.dataset.id === r.id && !b.querySelector(
-    ".savedmark")) b.querySelector(".label").insertAdjacentHTML("beforeend", 
-    ' · <span class="savedmark">Saved</span>'); });
+    ".savedmark")) { const at = b.querySelector(".meta") || b.querySelector("strong"); if (at) at.insertAdjacentHTML(
+    "beforeend", ' · <span class="savedmark">Saved</span>'); } });
   toast(col ? `Saved to ${col}.` : "Saved. Find it in Cookbooks.");
   requestAnimationFrame(() => { sparkle("#detail .btn.saved, #detail .save-wrap", 5); sparkle("#navSaved", 3); });
 }
@@ -5294,17 +5365,22 @@ function renderSaved() {
     .filter(x => S.ui.savedCol === "all" || (S.ui.savedCol === "" ? !x.z.col : x.z.col === S.ui.savedCol))
     .filter(x => !q || [x.r.title, x.r.cuisine, x.r.desc, ...x.r.ingredients.map(i => E.ingName(i.k) || i.n || "")].join(" ").toLowerCase().includes(q))
     .map(x => ({ ...x, m: match(x.r) }));
+  // The rule: only recipes made from what's in the kitchen. Saved ones that need other food wait quietly until you have it.
+  const waiting = list.filter(x => !x.m.ok).length;
+  list = list.filter(x => x.m.ok);
   const mins = x => x.r.prep + x.r.cook;
   list.sort({ new: (a, b) => (b.z.at || 0) - (a.z.at || 0), ready: (a, b) => (a.m.ok ? 0 : 1) - (b.m.ok ? 0 : 1) || mins(a) - mins(b), quick: (a, b) => mins(a) - mins(b), az: (a, b) => a.r.title.localeCompare(b.r.title) }[S.ui.savedSort]);
   $("#savedGrid").innerHTML = list.length ? list.map(({ z, r, m }) => `<div class="rcard"><canvas width="400" height="500" data-thumb="${z.id}" aria-hidden="true"></canvas>
-      <div class="body"><span class="label">${esc(r.cuisine)} · ${r.prep + r.cook} min · ${styleLabel(r)}</span><strong>${esc(r.title)}</strong>
-      <span class="status-line" style="color:${m.ok ? "var(--accent)" : "var(--urgent)"}">${m.ok ? 
-        "Ready to cook from your kitchen" : "Missing now: " + esc(m.missing.join(", "))}</span>
+      <div class="body"><strong>${esc(r.title)}</strong>
+      <span class="meta">${icon("clock")}${r.prep + r.cook} min</span>
       <select data-move="${z.id}" aria-label="Cookbook for ${esc(r.title)}"><option value="">Unsorted</option>${cols.map(c => `<option${z.col === c ? 
         " selected" : ""}>${esc(c)}</option>`).join("")}</select>
       <div class="actions">${m.ok ? `<button class="btn small primary" data-act="open-saved" data-id="${z.id}">Cook</button>` : `<button class="btn small" data-act="open-saved" data-id="${z.id}">Open</button>`}<button class="btn small" data-act="plan-saved" data-id="${z.id}">${icon(
         "calendar")}Add to plan</button>
       ${z.col && S.ui.savedCol === z.col ? `<button class="linkbtn" data-act="uncol" data-id="${z.id}">Take out of this cookbook</button>` : `<button class="linkbtn" data-act="unsave" data-id="${z.id}" aria-label="Delete ${esc(r.title)} from your saved recipes">Delete from saved</button>`}</div></div></div>`).join("")
+    + (waiting ? `<p class="small muted waiting-note" style="grid-column:1/-1">${waiting} saved recipe${waiting > 1 ? 
+      "s need" : " needs"} food you don't have right now. ${waiting > 1 ? "They" : "It"}'ll show here when you do.</p>` : "")
+    : waiting ? `<div class="empty" style="grid-column:1/-1">None of your saved recipes can be made with what's in your kitchen right now. ${waiting > 1 ? "They" : "It"}'ll show here when you have the food.</div>`
     : `<div class="empty" style="grid-column:1/-1">${S.ui.savedQ ? 
       "No recipes in this cookbook match your search." : S.saved.length ? (S.ui.savedCol === "all" ? 
       "Nothing saved yet." : ("This cookbook is empty. Save a recipe in Cook and choose this cookbook, or move one " +
@@ -5314,7 +5390,7 @@ function renderSaved() {
   renderWeek(); renderNavCounts();
 }
 function renderWeek() {
-  const picked = S.saved.filter(z => S.week.includes(z.id) && savedRecipe(z)).map(z => ({ z, r: savedRecipe(z), m: match(savedRecipe(z)) }));
+  const picked = S.saved.filter(z => S.week.includes(z.id) && savedRecipe(z)).map(z => ({ z, r: savedRecipe(z), m: match(savedRecipe(z)) })).filter(x => x.m.ok);
   const use = new Map();
   picked.forEach(({ r, m }) => m.lines.forEach(l => (l.items || []).forEach(x => { if (!use.has(x.p.id)) use.set(x.p.id, { p: x.p, by: new Set() }); use.get(x.p.id).by.add(r.title); })));
   const shared = [...use.values()].filter(v => v.by.size > 1);
@@ -5322,10 +5398,7 @@ function renderWeek() {
   const ready = picked.filter(x => x.m.ok).length;
   $("#weekPanel").hidden = !picked.length; // the old "This week" ticks; planning now happens in the Planner
   $("#weekPanel").innerHTML = `<span class="label">This week · kitchen check</span><h3 style="margin-top:4px">${picked.length} meal${picked.length === 1 ? "" : "s"} planned</h3>
-   <p class="small muted">${picked.length ? `${ready} of ${picked.length} ready to cook from what you have.` : 
-     "Tick “This week” on a few recipes to plan them."}</p>
-   ${picked.length ? `<ul class="plan">${picked.map(({ r, m }) => `<li>${esc(r.title)}<span style="color:${m.ok ? 
-     "var(--accent)" : "var(--urgent)"}">${m.ok ? "Ready to cook" : "Missing now: " + esc(m.missing.join(", "))}</span></li>`).join("")}</ul>` : ""}
+   ${picked.length ? `<ul class="plan">${picked.map(({ r }) => `<li>${esc(r.title)}<span>${r.prep + r.cook} min</span></li>`).join("")}</ul>` : ""}
    ${shared.length ? `<span class="label">Used by more than one meal</span><ul class="plan">${shared.map(v => `<li>${esc(v.p.name)}<span>${v.by.size} meals share ${esc(amountLabel(v.p))}. Check there's enough.</span></li>`).join("")}</ul>` : ""}
    ${unused.length ? `<span class="label">Needs using, not planned yet</span><ul class="plan">${unused.map(p => `<li>${esc(p.name)}<span>${esc(fr(p).note)}</span></li>`).join("")}</ul><button class="btn small" data-act="cook-today">Find recipes for these</button>` : ""}`;
 }
@@ -6911,9 +6984,7 @@ function renderRescue() {
   const unsafe = list.filter(x => x.f.group === "check").length, n = list.length;
   wrap.classList.toggle("open", !!S.ui.rescueOpen);
   if (!S.ui.rescueOpen) {
-    $("#rescueBody").innerHTML = `<button class="rescue-bar${unsafe ? " bad" : ""}" data-act="rescue-toggle" aria-expanded="false" aria-controls="rescueBody">${icon(unsafe ? "stop" : 
-      "alert")}<span><b>${unsafe ? `${unsafe} food${unsafe > 1 ? "s" : ""} may not be safe` : `${n} food${n > 1 ? "s" : ""} need${n > 1 ? "" : "s"} using soon`}</b>${unsafe && n > unsafe ? ` · ${n - unsafe} more to use soon` : ""}</span><span class="rb-go">Show me how ${icon(
-      "right")}</span></button>`;
+    $("#rescueBody").innerHTML = ""; if (wrap) wrap.hidden = true;
     return;
   }
   if (!S.ui.rescueId || !list.some(x => x.p.id === S.ui.rescueId)) S.ui.rescueId = list[0].p.id;
@@ -7070,20 +7141,11 @@ function renderPlan() {
   S.ui.planStart = S.ui.planStart && S.ui.planStart >= E.todayISO() ? S.ui.planStart : E.todayISO();
   const days = planDays(), sim = simulatePlan();
   const planned = days.reduce((n, d) => n + SLOTS.reduce((m, [k]) => m + ((S.plan.days[d] || {})[k] || []).length, 0), 0);
-  const urgentLeft = rescueList().filter(x => x.f.group !== "check" && !Object.values(sim.status).some(s => (s.urgent || []).includes(x.p.name)));
   $("#planTools").innerHTML = `<div class="seg" role="group" aria-label="Plan length"><button data-act="pl-range" data-v="day" aria-pressed="${S.ui.planRange === "day"}">Today</button><button data-act="pl-range" data-v="week" aria-pressed="${S.ui.planRange !== "day"}">7 days</button></div>
     <button class="btn" data-act="pl-auto">${icon("spark")}Suggest meals</button>
-    <button class="btn" data-act="pl-shop">${icon("cart")}Shopping list${sim.shop.length ? ` <span class="count-pill">${sim.shop.length}</span>` : ""}</button>
     ${planned ? `<button class="linkbtn" data-act="pl-clear">Clear plan</button>` : ""}`;
-  $("#planSide").innerHTML = `<div class="card plan-side"><span class="label">Kitchen check</span>
-    <h3>${planned ? `${Object.values(sim.status).filter(s => s.state === "ready").length} of ${Object.values(sim.status).filter(s => s.state !== "gone").length} planned meals ready` : 
-      "No meals planned yet"}</h3>
-    <p class="small muted">${planned ? 
-      ("Each meal gets its own share of your food, in date order, so two meals never count " +
-      "on the same ingredients.") : 
-      ("Tap “Suggest meals” and I'll fill lunches and dinners from what you have, using " +
-      "what needs using first.")}</p>
-    ${urgentLeft.length ? `<span class="label" style="margin-top:12px">Needs using, not planned yet</span><ul class="mini">${urgentLeft.slice(0, 6).map(x => `<li>${foodArt(x.p, "sm")}<span>${esc(x.p.name)}</span>${freshBadge(x.f)}</li>`).join("")}</ul>` : ""}</div>`;
+  $("#planSide").innerHTML = "";
+  renderShopList();
   $("#planDays").innerHTML = days.map(d => {
     const day = S.plan.days[d] || {};
     const isToday = d === E.todayISO();
@@ -7185,20 +7247,30 @@ function shopRows() {
   Object.keys(sh.checked).forEach(k => { if (!live.has(k)) delete sh.checked[k]; }); // ticks for things no longer on the list go
   return { rows: auto.concat(sh.extra.map(x => ({ key: x.key, name: x.name, amt: "", why: "Added by you", plan: false }))), hiddenN: sim.shop.filter(n => sh.hidden[n.key]).length };
 }
-function openShopList() {
+/* The shopping list lives on the Planner page, just above the planned meals: a plain list with lines and big ticks. */
+function renderShopList() {
+  const box = $("#planShop"); if (!box) return;
   const sh = shopState(), { rows, hiddenN } = shopRows();
   const text = rows.map(n => n.name + (n.amt ? `: ${n.amt}` : "")).join("\n");
-  openModal(`<h2 id="authTitle">Shopping list</h2><p>${rows.some(r => r.plan) ? 
-    "What your planned meals are missing, after counting what you already have." : 
-    "Every planned meal can be made from what's already in your kitchen."}</p>
-    ${rows.length ? `<ul class="shop">${rows.map(n => `<li><label><input type="checkbox" data-act="shop-check" data-key="${esc(n.key)}"${sh.checked[n.key] ? 
-      " checked" : ""}> <b>${esc(n.name)}</b>${n.amt ? ` <span class="amt">${esc(n.amt)}</span>` : ""}</label>
-      <small class="muted">${esc(n.why)}</small><button class="iconbtn shop-x" data-act="shop-remove" data-key="${esc(n.key)}" data-name="${esc(n.name)}" aria-label="Remove ${esc(n.name)} from the list">${icon(
-        "close")}</button></li>`).join("")}</ul>` : ""}
-    ${hiddenN ? `<p class="small muted">${hiddenN} item${hiddenN > 1 ? "s" : ""} you removed. <button class="linkbtn" data-act="shop-restore">Show again</button></p>` : ""}
-    <form class="add-basic" id="shopAdd" novalidate><label class="sr" for="shopAddText">Add to the shopping list</label><input type="text" id="shopAddText" placeholder="Add something, e.g. bread" autocomplete="off" maxlength="80"><button class="btn small" type="submit">${icon("plus")}Add</button></form>
-    <div class="form-actions"><button class="btn primary" data-act="shop-to-kitchen" id="shopToKitchen"></button>${rows.length ? `<button class="btn" data-act="pl-copy" data-text="${esc(text)}">${icon("copy")}Copy list</button>` : ""}<button class="linkbtn" data-act="auth-close">Close</button></div>`);
+  const left = rows.filter(r => !sh.checked[r.key]).length;
+  box.innerHTML = `<div class="shoplist">
+    <div class="shoplist-head"><h2>${icon("cart")}Shopping list</h2>${rows.length ? `<span class="shoplist-count">${left ? `${left} to buy` : 
+      "All ticked"}</span>` : ""}</div>
+    ${rows.length ? `<ul class="shoplines">${rows.map(n => `<li class="${sh.checked[n.key] ? "done" : ""}"><label><input type="checkbox" data-act="shop-check" data-key="${esc(n.key)}"${sh.checked[n.key] ? 
+      " checked" : ""}><span class="tick" aria-hidden="true">${icon("check")}</span><span class="nm">${esc(n.name)}</span>${n.amt ? `<span class="amt">${esc(n.amt)}</span>` : ""}</label><button class="iconbtn shop-x" data-act="shop-remove" data-key="${esc(n.key)}" data-name="${esc(n.name)}" aria-label="Remove ${esc(n.name)} from the list">${icon(
+      "close")}</button></li>`).join("")}</ul>`
+      : `<p class="shoplist-empty">Nothing to buy. Add something below, or plan meals and Koken adds what they need.</p>`}
+    ${hiddenN ? `<p class="shoplist-note">${hiddenN} item${hiddenN > 1 ? "s" : ""} you removed. <button class="linkbtn" data-act="shop-restore">Show again</button></p>` : ""}
+    <form class="add-basic shoplist-add" id="shopAdd" novalidate><label class="sr" for="shopAddText">Add to the shopping list</label><input type="text" id="shopAddText" placeholder="Add something, e.g. bread" autocomplete="off" maxlength="80"><button class="btn small" type="submit">${icon("plus")}Add</button></form>
+    ${rows.length ? `<div class="form-actions"><button class="btn primary" data-act="shop-to-kitchen" id="shopToKitchen"></button><button class="btn" data-act="pl-copy" data-text="${esc(text)}">${icon("copy")}Copy list</button></div>` : ""}
+  </div>`;
   updateShopButton();
+}
+/* Anything that "opens the shopping list" now goes to the Planner and shows it. */
+function openShopList() {
+  if ($("#authModal") && !$("#authModal").hidden) closeAuth();
+  if (S.tab !== "plan") setTab("plan"); else renderShopList();
+  requestAnimationFrame(() => { const b = $("#planShop"); if (b) b.scrollIntoView({ behavior: "smooth", block: "start" }); });
 }
 function updateShopButton() {
   const b = $("#shopToKitchen"); if (!b) return;
@@ -7209,7 +7281,7 @@ function updateShopButton() {
 function addShopItem(text) {
   const sh = shopState(), names = String(text || "").split(/\s*[,;\n]\s*/).map(x => x.trim()).filter(Boolean).slice(0, 10);
   names.forEach(n => { const key = "x:" + E.norm(n); if (!sh.extra.some(x => x.key === key)) sh.extra.push({ key, name: n.charAt(0).toUpperCase() + n.slice(1) }); });
-  if (names.length) { persist(); openShopList(); renderPlanTools(); const i = $("#shopAddText"); if (i) i.focus(); }
+  if (names.length) { persist(); renderShopList(); const i = $("#shopAddText"); if (i) i.focus(); }
 }
 /* Ticked items go through the usual "check before adding" step, so you set the real amount and where it's kept. */
 function shopToKitchen() {
@@ -7257,13 +7329,17 @@ function planAct(act, t) {
       persist(); renderPlan(); requestAnimationFrame(() => document.querySelectorAll(".pentry").forEach((el, i) => i < 6 && setTimeout(() => sparkle(el, 3), i * 110)));
       toast(`Planned ${prop.length} meal${prop.length > 1 ? "s" : ""}. The shopping list follows the plan.`); return true; }
     case "pl-auto-again": S.ui.autoTry = (S.ui.autoTry || 0) + 1; autoPlan(); return true;
-    case "shop-check": { const it = t.dataset.key; S.shop.checked[it] = t.checked; if (!t.checked) delete S.shop.checked[it]; persist(); updateShopButton(); return true; }
+    case "shop-check": { const it = t.dataset.key; S.shop.checked[it] = t.checked; if (!t.checked) delete S.shop.checked[it]; persist();
+      const li = t.closest("li"); if (li) li.classList.toggle("done", t.checked);
+      const c = document.querySelector(".shoplist-count"); if (c) { const n = document.querySelectorAll(
+        ".shoplines li:not(.done)").length; c.textContent = n ? `${n} to buy` : "All ticked"; }
+      updateShopButton(); return true; }
     case "shop-remove": { const key = t.dataset.key, extra = S.shop.extra.find(x => x.key === key);
       if (extra) S.shop.extra = S.shop.extra.filter(x => x !== extra); else S.shop.hidden[key] = true;
-      delete S.shop.checked[key]; persist(); openShopList(); renderPlanTools();
+      delete S.shop.checked[key]; persist(); renderShopList();
       undoable(`Removed ${t.dataset.name} from the list.`, () => { if (extra) S.shop.extra.push(extra); else delete S.shop.hidden[key]; });
       return true; }
-    case "shop-restore": S.shop.hidden = {}; persist(); openShopList(); renderPlanTools(); return true;
+    case "shop-restore": S.shop.hidden = {}; persist(); renderShopList(); return true;
     case "shop-to-kitchen": shopToKitchen(); return true;
     case "pl-copy": navigator.clipboard && navigator.clipboard.writeText(t.dataset.text).then(() => toast(
       "Shopping list copied."), () => toast(
