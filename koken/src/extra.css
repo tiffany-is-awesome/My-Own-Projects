@@ -1114,8 +1114,8 @@ html.kg .filters button[aria-pressed="true"] *{color:var(--creamb-ink)}
 .rcard .meta{display:inline-flex;align-items:center;gap:6px;font-size:20px;color:var(--ink)}
 .rcard .meta .ic{width:20px;height:20px;margin:0;color:var(--honey,#F2BE6E)}
 /* Little footnotes: quieter and smaller */
-html.kg footer,html.kg footer .wrap{font-size:17px;line-height:1.5;color:var(--muted)}
-html.kg .ai-more small,html.kg .waiting-note{font-size:17px;line-height:1.45;color:var(--muted)}
+html.kg footer,html.kg footer .wrap,html.kg footer *{font-size:14px;line-height:1.45;color:var(--muted)}
+html.kg .ai-more small,html.kg .waiting-note{font-size:14px;line-height:1.4;color:var(--muted)}
 .plan-layout.plan-one{grid-template-columns:minmax(0,1fr)}
 /* Shopping list: a notepad-style list with lines and big ticks, above the planned meals */
 .plan-shop{margin:4px 0 22px}

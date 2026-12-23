@@ -41,6 +41,7 @@ function persist() {
   const prevSample = wasSample; wasSample = S.sample;
   trackRanOut(prevSample);
   S.savedAt = Math.max(Date.now(), (S.savedAt || 0) + 1); saveLocal(); if (typeof Cloud !== "undefined") Cloud.schedule(); }
+let basicsMoved = false;
 function applySnapshot(d) {
   if (!d) return;
   if (d.v !== 3) d = migrateV2(d);
@@ -54,6 +55,9 @@ function applySnapshot(d) {
   S.customFoods.forEach(f => f && f.name && E.addCustomFood(f.name)); // re-register your own foods before anything uses them
   S.customBasics = Array.isArray(d.customBasics) ? d.customBasics : [];
   S.staples = Array.isArray(d.staples) ? d.staples : [];
+  // Seasonings in the food list (from before) become basics: no amounts, no dates.
+  const moved = S.pantry.filter(p => isBasicKey(p.key));
+  if (moved.length) { moved.forEach(p => { if (!S.staples.includes(p.key)) S.staples.push(p.key); }); S.pantry = S.pantry.filter(p => !isBasicKey(p.key)); S.prefs && (S.prefs.staplesChosen = true); basicsMoved = true; }
   // Basics used to be ticked automatically. Only keep them if the person chose them (or it's the example kitchen).
   if (!d.sample && autoBasics() && !(d.prefs && d.prefs.staplesChosen)) S.staples = [];
   wasSample = !!d.sample;
@@ -118,7 +122,7 @@ function load() {
     let demo = false; try { demo = localStorage.getItem("p2p.wantExample") === "1"; } catch (e) {}
     if (demo) seedKitchen(); else { seedKitchen(); S.pantry = []; S.staples = []; S.sample = false; wasSample = false; }
   }
-  if (migrated) saveLocal(); // convert old data once, so its dates don't move forward on every visit
+  if (migrated || basicsMoved) { saveLocal(); basicsMoved = false; } // convert old data once, so its dates don't move forward on every visit
   loadUi(); seedKeys();
 }
 function resetToSample() { try { localStorage.removeItem(STORE_KEY); } catch (e) {} seedKitchen(); S.savedAt = 0; S.owner = null; }
@@ -458,9 +462,25 @@ function basicsPicker(compact) {
     <div class="es-actions"><button class="btn primary small" data-act="basics-done">${icon("check")}Done</button></div></div>`;
 }
 function needsBasics() { return !S.sample && !S.prefs.staplesChosen && S.staples.length === 0; }
+/* Seasonings and kitchen essentials (salt, cooking oil, soy sauce, spices…) aren't measured:
+   typing them just ticks them as basics. Onions, garlic, butter and flour stay food with amounts. */
+function isBasicKey(k) { const g = k && E.ING[k]; return !!(g && g.st && g.c === "condiment"); }
+function takeBasics(items) {
+  const basics = items.filter(x => isBasicKey(x.key)), rest = items.filter(x => !isBasicKey(x.key));
+  if (basics.length) {
+    const names = [...new Set(basics.map(x => E.ingName(x.key)))];
+    basics.forEach(x => { if (!S.staples.includes(x.key)) S.staples.push(x.key); });
+    S.prefs.staplesChosen = true; persist();
+    S.ui.basicsNote = `${names.join(", ")} ${names.length > 1 ? "are" : "is a"} basic${names.length > 1 ? "s" : ""}: ticked, no amount needed.`;
+    if (!rest.length) { toast(S.ui.basicsNote); S.ui.basicsNote = ""; rerender(); }
+  }
+  return rest;
+}
 function addFromText(text, where) {
-  const items = E.parseIngredientText(text);
-  if (!items.length) { toast("Type at least one food, like “3 eggs”."); return; }
+  const parsed = E.parseIngredientText(text);
+  if (!parsed.length) { toast("Type at least one food, like “3 eggs”."); return; }
+  const items = takeBasics(parsed);
+  if (!items.length) return;
   if (items.some(x => x.uncertain)) { openReview(items); return; }
   commitItems(items);
 }
@@ -507,6 +527,8 @@ function submitReview() {
   closeAuth(); if (items.length) { S.ui.keepFood = !!after; commitItems(items); S.ui.keepFood = false; if (after) after(); }
 }
 function commitItems(items) {
+  items = takeBasics(items);
+  if (!items.length) return;
   // Adding your own food to the example kitchen starts YOUR kitchen: the example foods go (one tap brings them back).
   let leftExample = false;
   // (Not when it comes from the shopping list: that plan was built on this food.)
@@ -523,7 +545,8 @@ function commitItems(items) {
   if (unknown.length) msg += ". I don't know " + unknown.join(", ") + " yet, so freshness is a cautious estimate: tap it to set a date";
   if (r.added.some(p => S.pantry.some(q => q !== p && q.key === p.key && E.norm(q.name) === E.norm(p.name)))) msg += ". Kept as a separate batch because its dates differ";
   if (leftExample) toast(msg + ". This is now your own kitchen, so the example food was cleared.", { act: "keep-example", label: "Keep the example food too" });
-  else toast(msg + ".");
+  else toast(msg + "." + (S.ui.basicsNote ? " " + S.ui.basicsNote : ""));
+  S.ui.basicsNote = "";
   S.ui.fresh = r.added.concat(r.merged).map(p => p.id); S.ui.justAdded = true;
   if (S.tab === "kitchen") renderKitchen(); else if (S.tab === "home") renderHome();
   renderNavCounts();
@@ -604,6 +627,9 @@ function submitItemForm(form) {
     commitPhoto(id);
     if (thawedOn && thawedOn !== old.thawedOn) toast("Moved out of the freezer: freshness now counts from today, when it started thawing.");
     toast("Saved " + data.name + ".");
+  } else if (isBasicKey(E.resolveKey(data.name))) {
+    const k = E.resolveKey(data.name); if (!S.staples.includes(k)) S.staples.push(k); S.prefs.staplesChosen = true;
+    closeAuth(); persist(); rerender(); toast(`${E.ingName(k)} is a basic: ticked, no amount needed.`); return;
   } else {
     const r = E.addToPantry(S.pantry, [{ ...data }]);
     const nid = (r.added[0] || r.merged[0] || {}).id; commitPhoto(nid);
