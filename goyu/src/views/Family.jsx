@@ -10,6 +10,7 @@ import { familyLook, reworkMember, familyVerdict, coordination, memberContext, i
 import { critique, verdictOf } from '../ai/critic.js';
 import { FamilyStrip } from '../components/Members.jsx';
 import { stylingChoices } from '../data/styling.js';
+import { ProfileCard } from '../components/ProfileCard.jsx';
 import FamilyLineup, { GhostFigure } from '../components/FamilyLineup.jsx';
 import UploadModal from '../components/UploadModal.jsx';
 import { useAiMaker } from '../components/AiPhoto.jsx';
@@ -44,6 +45,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
   const styling = member.styling || {};
   const choices = stylingChoices(o, styling);
   const isDress = o.top?.category === 'dress';
+  const [cardOpen, setCardOpen] = useState(false);
   function pick(slot, item) {
     const next = { ...o, [slot]: item };
     if (slot === 'top' && item?.category === 'dress') next.bottom = null;
@@ -57,6 +59,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
           <FamilyLineup members={[member]} compact />
           <Verdict critique={member.critique} />
           <button className="btn sm" disabled={!canSuggest} onClick={onSuggest}>✦ Suggest something else for {them}</button>
+          <button className="btn ghost sm" onClick={() => setCardOpen(true)}>{isMe(member.profile) ? 'Your profile' : `${member.profile.name}'s profile`} (age, height)</button>
           {!canSuggest && <p className="tiny">No other outfit from {possessive(member.profile).toLowerCase()} closet suits this occasion.</p>}
         </div>
         <div className="member-editor-pick">
@@ -100,6 +103,7 @@ function MemberEditor({ member, pool, onChange, onSuggest, canSuggest, onClose }
       <div className="member-editor-foot">
         <button className="btn accent" onClick={onClose}>← Back to the family</button>
       </div>
+      {cardOpen && <ProfileCard id={member.profile.id} onClose={() => setCardOpen(false)} />}
     </Modal>
   );
 }
