@@ -729,12 +729,13 @@ document.addEventListener("click", e => {
 });
 
 /* ---------- wire up ---------- */
-TABS.push("plan");
+TABS.push("plan", "settings");
 RENDER.plan = renderPlan;
+RENDER.settings = () => renderSettingsPage();
 const _home = RENDER.home, _kitchen = RENDER.kitchen, _cook = RENDER.cook;
-RENDER.home = () => { _home(); renderTipJar(); };
+RENDER.home = () => { _home(); };
 RENDER.kitchen = () => { _kitchen(); renderRescue(); afterRescuePaint(); };
-RENDER.cook = () => { _cook(); if (S.ui.cookView === "saved") renderTipJar(); };
+RENDER.cook = () => { _cook(); };
 /* after a rescue action, refresh the whole kitchen (the rescue panel lives at its top) */
 function refreshRescue() { if (S.tab === "kitchen") RENDER.kitchen(); else { renderRescue(); afterRescuePaint(); } renderNavCounts(); }
 document.addEventListener("click", e => {

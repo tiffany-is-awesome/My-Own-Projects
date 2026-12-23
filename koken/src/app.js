@@ -272,6 +272,7 @@ function setTab(t, keepScroll) {
   if (!TABS.includes(t)) t = "home";
   const from = S.tab; S.tab = t;
   document.querySelectorAll(".view").forEach(v => v.hidden = v.id !== "view-" + t);
+  document.body.classList.toggle("on-settings", t === "settings");
   // slide in from the side the section lives on (Home ← Kitchen ← Cook ← Plan), cards settling one after another
   const view = $("#view-" + t), order = ["home", "kitchen", "cook", "plan"];
   if (view && from && from !== t) {
@@ -673,6 +674,53 @@ function renderCook() {
   { const rc = $("#recipeChoices"); if (rc) rc.innerHTML = recipeChoicesHTML(); }
   renderIdeas();
 }
+/* ---------- Settings: its own page, with its own address (#settings) ---------- */
+function openSettingsPage() {
+  if (S.tab !== "settings") S.ui.backTab = S.tab;
+  if ($("#authModal") && !$("#authModal").hidden) closeAuth();
+  if (location.hash !== "#settings") history.pushState({ koken: "settings" }, "", "#settings");
+  setTab("settings");
+}
+function closeSettingsPage() {
+  if (history.state && history.state.koken === "settings") history.back();   // the hashchange brings you back where you were
+  else setTab(S.ui.backTab || "home");
+}
+function renderSettingsPage() {
+  const pushOn = typeof Push !== "undefined" && Push.on();
+  const row = (act, ic, label, sub) => `<button class="btn" data-act="${act}">${icon(ic)}<span>${label}${sub ? `<small>${sub}</small>` : ""}</span></button>`;
+  $("#settingsPage").innerHTML = `
+    <div class="sp-group"><h2>Your kitchen</h2><div class="settings-list">
+      ${row("basics-open", "list", "Your basics", "Salt, oil, soy sauce… no amounts needed")}
+      ${row("recipe-choices", "pot", "Recipe choices", "Time, cuisine, how many people")}
+      ${row("prefs", "leaf", "Diet & equipment", "")}
+    </div></div>
+    <div class="sp-group"><h2>Reminders & your phone</h2><div class="settings-list">
+      ${row("reminders", "clock", "Reminders", pushOn ? `${fmtTime(Push.settings().morning)} and ${fmtTime(Push.settings().evening)}` : "Off")}
+      ${row("install-guide", "home", "Put Koken on your Home Screen", "")}
+      ${row("account", "user", typeof Cloud !== "undefined" && Cloud.user ? "Your account" : "Sign in", "Free AI for receipts, and one kitchen on two phones")}
+      ${row("ai-info", "spark", "Free AI: " + (AI.ready ? "on" : "off"), "")}
+    </div></div>
+    <div class="sp-group"><h2>Help</h2><div class="settings-list">
+      ${row("tour", "info", "How to use Koken (tour)", "")}
+      ${row("video", "play", "Watch the video", "")}
+      ${row("send-feedback", "chat", "Send feedback", "")}
+    </div></div>
+    <section class="treat" aria-labelledby="treatTitle">
+      <div class="treat-art" aria-hidden="true">${MILKTEA_ART}</div>
+      <div class="treat-text"><h2 id="treatTitle">Enjoying Koken?</h2>
+        <p>Koken is free, with no ads, and made by one person. If it's helped you waste less food, you're welcome to buy the developer a milk tea. Thank you ♡</p>
+        ${typeof tipsOn === "function" && tipsOn()
+          ? `<div class="tj-btns">${CONFIG.GCASH_QR ? `<button class="btn tj-gcash" data-act="tip-gcash"><span class="g" aria-hidden="true">G</span>GCash / QR Ph</button>` : ""}${CONFIG.TIP_URL ? `<a class="btn" href="${esc(CONFIG.TIP_URL)}" target="_blank" rel="noopener" data-act="tip-link">${icon("star")}Card / PayPal</a>` : ""}</div>`
+          : `<p class="treat-soon">A way to send one is coming soon.</p>`}
+      </div>
+    </section>`;
+}
+const MILKTEA_ART = `<svg viewBox="0 0 64 80" class="milktea"><path d="M40 4l-6 22" stroke="#F2BE6E" stroke-width="4" stroke-linecap="round"/>
+  <path d="M14 24h36l-4 48a5 5 0 0 1-5 4H23a5 5 0 0 1-5-4z" fill="#F4EEDF" opacity=".95"/><path d="M16.5 40h31l-3 32a4 4 0 0 1-4 3.5H23.5a4 4 0 0 1-4-3.5z" fill="#C89B6D"/>
+  <rect x="11" y="19" width="42" height="7" rx="3.5" fill="#F4EEDF"/>
+  <g fill="#3B2618"><circle cx="25" cy="66" r="3.2"/><circle cx="33" cy="69" r="3.2"/><circle cx="40" cy="65" r="3.2"/><circle cx="29" cy="60" r="3"/><circle cx="37" cy="58.5" r="3"/></g>
+  <path d="M24 33c3-2 6 2 9 0s6 2 9 0" fill="none" stroke="#C89B6D" stroke-width="2" stroke-linecap="round" opacity=".6"/></svg>`;
+
 /* Recipe choices (meals or drinks, people, time, cuisine, diet): set once in Settings. */
 function recipeChoicesHTML() {
   const P = S.prefs;
@@ -1168,20 +1216,8 @@ document.addEventListener("click", e => {
     case "rserv": { const r = getRecipe(S.ui.currentId); const cur = match(r).servings; const n = Math.max(1, Math.min(12, cur + +t.dataset.d)); const test = E.matchRecipe(r, S.pantry, S.staples, opts({ servings: n }));
       if (!test.ok) { toast(`You don't have enough for ${n} servings.`); break; } S.ui.servingsOverride[r.id] = n; renderDetail(); break; }
     case "prefs": openPrefs(); break;
-    case "settings": openModal(`<h2 id="authTitle">Settings</h2>
-      <div class="settings-list">
-        <button class="btn" data-act="account">${icon("user")}${typeof Cloud !== "undefined" && Cloud.user ? "Your account (two phones, one kitchen)" : "Sign in (two phones, one kitchen)"}</button>
-        <button class="btn" data-act="ai-info">${icon("spark")}Free AI: ${AI.ready ? "on" : "off"}</button>
-        <button class="btn" data-act="basics-open">${icon("list")}Your basics (salt, oil…)</button>
-        <button class="btn" data-act="recipe-choices">${icon("pot")}Recipe choices (time, cuisine, people)</button>
-        <button class="btn" data-act="reminders">${icon("clock")}Reminders${Push.on() ? ` <small class="muted">(${fmtTime(Push.settings().morning)} and ${fmtTime(Push.settings().evening)})</small>` : ""}</button>
-        <button class="btn" data-act="install-guide">${icon("home")}Put Koken on your Home Screen</button>
-        <button class="btn" data-act="prefs">${icon("leaf")}Diet & equipment</button>
-        <button class="btn" data-act="tour">${icon("info")}How to use Koken (tour)</button>
-        <button class="btn" data-act="video">${icon("play")}Watch the video</button>
-        <button class="btn" data-act="send-feedback">${icon("chat")}Send feedback</button>
-      </div>
-      <div class="form-actions"><button class="linkbtn" data-act="auth-close">Close</button></div>`, "[data-act=prefs]"); break;
+    case "settings": openSettingsPage(); break;
+    case "settings-back": closeSettingsPage(); break;
     case "send-feedback": closeAuth();
       if (window.SiteFeedback && typeof SiteFeedback.open === "function") SiteFeedback.open();
       else toast("The feedback form couldn't load. Check your connection and try again."); break;
