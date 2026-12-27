@@ -341,6 +341,10 @@ async def main():
             await prog(9 / TOTAL)
             await click(F.locator('nav.nav a[href="#/travel"]'), after=1.0)
             await cap(9, 'Travel: plan ahead', ['Tap any day to plan what to wear: from your saved outfits, or let Goyu suggest one.'], hold=0.2, keep=['.cal-grid .cal-cell.today'])
+            # near the end of a month there may be fewer than 8 days left: plan in next month then
+            moved = await F.locator('.cal-cell:not(.out):not(.past)').count() < 9
+            if moved:
+                await F.get_by_role('button', name='Next month').click(); await wait(0.5)
             day = F.locator('.cal-cell:not(.out):not(.past)').nth(7)
             await click(day, after=1.0)
             await look(F.locator('.modal .pick-grid').first, s=1.25, after=0.6)
@@ -348,6 +352,8 @@ async def main():
             await reset()
             if await F.locator('.modal .close').count():
                 await click(F.locator('.modal .close'), after=0.5)
+            if moved:
+                await F.get_by_role('button', name='Previous month').click(); await wait(0.5)
             await cap(9, 'Whole trips, too', ['Pick the dates and who’s going: Goyu plans every day for everyone, re-using pieces to keep bags light.'], hold=0.1, keep=['.modal .trip-form', '.modal .trip-result .trip-days'])
             await click(F.get_by_role('button', name='✈ Plan a trip'), after=0.5)
             await type_in(F.get_by_placeholder('e.g. Baguio weekend'), 'Baguio')
