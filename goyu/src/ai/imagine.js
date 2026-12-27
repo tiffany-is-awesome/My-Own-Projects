@@ -3,6 +3,10 @@
 // NEVER replaces a photo the user took: it is stored separately (garment.aiImage, outfit.aiLook).
 import { cleanStyling, fastening, armPiece, rollWord } from '../data/styling.js';
 import { loadPuter, puterError } from './claude.js';
+
+/** AI photos need an image model. Goyu's AI is now Claude, which reads photos but doesn't make them, so making
+ *  new AI photos is switched off. AI photos made earlier stay where they are, labelled as AI. */
+export const AI_PHOTOS = false;
 import { CATEGORY_LABEL, canLayer } from '../data/closet.js';
 
 // Tried in order; only a missing/unsupported model moves on to the next one.

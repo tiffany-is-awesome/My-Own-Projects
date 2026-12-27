@@ -103,7 +103,7 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId, star
     const blob = await (await fetch(job.item.image)).blob();
     const ai = await tagGarment(blob, job.item);
     if (ai?.garment) patch(job.key, { asking: false, needsConsent: false, item: clean(autofill({ ...ai.garment, cutout: 'kept-original', autoFields: [] })), taggedBy: ai.provider, sent: 'full photo', error: '', issues: issuesFor(job.issues || [], ai.garment) });
-    else patch(job.key, { asking: false, error: ai?.error || 'Gemini is not available right now. Please fill in the details yourself.' });
+    else patch(job.key, { asking: false, error: ai?.error || 'The AI stylist is not available right now. Please fill in the details yourself.' });
   }
 
   function manual() {
@@ -174,7 +174,7 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId, star
               </li>
             ))}
           </ul>
-          <p className="tiny"><b>On this device:</b> background removal, cropping and color reading. <b>Sent to Google Gemini</b> (through your Puter account, only if you've signed in to it): the cut-out of each piece, to suggest its details. If a cut-out fails, the photo is <b>not</b> sent unless you ask.</p>
+          <p className="tiny"><b>On this device:</b> background removal, cropping and color reading. <b>Sent to Claude</b> (Anthropic's AI, only when you're signed in to Goyu): the cut-out of each piece, to suggest its details. If a cut-out fails, the photo is <b>not</b> sent unless you ask.</p>
         </>
       )}
 
@@ -220,11 +220,11 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId, star
                 {current.item.cutout === 'kept-original' && <p className="small" style={{ color: 'var(--warn)' }}>The piece couldn't be separated from the background, so your photo is kept exactly as taken. Please check the color, which may include some of the background. A plain, contrasting background gives a clean cut-out.</p>}
                 {current.needsConsent && (
                   <div className="consent">
-                    <p className="small">Your photo was <b>not</b> sent to the AI. You can ask Gemini to suggest the details from the <b>whole photo, including its background</b> (sent to Google through your Puter account), or fill them in yourself.</p>
-                    <button className="btn sm" disabled={current.asking} onClick={() => askWithFullPhoto(current)}>{current.asking ? 'Asking Gemini…' : 'Ask Gemini using the whole photo'}</button>
+                    <p className="small">Your photo was <b>not</b> sent to the AI. You can ask Claude to suggest the details from the <b>whole photo, including its background</b> (sent to Anthropic), or fill them in yourself.</p>
+                    <button className="btn sm" disabled={current.asking} onClick={() => askWithFullPhoto(current)}>{current.asking ? 'Asking Claude…' : 'Ask Claude using the whole photo'}</button>
                   </div>
                 )}
-                {current.sent && <p className="tiny">Sent to Gemini: the {current.sent}.</p>}
+                {current.sent && <p className="tiny">Sent to Claude: the {current.sent}.</p>}
                 {current.item.aiNote && <p className="small muted">“{current.item.aiNote}”</p>}
                 {current.error && <p className="tiny" style={{ color: 'var(--warn)' }}>{current.error}</p>}
               </div>

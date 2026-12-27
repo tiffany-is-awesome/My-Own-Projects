@@ -1,4 +1,6 @@
-// Claude connection layer. One interface, two transports, graceful fallback.
+// AI connection layer: Claude, through Goyu's own server function (goyu-ai on Supabase), which holds the key.
+// Visitors sign in to Goyu to use it; everyone else (and anyone over the daily limit) gets the rules engine.
+// Inside the claude.ai preview, the preview's own Claude stands in. Puter is no longer used for AI.
 //   provider.json(prompt, { images?: Blob[], tier?: 'quick'|'default'|'complex' }) → parsed JSON
 // See src/config.js for how each transport is switched on.
 import { useEffect, useState } from 'react';
@@ -148,7 +150,7 @@ export function puterSignIn() {
 }
 export function puterSignOut() { try { window.puter?.auth?.signOut(); } catch { /* ignore */ } notify(); }
 
-// Optional backup: the unique-ava-ai Supabase function (needs a key on the server; off by default).
+// Claude through goyu-ai: the key lives on the server; sign-in and a daily limit protect the bill.
 async function fromProxy() {
   if (!CONFIG.AI_PROXY_URL) return null;
   let status = null;
@@ -159,7 +161,8 @@ async function fromProxy() {
   if (!status) return null;                       // unreachable (e.g. inside the claude.ai preview)
   if (!status.ready) { notSetUp = true; return null; } // reachable, but no AI key added yet
   return {
-    name: status.provider || 'Gemini',
+    name: status.provider || 'Claude',
+    via: 'goyu',
     images: true,
     needsLogin: true,
     async json(prompt, { images, tier = 'default', signal } = {}) {
@@ -179,6 +182,7 @@ async function fromProxy() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(body.error || `AI error ${res.status}`), { code: res.status === 429 ? 'rate_limited' : res.status === 401 ? 'not_signed_in' : 'upstream_error', serverMessage: body.error });
+      if (!String(body.text || '').trim()) throw Object.assign(new Error('Empty answer'), { code: 'upstream_error' });
       return parseJsonLoose(body.text);
     },
   };
@@ -190,10 +194,9 @@ export function __setProviderForTests(p) { providerPromise = p === undefined ? n
 /** Resolves the best available provider, or null (→ rules engine). */
 export function getClaude() {
   if (disabledReason) return Promise.resolve(null);
-  // Live site: Gemini through Puter (no key). Inside the claude.ai preview, which blocks outside
-  // scripts, Claude stands in.
+  // Live site: Claude through goyu-ai. Inside the claude.ai preview, which blocks outside scripts, its Claude stands in.
   const inClaudeFrame = typeof window !== 'undefined' && !!window.claude && window.top !== window;
-  if (!providerPromise) providerPromise = (async () => (inClaudeFrame ? await fromClaudeAi() : null) || (await fromProxy()) || fromPuter())();
+  if (!providerPromise) providerPromise = (async () => (inClaudeFrame ? await fromClaudeAi() : null) || (await fromProxy()))();
   return providerPromise;
 }
 
@@ -207,12 +210,12 @@ export function noteFailure(e) {
 export function friendlyError(e) {
   switch (e?.code) {
     case 'not_granted': return 'AI access was declined, so Goyu is using its built-in rules engine.';
-    case 'rate_limited': return e.serverMessage || 'The AI is busy or the daily limit was reached. Try again later.';
+    case 'rate_limited': return e.serverMessage || 'The AI is busy or today\'s AI limit was reached. Try again later; the rules engine still works.';
     case 'session_expired': return 'Please sign in again.';
     case 'image_rejected': return 'The AI could not read that image. Try another photo.';
     case 'invalid_json': return 'The AI answered in an unexpected format. Try again.';
     case 'cancelled': return '';
-    case 'not_signed_in': return 'Gemini is off because you\'re not signed in to Puter (free). These outfits come from the built-in rules engine.';
+    case 'not_signed_in': return 'The AI stylist (Claude) is for signed-in accounts. These outfits come from the built-in rules engine.';
     default: return (e?.serverMessage ? e.serverMessage + ' ' : '') + 'Showing the built-in rules engine instead.';
   }
 }

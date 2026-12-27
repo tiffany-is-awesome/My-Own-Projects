@@ -37,6 +37,14 @@
 
 
 
+## The AI stylist is now Claude; Puter removed (2026-12-27)
+- Puter was "free" only for the developer: each visitor's own Puter allowance ran out and Puter then asked *them* to pay. Goyu no longer uses Puter at all.
+- The AI stylist is now Claude (Anthropic), through Goyu's own server function, `goyu-ai` (supabase/functions/goyu-ai). The key is a server secret (ANTHROPIC_API_KEY), never in the page. It uses Claude Haiku 5.5, the cheapest model.
+- The site owner pays per use, so it's guarded: AI is for signed-in accounts only; each person gets 30 AI requests a day and everyone together 300 a day (both adjustable), counted in the database (goyu_ai_usage, private to the server). Over a limit, or before the key is added, the built-in rules engine styles everything, with a plain message.
+- Claude reads clothing photos (cut-outs) and picks outfits; it doesn't make pictures, so making new "realistic AI photos" is switched off. AI photos made earlier still show, labelled as AI.
+- All wording updated (header badge, Create, Add clothes, Inspiration, the tour, Settings, privacy list: by default, Anthropic doesn't train on API data).
+- Tests: claude.py (14, with a fake goyu-ai); the two AI-photo tests are retired.
+
 ## A milk tea for the developer (2026-12-23)
 - Settings has a small, polite section: "Has Goyu made getting dressed easier? Treat the developer to a milk tea". No payment options yet: it says plainly that ways to send a treat are coming soon (no buttons that go nowhere). Home and the footer stay quiet until a way to pay is set in config.js.
 - Walkthrough video re-filmed: the new Home with its clothing rail, "take photos with your camera", no lookbook sharing, and a short stop at the milk tea section (2:52, no sound).

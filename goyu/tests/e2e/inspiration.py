@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg.goto(URL+'#/inspiration'); pg.wait_for_timeout(500)
     pg.get_by_role('button', name='+ Add inspiration').click(); pg.wait_for_timeout(400)
     txt=pg.locator('.modal').inner_text()
-    ok('explains keyword matching vs AI photo reading', 'keyword' in txt.lower() and 'gemini' in txt.lower())
+    ok('explains keyword matching vs AI photo reading', 'keyword' in txt.lower() and 'claude' in txt.lower())
     area=pg.locator('.modal textarea, .modal input[type=text]').first
     area.fill('cream cable knit sweater, wide olive trousers, white sneakers, red beret')
     pg.wait_for_timeout(300)

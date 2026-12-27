@@ -1,4 +1,4 @@
-// AI stylist features (Gemini via Puter on the live site). Every function returns
+// AI stylist features (Claude, through Goyu's goyu-ai server function, on the live site). Every function returns
 // { error } / { offline } instead of throwing, so callers fall back to the rules engine.
 // Whatever the AI suggests is VALIDATED by the rules engine before it is shown.
 import { getClaude, noteFailure } from './claude.js';
