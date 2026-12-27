@@ -2393,14 +2393,20 @@ async function uploadCover(blob) {
 
 /*NOAI*/
 /* --- Price guide: the owner's own rules, plain math ---
-   setting price_rules = [{ on: "cat" | "format", v: "Kids", op: "price" | "add", n: 20 }]
-   the first matching "price" rule sets the price (none: the default price), then every matching "add" goes on top */
-const priceRules = () => (Array.isArray(settings.price_rules) ? settings.price_rules : []).filter(r => r && r.v);
+   setting price_rules = [{ on: "cat" | "format" | "thickness" | "condition" | "store", v: "Kids", op: "price" | "add" | "less", n: 20 }]
+   for "store", v is an amount: the rule fits books that cost that much or more to buy, and only the highest amount reached counts
+   the first matching "price" rule sets the price (none: the default price), then every "add" goes on top and every "less" comes off */
+const THICKS = ["Thin", "Medium", "Thick"], CONDS = ["Like new", "Good", "Worn"];
+const priceRules = () => (Array.isArray(settings.price_rules) ? settings.price_rules : []).filter(r => r && (r.v || r.on === "store"));
 function guidePrice(x) {
-  const fits = r => r.on === "format" ? norm(x.format || "") === norm(r.v) : (x.categories || []).some(c => norm(c) === norm(r.v));
-  const hit = priceRules().filter(fits), base = hit.find(r => r.op !== "add"), adds = hit.filter(r => r.op === "add");
-  const price = Math.round(((base ? Number(base.n) || 0 : Number(settings.default_price) || 0) + adds.reduce((s, r) => s + (Number(r.n) || 0), 0)) * 100) / 100;
-  return { price, why: [`${base ? base.v : "Every other book"} ${money(base ? base.n : settings.default_price)}`, ...adds.map(r => `${r.v} +${money(r.n)}`)].join(", ") };
+  const store = Number(x.store_price) || 0, kind = r => r.op === "add" || r.op === "less" ? r.op : "price";
+  const fits = r => r.on === "store" ? Number(r.v) > 0 && store >= Number(r.v) : r.on === "cat" || !r.on ? (x.categories || []).some(c => norm(c) === norm(r.v)) : norm(x[r.on] || "") === norm(r.v);
+  let hit = priceRules().filter(fits);
+  hit = hit.filter(r => r.on !== "store" || !hit.some(o => o.on === "store" && kind(o) === kind(r) && Number(o.v) > Number(r.v)));
+  const base = hit.find(r => kind(r) === "price"), extra = hit.filter(r => kind(r) !== "price");
+  const say = r => r.on === "store" ? `Costs ${money(r.v)} or more to buy` : r.on === "condition" ? `${r.v} condition` : r.v;
+  const sum = extra.reduce((s, r) => s + (kind(r) === "add" ? 1 : -1) * (Number(r.n) || 0), base ? Number(base.n) || 0 : Number(settings.default_price) || 0);
+  return { price: Math.max(0, Math.round(sum * 100) / 100), why: [`${base ? say(base) : "Every other book"} ${money(base ? base.n : settings.default_price)}`, ...extra.map(r => `${say(r)} ${kind(r) === "add" ? "+" : "−"}${money(r.n)}`)].join(", ") };
 }
 function priceNote(d) {
   const g = guidePrice(d.data);
@@ -2416,7 +2422,7 @@ function reprice(d, root) {
 }
 const draftOf = el => { const c = el.closest(".draft[data-i]"); return c ? [drafts[c.dataset.i], c] : el.closest("#edForm") ? [window.__editDraft, $("edForm")] : []; };
 document.addEventListener("input", e => {
-  const k = e.target.dataset && e.target.dataset.k; if (k !== "price" && k !== "format") return;
+  const k = e.target.dataset && e.target.dataset.k; if (!["price", "format", "thickness", "condition", "store_price"].includes(k)) return;
   const [d, root] = draftOf(e.target); if (!d) return;
   if (k === "price") d.priceSet = true;
   reprice(d, root);
@@ -2430,16 +2436,17 @@ function renderGuide() {
   const box = $("guideBox"); if (!box) return;
   const rules = priceRules(); if (guideOpen === null) guideOpen = !rules.length;
   const opt = (on, v, r) => `<option value="${on}:${esc(v)}" ${r.on === on && r.v === v ? "selected" : ""}>${esc(v)}</option>`;
+  const group = (label, on, all, r) => `<optgroup label="${label}">${names(on, all).map(x => opt(on, x, r)).join("")}</optgroup>`;
   const names = (on, all) => [...new Set([...all, ...rules.filter(r => r.on === on).map(r => r.v)])];
   box.innerHTML = `<details class="panel" style="margin-top:16px;padding:16px 20px" ${guideOpen ? "open" : ""}><summary style="cursor:pointer"><b>Price guide</b> <span style="color:var(--soft)">· ${rules.length ? `${rules.length} rule${rules.length === 1 ? "" : "s"}` : "set your prices once, and they fill in by themselves"}</span></summary>
-    <p style="color:var(--soft);font-size:14px;margin:8px 0 12px">When you add a book and tap its categories or cover type, the price fills in from these rules. You can still type a different price on any book. Books already on your shelf keep their prices.</p>
-    ${rules.map((r, i) => `<div class="pgrow" data-i="${i}"><select class="in" data-f="what" aria-label="Which books"><optgroup label="Categories">${names("cat", CATS).map(c => opt("cat", c, r)).join("")}</optgroup><optgroup label="Cover type">${names("format", FORMATS).map(f => opt("format", f, r)).join("")}</optgroup></select>
-      <select class="in" data-f="op" aria-label="Cost or add"><option value="price">cost</option><option value="add" ${r.op === "add" ? "selected" : ""}>add on top</option></select>
+    <p style="color:var(--soft);font-size:14px;margin:8px 0 12px">When you add a book, its weekly price fills in from these rules. They can use its categories, cover type (like Board book), thickness, condition, and what it costs in a store. You can still type a different price on any book. Books already on your shelf keep their prices.</p>
+    ${rules.map((r, i) => `<div class="pgrow" data-i="${i}"><select class="in" data-f="what" aria-label="Which books">${group("Categories", "cat", CATS, r)}${group("Cover type", "format", FORMATS, r)}${group("Thickness", "thickness", THICKS, r)}${group("Condition", "condition", CONDS, r)}<optgroup label="Store price"><option value="store:" ${r.on === "store" ? "selected" : ""}>Costs a lot to buy</option></optgroup></select>${r.on === "store" ? `<span>${esc(settings.currency || "₱")}</span><input class="in" data-f="min" type="number" min="1" step="1" value="${esc(r.v || "")}" placeholder="How much?" aria-label="Store price, this much or more"><span>or more in a store</span>` : ""}
+      <select class="in" data-f="op" aria-label="Cost, add or take off"><option value="price">rents for</option><option value="add" ${r.op === "add" ? "selected" : ""}>add on top</option><option value="less" ${r.op === "less" ? "selected" : ""}>take off</option></select>
       <span>${esc(settings.currency || "₱")}</span><input class="in" data-f="n" type="number" min="0" step="1" value="${esc(r.n ?? "")}" aria-label="Amount">
       <span class="pgend"><button type="button" class="edi" data-mv="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button type="button" class="edi" data-mv="1" ${i < rules.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button type="button" class="edi" data-rm aria-label="Remove">×</button></span></div>`).join("")}
-    <div class="pgrow"><b>Every other book</b> costs <span>${esc(settings.currency || "₱")}</span><input class="in" id="pgDef" type="number" min="0" step="1" value="${esc(settings.default_price ?? 0)}" aria-label="Price for every other book"></div>
+    <div class="pgrow"><b>Every other book</b> rents for <span>${esc(settings.currency || "₱")}</span><input class="in" id="pgDef" type="number" min="0" step="1" value="${esc(settings.default_price ?? 0)}" aria-label="Price for every other book"></div>
     <div class="rowbtns" style="margin-top:6px"><button type="button" class="btn small" id="pgAdd">+ Add a rule</button></div>
-    <p style="color:var(--soft);font-size:13px;margin:10px 0 0">If a book fits two prices, the one higher on the list wins. "Add on top" amounts are always added, like ₱10 more for hardcovers. Changes save by themselves.</p></details>`;
+    <p style="color:var(--soft);font-size:13px;margin:10px 0 0">If a book fits two prices, the one higher on the list wins. "Add on top" and "take off" amounts always count too, so several can apply to one book. For store prices, only the highest amount the book reaches counts. Changes save by themselves.</p></details>`;
   box.querySelector("details").ontoggle = e => guideOpen = e.target.open;
   const save = async (key, value) => {
     const old = settings[key]; settings[key] = value;
@@ -2451,7 +2458,7 @@ function renderGuide() {
   const cur = () => priceRules().map(r => ({ ...r }));
   box.querySelectorAll(".pgrow[data-i]").forEach(row => {
     const i = Number(row.dataset.i), on = (s, f) => row.querySelectorAll(s).forEach(f);
-    on("[data-f]", el => el.onchange = () => { const l = cur(), f = el.dataset.f; if (f === "what") { const j = el.value.indexOf(":"); l[i].on = el.value.slice(0, j); l[i].v = el.value.slice(j + 1); } else if (f === "n") l[i].n = Math.max(0, Number(el.value || 0)); else l[i].op = el.value; save("price_rules", l); });
+    on("[data-f]", el => el.onchange = () => { const l = cur(), f = el.dataset.f; if (f === "what") { const j = el.value.indexOf(":"); l[i].on = el.value.slice(0, j); l[i].v = el.value.slice(j + 1); } else if (f === "min") l[i].v = el.value ? String(Math.max(1, Number(el.value) || 1)) : ""; else if (f === "n") l[i].n = Math.max(0, Number(el.value || 0)); else l[i].op = el.value; save("price_rules", l); });
     on("[data-mv]", b => b.onclick = () => { const l = cur(), j = i + Number(b.dataset.mv); [l[i], l[j]] = [l[j], l[i]]; save("price_rules", l); });
     on("[data-rm]", b => b.onclick = () => { const l = cur(); l.splice(i, 1); save("price_rules", l); });
   });
@@ -2468,7 +2475,9 @@ function draftFields(d, i) {
       <div><label class="f" for="d${i}age">Ages</label><input class="in" id="d${i}age" data-k="age_group" value="${v("age_group")}"></div>
       <div><label class="f" for="d${i}ed">Edition note (optional)</label><input class="in" id="d${i}ed" data-k="edition" maxlength="80" placeholder="Like: bigger, color pages" value="${v("edition")}"></div>
       <div><label class="f" for="d${i}fmt">Cover type</label><select class="in" id="d${i}fmt" data-k="format"><option value="">Not sure</option>${[...new Set([...FORMATS, ...(d.data.format ? [d.data.format] : [])])].map(f => `<option ${d.data.format === f ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></div>
-      <div><label class="f" for="d${i}price">Price per week</label><input class="in" id="d${i}price" data-k="price" type="number" min="0" step="1" value="${v("price")}"><small class="pnote" data-pnote>${priceNote(d)}</small></div>
+      ${[["thickness", "Thickness", THICKS], ["condition", "Condition", CONDS]].map(([k, l, all]) => `<div><label class="f" for="d${i}${k}">${l}</label><select class="in" id="d${i}${k}" data-k="${k}"><option value="">Not set</option>${all.map(o => `<option ${d.data[k] === o ? "selected" : ""}>${o}</option>`).join("")}</select></div>`).join("")}
+      <div><label class="f" for="d${i}store">Price in a store</label><input class="in" id="d${i}store" data-k="store_price" type="number" min="0" step="1" placeholder="Optional" value="${v("store_price")}"></div>
+      <div><label class="f" for="d${i}price">Rent per week</label><input class="in" id="d${i}price" data-k="price" type="number" min="0" step="1" value="${v("price")}"><small class="pnote" data-pnote>${priceNote(d)}</small></div>
     </div>
     <div class="f">Categories <span style="font-weight:400;color:var(--soft)">(tap to add or remove)</span></div>
     <div class="cats catpick">${[...new Set([...CATS, ...(d.data.categories || [])])].map(c => `<button type="button" class="chip small" data-pick="${esc(c)}" aria-pressed="${(d.data.categories || []).includes(c)}">${esc(c)}</button>`).join("")}</div>
@@ -2534,7 +2543,7 @@ async function saveDraft(d) {
   if (!d.dupOk) { const n = sameBooks(x.title, x.author); if (n) { d.state = "dupe"; d.dupN = n; return; } }
   try {
     const cover_url = d.blob ? await uploadCover(d.blob) : null;
-    const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: x.price === "" || x.price == null ? guidePrice(x).price : Number(x.price), cover_url };
+    const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, thickness: x.thickness || null, condition: x.condition || null, store_price: x.store_price === "" || x.store_price == null ? null : Math.max(0, Number(x.store_price) || 0), edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: x.price === "" || x.price == null ? guidePrice(x).price : Number(x.price), cover_url };
     const { error } = await db.from("librow_books").insert(row);
     if (error) throw error;
     d.state = "saved";
@@ -2649,7 +2658,7 @@ function editBook(b) {
     if (!b.id && sameBooks(x.title, x.author) && !armed($("edSave"), "Already on the shelf. Tap again to add another copy")) { $("edErr").textContent = `You already have a book called "${x.title.trim()}". Tap again if this is another copy.`; return; }
     $("edSave").disabled = true;
     try {
-      const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: Number(x.price || 0), status: $("edStatus").value, updated_at: new Date().toISOString() };
+      const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, thickness: x.thickness || null, condition: x.condition || null, store_price: x.store_price === "" || x.store_price == null ? null : Math.max(0, Number(x.store_price) || 0), edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: Number(x.price || 0), status: $("edStatus").value, updated_at: new Date().toISOString() };
       if (b.id && row.status !== b.status) { await fetchRentals().catch(() => {}); const o = inOpenOrder(b.id); if (o) throw new Error(`This book is in order ${o.code} (${o.customer_name}), so its status changes through On loan or Rentals. Everything else can be saved: set Status back to what it was.`); }
       if (newBlob) row.cover_url = await uploadCover(newBlob);
       const { error } = b.id ? await db.from("librow_books").update(row).eq("id", b.id) : await db.from("librow_books").insert(row);
@@ -2675,7 +2684,7 @@ function editBook(b) {
 
 /* --- Spreadsheet tab (live, saves as you type) --- */
 let sheetKind = "books", sheetSort = { k: "created_at", dir: -1 }, sheetRows = [], liveCh = null;
-const BOOK_COLS = [["title","Title"],["author","Author"],["illustrator","Illustrator"],["categories","Categories"],["age_group","Ages"],["format","Cover"],["edition","Edition"],["price","Price/week"],["status","Status"],["created_at","Added",1],["times","Times rented",1],["earned","Earned",1]];
+const BOOK_COLS = [["title","Title"],["author","Author"],["illustrator","Illustrator"],["categories","Categories"],["age_group","Ages"],["format","Cover"],["edition","Edition"],["thickness","Thickness"],["condition","Condition"],["store_price","Store price"],["price","Price/week"],["status","Status"],["created_at","Added",1],["times","Times rented",1],["earned","Earned",1]];
 const RENT_COLS = [["code","Code",1],["created_at","Ordered",1],["customer_name","Customer"],["customer_contact","Contact"],["payment_method","Payment",1],["books","Books",1],["total","Total"],["fees","Fees",1],["owed","Still owes",1],["status","Status",1],["pickup_date","Pickup day"],["due_at","Due",1],["returned_at","Returned",1],["notes","Notes"]];
 function stopLive() { if (liveCh) { db.removeChannel(liveCh); liveCh = null; } }
 async function loadSheet() {
@@ -2746,13 +2755,13 @@ function visibleRows() {
 }
 function drawSheet(flashId) {
   const cols = sheetKind === "books" ? BOOK_COLS : RENT_COLS;
-  const opts = sheetKind === "books" ? { status: ["available", "reserved", "rented", "hidden"] } : { status: ["requested", "picked_up", "returned", "cancelled"] };
+  const opts = sheetKind === "books" ? { status: ["available", "reserved", "rented", "hidden"], thickness: ["", ...THICKS], condition: ["", ...CONDS] } : { status: ["requested", "picked_up", "returned", "cancelled"] };
   $("sheetHead").innerHTML = `<tr>${cols.map(c => `<th data-sort="${c[0]}">${esc(c[1])}${sheetSort.k === c[0] ? (sheetSort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
   const rows = visibleRows();
   $("sheetBody").innerHTML = rows.map(r => `<tr data-id="${r.id}" class="${r.id === flashId ? "flash" : ""}">${cols.map(([k, , ro]) => {
     if (ro || r.deleted_at) return `<td class="ro">${esc(cellText(k, r[k]))}</td>`;
     if (opts[k]) return `<td><select data-k="${k}" aria-label="${k}">${opts[k].map(o => `<option ${String(r[k] ?? "") === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></td>`;
-    const type = ["price", "total"].includes(k) ? `type="number" step="0.25" min="0"` : k === "pickup_date" ? `type="date"` : "";
+    const type = ["price", "total", "store_price"].includes(k) ? `type="number" step="0.25" min="0"` : k === "pickup_date" ? `type="date"` : "";
     return `<td${k === "categories" ? ' style="min-width:240px"' : ""}><input data-k="${k}" ${type} value="${esc(Array.isArray(r[k]) ? r[k].join(", ") : r[k] ?? "")}" aria-label="${k}"></td>`;
   }).join("")}</tr>`).join("");
   $("sheetCount").textContent = `${rows.length} row${rows.length === 1 ? "" : "s"}`;
@@ -2761,6 +2770,7 @@ async function saveCell(e) {
   const el = e.target, tr = el.closest("tr"), k = el.dataset.k; if (!k) return;
   let v = el.value;
   if (["price", "total"].includes(k)) v = Number(v || 0);
+  if (k === "store_price" && v !== "") v = Math.max(0, Number(v) || 0);
   if (k === "title" && !String(v).trim()) { toast("A title can't be empty"); return refreshSheet(); }
   if (k === "categories") v = String(v).split(",").map(c => c.trim()).filter(Boolean).map(c => CATS.find(x => norm(x) === norm(c)) || c);
   else if (v === "") v = null;
