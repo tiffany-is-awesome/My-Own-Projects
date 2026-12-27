@@ -1013,6 +1013,13 @@ footer::before{background:#e9c27a}
 .shelfwrap .fo{height:246px;--fw:136px;margin:0 10px 0 41px;transform:rotate(-10deg);transform-origin:0 100%}
 @container (max-width:480px){.shelfwrap .fo{height:170px;--fw:100px;margin:0 8px 0 29px}}
 </style>
+<style id="priceGuideCss">/*PRICEGUIDE*/
+.pgrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.pgrow .in{width:auto;margin:0}.pgrow select.in{max-width:210px}.pgrow input.in{width:96px}
+.pgrow .pgend{margin-left:auto;display:flex;gap:6px}
+.pnote{display:block;font-size:13px;line-height:1.4;color:var(--soft);margin-top:4px}
+.pnote button{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--main);text-decoration:underline;cursor:pointer}
+</style>
 <style id="moveSecCss">/*MOVESECTIONS*/
 .secbar{display:flex;align-items:center;gap:6px;margin:0 0 8px;font:600 13px 'Nunito Sans',sans-serif;color:var(--soft)}
 .secbar span{margin-right:auto}
@@ -2385,6 +2392,72 @@ async function uploadCover(blob) {
 }
 
 /*NOAI*/
+/* --- Price guide: the owner's own rules, plain math ---
+   setting price_rules = [{ on: "cat" | "format", v: "Kids", op: "price" | "add", n: 20 }]
+   the first matching "price" rule sets the price (none: the default price), then every matching "add" goes on top */
+const priceRules = () => (Array.isArray(settings.price_rules) ? settings.price_rules : []).filter(r => r && r.v);
+function guidePrice(x) {
+  const fits = r => r.on === "format" ? norm(x.format || "") === norm(r.v) : (x.categories || []).some(c => norm(c) === norm(r.v));
+  const hit = priceRules().filter(fits), base = hit.find(r => r.op !== "add"), adds = hit.filter(r => r.op === "add");
+  const price = Math.round(((base ? Number(base.n) || 0 : Number(settings.default_price) || 0) + adds.reduce((s, r) => s + (Number(r.n) || 0), 0)) * 100) / 100;
+  return { price, why: [`${base ? base.v : "Every other book"} ${money(base ? base.n : settings.default_price)}`, ...adds.map(r => `${r.v} +${money(r.n)}`)].join(", ") };
+}
+function priceNote(d) {
+  const g = guidePrice(d.data);
+  if (!d.priceSet) return `From your price guide: ${esc(g.why)}`;
+  return Number(d.data.price) === g.price ? "Same as your price guide" : `Your guide says ${money(g.price)}. <button type="button" data-useguide>Use it</button>`;
+}
+/* fill in the price from the guide, unless she typed one herself */
+function reprice(d, root) {
+  if (!d.priceSet) d.data.price = guidePrice(d.data).price;
+  const inp = root && root.querySelector('[data-k="price"]'), n = root && root.querySelector("[data-pnote]");
+  if (inp && !d.priceSet) inp.value = d.data.price;
+  if (n) n.innerHTML = priceNote(d);
+}
+const draftOf = el => { const c = el.closest(".draft[data-i]"); return c ? [drafts[c.dataset.i], c] : el.closest("#edForm") ? [window.__editDraft, $("edForm")] : []; };
+document.addEventListener("input", e => {
+  const k = e.target.dataset && e.target.dataset.k; if (k !== "price" && k !== "format") return;
+  const [d, root] = draftOf(e.target); if (!d) return;
+  if (k === "price") d.priceSet = true;
+  reprice(d, root);
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-useguide]"); if (!b) return;
+  const [d, root] = draftOf(b); if (d) { d.priceSet = false; reprice(d, root); }
+});
+let guideOpen = null;
+function renderGuide() {
+  const box = $("guideBox"); if (!box) return;
+  const rules = priceRules(); if (guideOpen === null) guideOpen = !rules.length;
+  const opt = (on, v, r) => `<option value="${on}:${esc(v)}" ${r.on === on && r.v === v ? "selected" : ""}>${esc(v)}</option>`;
+  const names = (on, all) => [...new Set([...all, ...rules.filter(r => r.on === on).map(r => r.v)])];
+  box.innerHTML = `<details class="panel" style="margin-top:16px;padding:16px 20px" ${guideOpen ? "open" : ""}><summary style="cursor:pointer"><b>Price guide</b> <span style="color:var(--soft)">· ${rules.length ? `${rules.length} rule${rules.length === 1 ? "" : "s"}` : "set your prices once, and they fill in by themselves"}</span></summary>
+    <p style="color:var(--soft);font-size:14px;margin:8px 0 12px">When you add a book and tap its categories or cover type, the price fills in from these rules. You can still type a different price on any book. Books already on your shelf keep their prices.</p>
+    ${rules.map((r, i) => `<div class="pgrow" data-i="${i}"><select class="in" data-f="what" aria-label="Which books"><optgroup label="Categories">${names("cat", CATS).map(c => opt("cat", c, r)).join("")}</optgroup><optgroup label="Cover type">${names("format", FORMATS).map(f => opt("format", f, r)).join("")}</optgroup></select>
+      <select class="in" data-f="op" aria-label="Cost or add"><option value="price">cost</option><option value="add" ${r.op === "add" ? "selected" : ""}>add on top</option></select>
+      <span>${esc(settings.currency || "₱")}</span><input class="in" data-f="n" type="number" min="0" step="1" value="${esc(r.n ?? "")}" aria-label="Amount">
+      <span class="pgend"><button type="button" class="edi" data-mv="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button type="button" class="edi" data-mv="1" ${i < rules.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button type="button" class="edi" data-rm aria-label="Remove">×</button></span></div>`).join("")}
+    <div class="pgrow"><b>Every other book</b> costs <span>${esc(settings.currency || "₱")}</span><input class="in" id="pgDef" type="number" min="0" step="1" value="${esc(settings.default_price ?? 0)}" aria-label="Price for every other book"></div>
+    <div class="rowbtns" style="margin-top:6px"><button type="button" class="btn small" id="pgAdd">+ Add a rule</button></div>
+    <p style="color:var(--soft);font-size:13px;margin:10px 0 0">If a book fits two prices, the one higher on the list wins. "Add on top" amounts are always added, like ₱10 more for hardcovers. Changes save by themselves.</p></details>`;
+  box.querySelector("details").ontoggle = e => guideOpen = e.target.open;
+  const save = async (key, value) => {
+    const old = settings[key]; settings[key] = value;
+    const { error } = await db.from("librow_settings").upsert([{ key, value }]);
+    if (error) settings[key] = old;
+    toast(error ? "Not saved: " + error.message : "Price guide saved"); renderGuide();
+    document.querySelectorAll(".draft[data-i]").forEach(c => reprice(drafts[c.dataset.i], c));
+  };
+  const cur = () => priceRules().map(r => ({ ...r }));
+  box.querySelectorAll(".pgrow[data-i]").forEach(row => {
+    const i = Number(row.dataset.i), on = (s, f) => row.querySelectorAll(s).forEach(f);
+    on("[data-f]", el => el.onchange = () => { const l = cur(), f = el.dataset.f; if (f === "what") { const j = el.value.indexOf(":"); l[i].on = el.value.slice(0, j); l[i].v = el.value.slice(j + 1); } else if (f === "n") l[i].n = Math.max(0, Number(el.value || 0)); else l[i].op = el.value; save("price_rules", l); });
+    on("[data-mv]", b => b.onclick = () => { const l = cur(), j = i + Number(b.dataset.mv); [l[i], l[j]] = [l[j], l[i]]; save("price_rules", l); });
+    on("[data-rm]", b => b.onclick = () => { const l = cur(); l.splice(i, 1); save("price_rules", l); });
+  });
+  $("pgDef").onchange = e => save("default_price", Math.max(0, Number(e.target.value || 0)));
+  $("pgAdd").onclick = async () => { const l = cur(), c = CATS.find(x => !l.some(r => r.on !== "format" && r.v === x)) || CATS[0]; l.push({ on: "cat", v: c, op: "price", n: Number(settings.default_price) || 0 }); await save("price_rules", l); const s = $("guideBox")?.querySelectorAll('[data-f="what"]'); if (s && s.length) s[s.length - 1].focus(); };
+}
 /* --- Add books tab --- */
 function draftFields(d, i) {
   const v = k => esc(d.data[k] ?? "");
@@ -2395,7 +2468,7 @@ function draftFields(d, i) {
       <div><label class="f" for="d${i}age">Ages</label><input class="in" id="d${i}age" data-k="age_group" value="${v("age_group")}"></div>
       <div><label class="f" for="d${i}ed">Edition note (optional)</label><input class="in" id="d${i}ed" data-k="edition" maxlength="80" placeholder="Like: bigger, color pages" value="${v("edition")}"></div>
       <div><label class="f" for="d${i}fmt">Cover type</label><select class="in" id="d${i}fmt" data-k="format"><option value="">Not sure</option>${[...new Set([...FORMATS, ...(d.data.format ? [d.data.format] : [])])].map(f => `<option ${d.data.format === f ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></div>
-      <div><label class="f" for="d${i}price">Price per week</label><input class="in" id="d${i}price" data-k="price" type="number" min="0" step="1" value="${v("price")}"></div>
+      <div><label class="f" for="d${i}price">Price per week</label><input class="in" id="d${i}price" data-k="price" type="number" min="0" step="1" value="${v("price")}"><small class="pnote" data-pnote>${priceNote(d)}</small></div>
     </div>
     <div class="f">Categories <span style="font-weight:400;color:var(--soft)">(tap to add or remove)</span></div>
     <div class="cats catpick">${[...new Set([...CATS, ...(d.data.categories || [])])].map(c => `<button type="button" class="chip small" data-pick="${esc(c)}" aria-pressed="${(d.data.categories || []).includes(c)}">${esc(c)}</button>`).join("")}</div>
@@ -2411,7 +2484,7 @@ function renderScan() {
       <input id="photos" type="file" accept="image/*" multiple>
     </label>
     <div class="rowbtns"><button class="btn light" id="addBlank">+ Add a book without a photo</button></div>
-    <p style="color:var(--soft);font-size:14px;margin:10px 2px">The price starts at your default, ${money(settings.default_price)} a week. Change the default in Settings, or type a different price on any book.</p>
+    <div id="guideBox" style="margin-bottom:14px"></div>
     ${drafts.length ? `<div class="rowbtns"><button class="btn" id="saveAll" ${pending ? "" : "disabled"}>Save all ready books (${pending})</button><button class="btn light" id="clearDone">Clear saved</button></div>` : ""}
     <div class="drafts">${drafts.map((d, i) => `
       <div class="draft" data-i="${i}">
@@ -2427,11 +2500,12 @@ function renderScan() {
             <button class="btn light small" data-act="drop">Discard</button></div>` : d.state === "saved" ? `<p style="margin:6px 0 0"><b>${esc(d.data.title)}</b> by ${esc(d.data.author || "unknown")}</p>` : ""}
         </div>
       </div>`).join("")}</div>`;
-  $("addBlank").onclick = () => { drafts.unshift({ blob: null, preview: "", state: "ready", data: { price: settings.default_price } }); renderScan(); const t = $("d0title"); if (t) t.focus(); };
+  renderGuide();
+  $("addBlank").onclick = () => { drafts.unshift({ blob: null, preview: "", state: "ready", data: { price: guidePrice({}).price } }); renderScan(); const t = $("d0title"); if (t) t.focus(); };
   $("photos").onchange = async e => {
     const files = [...e.target.files];
     for (const f of files) {
-      try { const blob = await shrink(f); drafts.unshift({ blob, preview: URL.createObjectURL(blob), state: "ready", data: { price: settings.default_price } }); }
+      try { const blob = await shrink(f); drafts.unshift({ blob, preview: URL.createObjectURL(blob), state: "ready", data: { price: guidePrice({}).price } }); }
       catch (err) { toast(err.message); }
     }
     renderScan();
@@ -2460,7 +2534,7 @@ async function saveDraft(d) {
   if (!d.dupOk) { const n = sameBooks(x.title, x.author); if (n) { d.state = "dupe"; d.dupN = n; return; } }
   try {
     const cover_url = d.blob ? await uploadCover(d.blob) : null;
-    const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: Number(x.price || settings.default_price), cover_url };
+    const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: x.price === "" || x.price == null ? guidePrice(x).price : Number(x.price), cover_url };
     const { error } = await db.from("librow_books").insert(row);
     if (error) throw error;
     d.state = "saved";
@@ -2472,7 +2546,7 @@ document.addEventListener("click", e => {
   const c = e.target.closest("[data-pick]"); if (!c) return;
   const holder = c.closest(".draft[data-i]"); const d = holder ? drafts[holder.dataset.i] : window.__editDraft; if (!d) return;
   const cur = new Set(d.data.categories || []); cur.has(c.dataset.pick) ? cur.delete(c.dataset.pick) : cur.add(c.dataset.pick);
-  d.data.categories = [...cur]; c.setAttribute("aria-pressed", cur.has(c.dataset.pick));
+  d.data.categories = [...cur]; c.setAttribute("aria-pressed", cur.has(c.dataset.pick)); reprice(d, holder || $("edForm"));
 });
 
 /* --- A book's history: comes from the orders, so it stays after the book is deleted --- */
@@ -2543,10 +2617,10 @@ async function renderShelf() {
     }
     const b = e.target.closest("[data-edit]"); if (b) editBook(adminBooks.find(x => x.id === b.dataset.edit));
   };
-  $("newBook").onclick = () => editBook({ title: "", price: settings.default_price, status: "available" });
+  $("newBook").onclick = () => editBook({ title: "", price: guidePrice({}).price, status: "available" });
 }
 function editBook(b) {
-  const d = { data: { ...b, categories: [...catsOf(b)] } }; window.__editDraft = d;
+  const d = { data: { ...b, categories: [...catsOf(b)] }, priceSet: !!b.id }; window.__editDraft = d;
   document.body.style.overflow = "hidden";
   $("layer").innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-label="Edit book" style="padding:24px">
     <button class="x" aria-label="Close">&times;</button>
@@ -3482,7 +3556,7 @@ function renderSettings() {
     <label class="f" for="sDep">Refundable deposit per order, paid at pickup (0 = no deposit)</label><input class="in" id="sDep" type="number" min="0" step="1" value="${esc(settings.deposit_amount ?? 0)}" style="max-width:160px">
     <label class="f" for="sCare">Book care note (shown in a box above the fees; leave empty to hide it)</label><textarea class="in" id="sCare">${esc(settings.care_note || "")}</textarea>
     <label class="f" for="sDmg">Damage and lost-book policy shown to customers</label><textarea class="in" id="sDmg">${esc(settings.damage_policy || "")}</textarea>
-    <label class="f" for="sPrice">Default price per week for new books</label><input class="in" id="sPrice" type="number" min="0" step="1" value="${esc(settings.default_price)}">
+    <label class="f" for="sPrice">Default price per week for new books (your price guide is in Add books)</label><input class="in" id="sPrice" type="number" min="0" step="1" value="${esc(settings.default_price)}">
     <label class="f" for="sNew">Show books in "New on the row" for this many weeks</label><input class="in" id="sNew" type="number" min="1" max="26" step="1" value="${esc(settings.new_weeks || 4)}">
     <label class="f" for="sPick">Pickup info shown to customers</label><textarea class="in" id="sPick">${esc(settings.pickup_info)}</textarea>
     <label class="check"><input type="checkbox" id="sExt" ${settings.allow_extend === false || settings.allow_extend === "false" ? "" : "checked"}> Let customers extend a rental once by ${RENTAL_DAYS} days (they pay for the extra week)</label>
