@@ -269,7 +269,6 @@ td .tagline{margin:3px 0 0}
 .loan.subrow{grid-template-columns:minmax(0,1fr) auto}.loan.subrow .rowbtns{flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:600px){.loan.subrow{grid-template-columns:1fr}.loan.subrow .rowbtns{justify-content:flex-start}}
 label.check{display:flex;gap:10px;align-items:center;margin:14px 0 4px;font-weight:600;cursor:pointer}
-.guide{margin-top:16px;padding:16px 20px}.guide summary{cursor:pointer;list-style-position:inside}.guide textarea{min-height:140px}
 .drafts{display:grid;gap:16px;margin-top:18px}
 .draft{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;border:2px solid var(--line);border-radius:14px;padding:14px;background:var(--paper)}
 .draft img{width:120px;border-radius:6px;aspect-ratio:2/3;object-fit:cover}
@@ -1014,26 +1013,6 @@ footer::before{background:#e9c27a}
 .shelfwrap .fo{height:246px;--fw:136px;margin:0 10px 0 41px;transform:rotate(-10deg);transform-origin:0 100%}
 @container (max-width:480px){.shelfwrap .fo{height:170px;--fw:100px;margin:0 8px 0 29px}}
 </style>
-<style id="rulesCss">/*RULESREADER*/
-.rulesbox{border:1px solid #ecd7ad;border-left:3px solid var(--main);background:#fffdf8;border-radius:12px;padding:14px 16px;margin:0 0 18px;font-size:14.5px;line-height:1.45}
-.rulesbox h4{margin:0 0 4px;font-size:17px;display:flex;gap:8px;align-items:center}
-.rulesbox p{margin:4px 0}
-.rulesbox .rr-sub{color:var(--soft);font-size:13.5px}
-.rulesbox ul{list-style:none;margin:8px 0;padding:0}
-.rulesbox li{padding:7px 0;border-top:1px dashed #ead9bd}
-.rulesbox li:first-child{border-top:0}
-.rulesbox label.rr-ch{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-weight:600}
-.rulesbox label.rr-ch input{margin-top:3px;flex:none;width:17px;height:17px;accent-color:var(--main)}
-.rulesbox .rr-q{display:block;font-weight:400;color:var(--soft);font-size:13px;font-style:italic}
-.rulesbox .rr-was{font-weight:400;color:var(--soft)}
-.rulesbox .rr-cant li{padding-left:22px;position:relative}
-.rulesbox .rr-cant li::before{content:"✋";position:absolute;left:0;top:7px;font-size:13px}
-.rulesbox .rr-clash li::before{content:"⚠️"}
-.rulesbox .rr-ok{color:#2f6b3f;font-weight:700}
-.rulesbox .rowbtns{margin:8px 0 0}
-.rulesbox .rr-busy{display:inline-block;width:14px;height:14px;border:2px solid #e3cfa6;border-top-color:var(--main);border-radius:50%;animation:rrspin .8s linear infinite;vertical-align:-2px;margin-right:6px}
-@keyframes rrspin{to{transform:rotate(360deg)}}
-</style>
 <style id="moveSecCss">/*MOVESECTIONS*/
 .secbar{display:flex;align-items:center;gap:6px;margin:0 0 8px;font:600 13px 'Nunito Sans',sans-serif;color:var(--soft)}
 .secbar span{margin-right:auto}
@@ -1042,7 +1021,7 @@ footer::before{background:#e9c27a}
 .edi:disabled{opacity:.35;cursor:default;color:var(--soft);border-color:var(--line)}
 #aboutRoot .sec>.steps,#aboutRoot .sec>h2,#aboutRoot .sec>.panel,#aboutRoot .sec>.policy,.memside .sec>.policy{margin-top:0;margin-bottom:0}
 #aboutRoot .aboutgrid>div>.sec{margin-top:30px}
-#aboutRoot aside>.sec+.sec,#aboutRoot aside>.rulesbox+.sec,.memside>.sec+.sec,.memside>.rulesbox+.sec{margin-top:20px}
+#aboutRoot aside>.sec+.sec,.memside>.sec+.sec{margin-top:20px}
 .memcard>.sec{margin-top:18px}
 .memcard>.secprice:not(.moved){margin-top:0}
 .memcard .sec .memlist{margin-top:0}
@@ -1192,7 +1171,7 @@ const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u030
 const COLORS = ["#a3413a","#2b4570","#1f5f66","#4c6b3c","#c9862e","#6b4a7a","#b5583e","#24324f","#8a3a52","#3c6e5c"];
 const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
 
-let books = [], settings = { default_price: 1.5, pickup_info: "", new_weeks: 4, currency: "₱", late_fee_per_day: 5, damage_policy: "", price_guide: "", allow_extend: true, hold_hours: 48, about_text: "", pickup_spot: "", pickup_hours: "", faq: "", sub_enabled: true, sub_name: "Lib'row Membership", sub_price: 150, sub_period: "month", sub_conditions: "", sub_free_rentals: true, sub_max_books: 3, late_fee_max: 0, deposit_amount: 0, care_note: "Please do not damage, tear, burn, or write on the books. A fee will be charged for any damage." };
+let books = [], settings = { default_price: 1.5, pickup_info: "", new_weeks: 4, currency: "₱", late_fee_per_day: 5, damage_policy: "", allow_extend: true, hold_hours: 48, about_text: "", pickup_spot: "", pickup_hours: "", faq: "", sub_enabled: true, sub_name: "Lib'row Membership", sub_price: 150, sub_period: "month", sub_conditions: "", sub_free_rentals: true, sub_max_books: 3, late_fee_max: 0, deposit_amount: 0, care_note: "Please do not damage, tear, burn, or write on the books. A fee will be charged for any damage." };
 /* two-tap safety: the first tap asks "Sure?", the second does it */
 function armed(btn, ask) {
   if (btn.dataset.armed) return true;
@@ -1252,7 +1231,8 @@ const sameKey = b => [norm(b.title).trim(), norm(b.author || "").trim(), norm(b.
 function fmtLabel(b) {
   if (!b) return "";
   const parts = [b.format, b.edition].map(x => String(x || "").trim()).filter(Boolean);
-  const twins = allBooks().filter(x => sameKey(x) === sameKey(b)).sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)) || String(x.id).localeCompare(String(y.id)));
+  if (b.deleted_at) return [...parts, "deleted"].join(", ");
+  const twins = allBooks().filter(x => !x.deleted_at && sameKey(x) === sameKey(b)).sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)) || String(x.id).localeCompare(String(y.id)));
   if (twins.length > 1) parts.push("Copy " + (twins.findIndex(x => x.id === b.id) + 1));
   return parts.join(", ");
 }
@@ -1947,7 +1927,6 @@ function wireEditable(root) {
     el.addEventListener("paste", e => { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text/plain")); });
     el.addEventListener("keydown", e => { if (e.key === "Enter" && el.dataset.line) { e.preventDefault(); el.blur(); } });
     el.addEventListener("input", () => {
-      rulesSoon();
       if (el.dataset.cond != null) return;
       const v = el.innerText.replace(/\u00a0/g, " ").replace(/\n+$/, "");
       if (el.dataset.p) { apSet(el.dataset.p, v); abQueue("about_page"); } else { settings[el.dataset.k] = v.trim(); abQueue(el.dataset.k); }
@@ -1955,7 +1934,7 @@ function wireEditable(root) {
     });
     el.addEventListener("blur", () => { if (abPending.size) abQueue([...abPending][0], true); });
   });
-  root.querySelectorAll(".edn").forEach(el => el.addEventListener("input", () => { settings[el.dataset.k] = Math.max(0, Number(el.value || 0)); abQueue(el.dataset.k); rulesSoon(); }));
+  root.querySelectorAll(".edn").forEach(el => el.addEventListener("input", () => { settings[el.dataset.k] = Math.max(0, Number(el.value || 0)); abQueue(el.dataset.k); }));
 }
 function renderFoot() {
   const a = ap(), box = $("footEd"); if (!box) return;
@@ -2020,7 +1999,7 @@ function renderAbout() {
         : a.faq.filter(x => x.q).map(x => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`).join("")}</div>` : ""]
       })}
     </div>
-    <aside>${E ? rulesBoxHTML() : ""}
+    <aside>
       ${secsHTML("side", {
         pick: ["Pickup box", `<div class="panel pickbox"><h3 style="font-size:24px">${ed(a.pick_title, { p: "pick_title", ph: "Box title" })}</h3>
         ${settings.pickup_spot || E ? `<p><b>${ed(a.where_lbl, { p: "where_lbl" })}</b> ${ed(settings.pickup_spot || "", { k: "pickup_spot", ph: "Like: Blue gate, near the corner store" })}</p>` : ""}
@@ -2041,7 +2020,7 @@ function renderAbout() {
   if ($("edPrev")) $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; renderAbout(); renderFoot(); };
   if (abPending.size) abState("Saving…");
   if (!E) return;
-  const root = $("aboutRoot"); wireEditable(root); rulesShow();
+  const root = $("aboutRoot"); wireEditable(root);
   const focusLast = sel => { const els = root.querySelectorAll(sel); if (els.length) els[els.length - 1].focus(); };
   $("addStep").onclick = () => { apEdit(o => o.steps = [...o.steps, { t: "", p: "" }]); focusLast(".step h3"); };
   $("addFaq").onclick = () => { apEdit(o => o.faq = [...o.faq, { q: "", a: "" }]); focusLast(".faqed .q"); };
@@ -2067,7 +2046,7 @@ async function renderWaitlists() {
   const { data: profs } = ids.length ? await db.from("librow_profiles").select("user_id,name,phone").in("user_id", ids) : { data: [] };
   const who = id => (profs || []).find(p => p.user_id === id) || {};
   const byBook = {}; rows.forEach(x => (byBook[x.book_id] ||= []).push(x));
-  const list = all.filter(b => byBook[b.id] || holdLive(b)).sort((a, b) => holdLive(b) - holdLive(a) || (byBook[b.id]?.length || 0) - (byBook[a.id]?.length || 0));
+  const list = all.filter(b => !b.deleted_at && (byBook[b.id] || holdLive(b))).sort((a, b) => holdLive(b) - holdLive(a) || (byBook[b.id]?.length || 0) - (byBook[a.id]?.length || 0));
   if (!$("wlBox")) return;
   box.innerHTML = list.length ? `<h3 class="loanhead">Waiting lists <span>${list.length}</span></h3><div class="panel loans">${list.map(b => {
     const q = byBook[b.id] || [];
@@ -2178,15 +2157,15 @@ function renderMembershipOwner(root) {
   const E = abEditing;
   root.innerHTML = `${E ? `<div class="edbar"><span><b>Editing mode.</b> Click any text to change it, or use the arrows to move things. Your changes save on their own.</span><label class="check" style="margin:0"><input type="checkbox" id="memOn" ${subOn() ? "checked" : ""}> Show it to customers</label><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
     : `<div class="edbar"><span>This is what your customers see.</span><button class="btn small" id="edPrev">Back to editing</button></div>`}
-    <div class="mempage">${subCardHTML()}<div class="memside">${E ? rulesBoxHTML() : ""}${E && !subOn() ? `<p class="sub"><b>Hidden right now.</b> Customers can't see or join it until you tick "Show it to customers".</p>` : ""}${E ? `<p class="sub">Members and payments are in <a href="#business" id="toMembers">Business → Members</a>.</p>` : ""}${secsHTML("mside", { join: ["Join button", `<div class="rowbtns"><span class="btn">Join for ${money(settings.sub_price || 0)}</span></div>`], fees: ["Fees box", feesHTML()] })}</div></div>`;
+    <div class="mempage">${subCardHTML()}<div class="memside">${E && !subOn() ? `<p class="sub"><b>Hidden right now.</b> Customers can't see or join it until you tick "Show it to customers".</p>` : ""}${E ? `<p class="sub">Members and payments are in <a href="#business" id="toMembers">Business → Members</a>.</p>` : ""}${secsHTML("mside", { join: ["Join button", `<div class="rowbtns"><span class="btn">Join for ${money(settings.sub_price || 0)}</span></div>`], fees: ["Fees box", feesHTML()] })}</div></div>`;
   $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; renderMembership(); renderFoot(); };
   if ($("toMembers")) $("toMembers").onclick = () => { ownerTab = "members"; };
   if (abPending.size) abState("Saving…");
   if (!E) return;
-  wireEditable(root); rulesShow();
+  wireEditable(root);
   const condSave = () => { settings.sub_conditions = [...root.querySelectorAll("[data-cond]")].map(x => x.innerText.replace(/\u00a0/g, " ").trim()).join("\n"); abQueue("sub_conditions"); };
   root.querySelectorAll("[data-cond]").forEach(el => el.addEventListener("input", condSave));
-  root.querySelectorAll(".edsel").forEach(el => el.onchange = () => { settings[el.dataset.k] = el.value; abQueue(el.dataset.k, true); rulesSoon(); });
+  root.querySelectorAll(".edsel").forEach(el => el.onchange = () => { settings[el.dataset.k] = el.value; abQueue(el.dataset.k, true); });
   $("memOn").onchange = e => { settings.sub_enabled = e.target.checked; abQueue("sub_enabled", true); renderMembership(); renderHomeMember(); };
   $("addCond").onclick = () => { settings.sub_conditions = String(settings.sub_conditions || "").replace(/\n+$/, "") + "\n"; abQueue("sub_conditions", true); renderMembership(); const l = root.querySelectorAll("[data-cond]"); l[l.length - 1].focus(); };
   root.querySelectorAll("[data-cmv]").forEach(b => b.onclick = () => {
@@ -2241,8 +2220,7 @@ async function renderMembers() {
     ${grp("Waiting to pay", req, x => row(x, `<button class="btn small" data-sa="activate" data-id="${x.id}">Paid, start it</button><button class="btn light small" data-sa="decline" data-id="${x.id}">Decline</button>`, ""))}
     ${memberTable(act, over, past)}
     ${payList.length ? `<h3 class="loanhead">Membership payments <span>${money(payList.reduce((s, p) => s + Number(p.amount || 0), 0))}</span></h3><div class="panel memtable"><table><thead><tr><th>Date</th><th>Member</th><th>What</th><th>Covers until</th><th style="text-align:right">Amount</th></tr></thead><tbody>${payList.slice(0, 50).map(p => `<tr><td>${esc(fmtDay(new Date(p.paid_at)))}</td><td><b>${esc(p.customer_name || "Member")}</b></td><td>${p.kind === "start" ? "New membership" : "Renewal"}</td><td>${p.period_end ? esc(fmtDay(new Date(p.period_end))) : "—"}</td><td style="text-align:right"><b>${money(p.amount)}</b></td></tr>`).join("")}</tbody></table></div>` : ""}
-    ${rulesBoxHTML("max-width:640px;margin-top:22px")}
-    <form class="panel" id="planForm" style="max-width:640px">
+    <form class="panel" id="planForm" style="max-width:640px;margin-top:22px">
       <h3 style="font-size:24px">Your plan</h3>
       <p class="sub">Or <a href="#membership">edit the membership page itself</a>, right where customers see it.</p>
       <label class="check"><input type="checkbox" id="spOn" ${subOn() ? "checked" : ""}> Show the membership on the website</label>
@@ -2257,7 +2235,7 @@ async function renderMembers() {
       <div class="rowbtns"><button class="btn" type="submit">Save plan</button></div>
       <p class="sub" style="font-size:14px">New prices apply to new members. People who already joined keep the price they joined at.</p>
     </form>`;
-  rulesShow();
+ 
   $("planForm").onsubmit = async e => {
     e.preventDefault();
     const rows = [["sub_enabled", $("spOn").checked], ["sub_name", $("spName").value.trim() || "Membership"], ["sub_price", Math.max(0, Number($("spPrice").value || 0))], ["sub_period", $("spPer").value], ["sub_free_rentals", $("spFree").checked], ["sub_max_books", Math.max(0, Math.floor(Number($("spMax").value || 0)))], ["sub_conditions", $("spCond").value.trim()]].map(([key, value]) => ({ key, value }));
@@ -2406,54 +2384,7 @@ async function uploadCover(blob) {
   return db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
-/* --- Puter AI --- */
-let puterLoading = null;
-function loadPuter() {
-  if (window.puter) return Promise.resolve();
-  if (!puterLoading) puterLoading = new Promise((res, rej) => {
-    const s = document.createElement("script"); s.src = "https://js.puter.com/v2/"; s.onload = res; s.onerror = () => rej(new Error("Couldn't load Puter")); document.head.appendChild(s);
-  });
-  return puterLoading;
-}
-const PROMPT = () => `You are cataloguing books for a small book rental shop. The photo shows a book (front cover, spine, back cover, or title page).
-Identify the book and reply with ONLY a JSON object, no other text, using exactly these keys:
-{"title": string, "author": string or null, "illustrator": string or null, "categories": array of EVERY category that fits, usually 2 to 5, chosen only from ${JSON.stringify(CATS)}, "age_group": string or null (like "Ages 4-8" or "Adult"), "format": one of ${JSON.stringify(FORMATS)} or null if you can't tell from the photo, "edition": a few words on anything that makes this copy special if you can see it (like "Large print", "Color illustrated edition", "Movie tie-in cover", "Anniversary edition"), otherwise null, "summary": string}
-${SUM_STYLE} Use null for anything you truly cannot tell. Do not invent an illustrator if the book has none.${String(settings.price_guide || "").trim() ? `
-Also add a key "price": a number (no currency symbol) for the weekly rental price, following this price guide from the shop owner exactly. If nothing in the guide fits, use ${Number(settings.default_price) || 0}.
-PRICE GUIDE:
-${settings.price_guide}` : ""}`;
-function parseAI(resp) {
-  let c = resp?.message?.content ?? resp?.text ?? resp;
-  if (Array.isArray(c)) c = c.map(p => p.text || "").join("");
-  c = String(c);
-  const m = c.match(/\{[\s\S]*\}/); if (!m) throw new Error("Puter didn't recognize this book");
-  return JSON.parse(m[0]);
-}
-async function identify(blob) {
-  await loadPuter();
-  const file = new File([blob], "book.jpg", { type: "image/jpeg" });
-  const resp = await puter.ai.chat(PROMPT(), file);
-  const info = parseAI(resp); store.set("librow_puter_ok", 1);
-  if (info.format) { const f = String(info.format).toLowerCase(); info.format = /soft|paper/.test(f) && !/mass/.test(f) ? "Paperback" : /hard/.test(f) ? "Hardcover" : /board/.test(f) ? "Board book" : /mass/.test(f) ? "Mass market paperback" : /spiral/.test(f) ? "Spiral-bound" : info.format; }
-  return info;
-}
-
-const SUM_STYLE = "The summary must be 2 to 4 spoiler-free sentences that make a customer excited to rent it, like a cozy bookshop\"s handwritten staff pick: open with a hook (a question, a vivid moment, or the heart of the story), be warm, lively and specific (who it\"s about, where it happens, how it feels to read), match the tone to the age group (playful and bouncy for little kids, gripping or dreamy for older readers and adults), and finish with who will love it. Never start with \"This book is about\" and avoid empty phrases like \"a must-read\" or \"a great story\".";
-async function rewriteSummary(text, title, author) {
-  await loadPuter();
-  const resp = await puter.ai.chat(`Rewrite this book summary for a neighborhood book rental shop. Book: "${title || "unknown"}"${author ? ` by ${author}` : ""}. Current summary: "${text || "(none yet)"}". ${SUM_STYLE} If the current summary is empty, write one from what you know about the book. Reply with ONLY the new summary text, no quotes.`);
-  const c = typeof resp === "string" ? resp : resp?.message?.content?.[0]?.text ?? resp?.message?.content ?? String(resp);
-  return String(c).trim().replace(/^["“]|["”]$/g, "");
-}
-document.addEventListener("click", async e => {
-  const btn = e.target.closest("[data-jazz]"); if (!btn) return;
-  const form = btn.closest("#edForm") || btn.closest(".draft") || btn.parentElement;
-  const ta = form.querySelector('[data-k="summary"]'), get = k => form.querySelector(`[data-k="${k}"]`)?.value || "";
-  const old = btn.textContent; btn.disabled = true; btn.textContent = "Puter is writing...";
-  try { const t = await rewriteSummary(ta.value, get("title"), get("author")); if (t) { ta.value = t; ta.dispatchEvent(new Event("input", { bubbles: true })); ta.dispatchEvent(new Event("change", { bubbles: true })); } btn.textContent = "✨ Try another"; }
-  catch (err) { btn.textContent = old; toast(err.message || "Puter couldn't write that"); }
-  btn.disabled = false;
-});
+/*NOAI*/
 /* --- Add books tab --- */
 function draftFields(d, i) {
   const v = k => esc(d.data[k] ?? "");
@@ -2468,95 +2399,67 @@ function draftFields(d, i) {
     </div>
     <div class="f">Categories <span style="font-weight:400;color:var(--soft)">(tap to add or remove)</span></div>
     <div class="cats catpick">${[...new Set([...CATS, ...(d.data.categories || [])])].map(c => `<button type="button" class="chip small" data-pick="${esc(c)}" aria-pressed="${(d.data.categories || []).includes(c)}">${esc(c)}</button>`).join("")}</div>
-    <label class="f" for="d${i}sum">Summary</label><textarea class="in" id="d${i}sum" data-k="summary">${v("summary")}</textarea>
-    <button type="button" class="btn light small" data-jazz style="margin-top:6px">✨ Make it more fun with Puter</button>`;
+    <label class="f" for="d${i}sum">Summary</label><textarea class="in" id="d${i}sum" data-k="summary" placeholder="A few words about the story, or copy the back cover">${v("summary")}</textarea>`;
 }
 function renderScan() {
-  const pending = drafts.filter(d => d.state === "ready").length;
+  const pending = drafts.filter(canSaveDraft).length;
   $("tabBody").innerHTML = `
     <label class="drop" for="photos">
-      <h3>Snap or upload book photos</h3>
-      <p>One photo per book (the front cover works best). Pick as many as you like, and Puter fills in the title, author, illustrator, categories, a summary and (with your price guide) the price. You check it, then save.</p>
+      <h3>Add book photos</h3>
+      <p>Pick one cover photo per book, as many as you like. Each photo becomes a card below where you type in the details, then save.</p>
       <span class="btn">Choose photos</span>
       <input id="photos" type="file" accept="image/*" multiple>
     </label>
-    <details class="guide panel" ${String(settings.price_guide || "").trim() ? "" : "open"}>
-      <summary><b>Price guide for Puter</b> <span style="color:var(--soft);font-weight:400">${String(settings.price_guide || "").trim() ? "· Puter sets prices using your guide" : "· write one and Puter will set prices too"}</span></summary>
-      <p style="color:var(--soft);font-size:14px;margin:8px 0">Write your prices in plain words, one rule per line, in ${esc(settings.currency || "₱")}. Puter follows it for every photo. You can still change any price before saving.</p>
-      <textarea class="in" id="pgText" rows="6" placeholder="Example:&#10;Picture books and board books: 15&#10;Kids chapter books and middle grade: 20&#10;Young adult and adult novels: 25&#10;Hardcovers, thick books or special editions: add 10&#10;Christian books: 20">${esc(settings.price_guide || "")}</textarea>
-      <div class="rowbtns"><button class="btn small" id="pgSave">Save price guide</button></div>
-    </details>
-    <p style="color:var(--soft);font-size:14px;margin:10px 2px">The first time, Puter may ask you to sign in or make a free Puter account in a pop-up. That's normal.</p>
+    <div class="rowbtns"><button class="btn light" id="addBlank">+ Add a book without a photo</button></div>
+    <p style="color:var(--soft);font-size:14px;margin:10px 2px">The price starts at your default, ${money(settings.default_price)} a week. Change the default in Settings, or type a different price on any book.</p>
     ${drafts.length ? `<div class="rowbtns"><button class="btn" id="saveAll" ${pending ? "" : "disabled"}>Save all ready books (${pending})</button><button class="btn light" id="clearDone">Clear saved</button></div>` : ""}
     <div class="drafts">${drafts.map((d, i) => `
       <div class="draft" data-i="${i}">
-        <img src="${d.preview}" alt="Your photo">
+        ${d.preview ? `<img src="${d.preview}" alt="Your photo">` : coverHTML({ title: d.data.title || "New book", author: d.data.author || "" }, false)}
         <div>
-          <div class="st ${d.state === "saved" ? "ok" : d.state === "error" || d.state === "dupe" ? "bad" : d.state === "ready" ? "ok" : d.state === "reading" ? "work" : "wait"}">${
-            { queued: "Waiting in line...", reading: "Puter is reading this book...", ready: "Ready. Check the details, then save.", saved: "Saved to your shelf ✓", error: "Problem: " + esc(d.error || ""), dupe: `You already have ${d.dupN === 1 ? "a book" : d.dupN + " books"} called "${esc(d.data.title || "")}" on the shelf. Is this another copy?` }[d.state]}</div>
+          <div class="st ${d.state === "saved" ? "ok" : d.state === "error" || d.state === "dupe" ? "bad" : "wait"}">${
+            { ready: "Type in the details, then save.", saved: "Saved to your shelf ✓", error: "Problem: " + esc(d.error || ""), dupe: `You already have ${d.dupN === 1 ? "a book" : d.dupN + " books"} called "${esc(d.data.title || "")}" on the shelf. Is this another copy?` }[d.state]}</div>
           ${d.state === "dupe" ? draftFields(d, i) + `<div class="rowbtns">
             <button class="btn small" data-act="dupok">Yes, save as another copy</button>
             <button class="btn light small" data-act="save">I fixed the title, check again</button>
             <button class="btn light small" data-act="drop">Discard, it's a mistake</button></div>` : d.state === "ready" || d.state === "error" ? draftFields(d, i) + `<div class="rowbtns">
             <button class="btn small" data-act="save" ${d.data.title ? "" : ""}>Save to shelf</button>
-            <button class="btn light small" data-act="retry">Ask Puter again</button>
             <button class="btn light small" data-act="drop">Discard</button></div>` : d.state === "saved" ? `<p style="margin:6px 0 0"><b>${esc(d.data.title)}</b> by ${esc(d.data.author || "unknown")}</p>` : ""}
         </div>
       </div>`).join("")}</div>`;
-  $("pgSave").onclick = async () => {
-    const v = $("pgText").value.trim();
-    const { error } = await db.from("librow_settings").upsert([{ key: "price_guide", value: v }]);
-    if (error) return toast(error.message);
-    settings.price_guide = v; toast(v ? "Price guide saved. Puter will use it." : "Price guide cleared"); renderScan();
-  };
+  $("addBlank").onclick = () => { drafts.unshift({ blob: null, preview: "", state: "ready", data: { price: settings.default_price } }); renderScan(); const t = $("d0title"); if (t) t.focus(); };
   $("photos").onchange = async e => {
     const files = [...e.target.files];
     for (const f of files) {
-      try { const blob = await shrink(f); drafts.unshift({ blob, preview: URL.createObjectURL(blob), state: "queued", data: { price: settings.default_price } }); }
+      try { const blob = await shrink(f); drafts.unshift({ blob, preview: URL.createObjectURL(blob), state: "ready", data: { price: settings.default_price } }); }
       catch (err) { toast(err.message); }
     }
-    renderScan(); runQueue();
+    renderScan();
   };
   const body = $("tabBody");
-  body.querySelectorAll(".draft [data-k]").forEach(el => el.oninput = () => { const d = drafts[el.closest(".draft").dataset.i]; d.data[el.dataset.k] = el.value; });
+  body.querySelectorAll(".draft [data-k]").forEach(el => el.oninput = () => { const d = drafts[el.closest(".draft").dataset.i]; d.data[el.dataset.k] = el.value; const s = $("saveAll"), n = drafts.filter(canSaveDraft).length; if (s) { s.disabled = !n; s.textContent = `Save all ready books (${n})`; } });
   body.querySelectorAll(".draft [data-act]").forEach(b => b.onclick = async () => {
     const i = +b.closest(".draft").dataset.i, d = drafts[i];
     if (b.dataset.act === "drop") { drafts.splice(i, 1); renderScan(); }
-    if (b.dataset.act === "retry") { d.state = "queued"; renderScan(); runQueue(); }
     if (b.dataset.act === "save") { b.disabled = true; await saveDraft(d); renderScan(); loadBooks(); }
     if (b.dataset.act === "dupok") { b.disabled = true; d.dupOk = true; await saveDraft(d); renderScan(); loadBooks(); }
   });
-  const sa = $("saveAll"); if (sa) sa.onclick = async () => { sa.disabled = true; for (const d of drafts.filter(d => d.state === "ready")) await saveDraft(d); renderScan(); loadBooks(); };
+  const sa = $("saveAll"); if (sa) sa.onclick = async () => { sa.disabled = true; for (const d of drafts.filter(canSaveDraft)) await saveDraft(d); renderScan(); loadBooks(); };
   const cd = $("clearDone"); if (cd) cd.onclick = () => { drafts = drafts.filter(d => d.state !== "saved"); renderScan(); };
 }
-let queueRunning = false;
-async function runQueue() {
-  if (queueRunning) return; queueRunning = true;
-  try {
-    let d;
-    while ((d = drafts.find(x => x.state === "queued"))) {
-      d.state = "reading"; if (ownerTab === "scan") renderScan();
-      try {
-        const info = await identify(d.blob);
-        if (info.price != null) { const n = Number(String(info.price).replace(/[^\d.]/g, "")); if (n > 0) info.price = n; else delete info.price; }
-        d.data = { ...d.data, ...Object.fromEntries(Object.entries(info).filter(([, v]) => v != null && v !== "")) };
-        d.state = "ready"; d.error = "";
-      } catch (err) { d.state = "error"; d.error = (err && (err.message || err.error?.message)) || "Puter couldn't read this one. Type the details in yourself, or try a clearer photo."; }
-      if (ownerTab === "scan" && isAdmin && route.last === "business") renderScan();
-    }
-  } finally { queueRunning = false; }
-}
+/* a card can be saved once it has a title */
+const canSaveDraft = d => ["ready", "error"].includes(d.state) && !!String(d.data.title || "").trim();
 function sameBooks(title, author, skipId) {
   const t = norm(title).trim(), a = norm(author).trim();
   const same = b => norm(b.title).trim() === t && (!a || !norm(b.author).trim() || norm(b.author).trim() === a);
-  return books.filter(b => b.id !== skipId && same(b)).length || drafts.filter(d => d.state === "saved" && same(d.data)).length;
+  return books.filter(b => b.id !== skipId && !b.deleted_at && same(b)).length || drafts.filter(d => d.state === "saved" && same(d.data)).length;
 }
 async function saveDraft(d) {
   const x = d.data;
   if (!String(x.title || "").trim()) { d.state = "error"; d.error = "Add a title before saving."; return; }
   if (!d.dupOk) { const n = sameBooks(x.title, x.author); if (n) { d.state = "dupe"; d.dupN = n; return; } }
   try {
-    const cover_url = await uploadCover(d.blob);
+    const cover_url = d.blob ? await uploadCover(d.blob) : null;
     const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: Number(x.price || settings.default_price), cover_url };
     const { error } = await db.from("librow_books").insert(row);
     if (error) throw error;
@@ -2572,29 +2475,60 @@ document.addEventListener("click", e => {
   d.data.categories = [...cur]; c.setAttribute("aria-pressed", cur.has(c.dataset.pick));
 });
 
+/* --- A book's history: comes from the orders, so it stays after the book is deleted --- */
+function bookStats() {
+  const stats = {};
+  rentals.filter(r => ["picked_up", "returned"].includes(r.status)).forEach(r => (r.librow_rental_items || []).forEach(i => { const s = stats[i.book_id] ||= { times: 0, earned: 0 }; s.times++; s.earned += Number(i.price); }));
+  return stats;
+}
+async function bookHistory(b) {
+  const { data: rv } = await db.from("librow_reviews").select("*").eq("book_id", b.id);
+  const rows = rentals.filter(r => (r.librow_rental_items || []).some(i => i.book_id === b.id)), s = bookStats()[b.id] || { times: 0, earned: 0 };
+  const state = r => r.status === "cancelled" ? "Cancelled" : r.status === "requested" ? "Waiting for pickup" : r.librow_rental_items.some(i => i.book_id === b.id && i.lost) ? "Lost" : r.status === "returned" ? "Returned " + fmtDay(new Date(r.returned_at)) : "Out, due " + fmtDay(new Date(r.due_at));
+  document.body.style.overflow = "hidden";
+  $("layer").innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-label="Book history" style="padding:24px"><button class="x" aria-label="Close">&times;</button>
+    <h2 style="font-size:26px;padding-right:40px">${esc(bookLabel(b))}</h2>
+    <p class="sub">Added ${esc(new Date(b.created_at).toLocaleDateString())}${b.deleted_at ? ` · Deleted ${esc(new Date(b.deleted_at).toLocaleDateString())}` : ""} · Rented ${s.times} time${s.times === 1 ? "" : "s"} · Earned ${money(s.earned)}</p>
+    ${rows.length ? `<div class="scroll"><table><thead><tr><th>Ordered</th><th>Customer</th><th>Code</th><th>Price</th><th>What happened</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(new Date(r.created_at).toLocaleDateString())}</td><td>${esc(r.customer_name)}</td><td>${esc(r.code)}</td><td>${money(r.librow_rental_items.find(i => i.book_id === b.id).price)}</td><td>${esc(state(r))}</td></tr>`).join("")}</tbody></table></div>` : `<p>Nobody has borrowed this book yet.</p>`}
+    ${(rv || []).length ? `<h3 style="font-size:20px;margin:18px 0 6px">Reviews</h3>${rv.map(x => `<p style="margin:6px 0"><span class="stars">${starStr(x.rating)}</span> <b>${esc(x.name || "A reader")}</b>${x.body ? `<br>${esc(x.body)}` : ""}</p>`).join("")}` : ""}</div></div>`;
+}
+/* deleting only takes the book out of the shop; the database keeps the row and its history */
+const setDeleted = async (id, on) => { const t = new Date().toISOString(); const { error } = await db.from("librow_books").update(on ? { deleted_at: t, status: "hidden", updated_at: t } : { deleted_at: null, status: "available", updated_at: t }).eq("id", id); if (error) throw error; };
+
 /* --- Bookshelf tab --- */
 async function renderShelf() {
   $("tabBody").innerHTML = `<div class="panel">Loading your shelf...</div>`;
-  const { data, error } = await db.from("librow_books").select("*").order("created_at", { ascending: false });
+  const [{ data, error }] = await Promise.all([db.from("librow_books").select("*").order("created_at", { ascending: false }), fetchRentals().catch(() => {})]);
   if (error) { $("tabBody").innerHTML = `<div class="panel err">${esc(error.message)}</div>`; return; }
   adminBooks = data;
   $("tabBody").innerHTML = `<div class="panel">
     <div class="rowbtns" style="margin:0 0 12px"><input class="in" id="shelfQ" type="search" placeholder="Search your shelf" style="flex:1;min-width:200px"><button class="btn small" id="newBook">Add a book by hand</button></div>
     <div class="scroll"><table><thead><tr><th></th><th>Title</th><th>Author</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody id="shelfRows"></tbody></table></div>
-    <p style="color:var(--soft);font-size:14px" id="shelfCount"></p></div>`;
+    <p style="color:var(--soft);font-size:14px" id="shelfCount"></p></div><div id="goneBox"></div>`;
   const draw = () => {
     const q = norm($("shelfQ").value);
-    const list = adminBooks.filter(b => !q || norm([b.title, b.author, b.illustrator, catsOf(b).join(" ")].join(" ")).includes(q));
-    $("shelfCount").textContent = `${list.length} of ${adminBooks.length} books`;
+    const stats = bookStats(), hit = b => !q || norm([b.title, b.author, b.illustrator, catsOf(b).join(" ")].join(" ")).includes(q);
+    const kept = adminBooks.filter(b => !b.deleted_at), list = kept.filter(hit), allGone = adminBooks.filter(b => b.deleted_at), gone = allGone.filter(hit).sort((x, y) => String(y.deleted_at).localeCompare(String(x.deleted_at)));
+    $("shelfCount").textContent = `${list.length} of ${kept.length} books`;
+    $("goneBox").innerHTML = allGone.length ? `<div class="panel" style="margin-top:18px"><h3 style="font-size:22px;margin:0 0 4px">Deleted books</h3><p class="sub" style="margin:0 0 10px">Customers can't see these. Their history stays here, and in your Spreadsheet, Rentals and Sales.</p>
+      ${gone.length ? `<div class="scroll"><table><thead><tr><th>Title</th><th>Deleted</th><th>Times rented</th><th>Earned</th><th></th></tr></thead><tbody>${gone.map(b => `<tr><td><b>${esc(b.title)}</b>${b.format || b.edition ? `<br><small class="tagline">${esc([b.format, b.edition].filter(Boolean).join(", "))}</small>` : ""}</td><td>${esc(new Date(b.deleted_at).toLocaleDateString())}</td><td>${stats[b.id]?.times || 0}</td><td>${money(stats[b.id]?.earned || 0)}</td><td style="white-space:nowrap"><button class="btn light small" data-hist="${b.id}">History</button> <button class="btn light small" data-restore="${b.id}">Put back</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="sub">No deleted books match that search.</p>`}</div>` : "";
     $("shelfRows").innerHTML = list.map(b => `<tr>
       <td>${b.cover_url ? `<img class="tthumb" src="${esc(b.cover_url)}" alt="">` : `<span class="tthumb"></span>`}</td>
       <td><b>${esc(b.title)}</b>${fmtLabel(b) ? `<br><small class="tagline">${esc(fmtLabel(b))}</small>` : ""}</td><td>${esc(b.author || "")}</td><td>${money(b.price)}</td>
       <td><span class="pill ${b.status}">${({ available: "On the shelf", reserved: "Reserved", rented: "Lent out", hidden: "Hidden" })[b.status] || esc(b.status)}</span></td>
-      <td style="white-space:nowrap">${b.status === "available" ? `<button class="btn light small" data-lend="${b.id}">Mark as lent</button>` : ["rented", "reserved"].includes(b.status) ? `<button class="btn light small" data-back="${b.id}">Back on shelf</button>` : ""} <button class="btn light small" data-edit="${b.id}">Edit</button></td></tr>`).join("");
+      <td style="white-space:nowrap">${b.status === "available" ? `<button class="btn light small" data-lend="${b.id}">Mark as lent</button>` : ["rented", "reserved"].includes(b.status) ? `<button class="btn light small" data-back="${b.id}">Back on shelf</button>` : ""} <button class="btn light small" data-hist="${b.id}">History</button> <button class="btn light small" data-edit="${b.id}">Edit</button></td></tr>`).join("");
   };
   draw();
   $("shelfQ").oninput = draw;
+  $("goneBox").onclick = async e => {
+    const hb = e.target.closest("[data-hist]"); if (hb) return bookHistory(adminBooks.find(x => x.id === hb.dataset.hist));
+    const rb = e.target.closest("[data-restore]"); if (!rb || !armed(rb, "Confirm put back")) return;
+    rb.disabled = true;
+    try { await setDeleted(rb.dataset.restore, false); toast("Back on the shelf, history and all"); } catch (err) { toast(err.message); }
+    await loadBooks(); renderShelf();
+  };
   $("shelfRows").onclick = async e => {
+    const hb = e.target.closest("[data-hist]"); if (hb) return bookHistory(adminBooks.find(x => x.id === hb.dataset.hist));
     const l = e.target.closest("[data-lend],[data-back]");
     if (l) {
       const id = l.dataset.lend || l.dataset.back, status = l.dataset.lend ? "rented" : "available";
@@ -2624,7 +2558,7 @@ function editBook(b) {
         <label class="f" for="edStatus">Status</label>
         <select class="in" id="edStatus"><option value="available">Available</option><option value="reserved">Reserved (waiting for pickup)</option><option value="rented">Rented out</option><option value="hidden">Hidden from shop</option></select>
         <div class="err" id="edErr"></div>
-        <div class="rowbtns"><button class="btn" id="edSave">Save</button><button class="btn light" id="edAI">Fill from photo with Puter</button>${b.id ? `<button class="btn danger" id="edDel">Delete</button>` : ""}</div>
+        <div class="rowbtns"><button class="btn" id="edSave">Save</button>${b.id ? `<button class="btn danger" id="edDel">Delete</button>` : ""}</div>
         <div id="edConfirm"></div>
       </div></div></div></div>`;
   $("edStatus").value = b.status || "available";
@@ -2634,17 +2568,6 @@ function editBook(b) {
     const f = e.target.files[0]; if (!f) return;
     newBlob = await shrink(f);
     $("edCover").innerHTML = `<div class="cover"><img src="${URL.createObjectURL(newBlob)}" alt=""></div>`;
-  };
-  $("edAI").onclick = async () => {
-    if (!newBlob) { $("edErr").textContent = "Add a new photo first, then Puter can read it."; return; }
-    $("edErr").style.color = "var(--main)"; $("edErr").textContent = "Puter is reading...";
-    try {
-      const info = await identify(newBlob);
-      Object.entries(info).forEach(([k, v]) => { if (v != null && v !== "") d.data[k] = v; });
-      $("edForm").querySelectorAll("[data-k]").forEach(el => { el.value = d.data[el.dataset.k] ?? ""; });
-      $("edForm").querySelectorAll("[data-pick]").forEach(el => el.setAttribute("aria-pressed", (d.data.categories || []).includes(el.dataset.pick)));
-      $("edErr").textContent = "";
-    } catch (err) { $("edErr").style.color = ""; $("edErr").textContent = err.message || "Puter couldn't read that photo."; }
   };
   $("edSave").onclick = async () => {
     const x = d.data;
@@ -2662,15 +2585,16 @@ function editBook(b) {
   };
   const del = $("edDel");
   if (del) del.onclick = () => {
-    $("edConfirm").innerHTML = `<p style="margin:12px 0 6px"><b>Delete "${esc(b.title)}" for good?</b> This can't be undone. (Tip: "Hidden" keeps it but hides it from the shop.)</p>
+    $("edConfirm").innerHTML = `<p style="margin:12px 0 6px"><b>Delete "${esc(b.title)}"?</b> Customers won't see it any more. Its history (rentals, earnings, reviews) stays in Business, and you can put it back from Bookshelf.</p>
       <div class="rowbtns" style="margin:0"><button class="btn danger small" id="edDelYes">Yes, delete</button><button class="btn light small" id="edDelNo">Keep it</button></div>`;
     $("edDelNo").onclick = () => $("edConfirm").innerHTML = "";
     $("edDelYes").onclick = async () => {
       await fetchRentals().catch(() => {}); const o = inOpenOrder(b.id);
       if (o) { $("edErr").textContent = `This book is in order ${o.code} (${o.customer_name}). Finish or cancel that order first.`; return; }
-      const { error } = await db.from("librow_books").delete().eq("id", b.id);
-      if (error) { $("edErr").textContent = error.message; return; }
-      closeLayer(); toast("Deleted"); renderShelf(); loadBooks();
+      const redo = async () => { await loadBooks(); if (route.last === "business" && ownerTab === "books") renderShelf(); };
+      try { await setDeleted(b.id, true); } catch (err) { $("edErr").textContent = err.message; return; }
+      closeLayer(); if (route.last === "book") location.hash = "#books"; redo();
+      undoToast("Deleted. Its history is safe in Bookshelf.", async () => { const { error } = await db.from("librow_books").update({ deleted_at: null, status: b.status, updated_at: new Date().toISOString() }).eq("id", b.id); if (error) throw error; redo(); });
     };
   };
 }
@@ -2683,10 +2607,9 @@ function stopLive() { if (liveCh) { db.removeChannel(liveCh); liveCh = null; } }
 async function loadSheet() {
   const [{ data: bk, error: e1 }, rr] = await Promise.all([db.from("librow_books").select("*"), fetchRentals().then(() => null, e => e)]);
   if (e1 || rr) throw (e1 || rr);
-  const stats = {};
-  rentals.filter(r => ["picked_up", "returned"].includes(r.status)).forEach(r => (r.librow_rental_items || []).forEach(i => { const s = stats[i.book_id] ||= { times: 0, earned: 0 }; s.times++; s.earned += Number(i.price); }));
+  const stats = bookStats();
   sheetRows = sheetKind === "books"
-    ? bk.map(b => ({ ...b, times: stats[b.id]?.times || 0, earned: stats[b.id]?.earned || 0 }))
+    ? bk.map(b => ({ ...b, status: b.deleted_at ? "deleted" : b.status, times: stats[b.id]?.times || 0, earned: stats[b.id]?.earned || 0 }))
     : rentals.map(r => ({ ...r, books: (r.librow_rental_items || []).map(itemLabel).join("; ") }));
 }
 function cellText(k, v) {
@@ -2708,7 +2631,7 @@ async function renderSheet(flashId) {
         <input class="in" id="sheetQ" type="search" placeholder="Filter rows" style="max-width:220px;min-height:40px">
         <button class="btn light small" id="sheetCsv">Download for Excel / Sheets</button>
       </div>
-      <p style="color:var(--soft);font-size:14px;margin:0 0 10px">Click any white cell to change it. It saves by itself when you click away. Grey columns fill in automatically, and the sheet updates on its own when books are added or rented. Click a header to sort.</p>
+      <p style="color:var(--soft);font-size:14px;margin:0 0 10px">Click any white cell to change it. It saves by itself when you click away. Grey columns fill in automatically, and the sheet updates on its own when books are added or rented. Deleted books stay here in grey with their history. Click a header to sort.</p>
       <div class="sheetwrap"><table class="sheet"><thead id="sheetHead"></thead><tbody id="sheetBody"></tbody></table></div>
       <p style="color:var(--soft);font-size:14px" id="sheetCount"></p></div>`;
     $("tabBody").querySelectorAll("[data-sk]").forEach(c => c.onclick = () => { sheetKind = c.dataset.sk; sheetSort = { k: "created_at", dir: -1 }; $("tabBody").innerHTML = ""; renderSheet(); });
@@ -2753,7 +2676,7 @@ function drawSheet(flashId) {
   $("sheetHead").innerHTML = `<tr>${cols.map(c => `<th data-sort="${c[0]}">${esc(c[1])}${sheetSort.k === c[0] ? (sheetSort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
   const rows = visibleRows();
   $("sheetBody").innerHTML = rows.map(r => `<tr data-id="${r.id}" class="${r.id === flashId ? "flash" : ""}">${cols.map(([k, , ro]) => {
-    if (ro) return `<td class="ro">${esc(cellText(k, r[k]))}</td>`;
+    if (ro || r.deleted_at) return `<td class="ro">${esc(cellText(k, r[k]))}</td>`;
     if (opts[k]) return `<td><select data-k="${k}" aria-label="${k}">${opts[k].map(o => `<option ${String(r[k] ?? "") === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></td>`;
     const type = ["price", "total"].includes(k) ? `type="number" step="0.25" min="0"` : k === "pickup_date" ? `type="date"` : "";
     return `<td${k === "categories" ? ' style="min-width:240px"' : ""}><input data-k="${k}" ${type} value="${esc(Array.isArray(r[k]) ? r[k].join(", ") : r[k] ?? "")}" aria-label="${k}"></td>`;
@@ -3013,7 +2936,7 @@ async function renderRentals() {
     const fee = a === "return" ? lateFee(r) : 0;
     const extra = a === "extend" ? (r.member ? 0 : outItems(r).reduce((s, i) => s + Number(i.price || 0), 0)) : 0;
     const keep = a === "depkeep" ? Math.min(Number(r.deposit || 0), Number(r.owed || 0)) : 0;
-    if (a === "uncancel" && mine.some(id => st(id) && st(id) !== "available")) return toast("Can't undo: one of the books was borrowed again");
+    if (a === "uncancel" && mine.some(id => st(id) && st(id) !== "available")) return toast("Can't undo: one of the books was borrowed again, hidden or deleted");
     const ask = { pickup: Number(r.deposit) ? `Confirm · collect ${money(r.deposit)} deposit` : "Confirm picked up", cancel: "Confirm cancel", return: fee ? `Confirm · late fee ${money(fee)}` : Number(r.deposit) ? `Confirm · give back ${money(r.deposit)}` : "Confirm returned", extend: extra ? `Confirm · ${money(extra)} more` : "Confirm, free", paid: `Tap again: got ${money(r.owed)}`, pickuplater: `Confirm · owes ${money(r.total)}`, unpaid: `Tap again: still owes ${money(r.last_paid)}`, depback: "Confirm given back", depkeep: `Confirm keep ${money(keep)}`, dmgseen: "", unreturn: "Tap again to undo return", unpickup: "Tap again to undo pickup", uncancel: "Tap again to undo cancel" }[a];
     if (ask && !armed(b, ask)) return;
     b.disabled = true;
@@ -3091,7 +3014,7 @@ function walkinModal() {
 async function renderSales() {
   $("tabBody").innerHTML = `<div class="panel">Adding things up...</div>`;
   try { await fetchRentals(); } catch (err) { $("tabBody").innerHTML = `<div class="panel err">${esc(err.message)}</div>`; return; }
-  const [{ data: bk }, { data: sp }, { data: subs }, cu] = await Promise.all([db.from("librow_books").select("id,status,categories"), db.from("librow_sub_payments").select("amount,paid_at"), db.from("librow_subscriptions").select("status,starts_at,created_at"), fetchCustomers().catch(() => [])]);
+  const [{ data: bk }, { data: sp }, { data: subs }, cu] = await Promise.all([db.from("librow_books").select("id,status,categories,deleted_at"), db.from("librow_sub_payments").select("amount,paid_at"), db.from("librow_subscriptions").select("status,starts_at,created_at"), fetchCustomers().catch(() => [])]);
   const memPays = sp || []; const memTotal = memPays.reduce((s, p) => s + Number(p.amount || 0), 0);
   const mStart = new Date(); mStart.setDate(1); mStart.setHours(0, 0, 0, 0);
   const inMonth = d => new Date(d) >= mStart;
@@ -3124,7 +3047,7 @@ async function renderSales() {
   $("tabBody").innerHTML = `<div class="stats">
       <div class="stat bigstat"><b>${money(mRent + mFees + mMem)}</b><span>Sales in ${esc(monthName)} · ${mRentals.length} rental${mRentals.length === 1 ? "" : "s"}${mFees ? `, ${money(mFees)} fees` : ""}${mMem ? `, ${money(mMem)} memberships` : ""}</span>
         <div class="lifetime"><small>Lifetime sales</small><b>${money(revenue)}</b></div></div>
-      <div class="stat"><b>${(bk || []).length}</b><span>Books on your shelf (${(bk || []).filter(b => b.status === "available").length} available)</span></div>
+      <div class="stat"><b>${(bk || []).filter(b => !b.deleted_at).length}</b><span>Books on your shelf (${(bk || []).filter(b => b.status === "available").length} available)</span></div>
       <div class="stat"><b>${out}</b><span>Rentals out right now</span></div>
       <div class="stat"><b>${late}</b><span>Late returns</span></div>
       <div class="stat"><b>${money(bookedTotal)}</b><span>Booked: ${booked.length} confirmed order${booked.length === 1 ? "" : "s"} waiting for pickup (cancelled ones drop out by themselves)</span></div>
@@ -3378,9 +3301,9 @@ function saveCats(list) {
   }, 300);
 }
 function catEditorHTML() {
-  const n = c => books.filter(b => catsOf(b).includes(c)).length;
+  const n = c => books.filter(b => !b.deleted_at && catsOf(b).includes(c)).length;
   return `<div class="panel" style="max-width:760px" id="catBox"><div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between"><h3 style="font-size:24px;margin:0">Categories</h3><span class="edstate" id="catState">All changes saved</span></div>
-    <p class="sub">The categories you pick from when adding books, and the ones Puter is allowed to use. The little number is how many books are in it. Customers only ever see categories that have books in them. Removing one here doesn't change books that already have it.</p>
+    <p class="sub">The categories you pick from when adding books. The little number is how many books are in it. Customers only ever see categories that have books in them. Removing one here doesn't change books that already have it.</p>
     <div class="cats">${CATS.map((c, i) => `<span class="chip small catchip">${esc(c)} <small style="color:var(--soft)">${n(c)}</small><button type="button" class="edi" data-crm="${i}" title="Remove ${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join("")}</div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><input class="in" id="catNew" maxlength="40" placeholder="New category, like Cozy reads" style="flex:1;min-width:200px"><button class="btn small" id="catAdd">Add</button>
     ${JSON.stringify(CATS) !== JSON.stringify(CATS_DEF) ? `<button class="btn light small" id="catReset">Back to the starting list</button>` : ""}</div></div>`;
@@ -3550,123 +3473,8 @@ function renderClosedEditor() {
   box.querySelectorAll("[data-quick]").forEach(b => b.onclick = async () => { const t = new Date(); t.setDate(t.getDate() + Number(b.dataset.quick)); const k = isoDay(t); if (closedRangeOn(t)) return toast("That day is already marked closed"); const l = cur(); l.push({ from: k, to: "", note: "" }); await save("closed_days", l); renderClosedEditor(); });
   $("cAdd").onclick = async () => { const l = cur(); const t = new Date(); t.setDate(t.getDate() + 1); l.push({ from: isoDay(t), to: "", note: "" }); await save("closed_days", l); renderClosedEditor(); const ins = box.querySelectorAll('.crange input[data-f="from"]'); if (ins.length) ins[ins.length - 1].focus(); };
 }
-/* ====== rules reader: the site reads what the owner wrote and offers to follow it ====== */
-const RULE_KEYS = {
-  sub_price: { t: "money", say: v => `Membership costs ${money(v)}` },
-  sub_period: { t: "period", say: v => `Members pay once per ${(PERIODS[v] || PERIODS.month)[0]}` },
-  sub_free_rentals: { t: "bool", say: v => v ? "Members borrow books for free" : "Members still pay for each book" },
-  sub_max_books: { t: "int", min: 0, max: 20, say: v => v ? `Members can have up to ${v} book${v == 1 ? "" : "s"} at a time` : "Members can have any number of books at a time" },
-  late_fee_per_day: { t: "money", say: v => v ? `Late fee is ${money(v)} per day` : "No late fee" },
-  late_fee_per_book: { t: "bool", say: v => v ? "The late fee is charged for each late book" : "The late fee is charged once per order, not per book" },
-  late_fee_max: { t: "money", say: v => v ? `Late fees stop at ${money(v)}` : "No limit on late fees" },
-  deposit_amount: { t: "money", say: v => v ? `A refundable deposit of ${money(v)} per order` : "No deposit" },
-  allow_extend: { t: "bool", say: v => v ? `Customers can extend a rental once (+${RENTAL_DAYS} days)` : "Customers can't extend a rental" },
-  hold_hours: { t: "int", min: 1, max: 168, say: v => `A returned book is held ${v} hours for the next person on its waiting list` },
-  unclaimed_days: { t: "int", min: 1, max: 30, say: v => `Reservations nobody picks up are cancelled after ${v} day${v == 1 ? "" : "s"}` }
-};
-const ruleDefault = { sub_free_rentals: true, late_fee_per_book: true, allow_extend: true, hold_hours: 48, unclaimed_days: 3, sub_period: "month" };
-function ruleVal(k) {
-  const d = RULE_KEYS[k], v = settings[k] ?? ruleDefault[k];
-  if (d.t === "bool") return !(v === false || v === "false");
-  if (d.t === "period") return PERIODS[v] ? v : "month";
-  return Number(v) || 0;
-}
-function ruleClean(k, v) {
-  const d = RULE_KEYS[k]; if (!d) return undefined;
-  if (d.t === "bool") { if (typeof v === "boolean") return v; const x = String(v).toLowerCase(); return x === "true" || x === "yes" ? true : x === "false" || x === "no" ? false : undefined; }
-  if (d.t === "period") { const x = String(v).toLowerCase(); return PERIODS[x] ? x : /quarter|3 ?month/.test(x) ? "3 months" : /year|annual/.test(x) ? "year" : /week/.test(x) ? "week" : /month/.test(x) ? "month" : undefined; }
-  const n = Number(String(v).replace(/[^\d.]/g, "")); if (!isFinite(n) || String(v).trim() === "") return undefined;
-  if (d.t === "int") return Math.min(d.max, Math.max(d.min, Math.round(n)));
-  return Math.max(0, Math.round(n * 100) / 100);
-}
-function rulesTexts() {
-  const a = ap(), out = [];
-  const add = (where, t) => { t = String(t || "").trim(); if (t) out.push(`[${where}]\n${t}`); };
-  if (subOn() || String(settings.sub_conditions || "").trim()) add(`Membership "${settings.sub_name || "Membership"}" conditions`, settings.sub_conditions);
-  add("Book care note", settings.care_note);
-  add("Damage and lost-book policy", settings.damage_policy);
-  add("Extra fee notes", (a.fees_extra || []).filter(Boolean).join("\n"));
-  add("FAQ", (a.faq || []).filter(x => x.q || x.a).map(x => `Q: ${x.q}\nA: ${x.a}`).join("\n\n"));
-  add("How it works", (a.steps || []).filter(x => x.t || x.p).map(x => `${x.t}: ${x.p}`).join("\n"));
-  add("Pickup info", [settings.pickup_info, settings.pickup_hours].filter(Boolean).join("\n"));
-  add("About", settings.about_text);
-  return out.join("\n\n");
-}
-const rulesNow = () => Object.fromEntries(Object.keys(RULE_KEYS).map(k => [k, ruleVal(k)]));
-const rrHash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
-const rulesSig = () => rrHash(rulesTexts() + JSON.stringify(rulesNow()) + (settings.currency || ""));
-const RULES_PROMPT = (texts, now) => `RULES TO READ. You help the owner of Lib'row, a small neighborhood book rental shop (${RENTAL_DAYS}-day rentals, pickup only, currency ${settings.currency || "₱"}). Below is everything she wrote on her website, then the website's current settings. Read her words like a careful shop assistant and find where her words and the settings disagree.
-
-HER WORDS:
-${texts}
-
-CURRENT WEBSITE SETTINGS (key: value):
-${Object.entries(now).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join("\n")}
-
-What each setting means: sub_price = membership price; sub_period = how often members pay, one of ${JSON.stringify(Object.keys(PERIODS))}; sub_free_rentals = members borrow books free (true/false); sub_max_books = most books a member can have at once (0 = no limit); late_fee_per_day = late fee per day; late_fee_per_book = true if the late fee is charged for each late book, false if once per order; late_fee_max = highest late fee (0 = no limit); deposit_amount = refundable deposit per order (0 = none); allow_extend = customers may extend a rental once by ${RENTAL_DAYS} days; hold_hours = hours a returned book is held for the next person on its waiting list; unclaimed_days = days before an unclaimed reservation is cancelled.
-
-Reply with ONLY a JSON object, no other text:
-{"changes": [{"key": one of the setting keys above, "value": the new value, "quote": the few words of hers it comes from}], "cant": [{"rule": her rule in a few plain words, "why": one short friendly sentence on why the website can't do it by itself}], "clashes": [{"note": one short sentence on two places in her words that say different things}]}
-Rules: Only add a change when her words clearly state a value that is DIFFERENT from the current setting. Never guess. Example lines or worked examples that just restate the current numbers are not changes. "cant" is for real rules she wrote that the website has no setting for (like a ${RENTAL_DAYS}-day rental length change, age limits, "first month half price", "members get a free extension", specific pickup times, how to pay damage fees): only list actual rules, not friendly sentences, descriptions or tips. Write for a non-technical shop owner, never mention setting keys in "rule", "why" or "note". Use empty arrays when there is nothing.`;
-let rrCache = store.get("librow_rules", null), rrTimer = null, rrBusy = false, rrErr = "";
-async function rulesCheck(force) {
-  if (!isAdmin || rrBusy) return;
-  const sig = rulesSig(), texts = rulesTexts();
-  if (!force && rrCache && rrCache.sig === sig) return rulesShow();
-  if (!texts) { rrCache = null; return rulesShow(); }
-  rrBusy = true; rrErr = ""; rulesShow();
-  try {
-    await loadPuter();
-    const res = parseAI(await puter.ai.chat(RULES_PROMPT(texts, rulesNow())));
-    const now = rulesNow(), seen = new Set();
-    const changes = (Array.isArray(res.changes) ? res.changes : []).map(c => ({ key: c && c.key, value: c && ruleClean(c.key, c.value), quote: String((c && c.quote) || "").slice(0, 160) }))
-      .filter(c => RULE_KEYS[c.key] && c.value !== undefined && c.value !== now[c.key] && !seen.has(c.key) && seen.add(c.key));
-    const list = (x, f) => (Array.isArray(x) ? x : []).map(f).filter(Boolean).slice(0, 8);
-    rrCache = { sig: rulesSig(), at: Date.now(), changes, cant: list(res.cant, c => c && c.rule ? { rule: String(c.rule).slice(0, 160), why: String(c.why || "").slice(0, 220) } : null), clashes: list(res.clashes, c => c && c.note ? String(c.note).slice(0, 240) : null) };
-    store.set("librow_rules", rrCache); store.set("librow_puter_ok", 1);
-  } catch (e) { rrErr = "Puter couldn't read it just now. Try again in a moment."; }
-  rrBusy = false; rulesShow();
-}
-/* hidden pages keep their box too, so every box gets the same content */
-function rulesSoon(ms) { if (!isAdmin) return; clearTimeout(rrTimer); rrTimer = setTimeout(() => { if (document.querySelector(".rulesbox")) rulesCheck(); }, ms ?? 3500); }
-const rulesBoxHTML = (style = "") => `<div class="rulesbox" aria-live="polite"${style ? ` style="${style}"` : ""}></div>`;
-function rulesShow() { if (isAdmin) document.querySelectorAll(".rulesbox").forEach(rulesFill); }
-function rulesFill(box) {
-  const q = sel => box.querySelector(sel);
-  const fresh = rrCache && rrCache.sig === rulesSig();
-  const head = `<h4><span aria-hidden="true">📖</span> The site reads your rules</h4>`;
-  if (rrBusy) { box.innerHTML = `${head}<p><span class="rr-busy" aria-hidden="true"></span>Reading what you wrote…</p>`; return; }
-  if (!rulesTexts()) { box.innerHTML = `${head}<p class="rr-sub">Write your conditions, fees or FAQ, and I'll check that the website works the way your words say.</p>`; return; }
-  if (!fresh) {
-    box.innerHTML = `${head}<p class="rr-sub">${rrErr ? esc(rrErr) : "When you change your conditions, fees or FAQ, I read them and check the website follows them."}</p><div class="rowbtns"><button class="btn small" data-rrgo>Read my rules now</button></div>`;
-    q("[data-rrgo]").onclick = () => rulesCheck(true);
-    if (!rrErr && store.get("librow_puter_ok", 0)) rulesSoon(1200);
-    return;
-  }
-  const c = rrCache, now = rulesNow();
-  const chg = c.changes.filter(x => x.value !== now[x.key]);
-  box.innerHTML = head + (chg.length ? `<p>Here's what I understood from your words. Tick what the website should follow:</p><ul>${chg.map((x, i) => `<li><label class="rr-ch"><input type="checkbox" data-rr="${i}" checked><span>${esc(RULE_KEYS[x.key].say(x.value))} <span class="rr-was">(right now: ${esc(RULE_KEYS[x.key].say(now[x.key]).replace(/^./, m => m.toLowerCase()))})</span>${x.quote ? `<span class="rr-q">From: “${esc(x.quote)}”</span>` : ""}</span></label></li>`).join("")}</ul><div class="rowbtns"><button class="btn small" data-rruse>Make the site follow this</button><button class="btn light small" data-rrskip>Leave it as it is</button></div>`
-      : c.kept ? `<p class="rr-sub">You chose to keep the website's current settings. Customers still see your words, so you may want to change them to match.</p>` : `<p class="rr-ok">✓ The website already works the way your words say.</p>`)
-    + (c.clashes.length ? `<p style="margin-top:10px"><b>Two places say different things:</b></p><ul class="rr-cant rr-clash">${c.clashes.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : "")
-    + (c.cant.length ? `<p style="margin-top:10px"><b>The site can't do these by itself.</b> <span class="rr-sub">Customers still see your words; you handle these in person.</span></p><ul class="rr-cant">${c.cant.map(x => `<li><b>${esc(x.rule)}</b>${x.why ? `<span class="rr-q" style="font-style:normal">${esc(x.why)}</span>` : ""}</li>`).join("")}</ul>` : "")
-    + `<p class="rr-sub" style="margin-top:8px">Checked ${esc(new Date(c.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))} · <a href="#" data-rragain>Read again</a></p>`;
-  q("[data-rragain]").onclick = e => { e.preventDefault(); rulesCheck(true); };
-  if (!chg.length) return;
-  q("[data-rrskip]").onclick = () => { rrCache = { ...c, changes: [], kept: 1 }; store.set("librow_rules", rrCache); rulesShow(); toast("Okay, the settings stay as they are"); };
-  q("[data-rruse]").onclick = async e => {
-    const pick = chg.filter((_, i) => box.querySelector(`[data-rr="${i}"]`).checked); if (!pick.length) return toast("Tick at least one");
-    e.currentTarget.disabled = true;
-    const { error } = await db.from("librow_settings").upsert(pick.map(x => ({ key: x.key, value: x.value })));
-    if (error) { e.currentTarget.disabled = false; return toast(error.message); }
-    pick.forEach(x => settings[x.key] = x.value);
-    rrCache = { ...c, sig: rulesSig(), changes: [], kept: 0 }; store.set("librow_rules", rrCache);
-    toast(`Done! The site now follows ${pick.length === 1 ? "that rule" : "those rules"}.`);
-    renderHomeMember(); route();
-  };
-}
-
 function renderSettings() {
-  $("tabBody").innerHTML = rulesBoxHTML("max-width:760px") + `<div class="panel" id="alertsOwner" style="max-width:760px"></div><div class="panel" id="closedEd" style="max-width:760px"></div>` + payEditorHTML() + catEditorHTML() + `<div class="panel" style="max-width:640px"><h3 style="font-size:24px;margin:0 0 6px">Shop settings</h3>
+  $("tabBody").innerHTML = `<div class="panel" id="alertsOwner" style="max-width:760px"></div><div class="panel" id="closedEd" style="max-width:760px"></div>` + payEditorHTML() + catEditorHTML() + `<div class="panel" style="max-width:640px"><h3 style="font-size:24px;margin:0 0 6px">Shop settings</h3>
     <label class="f" for="sCur">Currency symbol</label><input class="in" id="sCur" maxlength="4" value="${esc(settings.currency || "₱")}" style="max-width:120px">
     <label class="f" for="sLate">Late fee per day</label><input class="in" id="sLate" type="number" min="0" step="1" value="${esc(settings.late_fee_per_day ?? 5)}" style="max-width:160px">
     <label class="check"><input type="checkbox" id="sLatePer" ${perBookLate() ? "checked" : ""}> Charge the late fee for each late book (3 late books = 3 times the fee)</label>
@@ -3684,12 +3492,12 @@ function renderSettings() {
     <p class="sub">You can change everything on the About page right on the page itself. <a href="#about">Open the About page</a> and click any text.</p>
     <div class="rowbtns"><button class="btn" id="sSave">Save settings</button></div>
     <p style="color:var(--soft);font-size:14px;margin-top:14px">Signed in as ${esc(me.email)}</p></div>`;
-  wirePayEditor(); wireCatEditor(); renderAlerts("owner"); renderClosedEditor(); rulesShow();
+  wirePayEditor(); wireCatEditor(); renderAlerts("owner"); renderClosedEditor();
   $("sSave").onclick = async () => {
     const rows = [{ key: "default_price", value: Number($("sPrice").value || 0) }, { key: "pickup_info", value: $("sPick").value }, { key: "new_weeks", value: Math.max(1, Number($("sNew").value || 4)) }, { key: "currency", value: $("sCur").value.trim() || "₱" }, { key: "late_fee_per_day", value: Math.max(0, Number($("sLate").value || 0)) }, { key: "late_fee_max", value: Math.max(0, Number($("sLateMax").value || 0)) }, { key: "late_fee_per_book", value: $("sLatePer").checked }, { key: "deposit_amount", value: Math.max(0, Number($("sDep").value || 0)) }, { key: "damage_policy", value: $("sDmg").value.trim() }, { key: "care_note", value: $("sCare").value.trim() }, { key: "allow_extend", value: $("sExt").checked }, { key: "hold_hours", value: Math.max(1, Math.floor(Number($("sHold").value || 48))) }, { key: "unclaimed_days", value: Math.max(1, Math.floor(Number($("sUnc").value || 3))) }];
     const { error } = await db.from("librow_settings").upsert(rows);
     if (error) return toast(error.message);
-    rows.forEach(r => settings[r.key] = r.value); toast("Settings saved"); rulesShow(); loadSettings(); renderArrivals(); renderGrid();
+    rows.forEach(r => settings[r.key] = r.value); toast("Settings saved"); loadSettings(); renderArrivals(); renderGrid();
   };
 }
 
