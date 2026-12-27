@@ -2422,9 +2422,9 @@ function reprice(d, root) {
 }
 const draftOf = el => { const c = el.closest(".draft[data-i]"); return c ? [drafts[c.dataset.i], c] : el.closest("#edForm") ? [window.__editDraft, $("edForm")] : []; };
 document.addEventListener("input", e => {
-  const k = e.target.dataset && e.target.dataset.k; if (!["price", "format", "thickness", "condition", "store_price"].includes(k)) return;
+  const k = e.target.dataset && e.target.dataset.k; if (!["price", "store_price"].includes(k)) return;
   const [d, root] = draftOf(e.target); if (!d) return;
-  if (k === "price") d.priceSet = true;
+  if (k === "price") d.priceSet = true; else syncTaps(d, root, k);
   reprice(d, root);
 });
 document.addEventListener("click", e => {
@@ -2452,8 +2452,8 @@ function renderGuide() {
     const old = settings[key]; settings[key] = value;
     const { error } = await db.from("librow_settings").upsert([{ key, value }]);
     if (error) settings[key] = old;
-    toast(error ? "Not saved: " + error.message : "Price guide saved"); renderGuide();
-    document.querySelectorAll(".draft[data-i]").forEach(c => reprice(drafts[c.dataset.i], c));
+    toast(error ? "Not saved: " + error.message : "Price guide saved");
+    drafts.forEach(d => { if (["ready", "error", "dupe"].includes(d.state)) reprice(d); }); renderScan();
   };
   const cur = () => priceRules().map(r => ({ ...r }));
   box.querySelectorAll(".pgrow[data-i]").forEach(row => {
@@ -2466,29 +2466,42 @@ function renderGuide() {
   $("pgAdd").onclick = async () => { const l = cur(), c = CATS.find(x => !l.some(r => r.on !== "format" && r.v === x)) || CATS[0]; l.push({ on: "cat", v: c, op: "price", n: Number(settings.default_price) || 0 }); await save("price_rules", l); const s = $("guideBox")?.querySelectorAll('[data-f="what"]'); if (s && s.length) s[s.length - 1].focus(); };
 }
 /* --- Add books tab --- */
-function draftFields(d, i) {
-  const v = k => esc(d.data[k] ?? "");
-  return `<div class="row2">
-      <div><label class="f" for="d${i}title">Title</label><input class="in" id="d${i}title" data-k="title" value="${v("title")}"></div>
-      <div><label class="f" for="d${i}author">Author</label><input class="in" id="d${i}author" data-k="author" value="${v("author")}"></div>
-      <div><label class="f" for="d${i}ill">Illustrator</label><input class="in" id="d${i}ill" data-k="illustrator" value="${v("illustrator")}"></div>
-      <div><label class="f" for="d${i}age">Ages</label><input class="in" id="d${i}age" data-k="age_group" value="${v("age_group")}"></div>
-      <div><label class="f" for="d${i}ed">Edition note (optional)</label><input class="in" id="d${i}ed" data-k="edition" maxlength="80" placeholder="Like: bigger, color pages" value="${v("edition")}"></div>
-      <div><label class="f" for="d${i}fmt">Cover type</label><select class="in" id="d${i}fmt" data-k="format"><option value="">Not sure</option>${[...new Set([...FORMATS, ...(d.data.format ? [d.data.format] : [])])].map(f => `<option ${d.data.format === f ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></div>
-      ${[["thickness", "Thickness", THICKS], ["condition", "Condition", CONDS]].map(([k, l, all]) => `<div><label class="f" for="d${i}${k}">${l}</label><select class="in" id="d${i}${k}" data-k="${k}"><option value="">Not set</option>${all.map(o => `<option ${d.data[k] === o ? "selected" : ""}>${o}</option>`).join("")}</select></div>`).join("")}
-      <div><label class="f" for="d${i}store">Price in a store</label><input class="in" id="d${i}store" data-k="store_price" type="number" min="0" step="1" placeholder="Optional" value="${v("store_price")}"></div>
-      <div><label class="f" for="d${i}price">Rent per week</label><input class="in" id="d${i}price" data-k="price" type="number" min="0" step="1" value="${v("price")}"><small class="pnote" data-pnote>${priceNote(d)}</small></div>
-    </div>
-    <div class="f">Categories <span style="font-weight:400;color:var(--soft)">(tap to add or remove)</span></div>
-    <div class="cats catpick">${[...new Set([...CATS, ...(d.data.categories || [])])].map(c => `<button type="button" class="chip small" data-pick="${esc(c)}" aria-pressed="${(d.data.categories || []).includes(c)}">${esc(c)}</button>`).join("")}</div>
-    <label class="f" for="d${i}sum">Summary</label><textarea class="in" id="d${i}sum" data-k="summary" placeholder="A few words about the story, or copy the back cover">${v("summary")}</textarea>`;
+function tapRow(d, k, label, all) {
+  const cur = String(d.data[k] ?? ""), list = [...all]; if (cur && k !== "store_price" && !list.some(o => o[0] === cur)) list.push([cur, cur]);
+  return `<div class="f">${label}</div><div class="cats catpick" role="group" aria-label="${label}">${list.map(([v, t]) => `<button type="button" class="chip small" data-tap="${k}" data-v="${esc(v)}" aria-pressed="${cur === v}">${esc(t)}</button>`).join("")}</div>`;
 }
+/* the amounts from her own "Costs a lot to buy" rules, so a pricey book is one tap */
+const storeSteps = () => [...new Set(priceRules().filter(r => r.on === "store" && Number(r.v) > 0).map(r => Number(r.v)))].sort((a, b) => a - b).map(n => [String(n), `${settings.currency || "₱"}${n.toLocaleString()} or more`]);
+function draftFields(d, i) {
+  const v = k => esc(d.data[k] ?? ""), same = a => a.map(x => [x, x]);
+  const inp = (k, id, label, extra = "") => `<div><label class="f" for="d${i}${id}">${label}</label><input class="in" id="d${i}${id}" data-k="${k}" ${extra} value="${v(k)}"></div>`;
+  return `<div class="row2">${inp("title", "title", "Title")}${inp("author", "author", "Author (optional)")}</div>
+    <p class="pnote" style="margin:10px 0 0">Tap what fits. Skip anything you're not sure about, and the price just leaves it out.</p>
+    ${tapRow(d, "format", "Cover type", same(FORMATS))}${tapRow(d, "thickness", "Thickness", same(THICKS))}${tapRow(d, "condition", "Condition", same(CONDS))}
+    ${storeSteps().length ? tapRow(d, "store_price", "Price in a store", storeSteps()) : ""}
+    <div class="f">Categories</div>
+    <div class="cats catpick">${[...new Set([...CATS, ...(d.data.categories || [])])].map(c => `<button type="button" class="chip small" data-pick="${esc(c)}" aria-pressed="${(d.data.categories || []).includes(c)}">${esc(c)}</button>`).join("")}</div>
+    <div style="max-width:340px">${inp("price", "price", "Rent per week", 'type="number" min="0" step="1"')}<small class="pnote" data-pnote>${priceNote(d)}</small></div>
+    <details data-more ${d.more ? "open" : ""} style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">More details (optional)</summary>
+      <div class="row2">${inp("illustrator", "ill", "Illustrator")}${inp("age_group", "age", "Ages")}${inp("edition", "ed", "Edition note", 'maxlength="80" placeholder="Like: bigger, color pages"')}${inp("store_price", "store", "Exact price in a store", 'type="number" min="0" step="1"')}</div>
+      <label class="f" for="d${i}sum">Summary</label><textarea class="in" id="d${i}sum" data-k="summary" placeholder="A few words about the story, or copy the back cover">${v("summary")}</textarea></details>`;
+}
+/* one tap picks it, a second tap clears it */
+const syncTaps = (d, root, k) => root.querySelectorAll(`[data-tap="${k}"]`).forEach(x => x.setAttribute("aria-pressed", String(d.data[k] ?? "") === x.dataset.v));
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-tap]"); if (!b) return;
+  const [d, root] = draftOf(b); if (!d) return;
+  const k = b.dataset.tap; d.data[k] = String(d.data[k] ?? "") === b.dataset.v ? "" : b.dataset.v;
+  syncTaps(d, root, k); const f = root.querySelector(`input[data-k="${k}"]`); if (f) f.value = d.data[k];
+  reprice(d, root);
+});
+document.addEventListener("toggle", e => { if (e.target.matches && e.target.matches("[data-more]")) { const [d] = draftOf(e.target); if (d) d.more = e.target.open; } }, true);
 function renderScan() {
   const pending = drafts.filter(canSaveDraft).length;
   $("tabBody").innerHTML = `
     <label class="drop" for="photos">
       <h3>Add book photos</h3>
-      <p>Pick one cover photo per book, as many as you like. Each photo becomes a card below where you type in the details, then save.</p>
+      <p>Pick one cover photo per book, as many as you like. Each photo becomes a card below: type the title, tap the details, and save.</p>
       <span class="btn">Choose photos</span>
       <input id="photos" type="file" accept="image/*" multiple>
     </label>
@@ -2500,7 +2513,7 @@ function renderScan() {
         ${d.preview ? `<img src="${d.preview}" alt="Your photo">` : coverHTML({ title: d.data.title || "New book", author: d.data.author || "" }, false)}
         <div>
           <div class="st ${d.state === "saved" ? "ok" : d.state === "error" || d.state === "dupe" ? "bad" : "wait"}">${
-            { ready: "Type in the details, then save.", saved: "Saved to your shelf ✓", error: "Problem: " + esc(d.error || ""), dupe: `You already have ${d.dupN === 1 ? "a book" : d.dupN + " books"} called "${esc(d.data.title || "")}" on the shelf. Is this another copy?` }[d.state]}</div>
+            { ready: "Type the title, tap what fits, then save.", saved: "Saved to your shelf ✓", error: "Problem: " + esc(d.error || ""), dupe: `You already have ${d.dupN === 1 ? "a book" : d.dupN + " books"} called "${esc(d.data.title || "")}" on the shelf. Is this another copy?` }[d.state]}</div>
           ${d.state === "dupe" ? draftFields(d, i) + `<div class="rowbtns">
             <button class="btn small" data-act="dupok">Yes, save as another copy</button>
             <button class="btn light small" data-act="save">I fixed the title, check again</button>
@@ -2629,7 +2642,7 @@ async function renderShelf() {
   $("newBook").onclick = () => editBook({ title: "", price: guidePrice({}).price, status: "available" });
 }
 function editBook(b) {
-  const d = { data: { ...b, categories: [...catsOf(b)] }, priceSet: !!b.id }; window.__editDraft = d;
+  const d = { data: { ...b, categories: [...catsOf(b)] }, priceSet: !!b.id, more: !!b.id }; window.__editDraft = d;
   document.body.style.overflow = "hidden";
   $("layer").innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-label="Edit book" style="padding:24px">
     <button class="x" aria-label="Close">&times;</button>
