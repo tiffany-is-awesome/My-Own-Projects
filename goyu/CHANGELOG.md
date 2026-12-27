@@ -37,6 +37,10 @@
 
 
 
+## Video: the AI stylist is Claude (2026-12-27)
+- Re-filmed: the AI scene now explains Claude (sign in, picks outfits, reads clothing photos, checked by the rules engine) instead of Puter and AI photos. 2:50, no sound.
+- The filming script now copes with the end of a month (it plans a day in the next month when the current one is nearly over).
+
 ## The AI stylist is now Claude; Puter removed (2026-12-27)
 - Puter was "free" only for the developer: each visitor's own Puter allowance ran out and Puter then asked *them* to pay. Goyu no longer uses Puter at all.
 - The AI stylist is now Claude (Anthropic), through Goyu's own server function, `goyu-ai` (supabase/functions/goyu-ai). The key is a server secret (ANTHROPIC_API_KEY), never in the page. It uses Claude Haiku 5.5, the cheapest model.
