@@ -41,21 +41,21 @@ function AddInspiration({ onClose, onAdded }) {
     const r = await decomposeWithClaude(photo.blob);
     setBusy(false);
     if (r?.items) { setAiItems(r.items); if (!title && r.title) setTitle(r.title); }
-    else setErr(r?.offline ? 'Gemini is off (sign in to Puter at the top to use it). You can type the pieces below instead.' : (r?.error || 'Gemini could not read this photo. Please type the pieces below.'));
+    else setErr(r?.offline ? 'The AI stylist is for signed-in accounts (sign in at the top). You can type the pieces below instead.' : (r?.error || 'Claude could not read this photo. Please type the pieces below.'));
   }
   return (
     <Modal title="Add inspiration" onClose={onClose}>
-      <p className="small muted" style={{ marginTop: 0 }}>Type the pieces of a look you love, or add a photo of it. Typed looks are matched on this device by keywords (no AI). A photo is only sent to Google Gemini if you tap "Identify the pieces", and the photo is saved with your Goyu data (this browser, and your account if you're signed in).</p>
+      <p className="small muted" style={{ marginTop: 0 }}>Type the pieces of a look you love, or add a photo of it. Typed looks are matched on this device by keywords (no AI). A photo is only sent to Claude (Anthropic) if you tap "Identify the pieces", and the photo is saved with your Goyu data (this browser, and your account if you're signed in).</p>
       <div className="field"><label className="label">Inspiration photo (optional)</label>
         <div className="context-box" style={{ alignItems: 'center' }}>
           {photo && <img src={photo.dataUrl} alt="" style={{ width: 56, height: 70, objectFit: 'cover' }} />}
           <label className="btn sm" style={{ cursor: 'pointer' }}>{photo ? 'Change photo' : 'Choose photo'}<input type="file" accept="image/*" hidden onChange={(e) => pickPhoto(e.target.files[0])} /></label>
-          {busy && <span className="small">Gemini is looking at the outfit…</span>}
+          {busy && <span className="small">Claude is looking at the outfit…</span>}
         </div>
         {photo && !aiItems && !busy && (
           <div className="consent" style={{ marginTop: 8 }}>
-            <p className="tiny">To list the pieces automatically, this photo is <b>sent to Google Gemini</b> through your Puter account. Nothing has been sent yet.</p>
-            <button type="button" className="btn sm" onClick={identify} disabled={ai.status !== 'ready'}>{ai.status === 'ready' ? 'Identify the pieces with Gemini' : 'Gemini is off: sign in to Puter to use it'}</button>
+            <p className="tiny">To list the pieces automatically, this photo is <b>sent to Claude</b> (Anthropic's AI). Nothing has been sent yet.</p>
+            <button type="button" className="btn sm" onClick={identify} disabled={ai.status !== 'ready'}>{ai.status === 'ready' ? 'Identify the pieces with Claude' : 'Sign in to use the AI stylist'}</button>
           </div>
         )}
         {err && <span className="tiny" style={{ color: 'var(--warn)' }}>{err}</span>}
@@ -64,7 +64,7 @@ function AddInspiration({ onClose, onAdded }) {
       <div className="field"><label className="label">Source link (optional)</label><input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></div>
       <div className="field"><label className="label">What's in the look</label>
         <textarea className="textarea" rows="3" value={text} onChange={(e) => setText(e.target.value)} placeholder="black turtleneck, olive trousers, white sneakers, black crossbody bag" />
-        <span className="tiny">{aiItems ? 'Gemini identified' : 'Keyword matching found'} {items.length} item{items.length === 1 ? '' : 's'}{items.length ? ': ' + items.map((i) => i.label).join(' · ') : ''}</span>
+        <span className="tiny">{aiItems ? 'Claude identified' : 'Keyword matching found'} {items.length} item{items.length === 1 ? '' : 's'}{items.length ? ': ' + items.map((i) => i.label).join(' · ') : ''}</span>
       </div>
       <button className="btn primary block" disabled={!items.length || busy} onClick={() => {
         const id = 'insp-' + Date.now().toString(36);
@@ -125,7 +125,7 @@ export default function Inspiration({ go, embedded = false }) {
           <div>
             <div className="label">Inspiration · {cur.source}{cur.url ? <> · <a href={cur.url} target="_blank" rel="noreferrer">source</a></> : null}</div>
             <div className="insp-board" style={{ background: cur.mood, marginTop: 8 }}>{cur.image ? <img src={cur.image} alt={cur.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Stage outfit={lookAsOutfit(cur.items)} />}</div>
-            <span className={cur.by === 'claude' ? 'ai-badge' : 'tiny'} style={{ marginTop: 8, display: 'inline-block' }}>{cur.by === 'claude' ? 'Pieces identified by Gemini from the photo' : 'Pieces read from the text by keyword matching (no AI)'}</span>
+            <span className={cur.by === 'claude' ? 'ai-badge' : 'tiny'} style={{ marginTop: 8, display: 'inline-block' }}>{cur.by === 'claude' ? 'Pieces identified by Claude from the photo' : 'Pieces read from the text by keyword matching (no AI)'}</span>
           </div>
           <div>
             <div className="label">{cur.title}</div>

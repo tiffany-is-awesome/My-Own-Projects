@@ -7,9 +7,8 @@ import { forgetPlace } from '../data/weather.js';
 import TipJar, { tipsOn } from '../components/TipJar.jsx';
 import { startTour } from '../components/Tour.jsx';
 import WalkthroughVideoButton from '../components/WalkthroughVideo.jsx';
-import { useAutoDemo, setAutoDemo } from '../components/AutoDemoPhotos.jsx';
 import { deleteCloudPhotos, forgetCaches, local as localPhotos } from '../photos.js';
-import { useClaudeStatus, puterUser, puterSignIn, puterSignOut } from '../ai/claude.js';
+import { useClaudeStatus } from '../ai/claude.js';
 import { kindForAge } from '../data/body.js';
 
 // Family members live in one place now: the family list and each person's profile card.
@@ -65,13 +64,10 @@ export function DemoCloset() {
 export default function Settings({ go }) {
   const feedback = useFeedback();
   const { state, dispatch, hasDemo, deviceSave } = useStore();
-  const autoDemo = useAutoDemo();
   const { user, signOut } = useAuth() || {};
   const toast = useToast();
   const ai = useClaudeStatus();
-  const [gem, setGem] = useState(undefined);
   const [busy, setBusy] = useState(false);
-  if (gem === undefined && ai.via === 'puter') puterUser().then((u) => setGem(u || null)).catch(() => setGem(null));
 
   async function deleteEverything() {
     setBusy(true);
@@ -116,15 +112,8 @@ export default function Settings({ go }) {
 
       <section className="settings-sec">
         <h2 className="h2">AI stylist</h2>
-        <p className="small">Goyu uses Google Gemini through Puter: free, no API key. Each person signs in with their own Puter account, and Gemini's suggestions are checked by the built-in rules engine. Without it, the rules engine does all the styling.</p>
-        {ai.via === 'puter' ? (
-          gem ? <p className="small">Signed in to Puter as <b>{gem.username}</b>. <button className="btn sm" onClick={() => { puterSignOut(); setGem(null); toast('Signed out of Puter'); }}>Sign out</button></p>
-            : <button className="btn sm primary" onClick={async () => { try { await puterSignIn(); setGem((await puterUser()) || null); } catch { toast('Sign-in was closed'); } }}>Sign in to Puter to switch on Gemini</button>
-        ) : <p className="tiny">Status here: {ai.status === 'ready' ? `${ai.name} connected` : 'not connected'}.</p>}
-        {(hasDemo || demoTools()) && <label className="check-row" style={{ marginTop: 12 }}>
-          <input type="checkbox" checked={autoDemo.pref} onChange={(e) => setAutoDemo(e.target.checked)} />
-          <span className="small">Make realistic photos for the demo pieces automatically when signed in to AI (uses your Puter account's free allowance; made once, then kept)</span>
-        </label>}
+        <p className="small">Goyu's AI stylist is <b>Claude</b>, by Anthropic. It reads your clothing photos (the cut-outs) to fill in their details, picks outfits from those details, and gives a second opinion, and the built-in rules engine checks everything it suggests. It's for signed-in accounts (signing up is free), with a daily limit per person. Without it, the rules engine does all the styling.</p>
+        <p className="tiny">Status here: {ai.status === 'ready' ? `${ai.name} is on` : ai.status === 'signin' ? 'sign in (top right) to switch it on' : ai.status === 'notsetup' ? "the AI stylist isn't switched on yet; the rules engine is styling" : ai.status === 'checking' ? 'connecting…' : 'not available right now; the rules engine is styling'}.</p>
       </section>
 
       <section className="settings-sec">
@@ -146,9 +135,8 @@ export default function Settings({ go }) {
         <h2 className="h2">Your privacy: what happens where</h2>
         <ul className="privacy-list small">
           <li><b>Only on this device:</b> removing photo backgrounds, cropping, reading colors, outfit scoring and suggestions from the rules engine, matching typed inspiration looks, the calendar and trip planner.</li>
-          <li><b>Sent to Google Gemini</b> (through Puter, only after you sign in to Puter and only when you use an AI feature):
-            the <i>cut-out</i> of a clothing photo when you add it; the <i>whole</i> photo only if the cut-out failed <i>and</i> you tap "Ask Gemini using the whole photo"; an inspiration photo only when you tap "Identify the pieces"; and the <i>text details</i> of your clothes (names, colors, fabric, warmth…) when Gemini picks outfits or critiques one. Gemini picks outfits from these details; it doesn't look at your photos to do so.</li>
-          <li><b>Sent to an AI image model</b> (through Puter, only when you tap "Make a realistic AI photo" or "Realistic photo (AI)"): the text details of the piece or outfit, and for an outfit, your own photos of those pieces (so the AI can copy them). The picture that comes back is labelled AI and kept separately; it never replaces your photos.</li>
+          <li><b>Sent to Claude</b> (Anthropic, through Goyu's own server, only when you're signed in and use an AI feature):
+            the <i>cut-out</i> of a clothing photo when you add it; the <i>whole</i> photo only if the cut-out failed <i>and</i> you tap "Ask Claude using the whole photo"; an inspiration photo only when you tap "Identify the pieces"; and the <i>text details</i> of your clothes (names, colors, fabric, warmth…) when Claude picks outfits or critiques one. Claude picks outfits from these details; it doesn't look at your photos to do so. By default, Anthropic doesn't use what apps send through its API to train its models.</li>
           <li><b>Saved to your account</b> (Supabase, only when you're signed in): your whole Goyu data. Clothing and inspiration photos are kept as private files in your own account folder. Each account can only read its own data and photos.</li>
           <li><b>Saved in this browser:</b> the same data, so it works offline. "Delete all my data" below removes both copies.</li>
           <li><b>Sent to Open-Meteo</b> (a free weather service, only when you use "📍 Use today's weather"): the city you type, or your rough location (about 10 km) if you tap "Use my location". No name, no clothes. The place and today's forecast are kept on this device so it doesn't ask again. <button type="button" className="linklike plain" onClick={() => { forgetPlace(); toast('Weather place forgotten'); }}>Forget my weather place</button></li>

@@ -15,7 +15,7 @@ import HowWorn from '../components/HowWorn.jsx';
 import FamilyLineup, { GhostFigure } from '../components/FamilyLineup.jsx';
 import UploadModal from '../components/UploadModal.jsx';
 import { useAiMaker } from '../components/AiPhoto.jsx';
-import { makeImage, familyPrompt, describeStyling } from '../ai/imagine.js';
+import { makeImage, familyPrompt, describeStyling, AI_PHOTOS } from '../ai/imagine.js';
 import { describePerson } from '../data/body.js';
 import { familyReviewWithAI } from '../ai/stylist.js';
 import { useClaudeStatus } from '../ai/claude.js';
@@ -118,8 +118,8 @@ function FamilyAiPhoto({ members, look, onMade }) {
           </figcaption>
         </figure>
       )}
-      {!busy && !look && <div className="family-ai-empty small">An AI-made photo of everyone together in these outfits, framed from the shoulders down (no faces). Uses your Puter account.</div>}
-      <button className="btn sm" disabled={busy} onClick={make}>✦ {look ? 'Make a new AI photo' : 'Make an AI photo of the family'}</button>
+      {AI_PHOTOS && !busy && !look && <div className="family-ai-empty small">An AI-made photo of everyone together in these outfits, framed from the shoulders down (no faces).</div>}
+      {AI_PHOTOS && <button className="btn sm" disabled={busy} onClick={make}>✦ {look ? 'Make a new AI photo' : 'Make an AI photo of the family'}</button>}
     </div>
   );
 }
@@ -304,10 +304,12 @@ export default function Family({ go, tab = '' }) {
       {res && chosen.length > 0 && (
         <section className="family-result">
           <div className="results-head">
-            <div className="seg" role="tablist" aria-label="Show the family as">
-              <button role="tab" aria-selected={view === 'mannequins'} className={view === 'mannequins' ? 'on' : ''} onClick={() => setView('mannequins')}>Mannequins</button>
-              <button role="tab" aria-selected={view === 'ai'} className={view === 'ai' ? 'on' : ''} onClick={() => setView('ai')}>✦ AI photo</button>
-            </div>
+            {(AI_PHOTOS || res.aiLook) ? (
+              <div className="seg" role="tablist" aria-label="Show the family as">
+                <button role="tab" aria-selected={view === 'mannequins'} className={view === 'mannequins' ? 'on' : ''} onClick={() => setView('mannequins')}>Mannequins</button>
+                <button role="tab" aria-selected={view === 'ai'} className={view === 'ai' ? 'on' : ''} onClick={() => setView('ai')}>✦ AI photo</button>
+              </div>
+            ) : <span />}
             <button className="btn sm accent" onClick={save} disabled={savedKey === current || res.members.length < 2}>{res.savedId ? (savedKey === current ? '✓ Saved' : 'Save changes') : (savedKey === current ? '✓ Saved' : '♡ Save family look')}</button>
           </div>
           {view === 'mannequins' || res.members.length === 0

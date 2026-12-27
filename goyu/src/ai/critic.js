@@ -1,6 +1,6 @@
 // The Stylist Critic: a deterministic rules engine (no AI) covering the brief's eight quality checks:
 // color harmony, proportion, occasion, weather, style consistency, footwear, accessories, comfort.
-// It produces scores + specific findings. The AI stylist (Gemini) may add taste on top, but is
+// It produces scores + specific findings. The AI stylist (Claude) may add taste on top, but is
 // told not to contradict these facts. See docs/ARCHITECTURE.md §4.2.
 
 import { cleanStyling, fastening } from '../data/styling.js';

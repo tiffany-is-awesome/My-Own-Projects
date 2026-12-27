@@ -128,7 +128,7 @@ import Family from './views/Family.jsx';
 import Settings from './views/Settings.jsx';
 import DressingRoom from './views/DressingRoom.jsx';
 import { tipsOn } from './components/TipJar.jsx';
-import { useClaudeStatus, puterUser, puterSignIn, puterSignOut, loadPuter } from './ai/claude.js';
+import { useClaudeStatus } from './ai/claude.js';
 import { useToast } from './components/common.jsx';
 import Account from './components/Account.jsx';
 import { LookbookDetail } from './views/Lookbooks.jsx';
@@ -196,23 +196,6 @@ export default function App() {
   const hash = useHash();
   const ai = useClaudeStatus();
   const toast = useToast();
-  const [gemUser, setGemUser] = useState(undefined); // undefined = checking, null = signed out
-  useEffect(() => {
-    if (ai.via !== 'puter') return;
-    let alive = true;
-    const check = () => loadPuter().then(() => puterUser()).then((u) => alive && setGemUser(u || null));
-    check();
-    const t = setInterval(check, 20000); // picks up a sign-in that happened in Puter's pop-up during an AI request
-    return () => { alive = false; clearInterval(t); };
-  }, [ai.via]);
-  async function gemClick() {
-    if (gemUser) {
-      puterSignOut(); setGemUser(null); toast('Signed out of the AI stylist (Puter)');
-      return;
-    }
-    try { await puterSignIn(); const u = await puterUser(); setGemUser(u || null); if (u) toast(`AI stylist on · signed in to Puter as ${u.username}`); }
-    catch { toast('Sign-in was closed. The rules engine keeps styling until you sign in.'); }
-  }
   const go = (h) => { window.location.hash = h; };
   const [, route, param] = hash.includes('access_token=') || hash.includes('error=') ? ['', 'home'] : hash.split('/');
 
@@ -250,16 +233,9 @@ export default function App() {
           <a className={'icon-link' + (active === '#/settings' ? ' active' : '')} href="#/settings" aria-label="Settings" title="Settings">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           </a>
-          {ai.via === 'puter' ? (
-            <button className={'ai-status as-button ' + (gemUser ? 'ready' : '')} onClick={gemClick}
-              title={gemUser ? `AI stylist: Gemini, signed in to Puter as ${gemUser.username}. Click to sign out.` : 'AI stylist: Gemini. Free, no key: sign in with a Puter account to switch it on.'}>
-              <i />{gemUser ? 'AI on' : gemUser === undefined ? 'AI' : 'Turn on AI'}
-            </button>
-          ) : (
-            <span className={'ai-status ' + ai.status} title={ai.status === 'ready' ? `AI stylist: ${ai.name}` : 'The AI stylist is not connected here, so the built-in rules engine is used'}>
+          <span className={'ai-status ' + ai.status} title={ai.status === 'ready' ? `AI stylist: ${ai.name}` : ai.status === 'signin' ? 'Sign in (top right) to use the AI stylist, Claude. Until then the built-in rules engine styles your outfits.' : 'The AI stylist is not available right now, so the built-in rules engine is used'}>
               <i />{ai.status === 'ready' ? `${ai.name} on` : ai.status === 'checking' ? 'Connecting…' : ai.status === 'signin' ? 'Sign in for AI' : 'Rules engine'}
             </span>
-          )}
           <Account />
         </div>
       </header>
@@ -281,7 +257,7 @@ export default function App() {
         })}
       </nav>
       <footer className="footer">
-        Goyu · AI stylist: Google Gemini via Puter (free, no key: sign in), checked by a built-in rules engine that also works on its own · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a> · Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>){tipsOn() && <> · <a href="#/settings">🧋 Treat the developer</a></>}
+        Goyu · AI stylist: Claude by Anthropic (for signed-in accounts), checked by a built-in rules engine that also works on its own · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a> · Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>){tipsOn() && <> · <a href="#/settings">🧋 Treat the developer</a></>}
       </footer>
     </>
   );
@@ -685,19 +661,20 @@ export const useStore = () => useContext(Ctx);
 //    The publishable key below is SAFE to be public: Row Level Security keeps
 //    every user's closet private.
 //
-//  AI: Google Gemini through Puter.js. NO API KEY anywhere: the first time a user
-//    asks the AI stylist something, Puter shows a sign-in pop-up (free account).
-//    Her usage runs on her own Puter allowance, so the site owner pays nothing.
+//  AI: Claude (Anthropic), through the Supabase Edge Function "goyu-ai" (supabase/functions/goyu-ai).
+//    The key is a server secret (ANTHROPIC_API_KEY), never in this file or the page. The site owner pays per
+//    use (Claude Haiku 5.5, the cheapest model), so only signed-in accounts can use it, with a daily limit per
+//    person and a daily budget for everyone (see the function's header).
 //    Inside the claude.ai preview (which blocks outside scripts), Claude stands in.
 //  If the AI isn't available, the built-in rules engine answers instead.
 // ───────────────────────────────────────────────────────────────────────────
 export const CONFIG = {
   SUPABASE_URL: 'https://hvhbygkgvxdpvwvclyns.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_t8Zf_XjZPrRZB9piISZOhQ_FXdNja7h',
-  // Optional backup only (needs a key on the server). Leave empty: the AI runs on Gemini via Puter, no key.
-  AI_PROXY_URL: '',
+  // Goyu's AI stylist (Claude). Safe to be public: it only works for signed-in accounts, within daily limits.
+  AI_PROXY_URL: 'https://hvhbygkgvxdpvwvclyns.supabase.co/functions/v1/goyu-ai',
 
-  // 🍩 "Treat the developer" tip jar (same as Tiffo). Hidden until at least one of these is filled in.
+  // 🧋 "Treat the developer" tip jar (same as Tiffo). Hidden until at least one of these is filled in.
   GCASH_QR: '',    // your GCash / QR Ph image: a file next to goyu.html (e.g. 'gcash-qr.png') or an image URL.
                    // In GCash: Profile → QR → "Receive" → save image.
   GCASH_NAME: '',  // optional name shown under the title, e.g. 'J. Dela Cruz'
@@ -1037,7 +1014,9 @@ export function useCloudSync() {
  FILE: goyu/src/ai/claude.js
 ====================================================================================================
 
-// Claude connection layer. One interface, two transports, graceful fallback.
+// AI connection layer: Claude, through Goyu's own server function (goyu-ai on Supabase), which holds the key.
+// Visitors sign in to Goyu to use it; everyone else (and anyone over the daily limit) gets the rules engine.
+// Inside the claude.ai preview, the preview's own Claude stands in. Puter is no longer used for AI.
 //   provider.json(prompt, { images?: Blob[], tier?: 'quick'|'default'|'complex' }) → parsed JSON
 // See src/config.js for how each transport is switched on.
 import { useEffect, useState } from 'react';
@@ -1187,7 +1166,7 @@ export function puterSignIn() {
 }
 export function puterSignOut() { try { window.puter?.auth?.signOut(); } catch { /* ignore */ } notify(); }
 
-// Optional backup: the unique-ava-ai Supabase function (needs a key on the server; off by default).
+// Claude through goyu-ai: the key lives on the server; sign-in and a daily limit protect the bill.
 async function fromProxy() {
   if (!CONFIG.AI_PROXY_URL) return null;
   let status = null;
@@ -1198,7 +1177,8 @@ async function fromProxy() {
   if (!status) return null;                       // unreachable (e.g. inside the claude.ai preview)
   if (!status.ready) { notSetUp = true; return null; } // reachable, but no AI key added yet
   return {
-    name: status.provider || 'Gemini',
+    name: status.provider || 'Claude',
+    via: 'goyu',
     images: true,
     needsLogin: true,
     async json(prompt, { images, tier = 'default', signal } = {}) {
@@ -1218,6 +1198,7 @@ async function fromProxy() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(body.error || `AI error ${res.status}`), { code: res.status === 429 ? 'rate_limited' : res.status === 401 ? 'not_signed_in' : 'upstream_error', serverMessage: body.error });
+      if (!String(body.text || '').trim()) throw Object.assign(new Error('Empty answer'), { code: 'upstream_error' });
       return parseJsonLoose(body.text);
     },
   };
@@ -1229,10 +1210,9 @@ export function __setProviderForTests(p) { providerPromise = p === undefined ? n
 /** Resolves the best available provider, or null (→ rules engine). */
 export function getClaude() {
   if (disabledReason) return Promise.resolve(null);
-  // Live site: Gemini through Puter (no key). Inside the claude.ai preview, which blocks outside
-  // scripts, Claude stands in.
+  // Live site: Claude through goyu-ai. Inside the claude.ai preview, which blocks outside scripts, its Claude stands in.
   const inClaudeFrame = typeof window !== 'undefined' && !!window.claude && window.top !== window;
-  if (!providerPromise) providerPromise = (async () => (inClaudeFrame ? await fromClaudeAi() : null) || (await fromProxy()) || fromPuter())();
+  if (!providerPromise) providerPromise = (async () => (inClaudeFrame ? await fromClaudeAi() : null) || (await fromProxy()))();
   return providerPromise;
 }
 
@@ -1246,12 +1226,12 @@ export function noteFailure(e) {
 export function friendlyError(e) {
   switch (e?.code) {
     case 'not_granted': return 'AI access was declined, so Goyu is using its built-in rules engine.';
-    case 'rate_limited': return e.serverMessage || 'The AI is busy or the daily limit was reached. Try again later.';
+    case 'rate_limited': return e.serverMessage || 'The AI is busy or today\'s AI limit was reached. Try again later; the rules engine still works.';
     case 'session_expired': return 'Please sign in again.';
     case 'image_rejected': return 'The AI could not read that image. Try another photo.';
     case 'invalid_json': return 'The AI answered in an unexpected format. Try again.';
     case 'cancelled': return '';
-    case 'not_signed_in': return 'Gemini is off because you\'re not signed in to Puter (free). These outfits come from the built-in rules engine.';
+    case 'not_signed_in': return 'The AI stylist (Claude) is for signed-in accounts. These outfits come from the built-in rules engine.';
     default: return (e?.serverMessage ? e.serverMessage + ' ' : '') + 'Showing the built-in rules engine instead.';
   }
 }
@@ -1541,7 +1521,7 @@ export const EXAMPLE_PROMPTS = [
 
 // The Stylist Critic: a deterministic rules engine (no AI) covering the brief's eight quality checks:
 // color harmony, proportion, occasion, weather, style consistency, footwear, accessories, comfort.
-// It produces scores + specific findings. The AI stylist (Gemini) may add taste on top, but is
+// It produces scores + specific findings. The AI stylist (Claude) may add taste on top, but is
 // told not to contradict these facts. See docs/ARCHITECTURE.md §4.2.
 
 import { cleanStyling, fastening } from '../data/styling.js';
@@ -2691,6 +2671,10 @@ export function familyVerdict(members, co = coordination(members.map((m) => m.ou
 // NEVER replaces a photo the user took: it is stored separately (garment.aiImage, outfit.aiLook).
 import { cleanStyling, fastening, armPiece, rollWord } from '../data/styling.js';
 import { loadPuter, puterError } from './claude.js';
+
+/** AI photos need an image model. Goyu's AI is now Claude, which reads photos but doesn't make them, so making
+ *  new AI photos is switched off. AI photos made earlier stay where they are, labelled as AI. */
+export const AI_PHOTOS = false;
 import { CATEGORY_LABEL, canLayer } from '../data/closet.js';
 
 // Tried in order; only a missing/unsupported model moves on to the next one.
@@ -3185,7 +3169,7 @@ export const SAMPLE_INSPIRATION = [
 
 // Photo check, on this device: does a clothing photo need retaking? (too dark, washed out, blurry, too small,
 // the piece cut off by the frame, several pieces in one photo, or nothing that looks like a piece at all).
-// Pure functions on raw pixels, so they're quick and testable. When the AI stylist is on, Gemini also says whether
+// Pure functions on raw pixels, so they're quick and testable. When the AI stylist is on, Claude also says whether
 // the photo shows clothing at all (see tagGarment in stylist.js); that check is added in the upload window.
 
 const lum = (px, i) => 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
@@ -3365,7 +3349,7 @@ const slot = (g) => (g.category === 'dress' ? 'top' : g.category === 'accessory'
  FILE: goyu/src/ai/stylist.js
 ====================================================================================================
 
-// AI stylist features (Gemini via Puter on the live site). Every function returns
+// AI stylist features (Claude, through Goyu's goyu-ai server function, on the live site). Every function returns
 // { error } / { offline } instead of throwing, so callers fall back to the rules engine.
 // Whatever the AI suggests is VALIDATED by the rules engine before it is shown.
 import { getClaude, noteFailure } from './claude.js';
@@ -4154,7 +4138,7 @@ export default function Account() {
 // Realistic AI photos (Puter). Always labelled as AI, never replace the user's own photos.
 import { useEffect, useRef, useState } from 'react';
 import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
-import { makeImage, piecePrompt, outfitPrompt, referenceSheet } from '../ai/imagine.js';
+import { makeImage, piecePrompt, outfitPrompt, referenceSheet, AI_PHOTOS } from '../ai/imagine.js';
 import { usePhotos } from '../data/photos.js';
 import { useStore } from '../store.jsx';
 import { useToast } from './common.jsx';
@@ -4190,7 +4174,7 @@ export function PieceAiPhoto({ item }) {
   const { dispatch } = useStore();
   const photos = usePhotos();
   const { busy, run } = useAiMaker();
-  if (item.image) return null; // her own photo always wins; nothing to make
+  if (item.image || !AI_PHOTOS) return null; // her own photo always wins; nothing to make (or AI photos are off)
   const slot = photos.garments[item.id];
   const make = () => run(async () => {
     const { image } = await makeImage(piecePrompt(item));
@@ -4216,7 +4200,7 @@ export function BulkAiPhotos({ items }) {
   const [done, setDone] = useState(0);
   const stop = useRef(false);
   const todo = items.filter((g) => !g.image && !g.aiImage && !photos.garments[g.id]);
-  if (!todo.length && !busy) return null;
+  if (!AI_PHOTOS || (!todo.length && !busy)) return null;
   const go = () => run(async () => {
     stop.current = false; setDone(0);
     for (const g of todo) {
@@ -4245,7 +4229,7 @@ export function OutfitAiLook({ pieces, outfitId, saved }) {
   const look = (saved?.key === key && saved) || (local?.key === key && local) || null;
   // Made before she saved the outfit? Keep it with the saved outfit.
   useEffect(() => { if (outfitId && local?.key === key && !saved) dispatch({ type: 'SET_OUTFIT_LOOK', id: outfitId, look: local }); }, [outfitId]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!pieces.length) return null;
+  if (!pieces.length || (!AI_PHOTOS && !look)) return null; // off: only an AI photo made earlier is still shown
   const make = () => run(async () => {
     const own = pieces.map((p) => p.image || null);
     const anyOwn = own.some(Boolean);
@@ -4268,7 +4252,7 @@ export function OutfitAiLook({ pieces, outfitId, saved }) {
         </figure>
       )}
       <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-        <button className="btn sm" disabled={busy} onClick={make}>✦ {look ? 'Another AI photo' : 'Realistic photo (AI)'}</button>
+        {AI_PHOTOS && <button className="btn sm" disabled={busy} onClick={make}>✦ {look ? 'Another AI photo' : 'Realistic photo (AI)'}</button>}
         {look && <button className="btn sm ghost" disabled={busy} onClick={() => { setLocal(null); if (outfitId) dispatch({ type: 'SET_OUTFIT_LOOK', id: outfitId, look: null }); }}>Remove</button>}
       </div>
     </div>
@@ -4288,7 +4272,7 @@ export const outfitPieces = (resolved) => SLOT_KEYS.map((k) => resolved?.[k]).fi
 import { useEffect, useSyncExternalStore } from 'react';
 import { useStore } from '../store.jsx';
 import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
-import { makeImage, piecePrompt } from '../ai/imagine.js';
+import { makeImage, piecePrompt, AI_PHOTOS } from '../ai/imagine.js';
 import { usePhotos } from '../data/photos.js';
 import { carry } from '../carry.js';
 
@@ -4308,6 +4292,7 @@ const made = new Set();   // pieces already done this session (the closet may no
 
 /** Mounted once in the app. Does the work; renders the small progress pill. */
 export default function AutoDemoPhotos() {
+  if (!AI_PHOTOS) return null; // (a constant, so the hooks below always run the same way)
   const { state, dispatch } = useStore();
   const ai = useClaudeStatus();
   const photos = usePhotos();
@@ -4344,6 +4329,7 @@ export default function AutoDemoPhotos() {
 
 /** The line under the closet's demo note. */
 export function DemoPhotoNote() {
+  if (!AI_PHOTOS) return null;
   const { state } = useStore();
   const ai = useClaudeStatus();
   const photos = usePhotos();
@@ -4581,7 +4567,7 @@ export function suitability(c, ctx) {
   return { occasion: `${word(occ)} for ${ctx.occasionLabel.toLowerCase()}`, weather: `${word(weather)} for ${ctx.weather.toLowerCase()} weather (${ctx.tempC}°C)` };
 }
 
-const SOURCE = { ai: 'Picked by Gemini · checked by the rules engine', rules: 'Picked by the rules engine' };
+const SOURCE = { ai: 'Picked by Claude · checked by the rules engine', rules: 'Picked by the rules engine' };
 
 /** One suggested outfit with explanation, alternatives and save. */
 export function OutfitCard({ result, ctx, pool, index, child = false, onReplace, onSave, onOpen, onWore, woreToday = false, saved, savedId }) {
@@ -6127,7 +6113,7 @@ export default function ItemForm({ item, onChange, startOpen = false }) {
     <div className="item-form">
       {uv.length > 0 && (
         <div className="check-banner">
-          <span className="small">{item.tagSource === 'ai' ? 'Filled in by Gemini from the photo.' : item.tagSource === 'device' ? 'Filled in automatically: the color was measured, the rest is what\'s typical for this type.' : 'Filled in automatically.'} Checking the details marked <b>not checked</b> is optional, but makes suggestions more accurate.</span>
+          <span className="small">{item.tagSource === 'ai' ? 'Filled in by Claude from the photo.' : item.tagSource === 'device' ? 'Filled in automatically: the color was measured, the rest is what\'s typical for this type.' : 'Filled in automatically.'} Checking the details marked <b>not checked</b> is optional, but makes suggestions more accurate.</span>
           <button type="button" className="btn sm" onClick={() => onChange({ ...item, unverified: [] })}>Looks right</button>
         </div>
       )}
@@ -6854,9 +6840,9 @@ function steps(hasClothes) {
     { route: 'create', el: '[data-tour="create-go"]', title: 'Get your outfits', text: 'Goyu only shows outfits that really work, each with an honest verdict and score. "Improve or change" swaps a piece; the heart saves it.' },
     { route: 'create', el: nav('#/travel'), title: 'Travel', text: 'Plan what to wear each day, plan a trip and get a packing list, and keep lookbooks of your favourite looks.' },
     { route: 'create', el: nav('#/family'), title: 'Family Looks', text: 'Dress the whole family at once: pick who\'s going and where, and everyone gets a coordinated look from their own closet.' },
-    { route: 'create', el: '.ai-status', title: 'Turn on AI (optional and free)', text: 'Sign in with a free Puter account to switch on the Gemini stylist and realistic photos. Without it, the built-in rules engine still styles everything.' },
+    { route: 'create', el: '.ai-status', title: 'The AI stylist', text: 'Sign in to Goyu (free) and Claude, the AI stylist, picks outfits and reads your clothing photos. Without it, the built-in rules engine still styles everything.' },
     { route: 'create', el: '[data-tour="account"]', title: 'Sign in to keep it safe', text: 'A free account backs up your closet and lets you use it on your phone and computer. Without one, everything stays in this browser.' },
-    { route: 'create', el: '.icon-link[href="#/settings"]', title: 'Settings', text: 'What stays on your device and what\'s sent to AI, your storage places, deleting your data, and this tour.' },
+    { route: 'create', el: '.icon-link[href="#/settings"]', title: 'Settings', text: 'Family profiles, what stays on your device and what\'s sent to AI, deleting your data, and this tour.' },
     hasClothes
       ? { route: 'create', el: '[data-tour="create-go"]', title: 'Your turn!', text: 'Get your first outfits now.', last: 'Get my outfits' }
       : { route: 'closet', el: '[data-tour="add-clothes"]', title: 'Your turn!', text: 'Add your first piece of clothing.', last: 'Add my first piece' },
@@ -7093,7 +7079,7 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId, star
     const blob = await (await fetch(job.item.image)).blob();
     const ai = await tagGarment(blob, job.item);
     if (ai?.garment) patch(job.key, { asking: false, needsConsent: false, item: clean(autofill({ ...ai.garment, cutout: 'kept-original', autoFields: [] })), taggedBy: ai.provider, sent: 'full photo', error: '', issues: issuesFor(job.issues || [], ai.garment) });
-    else patch(job.key, { asking: false, error: ai?.error || 'Gemini is not available right now. Please fill in the details yourself.' });
+    else patch(job.key, { asking: false, error: ai?.error || 'The AI stylist is not available right now. Please fill in the details yourself.' });
   }
 
   function manual() {
@@ -7164,7 +7150,7 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId, star
               </li>
             ))}
           </ul>
-          <p className="tiny"><b>On this device:</b> background removal, cropping and color reading. <b>Sent to Google Gemini</b> (through your Puter account, only if you've signed in to it): the cut-out of each piece, to suggest its details. If a cut-out fails, the photo is <b>not</b> sent unless you ask.</p>
+          <p className="tiny"><b>On this device:</b> background removal, cropping and color reading. <b>Sent to Claude</b> (Anthropic's AI, only when you're signed in to Goyu): the cut-out of each piece, to suggest its details. If a cut-out fails, the photo is <b>not</b> sent unless you ask.</p>
         </>
       )}
 
@@ -7210,11 +7196,11 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId, star
                 {current.item.cutout === 'kept-original' && <p className="small" style={{ color: 'var(--warn)' }}>The piece couldn't be separated from the background, so your photo is kept exactly as taken. Please check the color, which may include some of the background. A plain, contrasting background gives a clean cut-out.</p>}
                 {current.needsConsent && (
                   <div className="consent">
-                    <p className="small">Your photo was <b>not</b> sent to the AI. You can ask Gemini to suggest the details from the <b>whole photo, including its background</b> (sent to Google through your Puter account), or fill them in yourself.</p>
-                    <button className="btn sm" disabled={current.asking} onClick={() => askWithFullPhoto(current)}>{current.asking ? 'Asking Gemini…' : 'Ask Gemini using the whole photo'}</button>
+                    <p className="small">Your photo was <b>not</b> sent to the AI. You can ask Claude to suggest the details from the <b>whole photo, including its background</b> (sent to Anthropic), or fill them in yourself.</p>
+                    <button className="btn sm" disabled={current.asking} onClick={() => askWithFullPhoto(current)}>{current.asking ? 'Asking Claude…' : 'Ask Claude using the whole photo'}</button>
                   </div>
                 )}
-                {current.sent && <p className="tiny">Sent to Gemini: the {current.sent}.</p>}
+                {current.sent && <p className="tiny">Sent to Claude: the {current.sent}.</p>}
                 {current.item.aiNote && <p className="small muted">“{current.item.aiNote}”</p>}
                 {current.error && <p className="tiny" style={{ color: 'var(--warn)' }}>{current.error}</p>}
               </div>
@@ -10796,7 +10782,7 @@ import { StylistLoader } from '../components/Motion.jsx';
 import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 import { styleWithAI } from '../ai/stylist.js';
 import { isAvailable, missingForOutfit } from '../ai/generator.js';
-import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
+import { useClaudeStatus } from '../ai/claude.js';
 import { CATEGORY_LABEL } from '../data/closet.js';
 import { DemoPreviewButton } from '../components/DemoPreview.jsx';
 
@@ -10906,8 +10892,8 @@ export default function Create({ go, autoRun = false }) {
           <button className="btn accent" data-tour="create-go" onClick={run} disabled={busy}>{busy ? 'Styling…' : res ? 'Get 3 new outfits' : 'Get 3 outfits'}</button>
           <span className="tiny">
             {ai.status === 'ready' ? `${ai.name} picks the outfits from the details of your clothes (type, colors, fabric, warmth…), not by looking at your photos; the rules engine checks every one before you see it.`
-              : ai.status === 'signin' ? <>Gemini is off until you sign in to Puter (free). The rules engine builds the outfits meanwhile. <button className="btn sm" onClick={() => puterSignIn().catch(() => toast('Sign-in was closed'))}>Sign in for Gemini</button></>
-              : 'The AI stylist is not connected here, so the rules engine builds the outfits.'}
+              : ai.status === 'signin' ? 'Sign in (top right, free) to have Claude, the AI stylist, pick your outfits. Until then the rules engine builds them.'
+              : 'The AI stylist is not available right now, so the rules engine builds the outfits.'}
           </span>
         </div>
       </div>
@@ -11251,7 +11237,7 @@ import HowWorn from '../components/HowWorn.jsx';
 import FamilyLineup, { GhostFigure } from '../components/FamilyLineup.jsx';
 import UploadModal from '../components/UploadModal.jsx';
 import { useAiMaker } from '../components/AiPhoto.jsx';
-import { makeImage, familyPrompt, describeStyling } from '../ai/imagine.js';
+import { makeImage, familyPrompt, describeStyling, AI_PHOTOS } from '../ai/imagine.js';
 import { describePerson } from '../data/body.js';
 import { familyReviewWithAI } from '../ai/stylist.js';
 import { useClaudeStatus } from '../ai/claude.js';
@@ -11354,8 +11340,8 @@ function FamilyAiPhoto({ members, look, onMade }) {
           </figcaption>
         </figure>
       )}
-      {!busy && !look && <div className="family-ai-empty small">An AI-made photo of everyone together in these outfits, framed from the shoulders down (no faces). Uses your Puter account.</div>}
-      <button className="btn sm" disabled={busy} onClick={make}>✦ {look ? 'Make a new AI photo' : 'Make an AI photo of the family'}</button>
+      {AI_PHOTOS && !busy && !look && <div className="family-ai-empty small">An AI-made photo of everyone together in these outfits, framed from the shoulders down (no faces).</div>}
+      {AI_PHOTOS && <button className="btn sm" disabled={busy} onClick={make}>✦ {look ? 'Make a new AI photo' : 'Make an AI photo of the family'}</button>}
     </div>
   );
 }
@@ -11540,10 +11526,12 @@ export default function Family({ go, tab = '' }) {
       {res && chosen.length > 0 && (
         <section className="family-result">
           <div className="results-head">
-            <div className="seg" role="tablist" aria-label="Show the family as">
-              <button role="tab" aria-selected={view === 'mannequins'} className={view === 'mannequins' ? 'on' : ''} onClick={() => setView('mannequins')}>Mannequins</button>
-              <button role="tab" aria-selected={view === 'ai'} className={view === 'ai' ? 'on' : ''} onClick={() => setView('ai')}>✦ AI photo</button>
-            </div>
+            {(AI_PHOTOS || res.aiLook) ? (
+              <div className="seg" role="tablist" aria-label="Show the family as">
+                <button role="tab" aria-selected={view === 'mannequins'} className={view === 'mannequins' ? 'on' : ''} onClick={() => setView('mannequins')}>Mannequins</button>
+                <button role="tab" aria-selected={view === 'ai'} className={view === 'ai' ? 'on' : ''} onClick={() => setView('ai')}>✦ AI photo</button>
+              </div>
+            ) : <span />}
             <button className="btn sm accent" onClick={save} disabled={savedKey === current || res.members.length < 2}>{res.savedId ? (savedKey === current ? '✓ Saved' : 'Save changes') : (savedKey === current ? '✓ Saved' : '♡ Save family look')}</button>
           </div>
           {view === 'mannequins' || res.members.length === 0
@@ -11858,21 +11846,21 @@ function AddInspiration({ onClose, onAdded }) {
     const r = await decomposeWithClaude(photo.blob);
     setBusy(false);
     if (r?.items) { setAiItems(r.items); if (!title && r.title) setTitle(r.title); }
-    else setErr(r?.offline ? 'Gemini is off (sign in to Puter at the top to use it). You can type the pieces below instead.' : (r?.error || 'Gemini could not read this photo. Please type the pieces below.'));
+    else setErr(r?.offline ? 'The AI stylist is for signed-in accounts (sign in at the top). You can type the pieces below instead.' : (r?.error || 'Claude could not read this photo. Please type the pieces below.'));
   }
   return (
     <Modal title="Add inspiration" onClose={onClose}>
-      <p className="small muted" style={{ marginTop: 0 }}>Type the pieces of a look you love, or add a photo of it. Typed looks are matched on this device by keywords (no AI). A photo is only sent to Google Gemini if you tap "Identify the pieces", and the photo is saved with your Goyu data (this browser, and your account if you're signed in).</p>
+      <p className="small muted" style={{ marginTop: 0 }}>Type the pieces of a look you love, or add a photo of it. Typed looks are matched on this device by keywords (no AI). A photo is only sent to Claude (Anthropic) if you tap "Identify the pieces", and the photo is saved with your Goyu data (this browser, and your account if you're signed in).</p>
       <div className="field"><label className="label">Inspiration photo (optional)</label>
         <div className="context-box" style={{ alignItems: 'center' }}>
           {photo && <img src={photo.dataUrl} alt="" style={{ width: 56, height: 70, objectFit: 'cover' }} />}
           <label className="btn sm" style={{ cursor: 'pointer' }}>{photo ? 'Change photo' : 'Choose photo'}<input type="file" accept="image/*" hidden onChange={(e) => pickPhoto(e.target.files[0])} /></label>
-          {busy && <span className="small">Gemini is looking at the outfit…</span>}
+          {busy && <span className="small">Claude is looking at the outfit…</span>}
         </div>
         {photo && !aiItems && !busy && (
           <div className="consent" style={{ marginTop: 8 }}>
-            <p className="tiny">To list the pieces automatically, this photo is <b>sent to Google Gemini</b> through your Puter account. Nothing has been sent yet.</p>
-            <button type="button" className="btn sm" onClick={identify} disabled={ai.status !== 'ready'}>{ai.status === 'ready' ? 'Identify the pieces with Gemini' : 'Gemini is off: sign in to Puter to use it'}</button>
+            <p className="tiny">To list the pieces automatically, this photo is <b>sent to Claude</b> (Anthropic's AI). Nothing has been sent yet.</p>
+            <button type="button" className="btn sm" onClick={identify} disabled={ai.status !== 'ready'}>{ai.status === 'ready' ? 'Identify the pieces with Claude' : 'Sign in to use the AI stylist'}</button>
           </div>
         )}
         {err && <span className="tiny" style={{ color: 'var(--warn)' }}>{err}</span>}
@@ -11881,7 +11869,7 @@ function AddInspiration({ onClose, onAdded }) {
       <div className="field"><label className="label">Source link (optional)</label><input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></div>
       <div className="field"><label className="label">What's in the look</label>
         <textarea className="textarea" rows="3" value={text} onChange={(e) => setText(e.target.value)} placeholder="black turtleneck, olive trousers, white sneakers, black crossbody bag" />
-        <span className="tiny">{aiItems ? 'Gemini identified' : 'Keyword matching found'} {items.length} item{items.length === 1 ? '' : 's'}{items.length ? ': ' + items.map((i) => i.label).join(' · ') : ''}</span>
+        <span className="tiny">{aiItems ? 'Claude identified' : 'Keyword matching found'} {items.length} item{items.length === 1 ? '' : 's'}{items.length ? ': ' + items.map((i) => i.label).join(' · ') : ''}</span>
       </div>
       <button className="btn primary block" disabled={!items.length || busy} onClick={() => {
         const id = 'insp-' + Date.now().toString(36);
@@ -11942,7 +11930,7 @@ export default function Inspiration({ go, embedded = false }) {
           <div>
             <div className="label">Inspiration · {cur.source}{cur.url ? <> · <a href={cur.url} target="_blank" rel="noreferrer">source</a></> : null}</div>
             <div className="insp-board" style={{ background: cur.mood, marginTop: 8 }}>{cur.image ? <img src={cur.image} alt={cur.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Stage outfit={lookAsOutfit(cur.items)} />}</div>
-            <span className={cur.by === 'claude' ? 'ai-badge' : 'tiny'} style={{ marginTop: 8, display: 'inline-block' }}>{cur.by === 'claude' ? 'Pieces identified by Gemini from the photo' : 'Pieces read from the text by keyword matching (no AI)'}</span>
+            <span className={cur.by === 'claude' ? 'ai-badge' : 'tiny'} style={{ marginTop: 8, display: 'inline-block' }}>{cur.by === 'claude' ? 'Pieces identified by Claude from the photo' : 'Pieces read from the text by keyword matching (no AI)'}</span>
           </div>
           <div>
             <div className="label">{cur.title}</div>
@@ -12286,9 +12274,8 @@ import { forgetPlace } from '../data/weather.js';
 import TipJar, { tipsOn } from '../components/TipJar.jsx';
 import { startTour } from '../components/Tour.jsx';
 import WalkthroughVideoButton from '../components/WalkthroughVideo.jsx';
-import { useAutoDemo, setAutoDemo } from '../components/AutoDemoPhotos.jsx';
 import { deleteCloudPhotos, forgetCaches, local as localPhotos } from '../photos.js';
-import { useClaudeStatus, puterUser, puterSignIn, puterSignOut } from '../ai/claude.js';
+import { useClaudeStatus } from '../ai/claude.js';
 import { kindForAge } from '../data/body.js';
 
 // Family members live in one place now: the family list and each person's profile card.
@@ -12344,13 +12331,10 @@ export function DemoCloset() {
 export default function Settings({ go }) {
   const feedback = useFeedback();
   const { state, dispatch, hasDemo, deviceSave } = useStore();
-  const autoDemo = useAutoDemo();
   const { user, signOut } = useAuth() || {};
   const toast = useToast();
   const ai = useClaudeStatus();
-  const [gem, setGem] = useState(undefined);
   const [busy, setBusy] = useState(false);
-  if (gem === undefined && ai.via === 'puter') puterUser().then((u) => setGem(u || null)).catch(() => setGem(null));
 
   async function deleteEverything() {
     setBusy(true);
@@ -12395,15 +12379,8 @@ export default function Settings({ go }) {
 
       <section className="settings-sec">
         <h2 className="h2">AI stylist</h2>
-        <p className="small">Goyu uses Google Gemini through Puter: free, no API key. Each person signs in with their own Puter account, and Gemini's suggestions are checked by the built-in rules engine. Without it, the rules engine does all the styling.</p>
-        {ai.via === 'puter' ? (
-          gem ? <p className="small">Signed in to Puter as <b>{gem.username}</b>. <button className="btn sm" onClick={() => { puterSignOut(); setGem(null); toast('Signed out of Puter'); }}>Sign out</button></p>
-            : <button className="btn sm primary" onClick={async () => { try { await puterSignIn(); setGem((await puterUser()) || null); } catch { toast('Sign-in was closed'); } }}>Sign in to Puter to switch on Gemini</button>
-        ) : <p className="tiny">Status here: {ai.status === 'ready' ? `${ai.name} connected` : 'not connected'}.</p>}
-        {(hasDemo || demoTools()) && <label className="check-row" style={{ marginTop: 12 }}>
-          <input type="checkbox" checked={autoDemo.pref} onChange={(e) => setAutoDemo(e.target.checked)} />
-          <span className="small">Make realistic photos for the demo pieces automatically when signed in to AI (uses your Puter account's free allowance; made once, then kept)</span>
-        </label>}
+        <p className="small">Goyu's AI stylist is <b>Claude</b>, by Anthropic. It reads your clothing photos (the cut-outs) to fill in their details, picks outfits from those details, and gives a second opinion, and the built-in rules engine checks everything it suggests. It's for signed-in accounts (signing up is free), with a daily limit per person. Without it, the rules engine does all the styling.</p>
+        <p className="tiny">Status here: {ai.status === 'ready' ? `${ai.name} is on` : ai.status === 'signin' ? 'sign in (top right) to switch it on' : ai.status === 'notsetup' ? "the AI stylist isn't switched on yet; the rules engine is styling" : ai.status === 'checking' ? 'connecting…' : 'not available right now; the rules engine is styling'}.</p>
       </section>
 
       <section className="settings-sec">
@@ -12425,9 +12402,8 @@ export default function Settings({ go }) {
         <h2 className="h2">Your privacy: what happens where</h2>
         <ul className="privacy-list small">
           <li><b>Only on this device:</b> removing photo backgrounds, cropping, reading colors, outfit scoring and suggestions from the rules engine, matching typed inspiration looks, the calendar and trip planner.</li>
-          <li><b>Sent to Google Gemini</b> (through Puter, only after you sign in to Puter and only when you use an AI feature):
-            the <i>cut-out</i> of a clothing photo when you add it; the <i>whole</i> photo only if the cut-out failed <i>and</i> you tap "Ask Gemini using the whole photo"; an inspiration photo only when you tap "Identify the pieces"; and the <i>text details</i> of your clothes (names, colors, fabric, warmth…) when Gemini picks outfits or critiques one. Gemini picks outfits from these details; it doesn't look at your photos to do so.</li>
-          <li><b>Sent to an AI image model</b> (through Puter, only when you tap "Make a realistic AI photo" or "Realistic photo (AI)"): the text details of the piece or outfit, and for an outfit, your own photos of those pieces (so the AI can copy them). The picture that comes back is labelled AI and kept separately; it never replaces your photos.</li>
+          <li><b>Sent to Claude</b> (Anthropic, through Goyu's own server, only when you're signed in and use an AI feature):
+            the <i>cut-out</i> of a clothing photo when you add it; the <i>whole</i> photo only if the cut-out failed <i>and</i> you tap "Ask Claude using the whole photo"; an inspiration photo only when you tap "Identify the pieces"; and the <i>text details</i> of your clothes (names, colors, fabric, warmth…) when Claude picks outfits or critiques one. Claude picks outfits from these details; it doesn't look at your photos to do so. By default, Anthropic doesn't use what apps send through its API to train its models.</li>
           <li><b>Saved to your account</b> (Supabase, only when you're signed in): your whole Goyu data. Clothing and inspiration photos are kept as private files in your own account folder. Each account can only read its own data and photos.</li>
           <li><b>Saved in this browser:</b> the same data, so it works offline. "Delete all my data" below removes both copies.</li>
           <li><b>Sent to Open-Meteo</b> (a free weather service, only when you use "📍 Use today's weather"): the city you type, or your rough location (about 10 km) if you tap "Use my location". No name, no clothes. The place and today's forecast are kept on this device so it doesn't ask again. <button type="button" className="linklike plain" onClick={() => { forgetPlace(); toast('Weather place forgotten'); }}>Forget my weather place</button></li>

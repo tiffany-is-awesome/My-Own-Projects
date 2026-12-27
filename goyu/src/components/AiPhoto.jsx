@@ -1,7 +1,7 @@
 // Realistic AI photos (Puter). Always labelled as AI, never replace the user's own photos.
 import { useEffect, useRef, useState } from 'react';
 import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
-import { makeImage, piecePrompt, outfitPrompt, referenceSheet } from '../ai/imagine.js';
+import { makeImage, piecePrompt, outfitPrompt, referenceSheet, AI_PHOTOS } from '../ai/imagine.js';
 import { usePhotos } from '../data/photos.js';
 import { useStore } from '../store.jsx';
 import { useToast } from './common.jsx';
@@ -37,7 +37,7 @@ export function PieceAiPhoto({ item }) {
   const { dispatch } = useStore();
   const photos = usePhotos();
   const { busy, run } = useAiMaker();
-  if (item.image) return null; // her own photo always wins; nothing to make
+  if (item.image || !AI_PHOTOS) return null; // her own photo always wins; nothing to make (or AI photos are off)
   const slot = photos.garments[item.id];
   const make = () => run(async () => {
     const { image } = await makeImage(piecePrompt(item));
@@ -63,7 +63,7 @@ export function BulkAiPhotos({ items }) {
   const [done, setDone] = useState(0);
   const stop = useRef(false);
   const todo = items.filter((g) => !g.image && !g.aiImage && !photos.garments[g.id]);
-  if (!todo.length && !busy) return null;
+  if (!AI_PHOTOS || (!todo.length && !busy)) return null;
   const go = () => run(async () => {
     stop.current = false; setDone(0);
     for (const g of todo) {
@@ -92,7 +92,7 @@ export function OutfitAiLook({ pieces, outfitId, saved }) {
   const look = (saved?.key === key && saved) || (local?.key === key && local) || null;
   // Made before she saved the outfit? Keep it with the saved outfit.
   useEffect(() => { if (outfitId && local?.key === key && !saved) dispatch({ type: 'SET_OUTFIT_LOOK', id: outfitId, look: local }); }, [outfitId]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!pieces.length) return null;
+  if (!pieces.length || (!AI_PHOTOS && !look)) return null; // off: only an AI photo made earlier is still shown
   const make = () => run(async () => {
     const own = pieces.map((p) => p.image || null);
     const anyOwn = own.some(Boolean);
@@ -115,7 +115,7 @@ export function OutfitAiLook({ pieces, outfitId, saved }) {
         </figure>
       )}
       <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-        <button className="btn sm" disabled={busy} onClick={make}>✦ {look ? 'Another AI photo' : 'Realistic photo (AI)'}</button>
+        {AI_PHOTOS && <button className="btn sm" disabled={busy} onClick={make}>✦ {look ? 'Another AI photo' : 'Realistic photo (AI)'}</button>}
         {look && <button className="btn sm ghost" disabled={busy} onClick={() => { setLocal(null); if (outfitId) dispatch({ type: 'SET_OUTFIT_LOOK', id: outfitId, look: null }); }}>Remove</button>}
       </div>
     </div>

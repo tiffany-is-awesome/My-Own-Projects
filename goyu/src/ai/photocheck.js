@@ -1,6 +1,6 @@
 // Photo check, on this device: does a clothing photo need retaking? (too dark, washed out, blurry, too small,
 // the piece cut off by the frame, several pieces in one photo, or nothing that looks like a piece at all).
-// Pure functions on raw pixels, so they're quick and testable. When the AI stylist is on, Gemini also says whether
+// Pure functions on raw pixels, so they're quick and testable. When the AI stylist is on, Claude also says whether
 // the photo shows clothing at all (see tagGarment in stylist.js); that check is added in the upload window.
 
 const lum = (px, i) => 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];

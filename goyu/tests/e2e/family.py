@@ -69,10 +69,8 @@ with sync_playwright() as p:
     m.get_by_role('button', name='← Back to the family').click(); pg.wait_for_timeout(300)
 
     ok('mannequins are faceless and drawn to fit (no photos pasted on)', pg.locator('.family-result .stage-photo-piece').count() == 0)
-    # AI photo tab (the AI itself needs Puter, which this test can't reach)
-    pg.get_by_role('tab', name='✦ AI photo').click(); pg.wait_for_timeout(200)
-    ok('AI photo option offered, no faces promised', pg.get_by_role('button', name='Make an AI photo of the family').count() == 1 and 'no faces' in pg.locator('.family-ai').inner_text())
-    pg.get_by_role('tab', name='Mannequins').click()
+    # AI photos need an image model; the AI stylist is now Claude, which doesn't make pictures
+    ok('no AI photo tab (Claude makes no images)', pg.get_by_role('tab', name='✦ AI photo').count() == 0)
 
     # save, reopen
     pg.get_by_role('button', name='♡ Save family look').click(); pg.wait_for_timeout(300)

@@ -13,7 +13,7 @@ import Family from './views/Family.jsx';
 import Settings from './views/Settings.jsx';
 import DressingRoom from './views/DressingRoom.jsx';
 import { tipsOn } from './components/TipJar.jsx';
-import { useClaudeStatus, puterUser, puterSignIn, puterSignOut, loadPuter } from './ai/claude.js';
+import { useClaudeStatus } from './ai/claude.js';
 import { useToast } from './components/common.jsx';
 import Account from './components/Account.jsx';
 import { LookbookDetail } from './views/Lookbooks.jsx';
@@ -81,23 +81,6 @@ export default function App() {
   const hash = useHash();
   const ai = useClaudeStatus();
   const toast = useToast();
-  const [gemUser, setGemUser] = useState(undefined); // undefined = checking, null = signed out
-  useEffect(() => {
-    if (ai.via !== 'puter') return;
-    let alive = true;
-    const check = () => loadPuter().then(() => puterUser()).then((u) => alive && setGemUser(u || null));
-    check();
-    const t = setInterval(check, 20000); // picks up a sign-in that happened in Puter's pop-up during an AI request
-    return () => { alive = false; clearInterval(t); };
-  }, [ai.via]);
-  async function gemClick() {
-    if (gemUser) {
-      puterSignOut(); setGemUser(null); toast('Signed out of the AI stylist (Puter)');
-      return;
-    }
-    try { await puterSignIn(); const u = await puterUser(); setGemUser(u || null); if (u) toast(`AI stylist on · signed in to Puter as ${u.username}`); }
-    catch { toast('Sign-in was closed. The rules engine keeps styling until you sign in.'); }
-  }
   const go = (h) => { window.location.hash = h; };
   const [, route, param] = hash.includes('access_token=') || hash.includes('error=') ? ['', 'home'] : hash.split('/');
 
@@ -135,16 +118,9 @@ export default function App() {
           <a className={'icon-link' + (active === '#/settings' ? ' active' : '')} href="#/settings" aria-label="Settings" title="Settings">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           </a>
-          {ai.via === 'puter' ? (
-            <button className={'ai-status as-button ' + (gemUser ? 'ready' : '')} onClick={gemClick}
-              title={gemUser ? `AI stylist: Gemini, signed in to Puter as ${gemUser.username}. Click to sign out.` : 'AI stylist: Gemini. Free, no key: sign in with a Puter account to switch it on.'}>
-              <i />{gemUser ? 'AI on' : gemUser === undefined ? 'AI' : 'Turn on AI'}
-            </button>
-          ) : (
-            <span className={'ai-status ' + ai.status} title={ai.status === 'ready' ? `AI stylist: ${ai.name}` : 'The AI stylist is not connected here, so the built-in rules engine is used'}>
+          <span className={'ai-status ' + ai.status} title={ai.status === 'ready' ? `AI stylist: ${ai.name}` : ai.status === 'signin' ? 'Sign in (top right) to use the AI stylist, Claude. Until then the built-in rules engine styles your outfits.' : 'The AI stylist is not available right now, so the built-in rules engine is used'}>
               <i />{ai.status === 'ready' ? `${ai.name} on` : ai.status === 'checking' ? 'Connecting…' : ai.status === 'signin' ? 'Sign in for AI' : 'Rules engine'}
             </span>
-          )}
           <Account />
         </div>
       </header>
@@ -166,7 +142,7 @@ export default function App() {
         })}
       </nav>
       <footer className="footer">
-        Goyu · AI stylist: Google Gemini via Puter (free, no key: sign in), checked by a built-in rules engine that also works on its own · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a> · Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>){tipsOn() && <> · <a href="#/settings">🧋 Treat the developer</a></>}
+        Goyu · AI stylist: Claude by Anthropic (for signed-in accounts), checked by a built-in rules engine that also works on its own · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a> · Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>){tipsOn() && <> · <a href="#/settings">🧋 Treat the developer</a></>}
       </footer>
     </>
   );

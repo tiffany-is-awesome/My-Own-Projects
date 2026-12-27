@@ -8,7 +8,7 @@ import { StylistLoader } from '../components/Motion.jsx';
 import { ContextPicker, OutfitCard, Compare, DEFAULT_CHOICE, contextOf, toSlots, freshen, startChoice } from '../components/Choose.jsx';
 import { styleWithAI } from '../ai/stylist.js';
 import { isAvailable, missingForOutfit } from '../ai/generator.js';
-import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
+import { useClaudeStatus } from '../ai/claude.js';
 import { CATEGORY_LABEL } from '../data/closet.js';
 import { DemoPreviewButton } from '../components/DemoPreview.jsx';
 
@@ -118,8 +118,8 @@ export default function Create({ go, autoRun = false }) {
           <button className="btn accent" data-tour="create-go" onClick={run} disabled={busy}>{busy ? 'Styling…' : res ? 'Get 3 new outfits' : 'Get 3 outfits'}</button>
           <span className="tiny">
             {ai.status === 'ready' ? `${ai.name} picks the outfits from the details of your clothes (type, colors, fabric, warmth…), not by looking at your photos; the rules engine checks every one before you see it.`
-              : ai.status === 'signin' ? <>Gemini is off until you sign in to Puter (free). The rules engine builds the outfits meanwhile. <button className="btn sm" onClick={() => puterSignIn().catch(() => toast('Sign-in was closed'))}>Sign in for Gemini</button></>
-              : 'The AI stylist is not connected here, so the rules engine builds the outfits.'}
+              : ai.status === 'signin' ? 'Sign in (top right, free) to have Claude, the AI stylist, pick your outfits. Until then the rules engine builds them.'
+              : 'The AI stylist is not available right now, so the rules engine builds the outfits.'}
           </span>
         </div>
       </div>

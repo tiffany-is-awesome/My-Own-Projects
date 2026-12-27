@@ -24,7 +24,9 @@ async def main():
         ctx = await b.new_context(viewport={'width': 1280, 'height': 720}, device_scale_factor=1.5)
         await ctx.route('**/geocoding-api.open-meteo.com/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(GEO)))
         await ctx.route('**/api.open-meteo.com/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(FC)))
-        # Puter can't load in this sandbox: answer quickly with nothing, so the page doesn't wait on it (the rules engine runs).
+        # The AI stylist (Claude, via goyu-ai) isn't reachable from this sandbox, so the tour is recorded without AI:
+        # the server says "not switched on", and the rules engine styles everything.
+        await ctx.route('**/functions/v1/goyu-ai', lambda r: r.fulfill(status=200, content_type='application/json', body='{"ready": false, "provider": "Claude"}'))
         await ctx.route('**/js.puter.com/**', lambda r: r.fulfill(status=200, content_type='application/javascript', body=''))
         await ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', { get: () => false })")
         pg = await ctx.new_page()
@@ -330,11 +332,9 @@ async def main():
             await look(m.locator('.member-editor-look').first, s=1.8, after=1.2)
             await reset()
             await click(m.get_by_role('button', name='← Back to the family'), after=1.0)
-            await click(F.get_by_role('tab', name='✦ AI photo'), after=0.6)
-            await cap('✦', 'The AI stylist', ['Sign in to Puter (free): AI photos of the family, faceless, plus AI outfit ideas and reviews.'], tip='Not shown: recorded without AI', hold=0.1, keep=['.family-ai'])
-            await look(F.locator('.family-ai').first, s=1.15, after=2.8)
+            await cap('✦', 'The AI stylist', ['Sign in (free) and Claude picks outfits and reads your clothing photos. The rules engine checks everything it suggests.'], tip='Not shown: recorded without AI', hold=0.1, keep=['.ai-status', '.family-result'])
+            await look(F.locator('.ai-status').first, s=1.6, after=2.8)
             await reset()
-            await click(F.get_by_role('tab', name='Mannequins'), after=0.3)
 
         # ═══ 9 · Travel: a day, a family trip, the packing list (≈24 s)
         if on(9):

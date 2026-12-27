@@ -4,7 +4,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useStore } from '../store.jsx';
 import { useClaudeStatus, puterSignIn } from '../ai/claude.js';
-import { makeImage, piecePrompt } from '../ai/imagine.js';
+import { makeImage, piecePrompt, AI_PHOTOS } from '../ai/imagine.js';
 import { usePhotos } from '../data/photos.js';
 import { carry } from '../carry.js';
 
@@ -24,6 +24,7 @@ const made = new Set();   // pieces already done this session (the closet may no
 
 /** Mounted once in the app. Does the work; renders the small progress pill. */
 export default function AutoDemoPhotos() {
+  if (!AI_PHOTOS) return null; // (a constant, so the hooks below always run the same way)
   const { state, dispatch } = useStore();
   const ai = useClaudeStatus();
   const photos = usePhotos();
@@ -60,6 +61,7 @@ export default function AutoDemoPhotos() {
 
 /** The line under the closet's demo note. */
 export function DemoPhotoNote() {
+  if (!AI_PHOTOS) return null;
   const { state } = useStore();
   const ai = useClaudeStatus();
   const photos = usePhotos();

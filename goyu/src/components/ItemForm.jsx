@@ -118,7 +118,7 @@ export default function ItemForm({ item, onChange, startOpen = false }) {
     <div className="item-form">
       {uv.length > 0 && (
         <div className="check-banner">
-          <span className="small">{item.tagSource === 'ai' ? 'Filled in by Gemini from the photo.' : item.tagSource === 'device' ? 'Filled in automatically: the color was measured, the rest is what\'s typical for this type.' : 'Filled in automatically.'} Checking the details marked <b>not checked</b> is optional, but makes suggestions more accurate.</span>
+          <span className="small">{item.tagSource === 'ai' ? 'Filled in by Claude from the photo.' : item.tagSource === 'device' ? 'Filled in automatically: the color was measured, the rest is what\'s typical for this type.' : 'Filled in automatically.'} Checking the details marked <b>not checked</b> is optional, but makes suggestions more accurate.</span>
           <button type="button" className="btn sm" onClick={() => onChange({ ...item, unverified: [] })}>Looks right</button>
         </div>
       )}

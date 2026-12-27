@@ -20,9 +20,9 @@ function steps(hasClothes) {
     { route: 'create', el: '[data-tour="create-go"]', title: 'Get your outfits', text: 'Goyu only shows outfits that really work, each with an honest verdict and score. "Improve or change" swaps a piece; the heart saves it.' },
     { route: 'create', el: nav('#/travel'), title: 'Travel', text: 'Plan what to wear each day, plan a trip and get a packing list, and keep lookbooks of your favourite looks.' },
     { route: 'create', el: nav('#/family'), title: 'Family Looks', text: 'Dress the whole family at once: pick who\'s going and where, and everyone gets a coordinated look from their own closet.' },
-    { route: 'create', el: '.ai-status', title: 'Turn on AI (optional and free)', text: 'Sign in with a free Puter account to switch on the Gemini stylist and realistic photos. Without it, the built-in rules engine still styles everything.' },
+    { route: 'create', el: '.ai-status', title: 'The AI stylist', text: 'Sign in to Goyu (free) and Claude, the AI stylist, picks outfits and reads your clothing photos. Without it, the built-in rules engine still styles everything.' },
     { route: 'create', el: '[data-tour="account"]', title: 'Sign in to keep it safe', text: 'A free account backs up your closet and lets you use it on your phone and computer. Without one, everything stays in this browser.' },
-    { route: 'create', el: '.icon-link[href="#/settings"]', title: 'Settings', text: 'What stays on your device and what\'s sent to AI, your storage places, deleting your data, and this tour.' },
+    { route: 'create', el: '.icon-link[href="#/settings"]', title: 'Settings', text: 'Family profiles, what stays on your device and what\'s sent to AI, deleting your data, and this tour.' },
     hasClothes
       ? { route: 'create', el: '[data-tour="create-go"]', title: 'Your turn!', text: 'Get your first outfits now.', last: 'Get my outfits' }
       : { route: 'closet', el: '[data-tour="add-clothes"]', title: 'Your turn!', text: 'Add your first piece of clothing.', last: 'Add my first piece' },
