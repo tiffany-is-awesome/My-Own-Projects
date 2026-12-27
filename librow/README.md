@@ -4,13 +4,13 @@ Neighborhood book rentals: borrow a book for a week, pick it up and return it at
 
 **Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/librow/
 
-The whole app is one file, `index.html`. Books, rentals, members and settings live in Supabase (tables starting with `librow_`). Book covers are stored in the `librow-covers` bucket. Puter reads book photos to fill in the details.
+The whole app is one file, `index.html`. Books, rentals, members and settings live in Supabase (tables starting with `librow_`). Book covers are stored in the `librow-covers` bucket. There is no AI anywhere: book details are typed in by hand. Deleting a book only sets `librow_books.deleted_at`, so its rental history stays.
 
 ## For customers
 Home, Books, Membership, About & FAQ, Cart and My account. Customers make an account to reserve books, pay at pickup, keep a wishlist, join waiting lists, extend a rental once, leave reviews, request books and send feedback.
 
 ## For the owner
-Sign in with the owner account and a **Business** page appears: On loan, Rentals, Members, Inbox, Add books (Puter), Bookshelf, Spreadsheet, Sales and Settings.
+Sign in with the owner account and a **Business** page appears: On loan, Rentals, Members, Inbox, Add books, Bookshelf, Spreadsheet, Sales and Settings.
 
 ## One-time Supabase setting
 Authentication → URL Configuration → **Redirect URLs**: add
