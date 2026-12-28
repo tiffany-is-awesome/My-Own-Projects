@@ -47,20 +47,26 @@ async function findByCover(lines, ask) {
   /* "THEALCHEMIST" is also searched as "alchemist" */
   const bare = w => { const m = w.match(/^(the|ang|mga)(.{4,})$/); return m ? m[2] : w; }, good = cw.filter(c => useful(c.w)).sort((a, b) => b.size - a.size), uniq = [...new Set(good.map(c => bare(c.w)))];
   if (!uniq.length) uniq.push(...new Set(cw.map(c => c.w))); if (!uniq.length) return { list: [], sure: false };
-  const loose = w => w.length >= 5 ? w + "~1" : w, seen = new Map(), key = b => wordsIn(b.title).join(" ");
-  const add = docs => (docs || []).forEach(b => { if (!b.title || seen.has(b.key) || /box(ed)? set|books? set|collection set|sparknotes|study guide|lit link|puzzle book/i.test(b.title)) return; const m = scoreBook(b, cw); seen.set(b.key, { ...b, title: m.name || b.title, m }); });
+  const loose = w => w.length >= 5 ? `(${w} OR ${w}~1)` : w, seen = new Map(), key = b => wordsIn(b.title).join("").replace(/^the/, "");
+  const add = docs => (docs || []).forEach(b => { if (!b.title || seen.has(b.key) || /box(ed)? set|books? set|collection set|sparknotes|study guide|lit link|puzzle book/i.test(b.title)) return; const m = scoreBook(b, cw), name = m.name || b.title, t1 = wordsIn(name)[0], the = cw.some((c, n) => c.w === "the" && cw[n + 1] && cw[n + 1].w === t1); seen.set(b.key, { ...b, title: the ? "The " + name : name, m }); });
   const rank = () => [...seen.values()].sort((a, b) => b.m.score - a.m.score);
   const isSure = r => { const a = r[0]; if (!a) return false; const m = a.m, next = r.find(b => key(b) !== key(a)), gap = next ? m.score - next.m.score : 1; return m.cover >= .9 && m.strong >= 4 && gap >= .03 && (m.by ? m.told >= .5 : m.strong >= 9 && (m.told >= .85 || (m.strong >= 12 && gap >= .08))); };
   /* two or three words in a row could be the author's name, and an author's own list of books is short enough to check one by one */
-  const names = [...new Set(lines.map(l => wordsIn(l.text.replace(/^.*\b(by|ni|nina)\b/i, "")).filter(w => w.length > 1 && !COVER_NOISE.test(w))).filter(w => w.length >= 2 && w.length <= 3 && !w.some(x => SMALL_WORDS.has(x) || /\d/.test(x))).map(w => `"${w.join(" ")}"`))].slice(0, 6);
-  const bigs = [...new Set(good.filter(c => c.size >= top * .5).map(c => bare(c.w)))].slice(0, 6), tries = [];
+  const parts = lines.map(l => wordsIn(l.text.replace(/^.*\b(by|ni|nina)\b/i, "")).filter(w => w.length > 1 && !COVER_NOISE.test(w)));
+  const close = n => n + 1 < lines.length && Math.min(lines[n].size, lines[n + 1].size) > .6 * Math.max(lines[n].size, lines[n + 1].size);
+  const pairs = parts.flatMap((w, n) => close(n) && w.length + parts[n + 1].length <= 3 ? [[...w, ...parts[n + 1]]] : []);
+  const names = [...new Set([...parts, ...pairs].filter(w => w.length >= 2 && w.length <= 3 && !w.some(x => SMALL_WORDS.has(x) || /\d/.test(x))).map(w => `"${w.join(" ")}"`))].slice(0, 10);
+  /* a title can be one line, two lines together, or all the big words */
+  const said = lines.map(l => l.conf > .6 ? [...new Set(wordsIn(l.text).filter(useful).map(bare))].slice(0, 5) : []), bigs = [...new Set(good.filter(c => c.size >= top * .5).map(c => bare(c.w)))].slice(0, 6);
+  const groups = [bigs, ...said.map((w, n) => [w, lines[n].size]).sort((a, b) => b[1] - a[1]).map(x => x[0]), ...said.flatMap((w, n) => n + 1 < said.length && w.length && said[n + 1].length && w.length + said[n + 1].length <= 5 ? [[...w, ...said[n + 1]]] : [])];
+  const asked = [...new Set(groups.filter(g => g.length > 1 || (g.length && g[0].length >= 5)).map(g => `(${g.map(loose).join(" AND ")})`))].slice(0, 12), tries = [];
   if (names.length) tries.push([`author:(${names.join(" OR ")})`, 100, "&sort=editions"]);
-  if (bigs.length) tries.push([`title:(${bigs.map(loose).join(" AND ")})`, 20]);
-  tries.push([`title:(${uniq.slice(0, 7).map(loose).join(" OR ")})`, 30]);
+  if (asked.length) tries.push([`title:(${asked.join(" OR ")})`, 40, "&sort=editions"], [`title:(${asked.join(" OR ")})`, 40]);
+  else tries.push([`title:(${uniq.slice(0, 7).map(loose).join(" OR ")})`, 30]);
   for (const [q, n, how] of tries) { add((await ask(q, n, how)).docs); if (isSure(rank())) break; }
   /* only the author was readable: offer that author's best known books */
-  const r = rank(), near = r.filter(b => b.m.score > .3 && b.m.cover > .3), known = r.filter(b => b.m.by).sort((a, b) => (b.edition_count || 0) - (a.edition_count || 0));
-  const list = []; (near.length && near[0].m.cover >= .6 ? near : [...near.slice(0, 2), ...known]).forEach(b => { if (list.length < 5 && !list.some(x => key(x) === key(b) && (x.author_name || [])[0] === (b.author_name || [])[0])) list.push(b); });
+  const r = rank(), near = r.filter(b => b.m.score > .4 && b.m.cover >= .6 && b.m.strong >= 4), known = r.filter(b => b.m.by).sort((a, b) => (b.edition_count || 0) - (a.edition_count || 0));
+  const list = []; (near.length && near[0].m.score >= .6 ? near : [...near.slice(0, 2), ...known]).forEach(b => { if (list.length < 5 && !list.some(x => key(x) === key(b) && (x.author_name || [])[0] === (b.author_name || [])[0])) list.push(b); });
   return { list, sure: isSure(rank()) };
 }
 /* nothing in the list: the biggest words on the cover are nearly always the title */
