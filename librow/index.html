@@ -2502,17 +2502,17 @@ function coverWords(lines) {
 function scoreBook(b, cw) {
   const all = cw.map(c => c.w), glued = all.join(""); if (!all.length) return { score: 0, cover: 0 };
   const wt = w => SMALL_WORDS.has(w) ? .15 : 1, sum = a => a.reduce((t, n) => t + n, 0), share = ws => sum(ws.filter(w => seenIn(w, all, glued)).map(wt)) / sum(ws.map(wt));
-  const people = (b.author_name || []).flatMap(wordsIn), by = (b.author_name || []).some(n => { const last = wordsIn(n).filter(w => w.length > 2).pop(); return last && seenIn(last, all, glued); }) ? 1 : 0;
-  const top = Math.max(...cw.map(c => c.size)), plain = cw.filter(c => !COVER_NOISE.test(c.w)), big = plain.filter(c => c.size >= top * .5);
+  const people = (b.author_name || []).flatMap(wordsIn), by = (b.author_name || []).some(n => { const last = wordsIn(n).filter(w => w.length > 2).pop(); return last && (last.length < 6 ? all.some(x => x === last || (x.length > last.length + 2 && x.endsWith(last))) : seenIn(last, all, glued)); }) ? 1 : 0;
+  const top = Math.max(...cw.map(c => c.size)), plain = cw.filter(c => !COVER_NOISE.test(c.w)), big = plain.filter(c => c.size >= top * .5), most = plain.filter(c => c.w.length > 3).sort((a, b) => b.size - a.size)[0];
   /* the list files translated books under their first title, so its other titles count too */
   let best = null;
   [b.title, ...(b.alternative_title || []).slice(0, 60)].forEach((name, n) => {
     const whole = wordsIn(name), main = wordsIn(String(name).split(/\s*[:(=]\s*/)[0]), ws = main.length ? main : whole; if (!ws.length) return;
     /* the biggest words should be the title or the author; if they're neither, it's probably another book */
     const cover = share(ws), full = [...whole, ...people, ...wordsIn(b.subtitle)], tg = full.join(""), explain = cs => cs.length ? sum(cs.filter(c => seenIn(c.w, full, tg)).map(c => wt(c.w) * c.size)) / sum(cs.map(c => wt(c.w) * c.size)) : 0, told = explain(big);
-    const strong = ws.filter(w => !SMALL_WORDS.has(w) && !COVER_NOISE.test(w) && seenIn(w, all, glued)).join("").length;
+    const hit = ws.filter(w => !SMALL_WORDS.has(w) && !COVER_NOISE.test(w) && seenIn(w, all, glued)), strong = hit.join("").length;
     const score = .33 * cover + .12 * share(whole) + .25 * told + .1 * explain(plain) + .2 * by + Math.min(16, strong) * .005 + Math.min(.04, Math.log10(1 + (b.edition_count || 0)) * .02) - (n ? .02 : 0) - (strong ? 0 : .2);
-    if (!best || score > best.score) best = { score, cover, told, by, strong, name };
+    if (!best || score > best.score) best = { score, cover, told, by, strong, name, hit, main: !most || seenIn(most.w, full, tg), at: Math.max(0, ...cw.filter(c => hit.some(w => alike(w, c.w))).map(c => c.size)) };
   });
   return best || { score: 0, cover: 0 };
 }
@@ -2526,7 +2526,10 @@ async function findByCover(lines, ask) {
   const loose = w => w.length >= 5 ? `(${w} OR ${w}~1)` : w, seen = new Map(), key = b => wordsIn(b.title).join("").replace(/^the/, "");
   const add = docs => (docs || []).forEach(b => { if (!b.title || seen.has(b.key) || /box(ed)? set|books? set|collection set|sparknotes|study guide|lit link|puzzle book/i.test(b.title)) return; const m = scoreBook(b, cw), name = m.name || b.title, t1 = wordsIn(name)[0], the = cw.some((c, n) => c.w === "the" && cw[n + 1] && cw[n + 1].w === t1); seen.set(b.key, { ...b, title: the ? "The " + name : name, m }); });
   const rank = () => [...seen.values()].sort((a, b) => b.m.score - a.m.score);
-  const isSure = r => { const a = r[0]; if (!a) return false; const m = a.m, next = r.find(b => key(b) !== key(a)), gap = next ? m.score - next.m.score : 1; return m.cover >= .9 && m.strong >= 4 && gap >= .03 && (m.by ? m.told >= .5 : m.strong >= 9 && (m.told >= .85 || (m.strong >= 12 && gap >= .08))); };
+  const isSure = r => { const a = r[0]; if (!a) return false; const m = a.m, next = r.find(b => key(b) !== key(a)), gap = next ? m.score - next.m.score : 1; 
+    /* a series name like "Goosebumps" can hide the real title: is there another title on this cover too? */
+    if (r.some(b => b !== a && b.m.by && b.m.cover >= .6 && b.m.strong >= 5 && b.m.at >= top * .3 && !b.m.hit.some(w => m.hit.some(x => alike(w, x))))) return false;
+    return m.main && m.cover >= .9 && m.strong >= 4 && gap >= .03 && (m.by ? m.told >= .5 : m.strong >= 9 && (m.told >= .85 || (m.strong >= 12 && gap >= .08))); };
   /* two or three words in a row could be the author's name, and an author's own list of books is short enough to check one by one */
   const parts = lines.map(l => wordsIn(l.text.replace(/^.*\b(by|ni|nina)\b/i, "")).filter(w => w.length > 1 && !COVER_NOISE.test(w)));
   const close = n => n + 1 < lines.length && Math.min(lines[n].size, lines[n + 1].size) > .6 * Math.max(lines[n].size, lines[n + 1].size);
