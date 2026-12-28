@@ -43,6 +43,7 @@ function scoreBook(b, cw) {
 const LIST_FIELDS = "key,title,subtitle,alternative_title,author_name,number_of_pages_median,subject,edition_count,cover_i";
 /* asks the list for books sharing words with the cover, then ranks them. sure = safe to fill in without asking */
 async function findByCover(lines, ask) {
+  lines = lines.map(l => ({ ...l, text: l.text.replace(/(\p{Ll}{2})(\p{Lu}\p{Ll})/gu, "$1 $2") })); /* "BeanyGoes" is two words */
   const cw = coverWords(lines), top = cw.length ? Math.max(...cw.map(c => c.size)) : 0, useful = w => !SMALL_WORDS.has(w) && !COVER_NOISE.test(w) && w.length > 2;
   /* "THEALCHEMIST" is also searched as "alchemist" */
   const bare = w => { const m = w.match(/^(the|ang|mga)(.{4,})$/); return m ? m[2] : w; }, good = cw.filter(c => useful(c.w)).sort((a, b) => b.size - a.size), uniq = [...new Set(good.map(c => bare(c.w)))];
