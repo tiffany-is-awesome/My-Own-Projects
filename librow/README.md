@@ -4,7 +4,7 @@ Neighborhood book rentals: borrow a book for a week, pick it up and return it at
 
 **Live site:** https://tiffany-is-awesome.github.io/My-Own-Projects/librow/
 
-The whole app is one file, `index.html`. Books, rentals, members and settings live in Supabase (tables starting with `librow_`). Book covers are stored in the `librow-covers` bucket. There is no AI anywhere: book details are typed in by hand, and prices fill in from the owner's price guide (setting `price_rules`). Deleting a book only sets `librow_books.deleted_at`, so its rental history stays.
+The whole app is one file, `index.html`. Books, rentals, members and settings live in Supabase (tables starting with `librow_`). Book covers are stored in the `librow-covers` bucket. Add books reads the title from each cover photo on the owner's own device (`lib/title-reader.js`, plain text recognition) and looks the book up in Open Library, which is free and needs no key; the photo itself never goes there. There is no chatbot or paid AI, and prices fill in from the owner's price guide (setting `price_rules`). Deleting a book only sets `librow_books.deleted_at`, so its rental history stays.
 
 ## For customers
 Home, Books, Membership, About & FAQ, Cart and My account. Customers make an account to reserve books, pay at pickup, keep a wishlist, join waiting lists, extend a rental once, leave reviews, request books and send feedback.
