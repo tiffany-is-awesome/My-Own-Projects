@@ -17,7 +17,8 @@ export const CONFIG = {
   SUPABASE_URL: 'https://hvhbygkgvxdpvwvclyns.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_t8Zf_XjZPrRZB9piISZOhQ_FXdNja7h',
   // Goyu's AI stylist (Claude). Safe to be public: it only works for signed-in accounts, within daily limits.
-  AI_PROXY_URL: 'https://hvhbygkgvxdpvwvclyns.supabase.co/functions/v1/goyu-ai',
+  // (off: Goyu uses no AI service, so it's free for everyone. See AI_ON in src/ai/claude.js.)
+  AI_PROXY_URL: '',
 
   // 🧋 "Treat the developer" tip jar (same as Tiffo). Hidden until at least one of these is filled in.
   GCASH_QR: '',    // your GCash / QR Ph image: a file next to goyu.html (e.g. 'gcash-qr.png') or an image URL.

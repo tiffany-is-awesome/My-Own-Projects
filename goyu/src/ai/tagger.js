@@ -1,11 +1,11 @@
-// Closet onboarding pipeline (prototype).
-//  REAL, on-device: resize, simple background removal (border flood-fill), dominant color.
-//  MOCK: semantic tags (category, material, warmth…), inferred from filename + shape.
-// Production swaps in @imgly/background-removal + an optional AI "tag" Edge Function.
+// Closet onboarding pipeline, all on the device (nothing is sent anywhere):
+//  resize, cut-out (segment.js: color models + graph cut; the older edge flood-fill is the fallback),
+//  dominant color, and a type guess from the file name or the outline, then typical details for that type.
 
 import { nearestNamedColor, rgbToHex } from './color.js';
 import { autofill } from '../data/autofill.js';
 import { checkPhoto } from './photocheck.js';
+import { segmentGarment } from './segment.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -33,7 +33,7 @@ function cdist(r1, g1, b1, r2, g2, b2) {
  *  - softens the outline by one pixel so cut-outs don't look jagged.
  * Garment pixels are never recolored. If this fails, refineCutout() keeps the original photo.
  */
-function removeBackground(ctx, w, h, tolerance = 34) {
+export function removeBackground(ctx, w, h, tolerance = 34) {
   const data = ctx.getImageData(0, 0, w, h);
   const px = data.data;
   // 1. border palette: simple k-means (k ≤ 4) on border pixels
@@ -160,7 +160,10 @@ export function refineCutout(canvas, original) {
     sizes.push(size);
     comp++;
   }
-  const coverage = bestSize / N;
+  // every big part stays (a fold or a stripe can split one garment in two); only crumbs go
+  const keep = new Set(sizes.map((n, i) => (n >= bestSize * 0.12 ? i : -1)).filter((i) => i >= 0));
+  const keptSize = sizes.reduce((t, n, i) => t + (keep.has(i) ? n : 0), 0);
+  const coverage = keptSize / N;
   if (best < 0 || coverage < 0.015 || coverage > 0.97) {
     // The cut-out failed (garment too close to the background color, or touching every edge). Never lose the garment.
     ctx.putImageData(original, 0, 0);
@@ -169,7 +172,7 @@ export function refineCutout(canvas, original) {
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
   const edge = { l: 0, r: 0, t: 0, b: 0 };   // how much of the piece lies along each edge of the photo
   for (let p = 0; p < N; p++) {
-    if (label[p] === best) {
+    if (keep.has(label[p])) {
       const x = p % w, y = (p / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       if (x === 0) edge.l++; if (x === w - 1) edge.r++; if (y === 0) edge.t++; if (y === h - 1) edge.b++;
     } else px[p * 4 + 3] = 0;
@@ -178,6 +181,7 @@ export function refineCutout(canvas, original) {
   const touches = (edge.l > h * 0.2) + (edge.r > h * 0.2) + (edge.t > w * 0.2) + (edge.b > w * 0.2);
   // other big separate shapes: probably another piece in the same photo
   const pieces = sizes.filter((n) => n >= bestSize * 0.3 && n >= N * 0.02).length;
+  void best;
   ctx.putImageData(data, 0, 0);
   const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03);
   x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
@@ -282,7 +286,18 @@ export async function processUpload(file, onStep = () => {}) {
   // Try the usual setting first. If it removed (almost) everything, the garment is close to the background color
   // (a white tee on a beige sheet): try finer settings. If it removed (almost) nothing, try a looser one.
   const attempt = (tol) => { ctx.putImageData(original, 0, 0); removeBackground(ctx, w, h, tol); return refineCutout(canvas, original); };
-  let refined = attempt(34);
+  // 1. the graph-cut segmentation
+  const seg = () => {
+    const { alpha } = segmentGarment(original);
+    const img = new ImageData(new Uint8ClampedArray(original.data), w, h);
+    for (let p = 0; p < w * h; p++) img.data[p * 4 + 3] = Math.min(img.data[p * 4 + 3], alpha[p]);
+    ctx.putImageData(img, 0, 0);
+    return refineCutout(canvas, original);
+  };
+  let refined;
+  try { refined = seg(); } catch { refined = { cut: 'kept-original', reason: 'too-little' }; }
+  // 2. if that didn't give a sensible cut-out, the older edge flood-fill, at a few settings
+  if (refined.cut !== 'clean') refined = attempt(34);
   const retries = refined.cut === 'clean' ? [] : refined.reason === 'too-little' ? [20, 12] : [48];
   // a finer retry only counts if a sensible amount of garment is left (it mustn't eat into a pale garment)
   for (const tol of retries) { const r = attempt(tol); if (r.cut === 'clean' && r.coverage >= 0.05) { refined = r; break; } }

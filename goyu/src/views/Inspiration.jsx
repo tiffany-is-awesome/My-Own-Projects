@@ -45,14 +45,14 @@ function AddInspiration({ onClose, onAdded }) {
   }
   return (
     <Modal title="Add inspiration" onClose={onClose}>
-      <p className="small muted" style={{ marginTop: 0 }}>Type the pieces of a look you love, or add a photo of it. Typed looks are matched on this device by keywords (no AI). A photo is only sent to Claude (Anthropic) if you tap "Identify the pieces", and the photo is saved with your Goyu data (this browser, and your account if you're signed in).</p>
+      <p className="small muted" style={{ marginTop: 0 }}>Type the pieces of a look you love, or add a photo of it. Typed looks are matched on this device by keywords. The photo is kept with the look as a reminder; nothing is sent anywhere.</p>
       <div className="field"><label className="label">Inspiration photo (optional)</label>
         <div className="context-box" style={{ alignItems: 'center' }}>
           {photo && <img src={photo.dataUrl} alt="" style={{ width: 56, height: 70, objectFit: 'cover' }} />}
           <label className="btn sm" style={{ cursor: 'pointer' }}>{photo ? 'Change photo' : 'Choose photo'}<input type="file" accept="image/*" hidden onChange={(e) => pickPhoto(e.target.files[0])} /></label>
           {busy && <span className="small">Claude is looking at the outfit…</span>}
         </div>
-        {photo && !aiItems && !busy && (
+        {photo && !aiItems && !busy && ai.status !== 'off' && (
           <div className="consent" style={{ marginTop: 8 }}>
             <p className="tiny">To list the pieces automatically, this photo is <b>sent to Claude</b> (Anthropic's AI). Nothing has been sent yet.</p>
             <button type="button" className="btn sm" onClick={identify} disabled={ai.status !== 'ready'}>{ai.status === 'ready' ? 'Identify the pieces with Claude' : 'Sign in to use the AI stylist'}</button>

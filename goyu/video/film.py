@@ -24,10 +24,6 @@ async def main():
         ctx = await b.new_context(viewport={'width': 1280, 'height': 720}, device_scale_factor=1.5)
         await ctx.route('**/geocoding-api.open-meteo.com/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(GEO)))
         await ctx.route('**/api.open-meteo.com/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(FC)))
-        # The AI stylist (Claude, via goyu-ai) isn't reachable from this sandbox, so the tour is recorded without AI:
-        # the server says "not switched on", and the rules engine styles everything.
-        await ctx.route('**/functions/v1/goyu-ai', lambda r: r.fulfill(status=200, content_type='application/json', body='{"ready": false, "provider": "Claude"}'))
-        await ctx.route('**/js.puter.com/**', lambda r: r.fulfill(status=200, content_type='application/javascript', body=''))
         await ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', { get: () => false })")
         pg = await ctx.new_page()
         await pg.goto(BASE + 'goyu/video/stage.html')
@@ -314,7 +310,7 @@ async def main():
             await look(F.locator('.stage').first, s=1.2, after=1.4)
             await reset()
 
-        # ═══ 8 · Family + AI (≈20 s)
+        # ═══ 8 · Family + how Goyu styles (≈22 s)
         if on(8):
             await prog(8 / TOTAL)
             await click(F.locator('nav.nav a[href="#/family"]'), after=1.6)
@@ -332,9 +328,19 @@ async def main():
             await look(m.locator('.member-editor-look').first, s=1.8, after=1.2)
             await reset()
             await click(m.get_by_role('button', name='← Back to the family'), after=1.0)
-            await cap('✦', 'The AI stylist', ['Sign in (free) and Claude picks outfits and reads your clothing photos. The rules engine checks everything it suggests.'], tip='Not shown: recorded without AI', hold=0.1, keep=['.ai-status', '.family-result'])
-            await look(F.locator('.ai-status').first, s=1.6, after=2.8)
+            # how Goyu styles: the rulebook and the little brain, in Settings (no AI service)
+            await nocap()
+            await click(F.locator('a.icon-link[href="#/settings"]'), after=0.8)
+            await F.locator('#how-goyu-styles').evaluate("e => e.scrollIntoView({ behavior: 'smooth', block: 'start' })")
+            await wait(0.6)
+            await click(F.locator('#how-goyu-styles .rulebook-head', has_text='weather'), after=0.6)
+            await F.locator('#how-goyu-styles .rulebook-body').evaluate("e => e.scrollIntoView({ behavior: 'smooth', block: 'center' })")
+            await wait(0.6)
+            await cap('✦', 'Free, and all on your device', ['No AI service: a rulebook of stylist rules you can read, plus a little brain that learns your taste.'], hold=0.1, keep=['#how-goyu-styles .rulebook-body ol'])
+            await look(F.locator('#how-goyu-styles .rulebook-body').first, s=1.3, after=2.6)
             await reset()
+            await nocap()
+            await scroll_to(0, 0.4)
 
         # ═══ 9 · Travel: a day, a family trip, the packing list (≈24 s)
         if on(9):

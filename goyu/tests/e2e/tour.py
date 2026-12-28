@@ -36,7 +36,7 @@ with sync_playwright() as p:
             pg.locator('.tour-tip .btn.accent').click(); pg.wait_for_timeout(2500 if last else 500)
             if last: break
         spots = [t for t in seen]
-        ok(f'{name}: walks through all 13 steps', len(seen) == 13, ' / '.join(seen))
+        ok(f'{name}: walks through all 12 steps', len(seen) == 12, ' / '.join(seen))
         ok(f'{name}: card and highlight always on screen, card never covers the highlighted button', not bad, str(bad[:2]))
         ok(f'{name}: "Your turn!" did the thing (outfits created)', pg.locator('.outfit-card').count() >= 1 and pg.locator('.tour-tip').count() == 0)
         pg.goto(URL + '#/home'); pg.wait_for_timeout(500)
@@ -54,7 +54,7 @@ with sync_playwright() as p:
     c = b.new_context(viewport={'width': 1280, 'height': 860}); pg = c.new_page()
     pg.goto(URL); pg.wait_for_timeout(400); pg.evaluate("() => { localStorage.clear(); localStorage.setItem('goyu.welcomed','1') }"); pg.reload(); pg.wait_for_timeout(600)
     pg.locator('.footer').get_by_role('button', name='How to use').click(); pg.wait_for_timeout(400)
-    for k in range(13): pg.locator('.tour-tip .btn.accent').click(); pg.wait_for_timeout(350)
+    for k in range(12): pg.locator('.tour-tip .btn.accent').click(); pg.wait_for_timeout(350)
     ok('empty closet: "Your turn!" opens Add clothes', pg.locator('.modal').count() == 1 and pg.locator('.tour').count() == 0)
     b.close()
 print('SUMMARY', sum(res), '/', len(res))
