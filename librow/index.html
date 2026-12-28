@@ -2502,7 +2502,7 @@ function coverWords(lines) {
 function scoreBook(b, cw) {
   const all = cw.map(c => c.w), glued = all.join(""); if (!all.length) return { score: 0, cover: 0 };
   const wt = w => SMALL_WORDS.has(w) ? .15 : 1, sum = a => a.reduce((t, n) => t + n, 0), share = ws => sum(ws.filter(w => seenIn(w, all, glued)).map(wt)) / sum(ws.map(wt));
-  const people = (b.author_name || []).flatMap(wordsIn), by = (b.author_name || []).some(n => { const last = wordsIn(n).filter(w => w.length > 2).pop(); return last && (last.length < 6 ? all.some(x => x === last || (x.length > last.length + 2 && x.endsWith(last))) : seenIn(last, all, glued)); }) ? 1 : 0;
+  const people = (b.author_name || []).flatMap(wordsIn), by = (b.author_name || []).some(n => { const last = wordsIn(n).filter(w => w.length > 2).pop(); return last && (last.length < 6 ? all.some(x => x === last || (x.length >= last.length + 2 && x.endsWith(last))) : seenIn(last, all, glued)); }) ? 1 : 0;
   const top = Math.max(...cw.map(c => c.size)), plain = cw.filter(c => !COVER_NOISE.test(c.w)), big = plain.filter(c => c.size >= top * .5), most = plain.filter(c => c.w.length > 3).sort((a, b) => b.size - a.size)[0];
   /* the list files translated books under their first title, so its other titles count too */
   let best = null;
@@ -2523,13 +2523,17 @@ async function findByCover(lines, ask) {
   /* "THEALCHEMIST" is also searched as "alchemist" */
   const bare = w => { const m = w.match(/^(the|ang|mga)(.{4,})$/); return m ? m[2] : w; }, good = cw.filter(c => useful(c.w)).sort((a, b) => b.size - a.size), uniq = [...new Set(good.map(c => bare(c.w)))];
   if (!uniq.length) uniq.push(...new Set(cw.map(c => c.w))); if (!uniq.length) return { list: [], sure: false };
+  /* readable words the match doesn't explain, leaving out the illustrator: several of them mean a series name was mistaken for the title */
+  const art = /illus|lustrat|pictures|guhit/i, extra = lines.filter((l, n) => l.size >= top * .3 && l.conf > .8 && !art.test(l.text) && !(n && art.test(lines[n - 1].text))).flatMap(l => wordsIn(l.text)).filter(w => useful(w) && w.length > 3);
+  const left = b => { const full = [...wordsIn(b.title), ...wordsIn(b.subtitle), ...(b.author_name || []).flatMap(wordsIn)], tg = full.join(""); return new Set(extra.filter(w => !seenIn(w, full, tg) && !full.some(x => x.length > 3 && w.includes(x)))).size; };
   const loose = w => w.length >= 5 ? `(${w} OR ${w}~1)` : w, seen = new Map(), key = b => wordsIn(b.title).join("").replace(/^the/, "");
   const add = docs => (docs || []).forEach(b => { if (!b.title || seen.has(b.key) || /box(ed)? set|books? set|collection set|sparknotes|study guide|lit link|puzzle book/i.test(b.title)) return; const m = scoreBook(b, cw), name = m.name || b.title, t1 = wordsIn(name)[0], the = cw.some((c, n) => c.w === "the" && cw[n + 1] && cw[n + 1].w === t1); seen.set(b.key, { ...b, title: the ? "The " + name : name, m }); });
   const rank = () => [...seen.values()].sort((a, b) => b.m.score - a.m.score);
   const isSure = r => { const a = r[0]; if (!a) return false; const m = a.m, next = r.find(b => key(b) !== key(a)), gap = next ? m.score - next.m.score : 1; 
     /* a series name like "Goosebumps" can hide the real title: is there another title on this cover too? */
-    if (r.some(b => b !== a && b.m.by && b.m.cover >= .6 && b.m.strong >= 5 && b.m.at >= top * .3 && !b.m.hit.some(w => m.hit.some(x => alike(w, x))))) return false;
-    return m.main && m.cover >= .9 && m.strong >= 4 && gap >= .03 && (m.by ? m.told >= .5 : m.strong >= 9 && (m.told >= .85 || (m.strong >= 12 && gap >= .08))); };
+    const own = b => b.m.hit.filter(w => !(b.author_name || []).flatMap(wordsIn).some(x => alike(w, x)));
+    if (r.some(b => b !== a && b.m.by && b.m.cover >= .6 && own(b).join("").length >= 5 && b.m.at >= top * .3 && !b.m.hit.some(w => m.hit.some(x => alike(w, x))))) return false;
+    return m.main && left(a) < 3 && m.cover >= .9 && m.strong >= 4 && gap >= .03 && (m.by ? m.told >= .5 : m.strong >= 9 && (m.told >= .85 || (m.strong >= 12 && gap >= .08))); };
   /* two or three words in a row could be the author's name, and an author's own list of books is short enough to check one by one */
   const parts = lines.map(l => wordsIn(l.text.replace(/^.*\b(by|ni|nina)\b/i, "")).filter(w => w.length > 1 && !COVER_NOISE.test(w)));
   const close = n => n + 1 < lines.length && Math.min(lines[n].size, lines[n + 1].size) > .6 * Math.max(lines[n].size, lines[n + 1].size);
@@ -2560,7 +2564,7 @@ let olTurn = Promise.resolve();
 function bookFetch(url) {
   const go = olTurn.then(async () => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
-    try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error("The book list is busy"); return await r.json(); } finally { clearTimeout(t); }
+    try { const r = await fetch(url, { signal: ctl.signal }).catch(e => { if (ctl.signal.aborted) throw e; return napFor(2500).then(() => fetch(url, { signal: ctl.signal })); }); /* one more try after a hiccup */ if (!r.ok) throw new Error("The book list is busy"); return await r.json(); } finally { clearTimeout(t); }
   });
   olTurn = go.catch(() => {}).then(() => napFor(1100)); return go;
 }
