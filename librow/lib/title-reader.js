@@ -1,16 +1,23 @@
 /* Lib'row title reader: finds and reads the words on a book cover photo.
    Runs as a web worker on the owner's own device. The photo is never sent anywhere.
-   Models: PaddleOCR PP-OCRv4 (Apache-2.0). Engine: onnxruntime-web (MIT). */
+   Models: PaddleOCR PP-OCRv6 small (Apache-2.0). Engine: onnxruntime-web (MIT). */
 let det, rec, ready;
-/* the reading model's alphabet, in its own order (0 is "no letter") */
-const LETTERS = ["", ...Array.from({ length: 79 }, (_, i) => String.fromCharCode(48 + i)), ...Array.from({ length: 15 }, (_, i) => String.fromCharCode(33 + i)), " ", " "];
+/* the letters the reading model can pick, in its own order (0 is "no letter") */
+let letters = [];
+/* keeps its files on the device, so they only download once */
+async function getFile(u) {
+  let box = null; try { box = await caches.open("librow-title-reader-2"); const old = await box.match(u); if (old) return old; } catch (e) { /* private window */ }
+  const r = await fetch(u); if (!r.ok) throw new Error("Couldn't load the title reader");
+  if (box) try { await box.put(u, r.clone()); } catch (e) { /* no room: it just loads again next time */ }
+  return r;
+}
 
 function start(paths) {
   if (!ready) ready = (async () => {
     importScripts(paths.ort);
     ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = paths.wasm;
-    const load = async u => { const r = await fetch(u); if (!r.ok) throw new Error("Couldn't load the title reader"); return ort.InferenceSession.create(new Uint8Array(await r.arrayBuffer()), { executionProviders: ["wasm"] }); };
-    det = await load(paths.det); rec = await load(paths.rec);
+    const load = async u => ort.InferenceSession.create(new Uint8Array(await (await getFile(u)).arrayBuffer()), { executionProviders: ["wasm"] });
+    letters = await (await getFile(paths.letters)).json(); det = await load(paths.det); rec = await load(paths.rec);
   })().catch(e => { ready = null; throw e; });
   return ready;
 }
@@ -62,7 +69,7 @@ async function readPiece(img, b, turn) {
   }
   const out = (await rec.run({ [rec.inputNames[0]]: new ort.Tensor("float32", x, [1, 3, H, W]) }))[rec.outputNames[0]], [, T, N] = out.dims, P = out.data;
   let text = "", sum = 0, n = 0, last = 0;
-  for (let t = 0; t < T; t++) { let k = 0, m = -1; for (let i = 0; i < N; i++) if (P[t * N + i] > m) { m = P[t * N + i]; k = i; } if (k && k !== last) { text += LETTERS[k] || ""; sum += m; n++; } last = k; }
+  for (let t = 0; t < T; t++) { let k = 0, m = -1; for (let i = 0; i < N; i++) if (P[t * N + i] > m) { m = P[t * N + i]; k = i; } if (k && k !== last) { text += letters[k] || ""; sum += m; n++; } last = k; }
   return { text: text.replace(/\s+/g, " ").trim(), conf: n ? sum / n : 0 };
 }
 async function readCover(img) {
