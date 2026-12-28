@@ -17,22 +17,25 @@ function seenIn(w, ws, glued) {
     if (w.length >= 5) for (let i = 0; i + w.length <= x.length; i++) if (alike(w, x.slice(i, i + w.length))) return true; return false; });
 }
 function coverWords(lines) {
-  const out = []; lines.forEach(l => wordsIn(l.text).forEach(w => { if (w.length > 1 || /\d/.test(w)) out.push({ w, size: l.size }); })); return out;
+  const out = []; let first = null; /* a big fancy first letter often gets read on its own: "D" + "RAGON'S" */
+  lines.forEach(l => { const ws = wordsIn(l.text); if (ws.length === 1 && /^\p{L}$/u.test(ws[0])) { first = { w: ws[0], size: l.size }; return; }
+    ws.forEach((w, n) => { if (!n && first && first.size >= l.size * .8) out.push({ w: first.w + w, size: l.size }); else if (w.length > 1 || /\d/.test(w)) out.push({ w, size: l.size }); }); first = null; });
+  return out;
 }
 /* how well does one book from the list explain what is printed on the cover? 0 to 1 */
 function scoreBook(b, cw) {
   const all = cw.map(c => c.w), glued = all.join(""); if (!all.length) return { score: 0, cover: 0 };
-  const wt = w => SMALL_WORDS.has(w) ? .3 : 1, sum = a => a.reduce((t, n) => t + n, 0), share = ws => sum(ws.filter(w => seenIn(w, all, glued)).map(wt)) / sum(ws.map(wt));
+  const wt = w => SMALL_WORDS.has(w) ? .15 : 1, sum = a => a.reduce((t, n) => t + n, 0), share = ws => sum(ws.filter(w => seenIn(w, all, glued)).map(wt)) / sum(ws.map(wt));
   const people = (b.author_name || []).flatMap(wordsIn), by = (b.author_name || []).some(n => { const last = wordsIn(n).filter(w => w.length > 2).pop(); return last && seenIn(last, all, glued); }) ? 1 : 0;
-  const top = Math.max(...cw.map(c => c.size)), big = cw.filter(c => c.size >= top * .5 && !COVER_NOISE.test(c.w));
+  const top = Math.max(...cw.map(c => c.size)), plain = cw.filter(c => !COVER_NOISE.test(c.w)), big = plain.filter(c => c.size >= top * .5);
   /* the list files translated books under their first title, so its other titles count too */
   let best = null;
   [b.title, ...(b.alternative_title || []).slice(0, 60)].forEach((name, n) => {
-    const whole = wordsIn(name), main = wordsIn(String(name).split(/\s*[:(=\/]\s*/)[0]), ws = main.length ? main : whole; if (!ws.length) return;
+    const whole = wordsIn(name), main = wordsIn(String(name).split(/\s*[:(=]\s*/)[0]), ws = main.length ? main : whole; if (!ws.length) return;
     /* the biggest words should be the title or the author; if they're neither, it's probably another book */
-    const cover = share(ws), full = [...whole, ...people, ...wordsIn(b.subtitle)], tg = full.join(""), told = big.length ? sum(big.filter(c => seenIn(c.w, full, tg)).map(c => wt(c.w) * c.size)) / sum(big.map(c => wt(c.w) * c.size)) : 0;
+    const cover = share(ws), full = [...whole, ...people, ...wordsIn(b.subtitle)], tg = full.join(""), explain = cs => cs.length ? sum(cs.filter(c => seenIn(c.w, full, tg)).map(c => wt(c.w) * c.size)) / sum(cs.map(c => wt(c.w) * c.size)) : 0, told = explain(big);
     const strong = ws.filter(w => !SMALL_WORDS.has(w) && !COVER_NOISE.test(w) && seenIn(w, all, glued)).join("").length;
-    const score = .33 * cover + .12 * share(whole) + .35 * told + .2 * by + Math.min(.04, Math.log10(1 + (b.edition_count || 0)) * .02) - (n ? .02 : 0) - (strong ? 0 : .2);
+    const score = .33 * cover + .12 * share(whole) + .25 * told + .1 * explain(plain) + .2 * by + Math.min(16, strong) * .005 + Math.min(.04, Math.log10(1 + (b.edition_count || 0)) * .02) - (n ? .02 : 0) - (strong ? 0 : .2);
     if (!best || score > best.score) best = { score, cover, told, by, strong, name };
   });
   return best || { score: 0, cover: 0 };
@@ -51,11 +54,13 @@ async function findByCover(lines, ask) {
   /* two or three words in a row could be the author's name, and an author's own list of books is short enough to check one by one */
   const names = [...new Set(lines.map(l => wordsIn(l.text.replace(/^.*\b(by|ni|nina)\b/i, "")).filter(w => w.length > 1 && !COVER_NOISE.test(w))).filter(w => w.length >= 2 && w.length <= 3 && !w.some(x => SMALL_WORDS.has(x) || /\d/.test(x))).map(w => `"${w.join(" ")}"`))].slice(0, 6);
   const bigs = [...new Set(good.filter(c => c.size >= top * .5).map(c => bare(c.w)))].slice(0, 6), tries = [];
-  if (names.length) tries.push([`author:(${names.join(" OR ")})`, 60]);
+  if (names.length) tries.push([`author:(${names.join(" OR ")})`, 100, "&sort=editions"]);
   if (bigs.length) tries.push([`title:(${bigs.map(loose).join(" AND ")})`, 20]);
   tries.push([`title:(${uniq.slice(0, 7).map(loose).join(" OR ")})`, 30]);
-  for (const [q, n] of tries) { add((await ask(q, n)).docs); if (isSure(rank())) break; }
-  const list = []; rank().filter(b => b.m.score > .3 && b.m.cover > .3).forEach(b => { if (list.length < 5 && !list.some(x => key(x) === key(b) && (x.author_name || [])[0] === (b.author_name || [])[0])) list.push(b); });
+  for (const [q, n, how] of tries) { add((await ask(q, n, how)).docs); if (isSure(rank())) break; }
+  /* only the author was readable: offer that author's best known books */
+  const r = rank(), near = r.filter(b => b.m.score > .3 && b.m.cover > .3), known = r.filter(b => b.m.by).sort((a, b) => (b.edition_count || 0) - (a.edition_count || 0));
+  const list = []; (near.length && near[0].m.cover >= .6 ? near : [...near.slice(0, 2), ...known]).forEach(b => { if (list.length < 5 && !list.some(x => key(x) === key(b) && (x.author_name || [])[0] === (b.author_name || [])[0])) list.push(b); });
   return { list, sure: isSure(rank()) };
 }
 /* nothing in the list: the biggest words on the cover are nearly always the title */
