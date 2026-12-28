@@ -6,7 +6,7 @@ Stack: React 18 + Vite, built into one self-contained HTML file. No backend of i
   styling logic = rules engine (src/ai/critic.js scores outfits, src/ai/generator.js builds them), data = src/store.jsx.
 Unit tests live in src/**/*.test.js (not included here). Change history: CHANGELOG.md.
 
-FILES (75):
+FILES (80):
   src/main.jsx
   src/App.jsx
   src/store.jsx
@@ -14,6 +14,7 @@ FILES (75):
   src/auth.jsx
   index.html
   package.json
+  src/ai/__fixtures__/scenes.js
   src/ai/claude.js
   src/ai/color.js
   src/ai/context.js
@@ -24,8 +25,11 @@ FILES (75):
   src/ai/inspiration.js
   src/ai/photocheck.js
   src/ai/planner.js
+  src/ai/rulebook.js
+  src/ai/segment.js
   src/ai/stylist.js
   src/ai/tagger.js
+  src/ai/taste.js
   src/carry.js
   src/components/Account.jsx
   src/components/AiPhoto.jsx
@@ -41,6 +45,7 @@ FILES (75):
   src/components/ForgottenNudge.jsx
   src/components/GarmentArt.jsx
   src/components/HomeHero.jsx
+  src/components/HowGoyuStyles.jsx
   src/components/HowWorn.jsx
   src/components/ItemForm.jsx
   src/components/LatestLook.jsx
@@ -155,7 +160,7 @@ function MorePage() {
     ['#/history', 'Outfit history', 'What you wore, and how it went'],
     ['#/family/saved', 'Saved family looks', 'Family outfits you kept'],
     ['#/lookbooks', 'Lookbooks', 'Collections of your saved outfits'],
-    ['#/settings', 'Settings', 'Family profiles, account, AI, delete data'],
+    ['#/settings', 'Settings', 'Family profiles, account, the rulebook, delete data'],
   ];
   return (
     <div className="page narrow">
@@ -233,9 +238,9 @@ export default function App() {
           <a className={'icon-link' + (active === '#/settings' ? ' active' : '')} href="#/settings" aria-label="Settings" title="Settings">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           </a>
-          <span className={'ai-status ' + ai.status} title={ai.status === 'ready' ? `AI stylist: ${ai.name}` : ai.status === 'signin' ? 'Sign in (top right) to use the AI stylist, Claude. Until then the built-in rules engine styles your outfits.' : 'The AI stylist is not available right now, so the built-in rules engine is used'}>
+          {ai.status !== 'off' && <span className={'ai-status ' + ai.status}>
               <i />{ai.status === 'ready' ? `${ai.name} on` : ai.status === 'checking' ? 'Connecting…' : ai.status === 'signin' ? 'Sign in for AI' : 'Rules engine'}
-            </span>
+            </span>}
           <Account />
         </div>
       </header>
@@ -257,7 +262,7 @@ export default function App() {
         })}
       </nav>
       <footer className="footer">
-        Goyu · AI stylist: Claude by Anthropic (for signed-in accounts), checked by a built-in rules engine that also works on its own · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a> · Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>){tipsOn() && <> · <a href="#/settings">🧋 Treat the developer</a></>}
+        Goyu · styled by its own rulebook and a little brain that learns your taste, all on your device · free, no AI service · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a> · Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>){tipsOn() && <> · <a href="#/settings">🧋 Treat the developer</a></>}
       </footer>
     </>
   );
@@ -283,6 +288,8 @@ import { DEMO_FAMILY } from './data/family.js';
 import { SAMPLE_INSPIRATION } from './ai/inspiration.js';
 import { parseContext, DEFAULT_CONTEXT } from './ai/context.js';
 import { preferenceProfile } from './ai/insights.js';
+import { buildBrain } from './ai/taste.js';
+const noBrain = (c) => { if (!c || !c.brain) return c; const { brain, ...rest } = c; return rest; };
 import { critique } from './ai/critic.js';
 import { carry } from './carry.js';
 
@@ -308,6 +315,8 @@ export function initialState() {
     wardrobes: [],   // a person's groups of saved outfits: [{ id, profileId, name }] (e.g. Work, Home)
     plans: [],       // outfits planned on the calendar: [{ id, profileId, date, slots, name, outfitId?, tripId? }]
     trips: [],       // [{ id, profileId, name, start, end, occasion, weather }]
+    skips: [],       // outfits shown and passed over (for the little brain): [{ profileId, date, slots }]
+    brainSince: {},  // per person: the little brain learns only from this date on (Reset in Settings)
     history: [],     // outfits actually worn: [{ id, profileId, date, slots, context, outfitId?, rating?, tags? }]
     draft: { name: '', slots: emptySlots(), context: DEFAULT_CONTEXT, stage: { mode: 'flatlay', scene: 'tokyo-rain', customBg: null } },
   };
@@ -403,6 +412,7 @@ export function reducer(state, a) {
         ensembles: state.ensembles.map((e) => ({ ...e, members: e.members.filter((m) => m.profileId !== a.id) })).filter((e) => e.members.length),
         activeProfile: state.activeProfile === a.id ? ME : state.activeProfile,
         history: state.history.filter((h) => h.profileId !== a.id),
+        skips: (state.skips || []).filter((s) => s.profileId !== a.id),
         wardrobes: state.wardrobes.filter((w) => w.profileId !== a.id),
         plans: state.plans.filter((p) => p.profileId !== a.id),
         trips: state.trips.filter((t) => t.profileId !== a.id),
@@ -484,7 +494,7 @@ export function reducer(state, a) {
         id: src.id || uid('o'), name: a.name || src.name || 'Untitled look', ...(src.wardrobe ? { wardrobe: src.wardrobe } : {}), profileId: a.profileId || me, favorite: !!(a.favorite || src.favorite),
         ...(src.why ? { why: src.why } : {}), ...(src.source ? { source: src.source } : {}), ...(src.aiLook ? { aiLook: src.aiLook } : {}),
         ...(src.styling && Object.keys(src.styling).length ? { styling: src.styling } : {}),
-        slots: { ...emptySlots(), ...src.slots }, context: src.context || state.draft.context,
+        slots: { ...emptySlots(), ...src.slots }, context: noBrain(src.context || state.draft.context),
         stage: { ...(src.stage || { mode: 'flatlay' }), mode: src.stage?.mode === 'person' ? 'flatlay' : (src.stage?.mode || 'flatlay'), customBg: null, personPhoto: null },
         createdAt: Date.now(),
       };
@@ -543,6 +553,15 @@ export function reducer(state, a) {
       const date = a.entry.date || new Date().toISOString().slice(0, 10), who = a.entry.profileId || me;
       if (wornToday(state.history, a.entry.slots, who, date)) return state;
       return { ...state, history: [{ id: uid('w'), profileId: a.entry.profileId || me, date: a.entry.date || new Date().toISOString().slice(0, 10), slots: { ...emptySlots(), ...a.entry.slots }, context: a.entry.context || null, outfitId: a.entry.outfitId || null, createdAt: Date.now() }, ...state.history] };
+    }
+    case 'SKIP_OUTFITS': {
+      const date = new Date().toISOString().slice(0, 10);
+      const add = (a.list || []).map((slots) => ({ profileId: a.profileId || me, date, at: Date.now(), slots }));
+      return { ...state, skips: [...add, ...(state.skips || [])].slice(0, 400) };
+    }
+    case 'RESET_BRAIN': {
+      const pid = a.profileId || me;
+      return { ...state, skips: (state.skips || []).filter((s) => s.profileId !== pid), brainSince: { ...(state.brainSince || {}), [pid]: Date.now() } };
     }
     case 'RATE_WEAR': return { ...state, history: state.history.map((h) => (h.id === a.id ? { ...h, rating: a.rating ?? h.rating, tags: a.tags ?? h.tags, note: a.note ?? h.note } : h)) };
     case 'UPDATE_WEAR_DATE': return { ...state, history: state.history.map((h) => (h.id === a.id ? { ...h, date: a.date } : h)).sort((x, y) => (y.date || '').localeCompare(x.date || '')) };
@@ -640,7 +659,9 @@ export function StoreProvider({ children }) {
     const hasDemo = state.garments.some((g) => g.demo) || state.profiles.some((p) => p.demo);
     const historyOf = (pid) => state.history.filter((h) => h.profileId === pid);
     const personal = preferenceProfile(historyOf(profile.id), get);
-    return { state, dispatch, get, resolve, owned, pool, profile, closetOf, outfitsOf, scoreOf, hasDemo, historyOf, personal, deviceSave };
+    // Goyu's little brain for this person (taste.js): learned here, from her own choices only
+    const brain = buildBrain({ history: historyOf(profile.id), outfits: outfitsOf(profile.id), skips: (state.skips || []).filter((s) => s.profileId === profile.id), closet: owned, since: state.brainSince?.[profile.id] || null }, get);
+    return { state, dispatch, get, resolve, owned, pool, profile, closetOf, outfitsOf, scoreOf, hasDemo, historyOf, personal, brain, deviceSave };
   }, [state, deviceSave]);
 
   return <Ctx.Provider value={api}>{ready ? children : <div className="boot" aria-busy="true">Opening your closet…</div>}</Ctx.Provider>;
@@ -672,7 +693,8 @@ export const CONFIG = {
   SUPABASE_URL: 'https://hvhbygkgvxdpvwvclyns.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_t8Zf_XjZPrRZB9piISZOhQ_FXdNja7h',
   // Goyu's AI stylist (Claude). Safe to be public: it only works for signed-in accounts, within daily limits.
-  AI_PROXY_URL: 'https://hvhbygkgvxdpvwvclyns.supabase.co/functions/v1/goyu-ai',
+  // (off: Goyu uses no AI service, so it's free for everyone. See AI_ON in src/ai/claude.js.)
+  AI_PROXY_URL: '',
 
   // 🧋 "Treat the developer" tip jar (same as Tiffo). Hidden until at least one of these is filled in.
   GCASH_QR: '',    // your GCash / QR Ph image: a file next to goyu.html (e.g. 'gcash-qr.png') or an image URL.
@@ -1011,6 +1033,76 @@ export function useCloudSync() {
 
 
 ====================================================================================================
+ FILE: goyu/src/ai/__fixtures__/scenes.js
+====================================================================================================
+
+// Synthetic photos with a known right answer, for testing the cut-out: tricky real-life cases, drawn in code.
+const W = 300, H = 380;
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+const inPoly = (pts, x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+const TEE = [[95, 60], [135, 50], [150, 62], [165, 50], [205, 60], [260, 105], [235, 140], [210, 120], [212, 320], [88, 320], [90, 120], [65, 140], [40, 105]];
+const DRESS = [[115, 40], [185, 40], [180, 120], [230, 340], [70, 340], [120, 120]];
+const JEANS = [[90, 40], [210, 40], [225, 345], [165, 345], [150, 140], [135, 345], [75, 345]];
+
+function scene(shape, fill, bgFill, { seed = 1, noise = 6, blur = 0 } = {}) {
+  const r = rng(seed);
+  const truth = new Uint8Array(W * H), data = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const p = y * W + x, inside = inPoly(shape, x + 0.5, y + 0.5); truth[p] = inside ? 1 : 0;
+    const c = inside ? fill(x, y) : bgFill(x, y);
+    for (let k = 0; k < 3; k++) data[p * 4 + k] = c[k] + (r() - 0.5) * 2 * noise;
+    data[p * 4 + 3] = 255;
+  }
+  if (blur) { // box blur, to look slightly out of focus
+    const src = Uint8ClampedArray.from(data);
+    for (let y = blur; y < H - blur; y++) for (let x = blur; x < W - blur; x++) for (let k = 0; k < 3; k++) {
+      let s = 0, n = 0; for (let dy = -blur; dy <= blur; dy++) for (let dx = -blur; dx <= blur; dx++) { s += src[((y + dy) * W + x + dx) * 4 + k]; n++; }
+      data[(y * W + x) * 4 + k] = s / n;
+    }
+  }
+  return { img: { data, width: W, height: H }, truth };
+}
+const shade = (c, f) => c.map((v) => v * f);
+export const SCENES = {
+  'pale shirt on a pale sheet, with a shadow': scene(TEE, (x, y) => shade([238, 232, 222], 1 - 0.0004 * y), (x, y) => shade([226, 214, 196], 1 - 0.25 * (x / W) * (y / H)), { seed: 2 }),
+  'striped tee on a white bed (stripes match the bed)': scene(TEE, (x, y) => (Math.floor(y / 22) % 2 ? [244, 243, 240] : [32, 44, 86]), (x, y) => shade([245, 244, 241], 1 - 0.06 * (y / H)), { seed: 3 }),
+  // (close to the floor's color, not identical: a real photo always has some shading or edge between them)
+  'two-tone top, lower half close to the floor color': scene(TEE, (x, y) => (y < 190 ? [40, 54, 92] : [222, 210, 188]), (x, y) => [196, 182, 158], { seed: 4 }),
+  'jeans on a wooden floor': scene(JEANS, (x, y) => [60 + 10 * Math.sin(x / 9), 86, 128], (x, y) => [150 + 25 * Math.sin(y / 3 + Math.sin(x / 40) * 3), 104 + 15 * Math.sin(y / 3), 66], { seed: 5, noise: 9 }),
+  'black dress on a dark floor': scene(DRESS, () => [24, 24, 28], () => [62, 60, 64], { seed: 6, noise: 8 }),
+  'tee on a busy checked bedspread': scene(TEE, () => [200, 60, 70], (x, y) => ((Math.floor(x / 18) + Math.floor(y / 18)) % 2 ? [236, 232, 224] : [70, 96, 140]), { seed: 8 }),
+  'gray tee on a gray sheet (low contrast)': scene(TEE, () => [150, 152, 156], () => [178, 178, 180], { seed: 9, noise: 7 }),
+  'dress with a dark shadow beside it': scene(DRESS, () => [210, 170, 60], (x, y) => (x > 175 && x < 250 && y > 70 ? [120, 116, 110] : [214, 208, 200]), { seed: 10 }),
+  'slightly blurry photo': scene(TEE, () => [180, 60, 60], (x, y) => [220 - 40 * (y / H), 214 - 40 * (y / H), 205], { seed: 7, blur: 2 }),
+};
+export const iou = (a, truth) => { let i = 0, u = 0; for (let p = 0; p < truth.length; p++) { const A = a[p] > 0 ? 1 : 0; if (A && truth[p]) i++; if (A || truth[p]) u++; } return i / u; };
+export const kept = (a, truth) => { let k = 0, t = 0; for (let p = 0; p < truth.length; p++) if (truth[p]) { t++; if (a[p] > 0) k++; } return k / t; };
+
+// Thin parts and touching crumbs, checked on their own (they are too small to move the IoU).
+const paint = (s, test, color, isGarment) => {
+  const { data } = s.img;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (test(x, y)) { const p = y * W + x; data[p * 4] = color[0]; data[p * 4 + 1] = color[1]; data[p * 4 + 2] = color[2]; s.truth[p] = isGarment ? 1 : 0; }
+  return s;
+};
+const BODY = [[110, 130], [190, 130], [196, 340], [104, 340]];
+/** a slip dress hanging from two straps about 1.5 px wide */
+export const STRAPS = (() => {
+  const s = scene(BODY, () => [122, 31, 43], () => [201, 187, 160], { seed: 11 });
+  paint(s, (x, y) => y >= 40 && y < 131 && ((x >= 122 && x < 124) || (x >= 176 && x < 178)) && (x - 122 < 1.6 || (x >= 176 && x - 176 < 1.6)), [122, 31, 43], true);
+  s.straps = (alpha) => { let k = 0, n = 0; for (let y = 50; y < 125; y++) { n += 2; for (const [a, b] of [[120, 126], [174, 180]]) { let hit = false; for (let x = a; x < b; x++) if (alpha[y * W + x]) hit = true; k += hit; } } return k / n; };
+  return s;
+})();
+/** a dark crumb just touching the sleeve, and a few loose ones on the sheet */
+export const LINT = (() => {
+  const s = scene(TEE, () => [122, 31, 43], () => [201, 187, 160], { seed: 12 });
+  const crumbs = [[263, 112, 6], [40, 40, 4], [250, 330, 5], [30, 250, 4]];
+  for (const [cx, cy, r] of crumbs) paint(s, (x, y) => (x - cx) ** 2 + (y - cy) ** 2 < r * r && !s.truth[y * W + x], [90, 74, 58], false);
+  s.lint = (alpha) => { let k = 0, n = 0; for (let y = 106; y < 119; y++) for (let x = 262; x < 270; x++) if ((x - 263) ** 2 + (y - 112) ** 2 < 25 && !s.truth[y * W + x]) { n++; if (alpha[y * W + x]) k++; } return k / Math.max(1, n); };
+  return s;
+})();
+
+
+====================================================================================================
  FILE: goyu/src/ai/claude.js
 ====================================================================================================
 
@@ -1212,6 +1304,7 @@ export function getClaude() {
   if (disabledReason) return Promise.resolve(null);
   // Live site: Claude through goyu-ai. Inside the claude.ai preview, which blocks outside scripts, its Claude stands in.
   const inClaudeFrame = typeof window !== 'undefined' && !!window.claude && window.top !== window;
+  if (!AI_ON && !providerPromise) return Promise.resolve(null); // (tests can still plug in a stand-in)
   if (!providerPromise) providerPromise = (async () => (inClaudeFrame ? await fromClaudeAi() : null) || (await fromProxy()))();
   return providerPromise;
 }
@@ -1242,9 +1335,14 @@ const notify = () => listeners.forEach((f) => f());
 onAuthChange(() => notify()); // proxy availability depends on being signed in
 
 /** React hook: { status: 'checking'|'ready'|'offline', name } */
+/** Goyu is free on both sides: no AI service is used. Goyu's own rulebook and its little on-device brain do the
+ *  styling. (The AI code stays for later; switch this on only with a free, unlimited way to run it.) */
+export const AI_ON = false;
+
 export function useClaudeStatus() {
-  const [s, setS] = useState({ status: 'checking', name: '' });
+  const [s, setS] = useState(AI_ON ? { status: 'checking', name: '' } : { status: 'off', name: '' });
   useEffect(() => {
+    if (!AI_ON) return undefined;
     let alive = true;
     const check = () => getClaude().then((p) => {
       if (!alive) return;
@@ -1525,6 +1623,7 @@ export const EXAMPLE_PROMPTS = [
 // told not to contradict these facts. See docs/ARCHITECTURE.md §4.2.
 
 import { cleanStyling, fastening } from '../data/styling.js';
+import { rulebookEffects } from './rulebook.js';
 import { hexToHsl, hueDistance, isNeutral, temperature } from './color.js';
 import { canLayer, slotOf } from '../data/closet.js';
 
@@ -2127,7 +2226,15 @@ export function critique(outfit, ctx, styling = null) {
     finish: finish(outfit, ctx),
   };
   // how it's worn (tucked, rolled, buttoned…) nudges the categories it affects
-  const effects = [...layeringEffects(outfit, ctx), ...(styling && Object.keys(styling).length ? stylingEffects(outfit, styling, ctx) : [])];
+  const worn = styling && Object.keys(styling).length ? stylingEffects(outfit, styling, ctx) : [];
+  const effects = [...layeringEffects(outfit, ctx), ...worn];
+  // the rulebook (rulebook.js): more stylist rules, each nudging one category
+  const book = rulebookEffects(outfit, ctx, styling);
+  for (const e of book) {
+    const r = results[e.pillar];
+    r.score = clamp(r.score + e.delta);
+    (e.delta >= 0 ? r.pros : r.cons).push(e.text);
+  }
   if (effects.length) {
     for (const e of effects) {
       const r = results[e.pillar];
@@ -2145,13 +2252,13 @@ export function critique(outfit, ctx, styling = null) {
   let overall = clamp(PILLARS.reduce((sum, p) => sum + results[p.id].score * p.weight, 0));
   if (breakers.length) overall = Math.min(overall, breakers.length > 1 ? 60 : 68);
   // …and always shows in the overall rating (even when a bigger problem caps it, or a category is already full)
-  if (effects.length) overall = clamp(overall + Math.round(effects.reduce((sum, e) => sum + e.delta, 0) * 0.5));
+  if (worn.length) overall = clamp(overall + Math.round(worn.reduce((sum, e) => sum + e.delta, 0) * 0.5));
   const items = pieces(outfit);
   const seasons = ['spring', 'summer', 'autumn', 'winter'].filter((s) => items.filter((i) => i.category !== 'accessory').every((i) => !i.seasons || i.seasons.includes(s)));
   const avgF = results.occasion.avg || 0;
 
   return {
-    ...(effects.length ? { styling: effects } : {}),
+    ...(effects.length || book.length ? { styling: [...effects, ...book.filter((e) => e.delta < 0)] } : {}),
     overall,
     dealBreakers: breakers.map((b) => b.text),
     pillars: PILLARS.map((p) => ({ ...p, ...results[p.id] })),
@@ -2289,6 +2396,8 @@ function rank(o, ctx) {
     s += match * 10;
   }
   if (ctx.personal) s += personalBonus(o, ctx.personal);
+  // Goyu's little brain (taste.js): a nudge of at most ±4, after the weather and occasion have had their say
+  if (ctx.brain?.ready) s += ctx.brain.nudge(o);
   return s;
 }
 
@@ -2610,7 +2719,7 @@ export function familyLook(all, ctx) {
 }
 
 /** The occasion as it applies to one family member (young children dress a little less formally). */
-export const memberContext = (profile, ctx) => (profile?.kind === 'child' ? { ...ctx, formality: Math.max(1, ctx.formality - 0.5) } : ctx);
+export const memberContext = (profile, ctx) => (profile?.kind === 'child' ? { ...ctx, child: true, formality: Math.max(1, ctx.formality - 0.5) } : ctx);
 
 /**
  * A different outfit for one family member that still goes with everyone else.
@@ -3346,6 +3455,643 @@ const slot = (g) => (g.category === 'dress' ? 'top' : g.category === 'accessory'
 
 
 ====================================================================================================
+ FILE: goyu/src/ai/rulebook.js
+====================================================================================================
+
+// Goyu's rulebook: how it judges an outfit, written down. Free, on the device, no AI service.
+//
+// Two kinds of entries:
+//  • rules with a `check`: added here, each with its effect on one of the five categories of the rating
+//    (proportions, fabric, color, occasion, finish);
+//  • rules marked `builtIn`: already part of the critic's five categories (critic.js), listed here so the whole
+//    rulebook can be read in one place (Settings → How Goyu styles).
+// Every check only uses what is known about a piece; a field marked "not checked" is never treated as fact.
+
+import { isNeutral, hexToHsl, hueDistance } from './color.js';
+
+const known = (i, f) => i && i[f] != null && i[f] !== '' && !(i.unverified || []).includes(f);
+const col = (i) => i?.colors?.[0]?.name || '';
+const hex = (i) => i?.colors?.[0]?.hex || '#888888';
+const mat = (i) => (known(i, 'material') ? String(i.material).toLowerCase() : '');
+const nm = (i) => `${i?.art || ''} ${i?.name || ''}`.toLowerCase();
+const isDress = (i) => i?.category === 'dress';
+const short = (i) => (i?.name || i?.art || 'piece').toLowerCase();
+const worn = (o) => ['top', 'mid', 'bottom', 'outer', 'shoes'].map((k) => o[k]).filter(Boolean);
+const all = (o) => ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'].map((k) => o[k]).filter(Boolean);
+const PALE = new Set(['white', 'off-white', 'cream', 'light gray', 'beige', 'light blue', 'pink', 'lavender']);
+const LEATHER_BROWN = new Set(['brown', 'camel', 'rust', 'khaki']);
+const eff = (pillar, delta, text) => ({ pillar, delta, text });
+
+// Classic color pairs stylists reach for.
+const CLASSIC_PAIRS = [
+  ['navy', 'camel'], ['navy', 'white'], ['black', 'white'], ['olive', 'cream'], ['olive', 'white'], ['burgundy', 'gray'],
+  ['burgundy', 'navy'], ['red', 'navy'], ['pink', 'gray'], ['pink', 'navy'], ['rust', 'cream'], ['rust', 'denim blue'],
+  ['mustard', 'navy'], ['mustard', 'gray'], ['green', 'camel'], ['lavender', 'gray'], ['brown', 'light blue'], ['camel', 'white'],
+];
+
+export const CHAPTERS = [
+  { id: 'color', title: 'Color', intro: 'Which colors work together, and how many is too many.' },
+  { id: 'shape', title: 'Shape & proportion', intro: 'Balancing loose and fitted, long and short.' },
+  { id: 'weather', title: 'Fabric & weather', intro: 'Warm enough, cool enough, and ready for rain.' },
+  { id: 'occasion', title: 'Occasion', intro: 'Dressing right for where you are going.' },
+  { id: 'finish', title: 'Finishing touches', intro: 'Shoes, bags, belts and the small things that pull a look together.' },
+  { id: 'wear', title: 'Layering & how it’s worn', intro: 'Tucking, rolling, buttoning and wearing layers.' },
+  { id: 'family', title: 'Family & kids', intro: 'Dressing several people at once, and what children need.' },
+  { id: 'taste', title: 'Your taste', intro: 'What Goyu learns from the outfits you wear, like and skip.' },
+];
+
+export const RULES = [
+  // ── Color
+  { id: 'color-one-pop', chapter: 'color', builtIn: true, title: 'One pop of color', why: 'One bright piece against calm neutrals almost always works; two brights need to be related (neighbouring hues or opposites).' },
+  { id: 'color-too-many', chapter: 'color', builtIn: true, title: 'Let one color lead', why: 'Three or more strong colors compete for attention.' },
+  { id: 'color-pattern-mix', chapter: 'color', builtIn: true, title: 'Mixing patterns', why: 'Two patterns can work if they share a color and differ in kind; two of the same pattern fight.' },
+  { id: 'color-depth', chapter: 'color', builtIn: true, title: 'Different depths', why: 'Two different colors at the same depth meeting at the waist look muddy; one lighter and one darker looks sharper.' },
+  { id: 'color-black-navy', chapter: 'color', builtIn: true, title: 'Black next to navy', why: 'They read as a near-miss unless the contrast is clearly on purpose.' },
+  {
+    id: 'color-classic-pair', chapter: 'color', title: 'Classic color pairs', why: 'Some pairs are reliably good: navy and camel, olive and cream, burgundy and gray, pink and navy, rust and denim…',
+    check(o) {
+      const names = new Set(all(o).map(col));
+      const p = CLASSIC_PAIRS.find(([a, b]) => names.has(a) && names.has(b));
+      return p && eff('color', 4, `${p[0][0].toUpperCase() + p[0].slice(1)} with ${p[1]} is a classic pairing.`);
+    },
+  },
+  {
+    id: 'color-echo', chapter: 'color', title: 'Repeat a color', why: 'A color that appears twice (say the bag picks up the top) ties a look together.',
+    check(o) {
+      const accents = all(o).filter((i) => col(i) && !isNeutral(col(i)));
+      for (let a = 0; a < accents.length; a++) for (let b = a + 1; b < accents.length; b++) {
+        if (col(accents[a]) === col(accents[b])) return eff('color', 4, `The ${col(accents[a])} in the ${short(accents[a])} is picked up again by the ${short(accents[b])}, which ties the look together.`);
+      }
+      return null;
+    },
+  },
+  {
+    id: 'color-tonal', chapter: 'color', title: 'Tonal dressing', why: 'Several shades of one color (navy, denim and light blue, say) look calm and deliberate.',
+    check(o) {
+      const it = worn(o).filter((i) => col(i) && !['white', 'off-white', 'black'].includes(col(i)));
+      if (it.length < 3) return null;
+      const hsl = it.map((i) => hexToHsl(hex(i)));
+      if (hsl.some(([, s]) => s < 0.12)) return null;
+      const spread = Math.max(...hsl.map((a) => Math.max(...hsl.map((b) => hueDistance(a[0], b[0])))));
+      const depth = Math.max(...hsl.map((x) => x[2])) - Math.min(...hsl.map((x) => x[2]));
+      return spread <= 25 && depth >= 0.15 && eff('color', 5, 'Different shades of one color from top to toe: tonal dressing, calm and deliberate.');
+    },
+  },
+  {
+    id: 'color-too-many-colors', chapter: 'color', title: 'Five colors is a lot', why: 'Counting every color, neutrals included, more than four starts to look busy.',
+    check(o) {
+      const names = new Set(all(o).flatMap((i) => (i.colors || []).slice(0, 2).map((c) => c.name)));
+      return names.size >= 5 && eff('color', -4, `${names.size} different colors in one look starts to feel busy. Repeating one of them would calm it down.`);
+    },
+  },
+  {
+    id: 'color-dark-heat', chapter: 'color', title: 'Light colors in the heat', why: 'Dark clothes soak up the sun; pale ones stay cooler and look fresher on a hot day.',
+    check(o, ctx) {
+      if (ctx.tempC < 29) return null;
+      const big = worn(o).filter((i) => i.category !== 'shoes');
+      if (big.length < 2) return null;
+      const dark = big.filter((i) => hexToHsl(hex(i))[2] < 0.25).length / big.length;
+      const pale = big.filter((i) => PALE.has(col(i))).length / big.length;
+      if (dark >= 0.66) return eff('fabric', -4, `Mostly dark colors at ${ctx.tempC}°C will soak up the sun. A lighter top would feel cooler.`);
+      if (pale >= 0.66) return eff('fabric', 3, `Light colors keep you cooler at ${ctx.tempC}°C.`);
+      return null;
+    },
+  },
+
+  // ── Shape & proportion
+  { id: 'shape-balance', chapter: 'shape', builtIn: true, title: 'Loose with fitted', why: 'A loose piece looks best with a neater one; volume on volume swallows the frame.' },
+  { id: 'shape-long-coat', chapter: 'shape', builtIn: true, title: 'Coat length', why: 'A long coat over wide trousers makes one long line; over shorts it cuts the leg at an awkward point.' },
+  { id: 'shape-shoes-anchor', chapter: 'shape', builtIn: true, title: 'Shoes that anchor', why: 'Chunky shoes anchor a wide trouser leg; sleek shoes continue a slim one.' },
+  {
+    id: 'shape-belt-dress', chapter: 'shape', title: 'A belt on a dress', why: 'A belt over a dress marks the waist and gives the dress shape.',
+    check(o) { return isDress(o.top) && o.accessory?.art === 'belt' && eff('proportions', 4, `The ${short(o.accessory)} marks the waist of the ${short(o.top)}.`); },
+  },
+  {
+    id: 'shape-belt-hidden', chapter: 'shape', title: 'Show the belt', why: 'A belt under an untucked top can’t be seen; tuck the top in (or half-tuck it) to show it.',
+    check(o, ctx, st) { return o.accessory?.art === 'belt' && o.top && !isDress(o.top) && o.bottom && (!st?.tuck || st.tuck === 'out') && eff('finish', -3, `The ${short(o.accessory)} is hidden under the untucked ${short(o.top)}. Tuck it in, or half-tuck it, to show the belt.`); },
+  },
+  {
+    id: 'shape-boots-short', chapter: 'shape', title: 'Tall boots with short hems', why: 'Boots with shorts or a short skirt leave little leg showing and look heavy in warm weather.',
+    check(o, ctx) { return o.shoes?.art === 'boot' && o.bottom?.art === 'shorts' && ctx.tempC >= 22 && eff('proportions', -4, `Boots with ${short(o.bottom)} look heavy on a warm day. Sneakers or sandals would be lighter.`); },
+  },
+  {
+    id: 'shape-skirt-knit', chapter: 'shape', title: 'Chunky knit with a skirt', why: 'A bulky knit over a skirt hides the waist; a front tuck brings the shape back.',
+    check(o, ctx, st) {
+      const knit = o.top?.art === 'knit' && (o.top.weight === 'heavy' || o.top.fit === 'oversized' || o.top.fit === 'relaxed');
+      return knit && o.bottom?.art === 'skirt' && (!st?.tuck || st.tuck === 'out') && eff('proportions', -3, `The roomy ${short(o.top)} hides the waist over the ${short(o.bottom)}. A front tuck brings the shape back.`);
+    },
+  },
+
+  // ── Fabric & weather
+  { id: 'weather-warmth', chapter: 'weather', builtIn: true, title: 'Warm enough, not too warm', why: 'Each piece has a warmth score; together they are compared with what the temperature needs.' },
+  { id: 'weather-rain', chapter: 'weather', builtIn: true, title: 'Ready for rain', why: 'In the rain: closed, water-resistant shoes and a water-repellent layer. No sandals.' },
+  { id: 'weather-season', chapter: 'weather', builtIn: true, title: 'In season', why: 'A piece meant for another season looks out of place; airy linen next to a heavy piece reads confused.' },
+  {
+    id: 'weather-suede-rain', chapter: 'weather', title: 'Suede hates water', why: 'Suede and nubuck stain in the rain.',
+    check(o, ctx) { const s = all(o).find((i) => /suede|nubuck/.test(mat(i))); return ctx.rain >= 0.6 && s && eff('fabric', -6, `The suede ${short(s)} will stain in the rain.`); },
+  },
+  {
+    id: 'weather-pale-rain', chapter: 'weather', title: 'Pale hems in the rain', why: 'White or pale trousers and shoes show every splash on a wet day.',
+    check(o, ctx) {
+      if (ctx.rain < 0.6) return null;
+      const p = [isDress(o.top) ? null : o.bottom, o.shoes].filter(Boolean).find((i) => PALE.has(col(i)));
+      return p && eff('fabric', -3, `The ${col(p)} ${short(p)} will show every splash on a wet day.`);
+    },
+  },
+  {
+    id: 'weather-linen-cold', chapter: 'weather', title: 'Linen is for warm days', why: 'Linen lets the air through: lovely in the heat, chilly below about 16°C.',
+    check(o, ctx) { const l = worn(o).find((i) => /linen/.test(mat(i)) && i.category !== 'shoes'); return ctx.tempC < 16 && l && eff('fabric', -4, `The linen ${short(l)} lets the cold through at ${ctx.tempC}°C.`); },
+  },
+  {
+    id: 'weather-bare-cold', chapter: 'weather', title: 'Bare arms and legs in the cold', why: 'Sleeveless tops and shorts need warm weather (or a layer).',
+    check(o, ctx) {
+      if (ctx.tempC >= 17) return null;
+      if (o.bottom?.art === 'shorts') return eff('fabric', -8, `Shorts at ${ctx.tempC}°C will be cold. Trousers or jeans would be warmer.`);
+      if (o.top?.sleeve === 'sleeveless' && !o.outer && !(o.mid && o.mid.art !== 'vest')) return eff('fabric', -6, `Bare arms at ${ctx.tempC}°C: add a cardigan or jacket.`);
+      return null;
+    },
+  },
+  {
+    id: 'weather-scarf-cold', chapter: 'weather', title: 'A scarf when it’s cold', why: 'A scarf keeps a lot of warmth in for its size.',
+    check(o, ctx) { return o.accessory?.art === 'scarf' && ctx.tempC <= 12 && eff('fabric', 4, `The ${short(o.accessory)} keeps the cold out at ${ctx.tempC}°C.`); },
+  },
+  {
+    id: 'weather-hat-sun', chapter: 'weather', title: 'A hat for strong sun', why: 'On a hot, dry day a hat gives shade.',
+    check(o, ctx) { return o.accessory?.art === 'hat' && ctx.tempC >= 28 && ctx.rain < 0.6 && eff('fabric', 3, `The ${short(o.accessory)} gives shade in the ${ctx.tempC}°C sun.`); },
+  },
+
+  // ── Occasion
+  { id: 'occasion-formality', chapter: 'occasion', builtIn: true, title: 'As dressy as the occasion', why: 'Every piece has a formality level; the outfit is compared with what the occasion needs.' },
+  { id: 'occasion-character', chapter: 'occasion', builtIn: true, title: 'The mood of the occasion', why: 'Work wants polish, a party wants one standout piece, church wants calm and covered, a holiday wants easy fabrics.' },
+  {
+    id: 'occasion-wedding-white', chapter: 'occasion', title: 'Don’t wear white to a wedding', why: 'White (and ivory or cream) dresses are traditionally the bride’s color.',
+    check(o, ctx) { return ctx.occasion === 'wedding' && isDress(o.top) && ['white', 'off-white', 'cream'].includes(col(o.top)) && eff('occasion', -14, `A ${col(o.top)} dress at a wedding can look like it competes with the bride. Choose another color.`); },
+  },
+  {
+    id: 'occasion-sports-gear', chapter: 'occasion', title: 'Clothes you can move in', why: 'For sports: stretchy, breathable pieces and sneakers; no jeans, no stiff fabrics.',
+    check(o, ctx) {
+      if (ctx.occasion !== 'sports') return null;
+      const stiff = worn(o).find((i) => /jeans/.test(nm(i)) || /denim|leather|wool suiting|tweed/.test(mat(i)) || i.art === 'blazer');
+      return stiff && eff('occasion', -10, `The ${short(stiff)} ${/s$/.test(short(stiff)) ? 'are' : 'is'} hard to move in for sports.`);
+    },
+  },
+  {
+    id: 'occasion-work-shoulders', chapter: 'occasion', title: 'Covered shoulders at work', why: 'Many workplaces expect sleeves or a layer over a sleeveless top.',
+    check(o, ctx) { return ctx.occasion === 'work' && o.top?.sleeve === 'sleeveless' && !o.outer && !(o.mid && o.mid.art !== 'vest') && eff('occasion', -4, `A sleeveless ${short(o.top)} at work: a cardigan or blazer over it is safer.`); },
+  },
+  {
+    id: 'occasion-school-practical', chapter: 'occasion', title: 'School is for moving around', why: 'At school, comfortable shoes and easy-care fabrics beat delicate ones.',
+    check(o, ctx) { const d = worn(o).find((i) => /silk|satin|velvet|sequin|chiffon/.test(mat(i))); return ctx.occasion === 'school' && d && eff('occasion', -4, `The ${mat(d)} ${short(d)} is delicate for a school day.`); },
+  },
+
+  // ── Finishing touches
+  { id: 'finish-style', chapter: 'finish', builtIn: true, title: 'One style story', why: 'Pieces from the same style family look intentional; very different ones send mixed messages.' },
+  { id: 'finish-shoes', chapter: 'finish', builtIn: true, title: 'Shoes that suit the rest', why: 'Shoes should be about as dressy as the outfit; clean sneakers can relax a smart look on purpose.' },
+  { id: 'finish-accessories', chapter: 'finish', builtIn: true, title: 'Accessories add, not clutter', why: 'One bold accessory adds interest; two compete.' },
+  {
+    id: 'finish-bag-shoes', chapter: 'finish', title: 'Bag and shoes agree', why: 'Shoes and bag in the same color family look put together.',
+    check(o) {
+      if (!o.bag || !o.shoes) return null;
+      const a = col(o.bag), b = col(o.shoes);
+      if (a === b || (LEATHER_BROWN.has(a) && LEATHER_BROWN.has(b))) return eff('finish', 3, `The ${short(o.bag)} and ${short(o.shoes)} are in the same color family.`);
+      return null;
+    },
+  },
+  {
+    id: 'finish-brown-black', chapter: 'finish', title: 'Brown and black leather', why: 'Black shoes with a brown bag (or the other way round) can look like an accident, especially for formal outfits.',
+    check(o, ctx) {
+      if (!o.bag || !o.shoes || ctx.formality < 3) return null;
+      const a = col(o.bag), b = col(o.shoes);
+      return ((a === 'black' && LEATHER_BROWN.has(b)) || (b === 'black' && LEATHER_BROWN.has(a))) && eff('finish', -3, `A ${a} ${short(o.bag)} with ${b} ${short(o.shoes)} can look accidental at a dressy occasion. Match the leathers.`);
+    },
+  },
+  {
+    id: 'finish-sandals-socks', chapter: 'finish', title: 'Seasons that agree', why: 'Summer shoes with a winter coat (or winter boots with a summer dress) mix two seasons.',
+    check(o, ctx) {
+      const summery = isDress(o.top) && (o.top.warmth || 2) <= 1 && o.top.sleeve === 'sleeveless';
+      return o.shoes?.art === 'boot' && summery && ctx.tempC >= 24 && eff('finish', -4, `Heavy boots with the light ${short(o.top)} mix two seasons.`);
+    },
+  },
+  {
+    id: 'finish-statement-one', chapter: 'finish', title: 'One statement at a time', why: 'A patterned piece plus a bold accessory plus a bright color is a lot at once.',
+    check(o) {
+      const pattern = all(o).filter((i) => i.pattern && !['solid', 'plain'].includes(i.pattern)).length;
+      const loud = [o.bag, o.accessory].filter((i) => i && !isNeutral(col(i))).length;
+      const bright = worn(o).filter((i) => !isNeutral(col(i))).length;
+      return pattern >= 1 && loud >= 1 && bright >= 2 && eff('finish', -4, 'A pattern, a bold accessory and bright colors all at once: let one of them be the statement.');
+    },
+  },
+
+  // ── Layering & how it's worn (the effects themselves are in critic.js: layeringEffects, stylingEffects)
+  { id: 'wear-collar-vest', chapter: 'wear', builtIn: true, title: 'A collar over a vest', why: 'A shirt collar over a sweater vest or waistcoat is a classic, put-together layer.' },
+  { id: 'wear-no-sweater-on-sweater', chapter: 'wear', builtIn: true, title: 'No sweater over a sweater', why: 'A vest or sweater goes over a shirt, tee or turtleneck; two knits on top of each other bunch up.' },
+  { id: 'wear-bulk-blazer', chapter: 'wear', builtIn: true, title: 'Thin layers under a fitted jacket', why: 'A chunky knit under a fitted blazer bunches at the arms; a vest or thin knit fits better.' },
+  { id: 'wear-tuck', chapter: 'wear', builtIn: true, title: 'Tucked for dressy, untucked for easy', why: 'A tucked shirt looks neat for church or work; untucked looks casual. A front tuck gives a loose top shape.' },
+  { id: 'wear-sleeves', chapter: 'wear', builtIn: true, title: 'Rolled sleeves', why: 'Rolled sleeves help in the heat and look relaxed; not at a wedding, not in the cold.' },
+  { id: 'wear-jacket', chapter: 'wear', builtIn: true, title: 'Jacket open or closed', why: 'Closed in rain and cold, open in mild weather, tied at the waist only when it’s warm and casual.' },
+
+  // ── Family & kids
+  {
+    id: 'kids-easy', chapter: 'family', title: 'Easy clothes for kids', why: 'Children play and move: delicate fabrics and stiff pieces get in the way.',
+    check(o, ctx) { if (!ctx.child) return null; const d = worn(o).find((i) => /silk|satin|velvet|sequin|leather|wool suiting/.test(mat(i)) || i.art === 'blazer'); return d && ctx.occasion !== 'wedding' && ctx.occasion !== 'special' && eff('occasion', -4, `The ${short(d)} is stiff or delicate for a child on the move.`); },
+  },
+  {
+    id: 'kids-shoes', chapter: 'family', title: 'Shoes kids can run in', why: 'Sneakers or sturdy sandals beat dress shoes for children, except at dressy events.',
+    check(o, ctx) { return ctx.child && o.shoes && ['loafer'].includes(o.shoes.art) && ['everyday', 'school', 'vacation'].includes(ctx.occasion) && eff('finish', -3, `The ${short(o.shoes)} are hard to run around in; sneakers would suit a child better today.`); },
+  },
+  { id: 'family-together', chapter: 'family', builtIn: true, title: 'Coordinated, not matching', why: 'A family looks good when colors relate (a shared color or palette) and everyone is equally dressy; identical outfits are optional.' },
+
+  // ── Your taste (learned on the device: taste.js)
+  { id: 'taste-learn', chapter: 'taste', builtIn: true, title: 'What you wear and like', why: 'Goyu’s little brain notices which colors, fits and styles you wear, save and pick, and which you skip, and leans suggestions that way. It only nudges: it never overrules the weather or the occasion.' },
+];
+
+/** All rule effects that apply to this outfit. `styling` = how it's worn ({ tuck, sleeves, … }). */
+export function rulebookEffects(o, ctx, styling = null) {
+  const out = [];
+  for (const r of RULES) {
+    if (!r.check) continue;
+    let e = null;
+    try { e = r.check(o, ctx, styling); } catch { e = null; }
+    if (e) out.push({ ...e, rule: r.id });
+  }
+  return out;
+}
+
+
+====================================================================================================
+ FILE: goyu/src/ai/segment.js
+====================================================================================================
+
+// On-device garment cut-out ("GrabCut"): no AI service, nothing leaves the device.
+//
+//   1. Start from a rough guess: the photo's edges are background, the middle is probably the garment.
+//   2. Learn the colors of each side with a small color model (a mixture of 5 colors each).
+//   3. Find the best boundary between them with a graph cut: each pixel prefers the side whose colors it matches,
+//      and neighbouring pixels prefer to stay together unless there's a sharp edge between them.
+//   4. Repeat 2–3 a few times, so the color models improve.
+//   5. Clean up: keep every big part of the garment (a fold or a belt line can split it in two: both halves stay),
+//      fill small holes, drop crumbs; then place the outline precisely at full size.
+//
+// Works on plain pixel arrays ({ data, width, height }, RGBA), so it is tested without a browser.
+
+const K = 5;          // colors per side
+const GAMMA = 50;     // how much neighbours want the same side
+const ITER = 4;
+
+// ── a tiny Gaussian mixture in RGB (diagonal covariance: fast, good enough here)
+function fitGMM(samples, k = K) {
+  const n = samples.length / 3;
+  if (n < k) return null;
+  // k-means++-ish init: spread over the samples
+  let cent = [];
+  for (let j = 0; j < k; j++) { const i = Math.floor(((j + 0.5) / k) * n) * 3; cent.push([samples[i], samples[i + 1], samples[i + 2]]); }
+  const lab = new Uint8Array(n);
+  for (let it = 0; it < 6; it++) {
+    for (let i = 0; i < n; i++) {
+      const r = samples[i * 3], g = samples[i * 3 + 1], b = samples[i * 3 + 2];
+      let bj = 0, bd = Infinity;
+      for (let j = 0; j < k; j++) { const c = cent[j]; const d = (r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - c[2]) ** 2; if (d < bd) { bd = d; bj = j; } }
+      lab[i] = bj;
+    }
+    const s = Array.from({ length: k }, () => [0, 0, 0, 0]);
+    for (let i = 0; i < n; i++) { const t = s[lab[i]]; t[0] += samples[i * 3]; t[1] += samples[i * 3 + 1]; t[2] += samples[i * 3 + 2]; t[3]++; }
+    cent = s.map((t, j) => (t[3] ? [t[0] / t[3], t[1] / t[3], t[2] / t[3]] : cent[j]));
+  }
+  const comps = [];
+  for (let j = 0; j < k; j++) {
+    let cnt = 0; const m = [0, 0, 0], v = [0, 0, 0];
+    for (let i = 0; i < n; i++) if (lab[i] === j) { cnt++; for (let c = 0; c < 3; c++) m[c] += samples[i * 3 + c]; }
+    if (!cnt) continue;
+    for (let c = 0; c < 3; c++) m[c] /= cnt;
+    for (let i = 0; i < n; i++) if (lab[i] === j) for (let c = 0; c < 3; c++) v[c] += (samples[i * 3 + c] - m[c]) ** 2;
+    for (let c = 0; c < 3; c++) v[c] = v[c] / cnt + 36; // floor: avoid over-confident components
+    comps.push({ w: cnt / n, m, v, norm: Math.log(cnt / n) - 0.5 * Math.log(v[0] * v[1] * v[2]) });
+  }
+  return comps;
+}
+/** -log p(color | model) */
+function nll(comps, r, g, b) {
+  let best = -Infinity;
+  for (const c of comps) {
+    const l = c.norm - 0.5 * ((r - c.m[0]) ** 2 / c.v[0] + (g - c.m[1]) ** 2 / c.v[1] + (b - c.m[2]) ** 2 / c.v[2]);
+    if (l > best) best = l; // max instead of log-sum-exp: plenty here, and fast
+  }
+  return -best;
+}
+
+// ── max-flow / min-cut on the pixel grid (Dinic's algorithm on typed arrays)
+function makeGraph(nNodes, maxEdges) {
+  return { n: nNodes, head: new Int32Array(nNodes).fill(-1), to: new Int32Array(maxEdges), next: new Int32Array(maxEdges), cap: new Float32Array(maxEdges), m: 0 };
+}
+function addEdge(G, u, v, c1, c2) {
+  let e = G.m++; G.to[e] = v; G.cap[e] = c1; G.next[e] = G.head[u]; G.head[u] = e;
+  e = G.m++; G.to[e] = u; G.cap[e] = c2; G.next[e] = G.head[v]; G.head[v] = e;
+}
+function maxflow(G, s, t) {
+  const level = new Int32Array(G.n), it = new Int32Array(G.n), q = new Int32Array(G.n);
+  const stackV = new Int32Array(G.n), stackE = new Int32Array(G.n);
+  for (;;) {
+    level.fill(-1); level[s] = 0; let qh = 0, qt = 0; q[qt++] = s;
+    while (qh < qt) { const u = q[qh++]; for (let e = G.head[u]; e !== -1; e = G.next[e]) if (G.cap[e] > 1e-6 && level[G.to[e]] < 0) { level[G.to[e]] = level[u] + 1; q[qt++] = G.to[e]; } }
+    if (level[t] < 0) break;
+    it.set(G.head);
+    // iterative DFS for blocking flow
+    for (;;) {
+      let sp = 0; stackV[0] = s; let found = false;
+      while (sp >= 0) {
+        const u = stackV[sp];
+        if (u === t) { found = true; break; }
+        let e = it[u];
+        while (e !== -1 && !(G.cap[e] > 1e-6 && level[G.to[e]] === level[u] + 1)) e = G.next[e];
+        it[u] = e;
+        if (e === -1) { level[u] = -1; sp--; if (sp >= 0) it[stackV[sp]] = G.next[it[stackV[sp]]]; continue; }
+        stackE[sp] = e; stackV[++sp] = G.to[e];
+      }
+      if (!found) break;
+      let f = Infinity; for (let i = 0; i < sp; i++) f = Math.min(f, G.cap[stackE[i]]);
+      for (let i = 0; i < sp; i++) { G.cap[stackE[i]] -= f; G.cap[stackE[i] ^ 1] += f; }
+    }
+  }
+  // source side = reachable from s in the residual graph
+  const side = new Uint8Array(G.n); let qh = 0, qt = 0; q[qt++] = s; side[s] = 1;
+  while (qh < qt) { const u = q[qh++]; for (let e = G.head[u]; e !== -1; e = G.next[e]) if (G.cap[e] > 1e-6 && !side[G.to[e]]) { side[G.to[e]] = 1; q[qt++] = G.to[e]; } }
+  return side;
+}
+
+// ── helpers
+function downscale(img, maxSide) {
+  const { width: W, height: H, data } = img;
+  const sc = Math.min(1, maxSide / Math.max(W, H));
+  const w = Math.max(8, Math.round(W * sc)), h = Math.max(8, Math.round(H * sc));
+  const out = new Float32Array(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    // box filter over the source area
+    const x0 = Math.floor((x * W) / w), x1 = Math.max(x0 + 1, Math.floor(((x + 1) * W) / w));
+    const y0 = Math.floor((y * H) / h), y1 = Math.max(y0 + 1, Math.floor(((y + 1) * H) / h));
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { const i = (yy * W + xx) * 4; r += data[i]; g += data[i + 1]; b += data[i + 2]; n++; }
+    const o = (y * w + x) * 3; out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n;
+  }
+  return { w, h, px: out };
+}
+function components(mask, w, h) {
+  const N = w * h, label = new Int32Array(N).fill(-1), sizes = []; const st = new Int32Array(N);
+  for (let p0 = 0; p0 < N; p0++) {
+    if (!mask[p0] || label[p0] >= 0) continue;
+    const id = sizes.length; let sp = 0, size = 0; st[sp++] = p0; label[p0] = id;
+    while (sp) {
+      const p = st[--sp]; size++;
+      const x = p % w, y = (p / w) | 0;
+      if (x > 0 && mask[p - 1] && label[p - 1] < 0) { label[p - 1] = id; st[sp++] = p - 1; }
+      if (x < w - 1 && mask[p + 1] && label[p + 1] < 0) { label[p + 1] = id; st[sp++] = p + 1; }
+      if (y > 0 && mask[p - w] && label[p - w] < 0) { label[p - w] = id; st[sp++] = p - w; }
+      if (y < h - 1 && mask[p + w] && label[p + w] < 0) { label[p + w] = id; st[sp++] = p + w; }
+    }
+    sizes.push(size);
+  }
+  return { label, sizes };
+}
+
+/**
+ * Segment the garment. `img` = { data (RGBA), width, height }. `hint` (optional) = Uint8Array of the same size,
+ * 1 where a first quick guess thinks there is background. Returns { alpha: Uint8ClampedArray (0..255 per pixel), coverage }.
+ */
+const main = (F) => (F || []).filter((c) => c.w > 0.12);
+/**
+ * Thin parts (straps, laces, strings) are too thin to survive the small working image. At full size, grow from the
+ * cut-out's edge into neighbouring pixels whose own color is clearly one of the garment's main colors. Capped: if it would add more than
+ * 2.5% of the photo it is leaking into the background, so it is undone. Returns how many pixels were added.
+ */
+function growThin(alpha, d, W, H, F, B) {
+  if (!F || !B) return 0;
+  const M = main(F);
+  if (!M.length) return 0;
+  const N = W * H, cap = N * 0.025;
+  const mainLike = (p) => { const i = p * 4; return M.some((c) => (d[i] - c.m[0]) ** 2 + (d[i + 1] - c.m[1]) ** 2 + (d[i + 2] - c.m[2]) ** 2 < 45 * 45); };
+  const pfOf = (p) => { const i = p * 4; const lf = -nll(F, d[i], d[i + 1], d[i + 2]), lb = -nll(B, d[i], d[i + 1], d[i + 2]); return lf - lb; };
+  const added = [];
+  const queue = new Int32Array(N); let qh = 0, qt = 0;
+  for (let p = 0; p < N; p++) if (alpha[p]) {
+    const x = p % W;
+    if ((x > 0 && !alpha[p - 1]) || (x < W - 1 && !alpha[p + 1]) || (p >= W && !alpha[p - W]) || (p < N - W && !alpha[p + W])) queue[qt++] = p;
+  }
+  const seen = new Uint8Array(N);
+  while (qh < qt) {
+    const p = queue[qh++], x = p % W;
+    for (const q of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) {
+      if (q < 0 || q >= N || alpha[q] || seen[q]) continue;
+      seen[q] = 1;
+      if (pfOf(q) > 4.5 && mainLike(q)) { // about 99% garment by color, and one of its main colors
+        alpha[q] = 255; added.push(q); queue[qt++] = q;
+        if (added.length > cap) { for (const r of added) alpha[r] = 0; return 0; }
+      }
+    }
+  }
+  return added.length;
+}
+
+// square min/max filter (separable), radius r
+function morph(m, W, H, r, isMax) {
+  const t = new Uint8Array(W * H), o = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let v = isMax ? 0 : 1;
+    for (let k = -r; k <= r; k++) { const xx = x + k; const q = xx < 0 || xx >= W ? (isMax ? 0 : 0) : m[y * W + xx] ? 1 : 0; v = isMax ? v | q : v & q; if (isMax ? v : !v) break; }
+    t[y * W + x] = v;
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let v = isMax ? 0 : 1;
+    for (let k = -r; k <= r; k++) { const yy = y + k; const q = yy < 0 || yy >= H ? 0 : t[yy * W + x]; v = isMax ? v | q : v & q; if (isMax ? v : !v) break; }
+    o[y * W + x] = v;
+  }
+  return o;
+}
+/**
+ * A crumb or bit of lint just touching the garment: shrink the mask a little (so anything joined by a thin neck comes
+ * apart), and drop the small pieces whose color is unlike the garment's main colors; everything else (thin straps
+ * included) is left exactly as it was. Returns how many pixels were removed.
+ */
+function dropAppendages(alpha, d, W, H, mainColors) {
+  const N = W * H;
+  let removed = 0;
+  if (mainColors.length) for (const f of [0.004, 0.008]) { // a thin neck, then a wider one
+    const r = Math.max(2, Math.round(Math.min(W, H) * f));
+    const er = morph(alpha, W, H, r, false);
+    const { label, sizes } = components(er, W, H);
+    if (sizes.length < 2) continue;
+    const big = Math.max(...sizes);
+    const sums = sizes.map(() => [0, 0, 0]);
+    for (let p = 0; p < N; p++) if (er[p]) { const t = sums[label[p]], i = p * 4; t[0] += d[i]; t[1] += d[i + 1]; t[2] += d[i + 2]; }
+    const drop = sizes.map((n, l) => {
+      if (n >= big * 0.03) return false;
+      const m = sums[l].map((v) => v / n);
+      return mainColors.every((c) => (m[0] - c.m[0]) ** 2 + (m[1] - c.m[1]) ** 2 + (m[2] - c.m[2]) ** 2 > 45 * 45);
+    });
+    if (!drop.some(Boolean)) continue;
+    const dm = new Uint8Array(N), km = new Uint8Array(N);
+    for (let p = 0; p < N; p++) if (er[p]) (drop[label[p]] ? dm : km)[p] = 1;
+    const nearDrop = morph(dm, W, H, 2 * r + 1, true), nearKeep = morph(km, W, H, r + 1, true);
+    for (let p = 0; p < N; p++) if (alpha[p] && nearDrop[p] && !nearKeep[p]) { alpha[p] = 0; removed++; }
+  }
+  // specks: leftovers of what was removed, and crumbs the edge check let through on their own
+  const { label, sizes } = components(alpha, W, H);
+  if (!sizes.length) return removed;
+  const big = Math.max(...sizes);
+  for (let p = 0; p < N; p++) if (alpha[p] && sizes[label[p]] < big * 0.003) { alpha[p] = 0; removed++; }
+  return removed;
+}
+
+export function segmentGarment(img, hint = null, { maxSide = 150 } = {}) {
+  const { width: W, height: H } = img;
+  const { w, h, px } = downscale(img, maxSide);
+  const N = w * h;
+  const band = Math.max(2, Math.round(Math.min(w, h) * 0.03));
+  // trimap: 0 = surely background (the border band), 2 = unknown
+  const tri = new Uint8Array(N).fill(2);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < band || y < band || x >= w - band || y >= h - band) tri[y * w + x] = 0;
+  // the first guess of which pixels are garment: the interior, sharpened by the hint when it looks sensible
+  let fg = new Uint8Array(N);
+  let hinted = 0;
+  if (hint) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const sx = Math.min(W - 1, Math.floor(((x + 0.5) * W) / w)), sy = Math.min(H - 1, Math.floor(((y + 0.5) * H) / h));
+      const p = y * w + x; fg[p] = tri[p] && !hint[sy * W + sx] ? 1 : 0; hinted += fg[p];
+    }
+  }
+  if (!hint || hinted < N * 0.03 || hinted > N * 0.95) {
+    // colors seen along the photo's edges start as background, wherever they are (a shadow beside the garment);
+    // everything else in the middle starts as garment
+    const bandS = []; for (let p = 0; p < N; p++) if (!tri[p]) bandS.push(px[p * 3], px[p * 3 + 1], px[p * 3 + 2]);
+    const edgeColors = fitGMM(bandS, 6) || [];
+    let n = 0;
+    for (let p = 0; p < N; p++) {
+      if (!tri[p]) { fg[p] = 0; continue; }
+      const a = p * 3;
+      const r = px[a], g = px[a + 1], b = px[a + 2], sum = r + g + b + 1;
+      const near = edgeColors.some((c) => {
+        if ((r - c.m[0]) ** 2 + (g - c.m[1]) ** 2 + (b - c.m[2]) ** 2 < 26 * 26 + 2 * (c.v[0] + c.v[1] + c.v[2]) / 3) return true;
+        // a shadow: the same tint as the background, just darker
+        const cs = c.m[0] + c.m[1] + c.m[2] + 1, ratio = sum / cs;
+        const tint = Math.abs(r / sum - c.m[0] / cs) + Math.abs(g / sum - c.m[1] / cs) + Math.abs(b / sum - c.m[2] / cs);
+        return ratio > 0.55 && ratio < 0.98 && tint < 0.025;
+      });
+      fg[p] = near ? 0 : 1; n += fg[p];
+    }
+    if (n < N * 0.03) for (let p = 0; p < N; p++) fg[p] = tri[p] ? 1 : 0; // nothing stood out: the whole middle
+  }
+
+  // smoothness weights (8-neighbourhood), from the average color contrast (beta)
+  const nbrs = [[1, 0, 1], [0, 1, 1], [1, 1, Math.SQRT1_2], [-1, 1, Math.SQRT1_2]];
+  let sum = 0, cnt = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (const [dx, dy] of nbrs) {
+    const xx = x + dx, yy = y + dy; if (xx < 0 || yy >= h || xx >= w) continue;
+    const a = (y * w + x) * 3, b = (yy * w + xx) * 3;
+    sum += (px[a] - px[b]) ** 2 + (px[a + 1] - px[b + 1]) ** 2 + (px[a + 2] - px[b + 2]) ** 2; cnt++;
+  }
+  const beta = 1 / (2 * Math.max(1, sum / cnt));
+
+  const grabcut = (iters) => { for (let iter = 0; iter < iters; iter++) {
+    const fS = [], bS = [];
+    for (let p = 0; p < N; p++) { const a = p * 3; (fg[p] ? fS : bS).push(px[a], px[a + 1], px[a + 2]); }
+    const F = fitGMM(fS), B = fitGMM(bS);
+    if (!F || !B) break;
+    const S = N, T = N + 1;
+    const G = makeGraph(N + 2, (N * 2 + N * 4) * 2 + 16);
+    for (let p = 0; p < N; p++) {
+      const a = p * 3;
+      if (tri[p] === 0) { addEdge(G, p, T, 1e9, 0); continue; }
+      // cost of calling p background = how garment-like it is, and the other way round
+      const toBg = nll(F, px[a], px[a + 1], px[a + 2]), toFg = nll(B, px[a], px[a + 1], px[a + 2]);
+      const mn = Math.min(toBg, toFg);
+      addEdge(G, S, p, toFg - mn, 0);   // cut this (p goes to background side) costs toFg - mn
+      addEdge(G, p, T, toBg - mn, 0);
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (const [dx, dy, dist] of nbrs) {
+      const xx = x + dx, yy = y + dy; if (xx < 0 || yy >= h || xx >= w) continue;
+      const p = y * w + x, q = yy * w + xx, a = p * 3, b = q * 3;
+      const d2 = (px[a] - px[b]) ** 2 + (px[a + 1] - px[b + 1]) ** 2 + (px[a + 2] - px[b + 2]) ** 2;
+      const wgt = GAMMA * dist * Math.exp(-beta * d2);
+      addEdge(G, p, q, wgt, wgt);
+    }
+    const side = maxflow(G, S, T);
+    let changed = 0;
+    for (let p = 0; p < N; p++) { const v = side[p] ? 1 : 0; if (v !== fg[p]) changed++; fg[p] = v; }
+    if (changed < N * 0.002) break;
+  } };
+  grabcut(ITER);
+
+  // Bands the garment's own colors can't explain (white stripes on a white bed): a short vertical gap with garment
+  // above AND below, in the same column, is part of the garment. Only vertical, so the space between trouser legs
+  // (open at the bottom) or under a sleeve (nothing below it) is never filled.
+  const maxGap = Math.round(h * 0.1);
+  for (let x = 0; x < w; x++) {
+    let last = -1;
+    for (let y = 0; y < h; y++) {
+      if (!fg[y * w + x]) continue;
+      if (last >= 0 && y - last > 1 && y - last - 1 <= maxGap) for (let yy = last + 1; yy < y; yy++) fg[yy * w + x] = 1;
+      last = y;
+    }
+  }
+
+  // clean-up: keep every big part (not only the largest), drop crumbs, fill small holes
+  let { label, sizes } = components(fg, w, h);
+  if (sizes.length) {
+    const big = Math.max(...sizes);
+    for (let p = 0; p < N; p++) if (fg[p] && sizes[label[p]] < Math.max(big * 0.12, N * 0.004)) fg[p] = 0;
+  }
+  const inv = new Uint8Array(N); for (let p = 0; p < N; p++) inv[p] = fg[p] ? 0 : 1;
+  ({ label, sizes } = components(inv, w, h));
+  const touchesEdge = new Set();
+  for (let x = 0; x < w; x++) { touchesEdge.add(label[x]); touchesEdge.add(label[(h - 1) * w + x]); }
+  for (let y = 0; y < h; y++) { touchesEdge.add(label[y * w]); touchesEdge.add(label[y * w + w - 1]); }
+  for (let p = 0; p < N; p++) if (inv[p] && !touchesEdge.has(label[p]) && sizes[label[p]] < N * 0.012) fg[p] = 1; // small enclosed holes
+
+  // back to full size: smooth the small mask, then settle the uncertain edge pixels by color at full resolution
+  const fSamples = [], bSamples = [];
+  for (let p = 0; p < N; p += 2) { const a = p * 3; (fg[p] ? fSamples : bSamples).push(px[a], px[a + 1], px[a + 2]); }
+  const F = fitGMM(fSamples), B = fitGMM(bSamples);
+  const alpha = new Uint8ClampedArray(W * H);
+  const sample = (fx, fy) => { // bilinear on the small mask
+    const x = Math.min(w - 1.001, Math.max(0, fx)), y = Math.min(h - 1.001, Math.max(0, fy));
+    const x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0, i = y0 * w + x0;
+    return (fg[i] * (1 - tx) + fg[i + 1] * tx) * (1 - ty) + (fg[i + w] * (1 - tx) + fg[i + w + 1] * tx) * ty;
+  };
+  // the edge zone: within 2 small-mask pixels of the outline; there each pixel is decided by its own color too
+  const zone = new Uint8Array(N);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x;
+    for (let dy = -2; dy <= 2 && !zone[p]; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h && fg[yy * w + xx] !== fg[p]) { zone[p] = 1; break; }
+    }
+  }
+  let cov = 0;
+  const d = img.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const sx = Math.min(w - 1, Math.floor((x * w) / W)), sy = Math.min(h - 1, Math.floor((y * h) / H));
+    const v = sample(((x + 0.5) * w) / W - 0.5, ((y + 0.5) * h) / H - 0.5);
+    let a;
+    if (!zone[sy * w + sx]) a = v >= 0.5 ? 255 : 0;
+    else if (F && B) { // on the edge: decide by this pixel's own color
+      const i = (y * W + x) * 4;
+      const lf = -nll(F, d[i], d[i + 1], d[i + 2]), lb = -nll(B, d[i], d[i + 1], d[i + 2]);
+      const pf = 1 / (1 + Math.exp(Math.max(-30, Math.min(30, lb - lf)))); // P(garment | color)
+      a = 0.35 * v + 0.65 * pf > 0.5 ? 255 : 0;
+    } else a = v >= 0.5 ? 255 : 0;
+    alpha[y * W + x] = a; if (a) cov++;
+  }
+  cov += growThin(alpha, d, W, H, F, B);
+  cov -= dropAppendages(alpha, d, W, H, main(F));
+  // a one-pixel soft edge
+  const soft = Uint8ClampedArray.from(alpha);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const p = y * W + x; if (!alpha[p]) continue;
+    if (!alpha[p - 1] || !alpha[p + 1] || !alpha[p - W] || !alpha[p + W]) soft[p] = 170;
+  }
+  return { alpha: soft, coverage: cov / (W * H) };
+}
+
+
+====================================================================================================
  FILE: goyu/src/ai/stylist.js
 ====================================================================================================
 
@@ -3625,14 +4371,14 @@ export { short };
  FILE: goyu/src/ai/tagger.js
 ====================================================================================================
 
-// Closet onboarding pipeline (prototype).
-//  REAL, on-device: resize, simple background removal (border flood-fill), dominant color.
-//  MOCK: semantic tags (category, material, warmth…), inferred from filename + shape.
-// Production swaps in @imgly/background-removal + an optional AI "tag" Edge Function.
+// Closet onboarding pipeline, all on the device (nothing is sent anywhere):
+//  resize, cut-out (segment.js: color models + graph cut; the older edge flood-fill is the fallback),
+//  dominant color, and a type guess from the file name or the outline, then typical details for that type.
 
 import { nearestNamedColor, rgbToHex } from './color.js';
 import { autofill } from '../data/autofill.js';
 import { checkPhoto } from './photocheck.js';
+import { segmentGarment } from './segment.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -3660,7 +4406,7 @@ function cdist(r1, g1, b1, r2, g2, b2) {
  *  - softens the outline by one pixel so cut-outs don't look jagged.
  * Garment pixels are never recolored. If this fails, refineCutout() keeps the original photo.
  */
-function removeBackground(ctx, w, h, tolerance = 34) {
+export function removeBackground(ctx, w, h, tolerance = 34) {
   const data = ctx.getImageData(0, 0, w, h);
   const px = data.data;
   // 1. border palette: simple k-means (k ≤ 4) on border pixels
@@ -3787,7 +4533,10 @@ export function refineCutout(canvas, original) {
     sizes.push(size);
     comp++;
   }
-  const coverage = bestSize / N;
+  // every big part stays (a fold or a stripe can split one garment in two); only crumbs go
+  const keep = new Set(sizes.map((n, i) => (n >= bestSize * 0.12 ? i : -1)).filter((i) => i >= 0));
+  const keptSize = sizes.reduce((t, n, i) => t + (keep.has(i) ? n : 0), 0);
+  const coverage = keptSize / N;
   if (best < 0 || coverage < 0.015 || coverage > 0.97) {
     // The cut-out failed (garment too close to the background color, or touching every edge). Never lose the garment.
     ctx.putImageData(original, 0, 0);
@@ -3796,7 +4545,7 @@ export function refineCutout(canvas, original) {
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
   const edge = { l: 0, r: 0, t: 0, b: 0 };   // how much of the piece lies along each edge of the photo
   for (let p = 0; p < N; p++) {
-    if (label[p] === best) {
+    if (keep.has(label[p])) {
       const x = p % w, y = (p / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       if (x === 0) edge.l++; if (x === w - 1) edge.r++; if (y === 0) edge.t++; if (y === h - 1) edge.b++;
     } else px[p * 4 + 3] = 0;
@@ -3805,6 +4554,7 @@ export function refineCutout(canvas, original) {
   const touches = (edge.l > h * 0.2) + (edge.r > h * 0.2) + (edge.t > w * 0.2) + (edge.b > w * 0.2);
   // other big separate shapes: probably another piece in the same photo
   const pieces = sizes.filter((n) => n >= bestSize * 0.3 && n >= N * 0.02).length;
+  void best;
   ctx.putImageData(data, 0, 0);
   const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03);
   x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
@@ -3909,7 +4659,18 @@ export async function processUpload(file, onStep = () => {}) {
   // Try the usual setting first. If it removed (almost) everything, the garment is close to the background color
   // (a white tee on a beige sheet): try finer settings. If it removed (almost) nothing, try a looser one.
   const attempt = (tol) => { ctx.putImageData(original, 0, 0); removeBackground(ctx, w, h, tol); return refineCutout(canvas, original); };
-  let refined = attempt(34);
+  // 1. the graph-cut segmentation
+  const seg = () => {
+    const { alpha } = segmentGarment(original);
+    const img = new ImageData(new Uint8ClampedArray(original.data), w, h);
+    for (let p = 0; p < w * h; p++) img.data[p * 4 + 3] = Math.min(img.data[p * 4 + 3], alpha[p]);
+    ctx.putImageData(img, 0, 0);
+    return refineCutout(canvas, original);
+  };
+  let refined;
+  try { refined = seg(); } catch { refined = { cut: 'kept-original', reason: 'too-little' }; }
+  // 2. if that didn't give a sensible cut-out, the older edge flood-fill, at a few settings
+  if (refined.cut !== 'clean') refined = attempt(34);
   const retries = refined.cut === 'clean' ? [] : refined.reason === 'too-little' ? [20, 12] : [48];
   // a finer retry only counts if a sensible amount of garment is left (it mustn't eat into a pale garment)
   for (const tol of retries) { const r = attempt(tol); if (r.cut === 'clean' && r.coverage >= 0.05) { refined = r; break; } }
@@ -3953,6 +4714,154 @@ export async function processUpload(file, onStep = () => {}) {
     confidence: KEYWORDS.some((k) => k.re.test(fname)) ? 0.5 : 0.25,
   }, { force: ['name', 'material', 'weight', 'warmth', 'formality', 'water', 'sleeve', 'style', 'fit', 'pattern', 'seasons', 'occasions'] });
   return { ...draft, photoIssues };
+}
+
+
+====================================================================================================
+ FILE: goyu/src/ai/taste.js
+====================================================================================================
+
+// Goyu's little brain: a tiny model that learns one person's taste, entirely on the device.
+//
+// It is not a chatbot and it writes no words. It is logistic regression, one of the oldest and
+// most dependable kinds of machine learning: each outfit becomes a list of plain features
+// ("navy top", "relaxed fit", "two colors", "has a jacket"), and the brain learns a weight for
+// each one from what this person actually did:
+//   + outfits she wore (more if she rated them well or tagged "Loved it")
+//   + outfits she saved
+//   − outfits she rated badly or tagged "Didn't feel like me"
+//   − outfits she was shown and passed over when she picked another one
+//   − (very lightly) pieces in her closet she never reaches for
+// It then gives every new outfit a small nudge, at most ±4 points in the ranking, so it can choose
+// between good outfits but never overrule the weather, the occasion or the rulebook.
+// Nothing is sent anywhere, and "Reset" in Settings makes it forget.
+
+const PIECES = ['top', 'mid', 'bottom', 'outer', 'shoes', 'bag', 'accessory'];
+const MIN_EXAMPLES = 4;        // below this it stays quiet
+const MAX_NUDGE = 4;
+
+const lum = (hex) => {
+  const h = (hex || '').replace('#', '');
+  if (h.length !== 6) return 0.5;
+  const n = parseInt(h, 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+};
+const tone = (hex) => { const l = lum(hex); return l < 0.3 ? 'dark' : l > 0.72 ? 'light' : 'mid'; };
+
+/** Plain features of an outfit (or a single piece), each worth 1. */
+export function features(o) {
+  const f = {};
+  const add = (k, v = 1) => { f[k] = (f[k] || 0) + v; };
+  const pieces = PIECES.map((k) => [k, o?.[k]]).filter(([, g]) => g);
+  const colors = new Set();
+  for (const [k, g] of pieces) {
+    const c = g.colors?.[0];
+    if (c?.name) { add(`color:${c.name}`); colors.add(c.name); }
+    if (c?.hex) add(`tone:${tone(c.hex)}`, 0.5);
+    if (g.style) add(`style:${g.style}`);
+    if (g.fit) add(`fit:${g.fit}`);
+    if (g.pattern && g.pattern !== 'solid') add(`pattern:${g.pattern}`);
+    if (g.art) add(`kind:${g.art}`, 0.5);
+    if (k === 'outer' || k === 'mid' || k === 'bag' || k === 'accessory') add(`has:${k}`);
+  }
+  if (pieces.length > 1) {
+    add(`colors:${Math.min(colors.size, 4)}`);
+    const forms = pieces.map(([, g]) => g.formality).filter((x) => x != null);
+    if (forms.length) add(`dressy:${Math.round(forms.reduce((a, b) => a + b, 0) / forms.length)}`);
+  }
+  return f;
+}
+
+const sigmoid = (z) => 1 / (1 + Math.exp(-z));
+
+/** The examples the brain learns from, for one person. `get` turns an id into a garment. */
+export function examplesFrom({ history = [], outfits = [], skips = [], closet = [], since = null }, get) {
+  const after = (t) => !since || (t || 0) >= since; // since: a time (ms) from Reset
+  const toOutfit = (slots) => Object.fromEntries(PIECES.map((k) => [k, slots?.[k] ? get(slots[k]) : null]));
+  // sample (demo) clothes and outfits are not her taste: never learn from them
+  const sample = (slots) => Object.values(slots || {}).some((id) => id && get(id)?.demo);
+  const ex = [];
+  const used = new Set();
+  for (const h of history) {
+    if (!after(h.createdAt) || sample(h.slots)) continue;
+    const tags = h.tags || [];
+    const bad = (h.rating && h.rating <= 2) || tags.includes('not-me') || tags.includes('uncomfortable');
+    const good = (h.rating && h.rating >= 4) || tags.includes('loved') || tags.includes('compliments');
+    const o = toOutfit(h.slots);
+    if (!bad) for (const id of Object.values(h.slots || {})) if (id) used.add(id);
+    ex.push({ x: features(o), y: bad ? 0 : 1, w: bad ? 1.5 : good ? 1.5 : 0.7 });
+  }
+  for (const s of outfits) {
+    if (!after(s.createdAt) || s.demo || sample(s.slots)) continue;
+    for (const id of Object.values(s.slots || {})) if (id) used.add(id);
+    ex.push({ x: features(toOutfit(s.slots)), y: 1, w: s.favorite ? 1.2 : 0.8 });
+  }
+  for (const s of skips) {
+    if (!after(s.at) || sample(s.slots)) continue;
+    ex.push({ x: features(toOutfit(s.slots)), y: 0, w: 0.4 });
+  }
+  const real = ex.length;
+  // pieces she owns but never reaches for: a very light "probably less her"
+  if (real) for (const g of closet) if (!used.has(g.id) && !g.demo) ex.push({ x: features({ top: g }), y: 0, w: 0.1 });
+  return { examples: ex, real };
+}
+
+/** Learns the weights (a few hundred quick passes; well under a millisecond per example). */
+export function train(examples, { epochs = 80, rate = 0.25, l2 = 0.02 } = {}) {
+  const w = {};
+  let b = 0;
+  if (!examples.length) return { w, b };
+  for (let e = 0; e < epochs; e++) {
+    const lr = rate / (1 + e * 0.02);
+    for (const { x, y, w: sw } of examples) {
+      let z = b;
+      for (const k in x) z += (w[k] || 0) * x[k];
+      const g = (sigmoid(z) - y) * sw;
+      b -= lr * g * 0.5;
+      for (const k in x) w[k] = (w[k] || 0) - lr * (g * x[k] + l2 * (w[k] || 0));
+    }
+  }
+  return { w, b };
+}
+
+/** Builds the brain for one person. Returns null if there is too little to learn from yet. */
+export function buildBrain(data, get) {
+  const { examples, real } = examplesFrom(data, get);
+  if (real < MIN_EXAMPLES) return { ready: false, real, needed: MIN_EXAMPLES };
+  const model = train(examples);
+  const like = (o) => {
+    let z = 0; // ignore the bias: only what's different about this outfit matters
+    const x = features(o);
+    for (const k in x) z += (model.w[k] || 0) * x[k];
+    return z;
+  };
+  return {
+    ready: true,
+    real,
+    model,
+    like,
+    /** ranking nudge: ±MAX_NUDGE points at most */
+    nudge: (o) => Math.max(-MAX_NUDGE, Math.min(MAX_NUDGE, Math.round(like(o) * 2 * 10) / 10)),
+  };
+}
+
+const LABEL = (k) => {
+  const [kind, v] = k.split(':');
+  return ({
+    color: `${v}`, tone: `${v} colors`, style: `${v} style`, fit: `${v} fits`, pattern: `${v}`, kind: `${v}s`,
+    has: v === 'outer' ? 'wearing a jacket or coat' : v === 'mid' ? 'layering' : v === 'bag' ? 'carrying a bag' : 'an accessory',
+    colors: v === '1' ? 'one-color outfits' : `${v}-color outfits`,
+    dressy: ['', 'very casual looks', 'casual looks', 'smart-casual looks', 'dressy looks', 'very dressy looks'][+v] || 'dressy looks',
+  })[kind] || v;
+};
+
+/** What the brain has noticed, in plain words, for Settings. */
+export function describeBrain(brain, n = 4) {
+  if (!brain?.ready) return { likes: [], less: [] };
+  const entries = Object.entries(brain.model.w).filter(([k]) => !k.startsWith('kind:'));
+  const likes = entries.filter(([, v]) => v > 0.25).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => LABEL(k));
+  const less = entries.filter(([, v]) => v < -0.25).sort((a, b) => a[1] - b[1]).slice(0, n).map(([k]) => LABEL(k));
+  return { likes, less };
 }
 
 
@@ -4567,7 +5476,7 @@ export function suitability(c, ctx) {
   return { occasion: `${word(occ)} for ${ctx.occasionLabel.toLowerCase()}`, weather: `${word(weather)} for ${ctx.weather.toLowerCase()} weather (${ctx.tempC}°C)` };
 }
 
-const SOURCE = { ai: 'Picked by Claude · checked by the rules engine', rules: 'Picked by the rules engine' };
+const SOURCE = { ai: 'Picked by Claude · checked by the rules engine', rules: 'Picked by Goyu’s rulebook' };
 
 /** One suggested outfit with explanation, alternatives and save. */
 export function OutfitCard({ result, ctx, pool, index, child = false, onReplace, onSave, onOpen, onWore, woreToday = false, saved, savedId }) {
@@ -5951,6 +6860,69 @@ export default function HomeHero({ kicker, title, lede, children, closet }) {
 
 
 ====================================================================================================
+ FILE: goyu/src/components/HowGoyuStyles.jsx
+====================================================================================================
+
+// Settings → How Goyu styles: the rulebook (readable, chapter by chapter) and Goyu's little brain.
+import { useState } from 'react';
+import { useStore } from '../store.jsx';
+import { CHAPTERS, RULES } from '../ai/rulebook.js';
+import { describeBrain } from '../ai/taste.js';
+import { ConfirmButton, useToast } from './common.jsx';
+
+export default function HowGoyuStyles() {
+  const { brain, dispatch, profile } = useStore();
+  const toast = useToast();
+  const [open, setOpen] = useState(null);
+  const seen = describeBrain(brain);
+  const who = profile?.name && profile.name !== 'Me' ? `${profile.name}'s` : 'your';
+  return (
+    <section className="settings-sec" id="how-goyu-styles">
+      <h2 className="h2">How Goyu styles</h2>
+      <p className="small">Goyu is free and works without any AI service. Two things on this device choose and rate your outfits:
+        its <b>rulebook</b> ({RULES.length} stylist rules about color, shape, weather, occasion and finishing touches) and its <b>little brain</b>,
+        which learns {who} taste from what you wear, rate, save and pass over. Nothing about your clothes or photos is sent anywhere to do this.</p>
+
+      <h3 className="h3" style={{ marginTop: 16 }}>The little brain</h3>
+      {brain?.ready ? (
+        <>
+          <p className="small">It has learned from <b>{brain.real}</b> of {who} outfits. It can only nudge a little: it chooses between good outfits, but the weather, the occasion and the rulebook always come first.</p>
+          {seen.likes.length > 0 && <p className="small">Leaning toward: {seen.likes.join(', ')}.</p>}
+          {seen.less.length > 0 && <p className="small">Leaning away from: {seen.less.join(', ')}.</p>}
+          {!seen.likes.length && !seen.less.length && <p className="small">No clear leanings yet.</p>}
+          <ConfirmButton className="btn sm" label="Reset the little brain" confirmLabel="Click again to forget what it learned" onConfirm={() => { dispatch({ type: 'RESET_BRAIN', profileId: profile.id }); toast('The little brain starts fresh'); }} />
+        </>
+      ) : (
+        <p className="small">Still listening: it starts nudging after {brain?.needed || 4} outfits you've worn, rated or saved{brain?.real ? ` (${brain.real} so far)` : ''}. Until then the rulebook styles on its own.</p>
+      )}
+
+      <h3 className="h3" style={{ marginTop: 18 }}>The rulebook</h3>
+      <div className="rulebook">
+        {CHAPTERS.map((c) => {
+          const rules = RULES.filter((r) => r.chapter === c.id);
+          const isOpen = open === c.id;
+          return (
+            <div key={c.id} className={'rulebook-ch' + (isOpen ? ' open' : '')}>
+              <button type="button" className="rulebook-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : c.id)}>
+                <span><b>{c.title}</b> <span className="tiny">· {rules.length} rule{rules.length > 1 ? 's' : ''}</span></span>
+                <span aria-hidden="true">{isOpen ? '−' : '+'}</span>
+              </button>
+              {isOpen && (
+                <div className="rulebook-body">
+                  {c.intro && <p className="tiny">{c.intro}</p>}
+                  <ol>{rules.map((r) => <li key={r.id}><b>{r.title}.</b> <span className="small">{r.why}</span></li>)}</ol>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+
+====================================================================================================
  FILE: goyu/src/components/HowWorn.jsx
 ====================================================================================================
 
@@ -6840,7 +7812,6 @@ function steps(hasClothes) {
     { route: 'create', el: '[data-tour="create-go"]', title: 'Get your outfits', text: 'Goyu only shows outfits that really work, each with an honest verdict and score. "Improve or change" swaps a piece; the heart saves it.' },
     { route: 'create', el: nav('#/travel'), title: 'Travel', text: 'Plan what to wear each day, plan a trip and get a packing list, and keep lookbooks of your favourite looks.' },
     { route: 'create', el: nav('#/family'), title: 'Family Looks', text: 'Dress the whole family at once: pick who\'s going and where, and everyone gets a coordinated look from their own closet.' },
-    { route: 'create', el: '.ai-status', title: 'The AI stylist', text: 'Sign in to Goyu (free) and Claude, the AI stylist, picks outfits and reads your clothing photos. Without it, the built-in rules engine still styles everything.' },
     { route: 'create', el: '[data-tour="account"]', title: 'Sign in to keep it safe', text: 'A free account backs up your closet and lets you use it on your phone and computer. Without one, everything stays in this browser.' },
     { route: 'create', el: '.icon-link[href="#/settings"]', title: 'Settings', text: 'Family profiles, what stays on your device and what\'s sent to AI, deleting your data, and this tour.' },
     hasClothes
@@ -6975,6 +7946,7 @@ export function NewHereLink({ className = '' }) {
 ====================================================================================================
 
 import { useEffect, useRef, useState } from 'react';
+import { AI_ON } from '../ai/claude.js';
 import CameraCapture, { usesNativeCamera } from './CameraCapture.jsx';
 import { Modal, useToast } from './common.jsx';
 import { useStore } from '../store.jsx';
@@ -7150,7 +8122,7 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId, star
               </li>
             ))}
           </ul>
-          <p className="tiny"><b>On this device:</b> background removal, cropping and color reading. <b>Sent to Claude</b> (Anthropic's AI, only when you're signed in to Goyu): the cut-out of each piece, to suggest its details. If a cut-out fails, the photo is <b>not</b> sent unless you ask.</p>
+          <p className="tiny"><b>All on this device:</b> background removal, cropping, color reading and the first guess of each piece's details. Your photos aren't sent to any AI.</p>
         </>
       )}
 
@@ -7191,10 +8163,10 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId, star
                 <p style={{ marginTop: 10 }}>
                   {current.manual ? <span className="tiny">Added by hand. Pick the type and color; the rest is filled in for you and is optional.</span>
                     : current.taggedBy ? <span className="ai-badge">Details suggested by {current.taggedBy}</span>
-                    : <span className="tiny">The AI wasn't used, so only the color was measured. The type is a rough guess and the other details are placeholders: please check them.</span>}
+                    : <span className="tiny">Goyu measured the color. The type is a guess from the outline (or the file name), and the other details are what's typical for that type: please check them.</span>}
                 </p>
                 {current.item.cutout === 'kept-original' && <p className="small" style={{ color: 'var(--warn)' }}>The piece couldn't be separated from the background, so your photo is kept exactly as taken. Please check the color, which may include some of the background. A plain, contrasting background gives a clean cut-out.</p>}
-                {current.needsConsent && (
+                {current.needsConsent && AI_ON && (
                   <div className="consent">
                     <p className="small">Your photo was <b>not</b> sent to the AI. You can ask Claude to suggest the details from the <b>whole photo, including its background</b> (sent to Anthropic), or fill them in yourself.</p>
                     <button className="btn sm" disabled={current.asking} onClick={() => askWithFullPhoto(current)}>{current.asking ? 'Asking Claude…' : 'Ask Claude using the whole photo'}</button>
@@ -10136,6 +11108,14 @@ body:has(.calm-sky) .topbar { background: rgba(255,255,255,.72); backdrop-filter
 .tip-soon { margin: 0; padding: 10px 12px; border: 1px dashed #E8C9D2; background: rgba(255,255,255,.6); color: var(--ink-2); }
 .tip-card .tip-actions:empty { display: none; }
 
+/* Settings → How Goyu styles: the rulebook */
+.rulebook { display: grid; gap: 6px; margin-top: 8px; }
+.rulebook-ch { border: 1.5px solid var(--line, #d9d4cc); background: var(--card, #fff); }
+.rulebook-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.rulebook-head:hover { background: var(--stage, #f4f0ea); }
+.rulebook-body { padding: 0 14px 12px; }
+.rulebook-body ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+
 
 ====================================================================================================
  FILE: goyu/src/views/Calendar.jsx
@@ -10801,7 +11781,7 @@ export function MissingNotice({ missing, go, name }) {
 }
 
 export default function Create({ go, autoRun = false }) {
-  const { state, dispatch, owned, profile, personal } = useStore();
+  const { state, dispatch, owned, profile, personal, brain } = useStore();
   const toast = useToast();
   const ai = useClaudeStatus();
   const [choice, setChoice] = useState(() => freshen(state.draft.choice) || startChoice());
@@ -10823,7 +11803,7 @@ export default function Create({ go, autoRun = false }) {
   const anchor = anchorChoices.find((g) => g.id === anchorId) || null;
 
   async function run() {
-    const ctx = { ...contextOf(choice), personal: personal.rated ? personal : null };
+    const ctx = { ...contextOf(choice), personal: personal.rated ? personal : null, brain: brain?.ready ? brain : null };
     setBusy(true); setRes(null); setComparing(false); setSaved({});
     try {
       const [r] = await Promise.all([styleWithAI({ ctx, pool: owned, anchor }), new Promise((ok) => setTimeout(ok, 650))]); // let the reveal animation breathe
@@ -10841,7 +11821,15 @@ export default function Create({ go, autoRun = false }) {
 
   const savedOf = (i, r) => saved[i] || findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile)?.id;
 
+  const skipRef = useRef(null); // the little brain: once per set, the shown outfits she passed over
+  function noteSkips(i) {
+    const list = res.outfits.slice(0, 3);
+    if (skipRef.current === list || list.length < 2) return;
+    skipRef.current = list;
+    dispatch({ type: 'SKIP_OUTFITS', list: list.filter((_, j) => j !== i).map((r) => toSlots(r.outfit)) });
+  }
   function save(i, favorite = false) {
+    noteSkips(i);
     const r = res.outfits[i];
     const twin = findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile);
     if (twin) { setSaved((s) => ({ ...s, [i]: twin.id })); if (favorite && !twin.favorite) dispatch({ type: 'TOGGLE_FAVORITE', id: twin.id }); toast('Already in Saved Outfits'); return; }
@@ -10891,7 +11879,8 @@ export default function Create({ go, autoRun = false }) {
         <div className="create-go">
           <button className="btn accent" data-tour="create-go" onClick={run} disabled={busy}>{busy ? 'Styling…' : res ? 'Get 3 new outfits' : 'Get 3 outfits'}</button>
           <span className="tiny">
-            {ai.status === 'ready' ? `${ai.name} picks the outfits from the details of your clothes (type, colors, fabric, warmth…), not by looking at your photos; the rules engine checks every one before you see it.`
+            {ai.status === 'off' ? "Goyu's rulebook builds the outfits from your clothes' details, right here on your device, and its little brain leans toward what you like."
+              : ai.status === 'ready' ? `${ai.name} picks the outfits from the details of your clothes (type, colors, fabric, warmth…), not by looking at your photos; the rules engine checks every one before you see it.`
               : ai.status === 'signin' ? 'Sign in (top right, free) to have Claude, the AI stylist, pick your outfits. Until then the rules engine builds them.'
               : 'The AI stylist is not available right now, so the rules engine builds the outfits.'}
           </span>
@@ -11183,7 +12172,7 @@ export default function DressingRoom({ go, embedded = false }) {
             <div className="row"><span className="label">Formality</span>
               <span><Meter value={result.formalityMeter} /><span className="small">{result.formalityLabel} (target: {ctx.occasionLabel.toLowerCase()})</span></span></div>
             </div>
-          {ai.status !== 'ready' && <div className="ai-bar">
+          {!['ready', 'off'].includes(ai.status) && <div className="ai-bar">
             <span className="tiny">{ai.status === 'checking' ? 'Connecting to the AI stylist…' : ai.status === 'signin' ? 'Sign in (top right) to get the AI stylist\'s critique. Until then, the rules engine is critiquing.' : (ai.status === 'notsetup' ? 'The AI stylist isn\'t switched on yet, so the built-in rules engine is critiquing.' : 'The AI stylist is not connected here, so the built-in rules engine is critiquing.')}</span>
           </div>}
           <div style={{ borderTop: '1px solid var(--ink)' }}>
@@ -11206,7 +12195,7 @@ export default function DressingRoom({ go, embedded = false }) {
             ))}
           </div>
 
-          <p className="tiny" style={{ marginTop: 12 }}>The AI stylist's critique is grounded in Goyu’s measured facts (warmth, water resistance, formality), so it can add taste and nuance but not contradict the weather math. The alternatives and live score come from the rules engine. AI requests go to Google Gemini through Puter, only after you sign in with the Gemini button at the top (free, no key).</p>
+          <p className="tiny" style={{ marginTop: 12 }}>The critique comes from Goyu's rulebook (see Settings → How Goyu styles): measured facts like warmth, water resistance and formality, plus color, proportion and fit rules. Everything is worked out on your device.</p>
           </details>}
         </div>
       </div>
@@ -11383,7 +12372,7 @@ function FamilyReview({ members, onPick, ctx }) {
           </>
         ) : ai.status === 'ready' ? (
           <button className="btn sm" disabled={asking} onClick={askAI}>{asking ? 'Asking the AI stylist…' : '✦ Ask the AI stylist for a family review'}</button>
-        ) : (
+        ) : ai.status === 'off' ? null : (
           <span className="tiny">{ai.status === 'signin' ? 'Sign in (top right) for the AI stylist\'s review of the family. The review above comes from Goyu\'s built-in rules.' : 'The review above comes from Goyu\'s built-in rules. The AI stylist isn\'t available right now.'}</span>
         )}
         {current?.error && <p className="tiny" style={{ color: 'var(--warn)' }}>{current.error}</p>}
@@ -11850,14 +12839,14 @@ function AddInspiration({ onClose, onAdded }) {
   }
   return (
     <Modal title="Add inspiration" onClose={onClose}>
-      <p className="small muted" style={{ marginTop: 0 }}>Type the pieces of a look you love, or add a photo of it. Typed looks are matched on this device by keywords (no AI). A photo is only sent to Claude (Anthropic) if you tap "Identify the pieces", and the photo is saved with your Goyu data (this browser, and your account if you're signed in).</p>
+      <p className="small muted" style={{ marginTop: 0 }}>Type the pieces of a look you love, or add a photo of it. Typed looks are matched on this device by keywords. The photo is kept with the look as a reminder; nothing is sent anywhere.</p>
       <div className="field"><label className="label">Inspiration photo (optional)</label>
         <div className="context-box" style={{ alignItems: 'center' }}>
           {photo && <img src={photo.dataUrl} alt="" style={{ width: 56, height: 70, objectFit: 'cover' }} />}
           <label className="btn sm" style={{ cursor: 'pointer' }}>{photo ? 'Change photo' : 'Choose photo'}<input type="file" accept="image/*" hidden onChange={(e) => pickPhoto(e.target.files[0])} /></label>
           {busy && <span className="small">Claude is looking at the outfit…</span>}
         </div>
-        {photo && !aiItems && !busy && (
+        {photo && !aiItems && !busy && ai.status !== 'off' && (
           <div className="consent" style={{ marginTop: 8 }}>
             <p className="tiny">To list the pieces automatically, this photo is <b>sent to Claude</b> (Anthropic's AI). Nothing has been sent yet.</p>
             <button type="button" className="btn sm" onClick={identify} disabled={ai.status !== 'ready'}>{ai.status === 'ready' ? 'Identify the pieces with Claude' : 'Sign in to use the AI stylist'}</button>
@@ -12265,7 +13254,7 @@ export default function Saved({ go, embedded = false }) {
  FILE: goyu/src/views/Settings.jsx
 ====================================================================================================
 
-// Settings: account, AI stylist, family members, demo data, delete everything.
+// Settings: account, how Goyu styles (rulebook + little brain), family members, demo data, delete everything.
 import { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { useAuth, supabase, cloudTable, syncControl } from '../auth.jsx';
@@ -12275,7 +13264,7 @@ import TipJar, { tipsOn } from '../components/TipJar.jsx';
 import { startTour } from '../components/Tour.jsx';
 import WalkthroughVideoButton from '../components/WalkthroughVideo.jsx';
 import { deleteCloudPhotos, forgetCaches, local as localPhotos } from '../photos.js';
-import { useClaudeStatus } from '../ai/claude.js';
+import HowGoyuStyles from '../components/HowGoyuStyles.jsx';
 import { kindForAge } from '../data/body.js';
 
 // Family members live in one place now: the family list and each person's profile card.
@@ -12333,7 +13322,6 @@ export default function Settings({ go }) {
   const { state, dispatch, hasDemo, deviceSave } = useStore();
   const { user, signOut } = useAuth() || {};
   const toast = useToast();
-  const ai = useClaudeStatus();
   const [busy, setBusy] = useState(false);
 
   async function deleteEverything() {
@@ -12377,11 +13365,7 @@ export default function Settings({ go }) {
         <p className="small">{user ? <>Signed in as <b>{user.email}</b>. Your closets, outfits and family members are saved to your account and load on any device where you sign in.</> : <>Not signed in. Everything is kept in this browser only. Sign in (top right) to save it to your account.</>}</p>
       </section>
 
-      <section className="settings-sec">
-        <h2 className="h2">AI stylist</h2>
-        <p className="small">Goyu's AI stylist is <b>Claude</b>, by Anthropic. It reads your clothing photos (the cut-outs) to fill in their details, picks outfits from those details, and gives a second opinion, and the built-in rules engine checks everything it suggests. It's for signed-in accounts (signing up is free), with a daily limit per person. Without it, the rules engine does all the styling.</p>
-        <p className="tiny">Status here: {ai.status === 'ready' ? `${ai.name} is on` : ai.status === 'signin' ? 'sign in (top right) to switch it on' : ai.status === 'notsetup' ? "the AI stylist isn't switched on yet; the rules engine is styling" : ai.status === 'checking' ? 'connecting…' : 'not available right now; the rules engine is styling'}.</p>
-      </section>
+      <HowGoyuStyles />
 
       <section className="settings-sec">
         <h2 className="h2">Outfit feedback</h2>
@@ -12401,9 +13385,8 @@ export default function Settings({ go }) {
       <section className="settings-sec">
         <h2 className="h2">Your privacy: what happens where</h2>
         <ul className="privacy-list small">
-          <li><b>Only on this device:</b> removing photo backgrounds, cropping, reading colors, outfit scoring and suggestions from the rules engine, matching typed inspiration looks, the calendar and trip planner.</li>
-          <li><b>Sent to Claude</b> (Anthropic, through Goyu's own server, only when you're signed in and use an AI feature):
-            the <i>cut-out</i> of a clothing photo when you add it; the <i>whole</i> photo only if the cut-out failed <i>and</i> you tap "Ask Claude using the whole photo"; an inspiration photo only when you tap "Identify the pieces"; and the <i>text details</i> of your clothes (names, colors, fabric, warmth…) when Claude picks outfits or critiques one. Claude picks outfits from these details; it doesn't look at your photos to do so. By default, Anthropic doesn't use what apps send through its API to train its models.</li>
+          <li><b>Only on this device:</b> removing photo backgrounds, cropping, reading colors, guessing each piece's details, the rulebook that picks and rates outfits, the little brain that learns your taste, matching inspiration looks, the calendar and trip planner.</li>
+          <li><b>Not sent to any AI:</b> Goyu uses no AI service. Your photos and clothes are never sent to one.</li>
           <li><b>Saved to your account</b> (Supabase, only when you're signed in): your whole Goyu data. Clothing and inspiration photos are kept as private files in your own account folder. Each account can only read its own data and photos.</li>
           <li><b>Saved in this browser:</b> the same data, so it works offline. "Delete all my data" below removes both copies.</li>
           <li><b>Sent to Open-Meteo</b> (a free weather service, only when you use "📍 Use today's weather"): the city you type, or your rough location (about 10 km) if you tap "Use my location". No name, no clothes. The place and today's forecast are kept on this device so it doesn't ask again. <button type="button" className="linklike plain" onClick={() => { forgetPlace(); toast('Weather place forgotten'); }}>Forget my weather place</button></li>
@@ -12441,7 +13424,7 @@ export default function Settings({ go }) {
 ====================================================================================================
 
 // "Style Me With This": several styling directions around one piece she owns.
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, useRef } from 'react';
 import { useStore, findSavedOutfit, wornToday } from '../store.jsx';
 import { useToast } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
@@ -12450,11 +13433,11 @@ import { styleWithThis, describe } from '../ai/generator.js';
 import { MissingNotice } from './Create.jsx';
 
 export default function StyleMe({ id, go }) {
-  const { state, dispatch, owned, get, profile, personal } = useStore();
+  const { state, dispatch, owned, get, profile, personal, brain } = useStore();
   const toast = useToast();
   const item = get(id);
   const [choice, setChoice] = useState(() => ({ ...(freshen(state.draft.choice) || startChoice()), style: null }));
-  const ctx = useMemo(() => ({ ...contextOf(choice), personal: personal.rated ? personal : null }), [choice, personal]);
+  const ctx = useMemo(() => ({ ...contextOf(choice), personal: personal.rated ? personal : null, brain: brain?.ready ? brain : null }), [choice, personal, brain]);
   const mine = item && owned.some((g) => g.id === item.id);
   const res = useMemo(() => (mine ? styleWithThis(owned, item, ctx) : null), [mine, owned, item, ctx]);
   const [edits, setEdits] = useState({});
@@ -12470,7 +13453,15 @@ export default function StyleMe({ id, go }) {
 
   const savedOf = (i, r) => saved[i] || findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile)?.id;
 
+  const skipRef = useRef(null); // the little brain: once per set, the shown outfits she passed over
+  function noteSkips(i) {
+    const list = outfits.slice(0, 3);
+    if (skipRef.current === list || list.length < 2) return;
+    skipRef.current = list;
+    dispatch({ type: 'SKIP_OUTFITS', list: list.filter((_, j) => j !== i).map((r) => toSlots(r.outfit)) });
+  }
   function save(i, favorite = false) {
+    noteSkips(i);
     const r = outfits[i];
     const twin = findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile);
     if (twin) { setSaved((s) => ({ ...s, [i]: twin.id })); if (favorite && !twin.favorite) dispatch({ type: 'TOGGLE_FAVORITE', id: twin.id }); toast('Already in Saved Outfits'); return; }

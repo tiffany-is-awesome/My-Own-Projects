@@ -40,7 +40,7 @@ function MorePage() {
     ['#/history', 'Outfit history', 'What you wore, and how it went'],
     ['#/family/saved', 'Saved family looks', 'Family outfits you kept'],
     ['#/lookbooks', 'Lookbooks', 'Collections of your saved outfits'],
-    ['#/settings', 'Settings', 'Family profiles, account, AI, delete data'],
+    ['#/settings', 'Settings', 'Family profiles, account, the rulebook, delete data'],
   ];
   return (
     <div className="page narrow">
@@ -118,9 +118,9 @@ export default function App() {
           <a className={'icon-link' + (active === '#/settings' ? ' active' : '')} href="#/settings" aria-label="Settings" title="Settings">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           </a>
-          <span className={'ai-status ' + ai.status} title={ai.status === 'ready' ? `AI stylist: ${ai.name}` : ai.status === 'signin' ? 'Sign in (top right) to use the AI stylist, Claude. Until then the built-in rules engine styles your outfits.' : 'The AI stylist is not available right now, so the built-in rules engine is used'}>
+          {ai.status !== 'off' && <span className={'ai-status ' + ai.status}>
               <i />{ai.status === 'ready' ? `${ai.name} on` : ai.status === 'checking' ? 'Connecting…' : ai.status === 'signin' ? 'Sign in for AI' : 'Rules engine'}
-            </span>
+            </span>}
           <Account />
         </div>
       </header>
@@ -142,7 +142,7 @@ export default function App() {
         })}
       </nav>
       <footer className="footer">
-        Goyu · AI stylist: Claude by Anthropic (for signed-in accounts), checked by a built-in rules engine that also works on its own · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a> · Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>){tipsOn() && <> · <a href="#/settings">🧋 Treat the developer</a></>}
+        Goyu · styled by its own rulebook and a little brain that learns your taste, all on your device · free, no AI service · saved in this browser, or to your account when you sign in · <button type="button" className="linklike plain" onClick={startTour}>How to use</button> · <a href="#/settings">Settings &amp; delete my data</a> · Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>){tipsOn() && <> · <a href="#/settings">🧋 Treat the developer</a></>}
       </footer>
     </>
   );

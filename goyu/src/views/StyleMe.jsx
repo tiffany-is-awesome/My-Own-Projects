@@ -1,5 +1,5 @@
 // "Style Me With This": several styling directions around one piece she owns.
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, useRef } from 'react';
 import { useStore, findSavedOutfit, wornToday } from '../store.jsx';
 import { useToast } from '../components/common.jsx';
 import GarmentArt from '../components/GarmentArt.jsx';
@@ -8,11 +8,11 @@ import { styleWithThis, describe } from '../ai/generator.js';
 import { MissingNotice } from './Create.jsx';
 
 export default function StyleMe({ id, go }) {
-  const { state, dispatch, owned, get, profile, personal } = useStore();
+  const { state, dispatch, owned, get, profile, personal, brain } = useStore();
   const toast = useToast();
   const item = get(id);
   const [choice, setChoice] = useState(() => ({ ...(freshen(state.draft.choice) || startChoice()), style: null }));
-  const ctx = useMemo(() => ({ ...contextOf(choice), personal: personal.rated ? personal : null }), [choice, personal]);
+  const ctx = useMemo(() => ({ ...contextOf(choice), personal: personal.rated ? personal : null, brain: brain?.ready ? brain : null }), [choice, personal, brain]);
   const mine = item && owned.some((g) => g.id === item.id);
   const res = useMemo(() => (mine ? styleWithThis(owned, item, ctx) : null), [mine, owned, item, ctx]);
   const [edits, setEdits] = useState({});
@@ -28,7 +28,15 @@ export default function StyleMe({ id, go }) {
 
   const savedOf = (i, r) => saved[i] || findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile)?.id;
 
+  const skipRef = useRef(null); // the little brain: once per set, the shown outfits she passed over
+  function noteSkips(i) {
+    const list = outfits.slice(0, 3);
+    if (skipRef.current === list || list.length < 2) return;
+    skipRef.current = list;
+    dispatch({ type: 'SKIP_OUTFITS', list: list.filter((_, j) => j !== i).map((r) => toSlots(r.outfit)) });
+  }
   function save(i, favorite = false) {
+    noteSkips(i);
     const r = outfits[i];
     const twin = findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile);
     if (twin) { setSaved((s) => ({ ...s, [i]: twin.id })); if (favorite && !twin.favorite) dispatch({ type: 'TOGGLE_FAVORITE', id: twin.id }); toast('Already in Saved Outfits'); return; }

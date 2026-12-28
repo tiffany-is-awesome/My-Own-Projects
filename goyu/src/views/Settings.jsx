@@ -1,4 +1,4 @@
-// Settings: account, AI stylist, family members, demo data, delete everything.
+// Settings: account, how Goyu styles (rulebook + little brain), family members, demo data, delete everything.
 import { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { useAuth, supabase, cloudTable, syncControl } from '../auth.jsx';
@@ -8,7 +8,7 @@ import TipJar, { tipsOn } from '../components/TipJar.jsx';
 import { startTour } from '../components/Tour.jsx';
 import WalkthroughVideoButton from '../components/WalkthroughVideo.jsx';
 import { deleteCloudPhotos, forgetCaches, local as localPhotos } from '../photos.js';
-import { useClaudeStatus } from '../ai/claude.js';
+import HowGoyuStyles from '../components/HowGoyuStyles.jsx';
 import { kindForAge } from '../data/body.js';
 
 // Family members live in one place now: the family list and each person's profile card.
@@ -66,7 +66,6 @@ export default function Settings({ go }) {
   const { state, dispatch, hasDemo, deviceSave } = useStore();
   const { user, signOut } = useAuth() || {};
   const toast = useToast();
-  const ai = useClaudeStatus();
   const [busy, setBusy] = useState(false);
 
   async function deleteEverything() {
@@ -110,11 +109,7 @@ export default function Settings({ go }) {
         <p className="small">{user ? <>Signed in as <b>{user.email}</b>. Your closets, outfits and family members are saved to your account and load on any device where you sign in.</> : <>Not signed in. Everything is kept in this browser only. Sign in (top right) to save it to your account.</>}</p>
       </section>
 
-      <section className="settings-sec">
-        <h2 className="h2">AI stylist</h2>
-        <p className="small">Goyu's AI stylist is <b>Claude</b>, by Anthropic. It reads your clothing photos (the cut-outs) to fill in their details, picks outfits from those details, and gives a second opinion, and the built-in rules engine checks everything it suggests. It's for signed-in accounts (signing up is free), with a daily limit per person. Without it, the rules engine does all the styling.</p>
-        <p className="tiny">Status here: {ai.status === 'ready' ? `${ai.name} is on` : ai.status === 'signin' ? 'sign in (top right) to switch it on' : ai.status === 'notsetup' ? "the AI stylist isn't switched on yet; the rules engine is styling" : ai.status === 'checking' ? 'connecting…' : 'not available right now; the rules engine is styling'}.</p>
-      </section>
+      <HowGoyuStyles />
 
       <section className="settings-sec">
         <h2 className="h2">Outfit feedback</h2>
@@ -134,9 +129,8 @@ export default function Settings({ go }) {
       <section className="settings-sec">
         <h2 className="h2">Your privacy: what happens where</h2>
         <ul className="privacy-list small">
-          <li><b>Only on this device:</b> removing photo backgrounds, cropping, reading colors, outfit scoring and suggestions from the rules engine, matching typed inspiration looks, the calendar and trip planner.</li>
-          <li><b>Sent to Claude</b> (Anthropic, through Goyu's own server, only when you're signed in and use an AI feature):
-            the <i>cut-out</i> of a clothing photo when you add it; the <i>whole</i> photo only if the cut-out failed <i>and</i> you tap "Ask Claude using the whole photo"; an inspiration photo only when you tap "Identify the pieces"; and the <i>text details</i> of your clothes (names, colors, fabric, warmth…) when Claude picks outfits or critiques one. Claude picks outfits from these details; it doesn't look at your photos to do so. By default, Anthropic doesn't use what apps send through its API to train its models.</li>
+          <li><b>Only on this device:</b> removing photo backgrounds, cropping, reading colors, guessing each piece's details, the rulebook that picks and rates outfits, the little brain that learns your taste, matching inspiration looks, the calendar and trip planner.</li>
+          <li><b>Not sent to any AI:</b> Goyu uses no AI service. Your photos and clothes are never sent to one.</li>
           <li><b>Saved to your account</b> (Supabase, only when you're signed in): your whole Goyu data. Clothing and inspiration photos are kept as private files in your own account folder. Each account can only read its own data and photos.</li>
           <li><b>Saved in this browser:</b> the same data, so it works offline. "Delete all my data" below removes both copies.</li>
           <li><b>Sent to Open-Meteo</b> (a free weather service, only when you use "📍 Use today's weather"): the city you type, or your rough location (about 10 km) if you tap "Use my location". No name, no clothes. The place and today's forecast are kept on this device so it doesn't ask again. <button type="button" className="linklike plain" onClick={() => { forgetPlace(); toast('Weather place forgotten'); }}>Forget my weather place</button></li>

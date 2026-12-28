@@ -91,6 +91,8 @@ function rank(o, ctx) {
     s += match * 10;
   }
   if (ctx.personal) s += personalBonus(o, ctx.personal);
+  // Goyu's little brain (taste.js): a nudge of at most ±4, after the weather and occasion have had their say
+  if (ctx.brain?.ready) s += ctx.brain.nudge(o);
   return s;
 }
 
@@ -412,7 +414,7 @@ export function familyLook(all, ctx) {
 }
 
 /** The occasion as it applies to one family member (young children dress a little less formally). */
-export const memberContext = (profile, ctx) => (profile?.kind === 'child' ? { ...ctx, formality: Math.max(1, ctx.formality - 0.5) } : ctx);
+export const memberContext = (profile, ctx) => (profile?.kind === 'child' ? { ...ctx, child: true, formality: Math.max(1, ctx.formality - 0.5) } : ctx);
 
 /**
  * A different outfit for one family member that still goes with everyone else.

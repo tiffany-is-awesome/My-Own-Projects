@@ -37,6 +37,15 @@
 
 
 
+## 2026-12-28 · Goyu on its own: free on both sides
+
+- **No AI service at all.** Goyu no longer uses Claude, Puter or any other AI. Nothing about your clothes or photos is sent to an AI, signed in or not, and it costs nobody anything. (The old server function stays switched off and unused.)
+- **The rulebook** (`src/ai/rulebook.js`): 49 stylist rules in 8 chapters (color, shape & proportion, fabric & weather, occasion, finishing touches, layering & how it's worn, family & kids, your taste). About 25 are new checks that now affect the rating: no white to a wedding, suede or pale hems in the rain, linen or bare legs in the cold, a scarf when cold, bag and shoes that agree, brown with black leather, one statement piece at a time, a belt hidden by an untucked top, easy clothes and running shoes for kids, and more. You can read all of it in **Settings → How Goyu styles**.
+- **Goyu's little brain** (`src/ai/taste.js`): a tiny on-device learner (logistic regression) that learns each person's taste from what they wear, rate, save and pass over. It nudges the ranking by at most ±4 points, so it chooses between good outfits but never overrules the weather, the occasion or the rulebook. It never learns from the sample closet. Settings shows what it leans toward, with a Reset button.
+- **A better automatic cut-out** (`src/ai/segment.js`): photos are now separated from their background with GrabCut (color models plus a graph cut), so a pale shirt on a white bed, a black dress on a dark floor, or a garment split by a shadow is no longer half cut off. On 9 test scenes with known answers, the match went from 0.00–1.00 (several under 0.6) to 0.96–1.00. The old flood fill stays as the fallback. Two more fixes at full size: thin straps (about 1.5 px) are grown back from the garment's own colors, and a crumb or bit of lint just touching a sleeve is separated and left out.
+- Tests: 153 unit tests (new: rulebook, little brain, cut-out, thin straps, touching lint); the tour test now expects 12 steps (the AI stylist step is gone); the Claude browser test is replaced by `noai.py` (no AI offered or contacted anywhere, the rulebook viewer, the brain learning and resetting).
+- Video re-filmed: the AI scene is now "Free, and all on your device", with the rulebook.
+
 ## Video: the AI stylist is Claude (2026-12-27)
 - Re-filmed: the AI scene now explains Claude (sign in, picks outfits, reads clothing photos, checked by the rules engine) instead of Puter and AI photos. 2:50, no sound.
 - The filming script now copes with the end of a month (it plans a day in the next month when the current one is nearly over).

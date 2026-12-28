@@ -27,7 +27,7 @@ export function MissingNotice({ missing, go, name }) {
 }
 
 export default function Create({ go, autoRun = false }) {
-  const { state, dispatch, owned, profile, personal } = useStore();
+  const { state, dispatch, owned, profile, personal, brain } = useStore();
   const toast = useToast();
   const ai = useClaudeStatus();
   const [choice, setChoice] = useState(() => freshen(state.draft.choice) || startChoice());
@@ -49,7 +49,7 @@ export default function Create({ go, autoRun = false }) {
   const anchor = anchorChoices.find((g) => g.id === anchorId) || null;
 
   async function run() {
-    const ctx = { ...contextOf(choice), personal: personal.rated ? personal : null };
+    const ctx = { ...contextOf(choice), personal: personal.rated ? personal : null, brain: brain?.ready ? brain : null };
     setBusy(true); setRes(null); setComparing(false); setSaved({});
     try {
       const [r] = await Promise.all([styleWithAI({ ctx, pool: owned, anchor }), new Promise((ok) => setTimeout(ok, 650))]); // let the reveal animation breathe
@@ -67,7 +67,15 @@ export default function Create({ go, autoRun = false }) {
 
   const savedOf = (i, r) => saved[i] || findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile)?.id;
 
+  const skipRef = useRef(null); // the little brain: once per set, the shown outfits she passed over
+  function noteSkips(i) {
+    const list = res.outfits.slice(0, 3);
+    if (skipRef.current === list || list.length < 2) return;
+    skipRef.current = list;
+    dispatch({ type: 'SKIP_OUTFITS', list: list.filter((_, j) => j !== i).map((r) => toSlots(r.outfit)) });
+  }
   function save(i, favorite = false) {
+    noteSkips(i);
     const r = res.outfits[i];
     const twin = findSavedOutfit(state.outfits, toSlots(r.outfit), state.activeProfile);
     if (twin) { setSaved((s) => ({ ...s, [i]: twin.id })); if (favorite && !twin.favorite) dispatch({ type: 'TOGGLE_FAVORITE', id: twin.id }); toast('Already in Saved Outfits'); return; }
@@ -117,7 +125,8 @@ export default function Create({ go, autoRun = false }) {
         <div className="create-go">
           <button className="btn accent" data-tour="create-go" onClick={run} disabled={busy}>{busy ? 'Styling…' : res ? 'Get 3 new outfits' : 'Get 3 outfits'}</button>
           <span className="tiny">
-            {ai.status === 'ready' ? `${ai.name} picks the outfits from the details of your clothes (type, colors, fabric, warmth…), not by looking at your photos; the rules engine checks every one before you see it.`
+            {ai.status === 'off' ? "Goyu's rulebook builds the outfits from your clothes' details, right here on your device, and its little brain leans toward what you like."
+              : ai.status === 'ready' ? `${ai.name} picks the outfits from the details of your clothes (type, colors, fabric, warmth…), not by looking at your photos; the rules engine checks every one before you see it.`
               : ai.status === 'signin' ? 'Sign in (top right, free) to have Claude, the AI stylist, pick your outfits. Until then the rules engine builds them.'
               : 'The AI stylist is not available right now, so the rules engine builds the outfits.'}
           </span>

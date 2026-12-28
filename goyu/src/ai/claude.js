@@ -196,6 +196,7 @@ export function getClaude() {
   if (disabledReason) return Promise.resolve(null);
   // Live site: Claude through goyu-ai. Inside the claude.ai preview, which blocks outside scripts, its Claude stands in.
   const inClaudeFrame = typeof window !== 'undefined' && !!window.claude && window.top !== window;
+  if (!AI_ON && !providerPromise) return Promise.resolve(null); // (tests can still plug in a stand-in)
   if (!providerPromise) providerPromise = (async () => (inClaudeFrame ? await fromClaudeAi() : null) || (await fromProxy()))();
   return providerPromise;
 }
@@ -226,9 +227,14 @@ const notify = () => listeners.forEach((f) => f());
 onAuthChange(() => notify()); // proxy availability depends on being signed in
 
 /** React hook: { status: 'checking'|'ready'|'offline', name } */
+/** Goyu is free on both sides: no AI service is used. Goyu's own rulebook and its little on-device brain do the
+ *  styling. (The AI code stays for later; switch this on only with a free, unlimited way to run it.) */
+export const AI_ON = false;
+
 export function useClaudeStatus() {
-  const [s, setS] = useState({ status: 'checking', name: '' });
+  const [s, setS] = useState(AI_ON ? { status: 'checking', name: '' } : { status: 'off', name: '' });
   useEffect(() => {
+    if (!AI_ON) return undefined;
     let alive = true;
     const check = () => getClaude().then((p) => {
       if (!alive) return;

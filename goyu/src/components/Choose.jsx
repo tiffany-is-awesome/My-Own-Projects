@@ -124,7 +124,7 @@ export function suitability(c, ctx) {
   return { occasion: `${word(occ)} for ${ctx.occasionLabel.toLowerCase()}`, weather: `${word(weather)} for ${ctx.weather.toLowerCase()} weather (${ctx.tempC}°C)` };
 }
 
-const SOURCE = { ai: 'Picked by Claude · checked by the rules engine', rules: 'Picked by the rules engine' };
+const SOURCE = { ai: 'Picked by Claude · checked by the rules engine', rules: 'Picked by Goyu’s rulebook' };
 
 /** One suggested outfit with explanation, alternatives and save. */
 export function OutfitCard({ result, ctx, pool, index, child = false, onReplace, onSave, onOpen, onWore, woreToday = false, saved, savedId }) {

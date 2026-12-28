@@ -4,6 +4,7 @@
 // told not to contradict these facts. See docs/ARCHITECTURE.md §4.2.
 
 import { cleanStyling, fastening } from '../data/styling.js';
+import { rulebookEffects } from './rulebook.js';
 import { hexToHsl, hueDistance, isNeutral, temperature } from './color.js';
 import { canLayer, slotOf } from '../data/closet.js';
 
@@ -606,7 +607,15 @@ export function critique(outfit, ctx, styling = null) {
     finish: finish(outfit, ctx),
   };
   // how it's worn (tucked, rolled, buttoned…) nudges the categories it affects
-  const effects = [...layeringEffects(outfit, ctx), ...(styling && Object.keys(styling).length ? stylingEffects(outfit, styling, ctx) : [])];
+  const worn = styling && Object.keys(styling).length ? stylingEffects(outfit, styling, ctx) : [];
+  const effects = [...layeringEffects(outfit, ctx), ...worn];
+  // the rulebook (rulebook.js): more stylist rules, each nudging one category
+  const book = rulebookEffects(outfit, ctx, styling);
+  for (const e of book) {
+    const r = results[e.pillar];
+    r.score = clamp(r.score + e.delta);
+    (e.delta >= 0 ? r.pros : r.cons).push(e.text);
+  }
   if (effects.length) {
     for (const e of effects) {
       const r = results[e.pillar];
@@ -624,13 +633,13 @@ export function critique(outfit, ctx, styling = null) {
   let overall = clamp(PILLARS.reduce((sum, p) => sum + results[p.id].score * p.weight, 0));
   if (breakers.length) overall = Math.min(overall, breakers.length > 1 ? 60 : 68);
   // …and always shows in the overall rating (even when a bigger problem caps it, or a category is already full)
-  if (effects.length) overall = clamp(overall + Math.round(effects.reduce((sum, e) => sum + e.delta, 0) * 0.5));
+  if (worn.length) overall = clamp(overall + Math.round(worn.reduce((sum, e) => sum + e.delta, 0) * 0.5));
   const items = pieces(outfit);
   const seasons = ['spring', 'summer', 'autumn', 'winter'].filter((s) => items.filter((i) => i.category !== 'accessory').every((i) => !i.seasons || i.seasons.includes(s)));
   const avgF = results.occasion.avg || 0;
 
   return {
-    ...(effects.length ? { styling: effects } : {}),
+    ...(effects.length || book.length ? { styling: [...effects, ...book.filter((e) => e.delta < 0)] } : {}),
     overall,
     dealBreakers: breakers.map((b) => b.text),
     pillars: PILLARS.map((p) => ({ ...p, ...results[p.id] })),

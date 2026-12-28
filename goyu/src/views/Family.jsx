@@ -161,7 +161,7 @@ function FamilyReview({ members, onPick, ctx }) {
           </>
         ) : ai.status === 'ready' ? (
           <button className="btn sm" disabled={asking} onClick={askAI}>{asking ? 'Asking the AI stylist…' : '✦ Ask the AI stylist for a family review'}</button>
-        ) : (
+        ) : ai.status === 'off' ? null : (
           <span className="tiny">{ai.status === 'signin' ? 'Sign in (top right) for the AI stylist\'s review of the family. The review above comes from Goyu\'s built-in rules.' : 'The review above comes from Goyu\'s built-in rules. The AI stylist isn\'t available right now.'}</span>
         )}
         {current?.error && <p className="tiny" style={{ color: 'var(--warn)' }}>{current.error}</p>}

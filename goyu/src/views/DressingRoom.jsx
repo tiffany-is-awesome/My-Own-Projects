@@ -242,7 +242,7 @@ export default function DressingRoom({ go, embedded = false }) {
             <div className="row"><span className="label">Formality</span>
               <span><Meter value={result.formalityMeter} /><span className="small">{result.formalityLabel} (target: {ctx.occasionLabel.toLowerCase()})</span></span></div>
             </div>
-          {ai.status !== 'ready' && <div className="ai-bar">
+          {!['ready', 'off'].includes(ai.status) && <div className="ai-bar">
             <span className="tiny">{ai.status === 'checking' ? 'Connecting to the AI stylist…' : ai.status === 'signin' ? 'Sign in (top right) to get the AI stylist\'s critique. Until then, the rules engine is critiquing.' : (ai.status === 'notsetup' ? 'The AI stylist isn\'t switched on yet, so the built-in rules engine is critiquing.' : 'The AI stylist is not connected here, so the built-in rules engine is critiquing.')}</span>
           </div>}
           <div style={{ borderTop: '1px solid var(--ink)' }}>
@@ -265,7 +265,7 @@ export default function DressingRoom({ go, embedded = false }) {
             ))}
           </div>
 
-          <p className="tiny" style={{ marginTop: 12 }}>The AI stylist's critique is grounded in Goyu’s measured facts (warmth, water resistance, formality), so it can add taste and nuance but not contradict the weather math. The alternatives and live score come from the rules engine. AI requests go to Google Gemini through Puter, only after you sign in with the Gemini button at the top (free, no key).</p>
+          <p className="tiny" style={{ marginTop: 12 }}>The critique comes from Goyu's rulebook (see Settings → How Goyu styles): measured facts like warmth, water resistance and formality, plus color, proportion and fit rules. Everything is worked out on your device.</p>
           </details>}
         </div>
       </div>

@@ -13,6 +13,8 @@ import { DEMO_FAMILY } from './data/family.js';
 import { SAMPLE_INSPIRATION } from './ai/inspiration.js';
 import { parseContext, DEFAULT_CONTEXT } from './ai/context.js';
 import { preferenceProfile } from './ai/insights.js';
+import { buildBrain } from './ai/taste.js';
+const noBrain = (c) => { if (!c || !c.brain) return c; const { brain, ...rest } = c; return rest; };
 import { critique } from './ai/critic.js';
 import { carry } from './carry.js';
 
@@ -38,6 +40,8 @@ export function initialState() {
     wardrobes: [],   // a person's groups of saved outfits: [{ id, profileId, name }] (e.g. Work, Home)
     plans: [],       // outfits planned on the calendar: [{ id, profileId, date, slots, name, outfitId?, tripId? }]
     trips: [],       // [{ id, profileId, name, start, end, occasion, weather }]
+    skips: [],       // outfits shown and passed over (for the little brain): [{ profileId, date, slots }]
+    brainSince: {},  // per person: the little brain learns only from this date on (Reset in Settings)
     history: [],     // outfits actually worn: [{ id, profileId, date, slots, context, outfitId?, rating?, tags? }]
     draft: { name: '', slots: emptySlots(), context: DEFAULT_CONTEXT, stage: { mode: 'flatlay', scene: 'tokyo-rain', customBg: null } },
   };
@@ -133,6 +137,7 @@ export function reducer(state, a) {
         ensembles: state.ensembles.map((e) => ({ ...e, members: e.members.filter((m) => m.profileId !== a.id) })).filter((e) => e.members.length),
         activeProfile: state.activeProfile === a.id ? ME : state.activeProfile,
         history: state.history.filter((h) => h.profileId !== a.id),
+        skips: (state.skips || []).filter((s) => s.profileId !== a.id),
         wardrobes: state.wardrobes.filter((w) => w.profileId !== a.id),
         plans: state.plans.filter((p) => p.profileId !== a.id),
         trips: state.trips.filter((t) => t.profileId !== a.id),
@@ -214,7 +219,7 @@ export function reducer(state, a) {
         id: src.id || uid('o'), name: a.name || src.name || 'Untitled look', ...(src.wardrobe ? { wardrobe: src.wardrobe } : {}), profileId: a.profileId || me, favorite: !!(a.favorite || src.favorite),
         ...(src.why ? { why: src.why } : {}), ...(src.source ? { source: src.source } : {}), ...(src.aiLook ? { aiLook: src.aiLook } : {}),
         ...(src.styling && Object.keys(src.styling).length ? { styling: src.styling } : {}),
-        slots: { ...emptySlots(), ...src.slots }, context: src.context || state.draft.context,
+        slots: { ...emptySlots(), ...src.slots }, context: noBrain(src.context || state.draft.context),
         stage: { ...(src.stage || { mode: 'flatlay' }), mode: src.stage?.mode === 'person' ? 'flatlay' : (src.stage?.mode || 'flatlay'), customBg: null, personPhoto: null },
         createdAt: Date.now(),
       };
@@ -273,6 +278,15 @@ export function reducer(state, a) {
       const date = a.entry.date || new Date().toISOString().slice(0, 10), who = a.entry.profileId || me;
       if (wornToday(state.history, a.entry.slots, who, date)) return state;
       return { ...state, history: [{ id: uid('w'), profileId: a.entry.profileId || me, date: a.entry.date || new Date().toISOString().slice(0, 10), slots: { ...emptySlots(), ...a.entry.slots }, context: a.entry.context || null, outfitId: a.entry.outfitId || null, createdAt: Date.now() }, ...state.history] };
+    }
+    case 'SKIP_OUTFITS': {
+      const date = new Date().toISOString().slice(0, 10);
+      const add = (a.list || []).map((slots) => ({ profileId: a.profileId || me, date, at: Date.now(), slots }));
+      return { ...state, skips: [...add, ...(state.skips || [])].slice(0, 400) };
+    }
+    case 'RESET_BRAIN': {
+      const pid = a.profileId || me;
+      return { ...state, skips: (state.skips || []).filter((s) => s.profileId !== pid), brainSince: { ...(state.brainSince || {}), [pid]: Date.now() } };
     }
     case 'RATE_WEAR': return { ...state, history: state.history.map((h) => (h.id === a.id ? { ...h, rating: a.rating ?? h.rating, tags: a.tags ?? h.tags, note: a.note ?? h.note } : h)) };
     case 'UPDATE_WEAR_DATE': return { ...state, history: state.history.map((h) => (h.id === a.id ? { ...h, date: a.date } : h)).sort((x, y) => (y.date || '').localeCompare(x.date || '')) };
@@ -370,7 +384,9 @@ export function StoreProvider({ children }) {
     const hasDemo = state.garments.some((g) => g.demo) || state.profiles.some((p) => p.demo);
     const historyOf = (pid) => state.history.filter((h) => h.profileId === pid);
     const personal = preferenceProfile(historyOf(profile.id), get);
-    return { state, dispatch, get, resolve, owned, pool, profile, closetOf, outfitsOf, scoreOf, hasDemo, historyOf, personal, deviceSave };
+    // Goyu's little brain for this person (taste.js): learned here, from her own choices only
+    const brain = buildBrain({ history: historyOf(profile.id), outfits: outfitsOf(profile.id), skips: (state.skips || []).filter((s) => s.profileId === profile.id), closet: owned, since: state.brainSince?.[profile.id] || null }, get);
+    return { state, dispatch, get, resolve, owned, pool, profile, closetOf, outfitsOf, scoreOf, hasDemo, historyOf, personal, brain, deviceSave };
   }, [state, deviceSave]);
 
   return <Ctx.Provider value={api}>{ready ? children : <div className="boot" aria-busy="true">Opening your closet…</div>}</Ctx.Provider>;

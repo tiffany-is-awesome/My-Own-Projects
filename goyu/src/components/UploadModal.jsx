@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AI_ON } from '../ai/claude.js';
 import CameraCapture, { usesNativeCamera } from './CameraCapture.jsx';
 import { Modal, useToast } from './common.jsx';
 import { useStore } from '../store.jsx';
@@ -174,7 +175,7 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId, star
               </li>
             ))}
           </ul>
-          <p className="tiny"><b>On this device:</b> background removal, cropping and color reading. <b>Sent to Claude</b> (Anthropic's AI, only when you're signed in to Goyu): the cut-out of each piece, to suggest its details. If a cut-out fails, the photo is <b>not</b> sent unless you ask.</p>
+          <p className="tiny"><b>All on this device:</b> background removal, cropping, color reading and the first guess of each piece's details. Your photos aren't sent to any AI.</p>
         </>
       )}
 
@@ -215,10 +216,10 @@ export default function UploadModal({ onClose, onSaved, ownerName, ownerId, star
                 <p style={{ marginTop: 10 }}>
                   {current.manual ? <span className="tiny">Added by hand. Pick the type and color; the rest is filled in for you and is optional.</span>
                     : current.taggedBy ? <span className="ai-badge">Details suggested by {current.taggedBy}</span>
-                    : <span className="tiny">The AI wasn't used, so only the color was measured. The type is a rough guess and the other details are placeholders: please check them.</span>}
+                    : <span className="tiny">Goyu measured the color. The type is a guess from the outline (or the file name), and the other details are what's typical for that type: please check them.</span>}
                 </p>
                 {current.item.cutout === 'kept-original' && <p className="small" style={{ color: 'var(--warn)' }}>The piece couldn't be separated from the background, so your photo is kept exactly as taken. Please check the color, which may include some of the background. A plain, contrasting background gives a clean cut-out.</p>}
-                {current.needsConsent && (
+                {current.needsConsent && AI_ON && (
                   <div className="consent">
                     <p className="small">Your photo was <b>not</b> sent to the AI. You can ask Claude to suggest the details from the <b>whole photo, including its background</b> (sent to Anthropic), or fill them in yourself.</p>
                     <button className="btn sm" disabled={current.asking} onClick={() => askWithFullPhoto(current)}>{current.asking ? 'Asking Claude…' : 'Ask Claude using the whole photo'}</button>
