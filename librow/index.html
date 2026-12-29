@@ -2871,7 +2871,7 @@ function decideBook(lines, list) {
   const can = (list || []).map(b => ({ b, m: b.m && b.m.hit ? b.m : scoreBook(b, cw) })).filter(({ b, m }) => {
     const t = wordsIn(b.title).filter(useful), who = folk(b); if (!m.hit || !t.length || !m.hit.length) return false;
     if (!(m.at > 0) || t.every(w => inn(w, who)) || (who.length && who.every(w => wordsIn(b.title).includes(w)))) return false; /* named after its author, or only mentioned in "author of ..." */
-    return m.cover >= .75 && (m.by ? m.score >= .72 && (m.at >= top * .15) : m.score >= .72 && m.strong >= 9 && m.told >= .8 && m.cover >= .95 && !who.length);
+    return m.cover >= .75 && (m.by ? m.score >= .72 && (m.at >= top * .15) : m.cover >= .95 && ((m.score >= .72 && m.strong >= 9 && m.told >= .8 && !who.length) || (t.length > 1 && m.strong >= 11 && m.at >= top * .8))); /* the whole title is there in big letters, only the writer isn't */
   }).map(x => ({ ...x, more: rest([...wordsIn(x.m.name || x.b.title), ...wordsIn(x.b.title), ...wordsIn(x.b.subtitle), ...folk(x.b)], .3) })).sort((a, z) => (a.more.length > 0) - (z.more.length > 0) || z.m.score - a.m.score);
   const nice = s => tidyTitle(s.replace(/(\p{Ll}{2})(\p{Lu}\p{Ll})/gu, "$1 $2").replace(/\s*-\s*$/, "").trim()), join = ls => ls.slice(0, 3).map(l => l.text).join(" ");
   const c = can[0], kin = (x, y) => folk(x).some(w => folk(y).some(z => alike(w, z)));
@@ -2888,7 +2888,9 @@ function decideBook(lines, list) {
   const clear = lines.filter(l => !AD_LINE.test(l.text) && l.size >= top * .15), said = clear.flatMap(l => wordsIn(l.text)), glued = said.join(""), whole = n => { const ws = wordsIn(n).filter(w => w.length > 1); return ws.length > 1 && ws.every(w => said.includes(w) || (w.length > 4 && glued.includes(w))); };
   const by = (list || []).flatMap(b => b.author_name || []).find(whole) || "", name = wordsIn(by), mine = lines.filter(l => /^\W*(by|ni|nina)\s*(?=\p{Lu})/iu.test(l.text)).flatMap(l => wordsIn(l.text));
   const big = ls => { const t = Math.max(0, ...ls.map(l => l.size)); return ls.filter(l => l.size >= t * .45); }, free = rest([...name, ...mine], .15);
-  const t = nice(join(big(free))) || nice(titleFromCover(lines));
+  let t = nice(join(big(free)));
+  if (!t && !by) t = nice(titleFromCover(lines)); /* only the writer's name could be read: no title is better than a wrong one */
+  if (by && wordsIn(t).filter(useful).every(w => inn(w, name))) t = "";
   /* a misread or half-read title ("The Gruffa", "Ouphoria") is close to a real one */
   const flat = x => wordsIn(String(x).split(/\s*[:(]/)[0]).filter(w => !/^(the|a|an|ang|mga)$/.test(w)).join(""), t0 = flat(t), slips = (x, y) => { let p = [...Array(y.length + 1).keys()]; for (let n = 1; n <= x.length; n++) { const q = [n]; for (let k = 1; k <= y.length; k++) q[k] = Math.min(p[k] + 1, q[k - 1] + 1, p[k - 1] + (x[n - 1] === y[k - 1] ? 0 : 1)); p = q; } return p[y.length]; };
   const near = t0.length < 4 ? null : list.find(b => { const z = flat(b.title), who = (b.author_name || []).flatMap(wordsIn); if (z.length < 4 || /^summary of|study guide/i.test(b.title) || (by && who.length && !sameWriter(by, b.author_name[0]))) return false; return (z.startsWith(t0) && t0.length >= Math.max(5, z.length * .7)) || slips(z, t0) <= (by ? Math.floor(z.length / 4) : Math.floor(z.length / 7)); });
@@ -2994,29 +2996,88 @@ function drawReaderBox() {
 }
 async function showReaderBox() { if (!readerGet && await readerHere()) readerGet = "ready"; drawReaderBox(); }
 
+/* --- "Send photos to Claude": the whole pile at once, and no counting ---
+   Every photo leaves a small fingerprint, so picking the same photo again just skips it. Claude opens the photos later and fills the shelf. */
+let boxRows = null, boxRun = null;
+/* 16 x 16 comparisons of light and dark: the same photo always gives (nearly) the same 64 letters */
+async function photoPrint(bytes) {
+  const url = URL.createObjectURL(jpgBlob(bytes)), img = new Image();
+  try {
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("Couldn't read that photo")); img.src = url; });
+    const c = document.createElement("canvas"); c.width = 17; c.height = 16; const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, 17, 16); const D = g.getImageData(0, 0, 17, 16).data, l = i => D[i * 4] * .3 + D[i * 4 + 1] * .59 + D[i * 4 + 2] * .11; c.width = c.height = 0;
+    let out = ""; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x += 4) { let n = 0; for (let k = 0; k < 4; k++) n = n * 2 + (l(y * 17 + x + k) > l(y * 17 + x + k + 1) ? 1 : 0); out += n.toString(16); }
+    return out;
+  } finally { URL.revokeObjectURL(url); img.src = ""; }
+}
+const BITS = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4];
+function samePrint(a, b) { if (a.length !== b.length) return false; let n = 0; for (let i = 0; i < a.length && n <= 6; i++) n += BITS[parseInt(a[i], 16) ^ parseInt(b[i], 16)]; return n <= 6; }
+async function loadBox() {
+  let all = []; for (let from = 0; ; from += 1000) { let q = db.from("librow_photo_box").select("hash,status").order("id"); if (q.range) q = q.range(from, from + 999); const { data, error } = await q; if (error) throw error; all = all.concat(data || []); if (!q.range || (data || []).length < 1000) break; }
+  boxRows = all; drawBox();
+}
+async function sendPhotos(files) {
+  if (boxRun) return; const r = boxRun = { all: files.length, at: 0, sent: 0, old: 0, bad: 0, stop: false, say: "" }; drawBox(); let lock = null;
+  try { lock = await navigator.wakeLock.request("screen"); } catch (e) { /* the screen may dim, that's all */ }
+  try {
+    for (let n = 0; ; n++) try { await loadBox(); break; } catch (err) { if (n >= 3) throw err; await napFor(1500 * (n + 1)); }
+    let misses = 0;
+    for (const f of files) {
+      if (r.stop) break;
+      try {
+        const { pic } = await photoCopies(f), hash = await photoPrint(pic);
+        if (boxRows.some(b => samePrint(b.hash, hash))) r.old++;
+        else {
+          for (let n = 0; ; n++) try {
+            const url = await uploadCover(pic), { error } = await db.from("librow_photo_box").insert({ path: url.split("/").pop(), hash, status: "new" }); if (error && error.code !== "23505") throw error; break;
+          } catch (err) { if (n >= 3 || r.stop) { err.net = 1; throw err; } r.say = "The internet is slow. Trying again..."; drawBox(); await napFor(2000 * (n + 1)); }
+          boxRows.push({ hash, status: "new" }); r.sent++;
+        }
+        misses = 0; r.say = "";
+      } catch (err) { r.bad++; readerNote("send", { error: String(err && err.message || err), type: f.type, size: f.size }); if (err.net && ++misses >= 3) { r.say = "The internet dropped out."; break; } }
+      r.at++; drawBox();
+    }
+  } catch (err) { r.say = "Couldn't reach Lib'row. Check the internet."; readerNote("send", { error: String(err && err.message || err) }); }
+  if (lock) lock.release().catch(() => {});
+  const left = r.all - r.sent - r.old, bits = [`${r.sent} new photo${r.sent === 1 ? "" : "s"} sent`]; if (r.old) bits.push(`${r.old} skipped, because you sent ${r.old === 1 ? "it" : "them"} before`);
+  boxRun = null; boxSay = `${bits.join(". ")}.${left ? ` ${left} didn't go through. ${r.say} Just pick the same photos again: the ones that arrived get skipped.` : " All done! Now tell Claude in the chat."}`; drawBox();
+}
+let boxSay = "";
+function drawBox() {
+  const el = $("sendBox"); if (!el) return; const r = boxRun, c = s => (boxRows || []).filter(b => b.status === s).length, all = (boxRows || []).length, pct = r ? Math.round(r.at / r.all * 100) : 0;
+  const count = all ? `<p style="margin:10px 0 0"><b>${all} sent so far.</b> ${c("added")} on your shelf${c("skipped") ? `, ${c("skipped")} duplicate${c("skipped") === 1 ? "" : "s"} left out` : ""}, ${c("new") + c("ask")} waiting for Claude.</p>` : "";
+  el.innerHTML = r ? `<h3>Sending your photos</h3><p role="status"><b>${r.at} of ${r.all}</b> done${r.old ? `, ${r.old} sent before` : ""}. ${esc(r.say)}</p><div style="height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0"><div style="height:100%;width:${pct}%;background:var(--main)"></div></div><p>Keep this page open. If it stops, pick the same photos again and it carries on.</p><button type="button" class="btn light small" id="sendStop">Stop</button>`
+    : `<h3>Send photos to Claude</h3><p>Pick your whole pile, one book in each photo. Photos you sent before are skipped, so you never have to keep track.</p>${boxSay ? `<p role="status"><b>${esc(boxSay)}</b></p>` : ""}<label class="btn" for="sendPics">Choose photos to send</label><input id="sendPics" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px">${count}`;
+  const p = $("sendPics"), s = $("sendStop"); if (p) p.onchange = e => { const f = [...e.target.files]; e.target.value = ""; boxSay = ""; if (f.length) sendPhotos(f); }; if (s) s.onclick = () => { r.stop = true; s.disabled = true; s.textContent = "Stopping..."; };
+}
+
 /* --- the reader itself, in the background so the page stays quick --- */
 let readerRest = null, readerCount = 0;
 function stopReader(why) { clearTimeout(readerRest); if (readerJob) readerJob.terminate(); readerJob = null; readerCount = 0; readerWait.forEach(w => w[1](new Error(why || "Stopped"))); readerWait.clear(); }
 /* the reader gets a fresh start now and then, because a phone doesn't get its memory back otherwise */
-async function readSafely(d) {
+async function readSafely(d, again) {
   for (let n = 1; ; n++) {
     const t = Date.now(); let slow;
     try {
       const img = await photoPixels(d.big || d.pic || d.blob), limit = new Promise((_, no) => { slow = setTimeout(() => no(new Error("The title reader got stuck")), readerCount ? 60000 : 180000); });
-      const lines = await Promise.race([readWords(img), limit]); readerCount++; if (isPhone && readerCount >= 8) stopReader(); else readerRest = setTimeout(() => stopReader(), 60000);
+      const lines = await Promise.race([readWords(img, again), limit]); readerCount++; if (isPhone && readerCount >= 8) stopReader(); else readerRest = setTimeout(() => stopReader(), 60000);
       return lines;
     } catch (err) { stopReader(); readerNote("read", { error: String(err && err.message || err), ms: Date.now() - t, try: n }); if (n >= 2 || !drafts.includes(d)) throw err; await napFor(800); } finally { clearTimeout(slow); }
   }
 }
 let readerJob = null, readerN = 0; const readerWait = new Map();
-function readWords(img) {
+function readWords(img, again) {
   if (!readerJob) {
     readerJob = new Worker("lib/title-reader.js");
     readerJob.onmessage = e => { const w = readerWait.get(e.data.id); readerWait.delete(e.data.id); if (w) e.data.error ? w[1](new Error(e.data.error)) : w[0](e.data.lines); };
     readerJob.onerror = () => { readerWait.forEach(w => w[1](new Error("The title reader couldn't start"))); readerWait.clear(); readerJob = null; };
   }
   clearTimeout(readerRest); const at = f => new URL("lib/" + f, document.baseURI).href;
-  return new Promise((ok, no) => { const id = ++readerN; readerWait.set(id, [ok, no]); readerJob.postMessage({ id, img, paths: { ort: at("ort.wasm.min.js"), wasm: at(""), det: at("find-text.onnx"), rec: at("read-text.onnx"), letters: at("letters.json"), engine: at("ort-wasm-simd-threaded.wasm") } }, [img.data.buffer]); });
+  return new Promise((ok, no) => { const id = ++readerN; readerWait.set(id, [ok, no]); readerJob.postMessage({ id, img, again, paths: { ort: at("ort.wasm.min.js"), wasm: at(""), det: at("find-text.onnx"), rec: at("read-text.onnx"), letters: at("letters.json"), engine: at("ort-wasm-simd-threaded.wasm") } }, [img.data.buffer]); });
+}
+/* slanted titles, huge letters: worth a slower second look before settling for a guess */
+async function readHarder(d) {
+  if (d.hard || !(d.big || d.pic)) return null; d.hard = 1; const t = Date.now();
+  try { const lines = await readSafely(d, true), r = await findByCover(lines, askList); readerNote("again", { lines: lines.slice(0, 25).map(l => [l.text, Math.round(l.size * 1000), Math.round(l.conf * 100)]), ms: Date.now() - t }); return { lines, got: r }; } catch (err) { return null; }
 }
 async function photoPixels(file) {
   if (file instanceof ArrayBuffer) file = jpgBlob(file); if (!file) throw new Error("The phone lost this photo");
@@ -3037,7 +3098,7 @@ async function runReader() {
   try {
     while ((d = drafts.find(x => x.state === "reading"))) {
       const t = Date.now();
-      try { if (heavyPhoto(d.id)) throw new Error("This photo was too much for the phone"); d.lines = await readSafely(d); d.ms = Date.now() - t; if (d.state === "reading") d.state = "looking"; delete d.big; }
+      try { if (heavyPhoto(d.id)) throw new Error("This photo was too much for the phone"); d.lines = await readSafely(d); d.ms = Date.now() - t; if (d.state === "reading") d.state = "looking"; }
       catch (err) { d.state = "ready"; d.lookup = "failed"; d.why = "read"; d.unsure = true; if (!d.pic && !d.blob) d.lost = 1; }
       photoDone();
       drawCard(d); runLookups();
@@ -3049,19 +3110,23 @@ async function runLookups() {
   try {
     while ((d = drafts.find(x => x.state === "looking"))) {
       let got = null; try { got = await findByCover(d.lines || [], askList); } catch (err) { /* offline or busy */ d.asks = (d.asks || 0) + 1; readerNote("look", { error: String(err && err.message || err), try: d.asks }); if (d.asks < 4 && drafts.includes(d)) { await napFor(4000 * d.asks); continue; } }
+      if (got && !got.sure) {
+        const more = await readHarder(d);
+        if (more) { const a = decideBook(d.lines || [], got.list), b = decideBook(more.lines, more.got.list); if (more.got.sure || (b.exact && !a.exact) || (!a.exact && b.title)) { got = more.got; d.lines = more.lines; delete d._set; } }
+      }
       if (got && !got.sure) { /* a second list, for books the first one doesn't have */
         const have = new Set(got.list.map(b => bareTitle(b.title) + wordsIn((b.author_name || [])[0]).pop())), more = (await appleGuess(d.lines || []).catch(() => [])).filter(b => !have.has(bareTitle(b.title) + wordsIn(b.author_name[0]).pop()));
         const best = got.list[0] && got.list[0].m ? got.list[0].m.score : 0; got.list = [...more.filter(b => b.m.score > best), ...got.list.slice(0, more.length ? 4 : 6), ...more.filter(b => b.m.score <= best)];
       }
       if (d.state !== "looking") continue;
-      d.state = "ready"; d.asks = 0; d.match = got ? got.list.map(slimBook) : [];
+      d.state = "ready"; d.asks = 0; delete d.big; d.match = got ? got.list.map(slimBook) : [];
       readerNote("card", { lines: (d.lines || []).slice(0, 25).map(l => [l.text, Math.round(l.size * 1000), Math.round(l.conf * 100)]), result: !got ? "failed" : got.sure ? "found" : got.list.length ? "choices" : "nothing", books: d.match.slice(0, 3).map(b => b.title), ms: d.ms });
       if (!got) { d.lookup = "failed"; d.why = "look"; d.unsure = true; }
       else if (got.sure) { d.lookup = "found"; d.open = false; d.key = got.list[0].key; d.subjects = d.match[0].subject; d.fill = 1; fillDraft(d, fromList(got.list[0])); }
       else {
         const c = decideBook(d.lines || [], got.list); d.vague = !!c.vague; d.unsure = false; d.open = !c.title; d.lookup = !c.title ? "none" : c.exact ? "best" : "guess"; d.key = "";
         if (c.exact) { d.key = c.book.key || ""; d.subjects = slimBook(c.book).subject; fillDraft(d, fromList(c.book)); d.fill = 1; }
-        else if (c.title) { if (!d.data.title) d.data.title = c.title; if (!d.data.author) d.data.author = c.author || ""; if (c.book && !(d.data.categories || []).length) d.data.categories = guessCats(c.book.subject || []); d.fill = 1; }
+        else if (c.title || c.author) { if (!d.data.title) d.data.title = c.title; if (!d.data.author) d.data.author = c.author || ""; if (c.book && !(d.data.categories || []).length) d.data.categories = guessCats(c.book.subject || []); d.fill = 1; }
         startGuess(d);
       }
       drawCard(d); runFills();
@@ -3177,7 +3242,7 @@ function cardSay(d) {
   if (d.lookup === "best") return ["ok", "This is my best match. Ready to save."];
   if (d.lookup === "guess" && d.data.title && !d.open) return ["ok", "Not in the free lists, so the title is copied from the cover. Ready to save."];
   if (d.data.title && !d.open) return ["ok", "Ready to save."];
-  return ["wait", d.lookup === "none" ? "I couldn't read this cover. Type a few letters of its title." : "Type a few letters of the title, then tap the right book."];
+  return ["wait", d.lookup === "none" ? (d.data.author ? "I could only read the writer's name. Type a few letters of the title." : "I couldn't read this cover. Type a few letters of its title.") : "Type a few letters of the title, then tap the right book."];
 }
 function cardHTML(d, i) {
   const x = d.data, [cls, say] = cardSay(d), b = (a, t, l = 1) => `<button type="button" class="btn${l ? " light" : ""} small" data-act="${a}">${t}</button>`, busy = ["reading", "looking"].includes(d.state);
@@ -3241,7 +3306,8 @@ function renderScan() {
   findTwins();
   const y = window.scrollY, left = drafts.filter(d => d.state !== "saved").length;
   $("tabBody").innerHTML = `
-    <label class="drop" for="photos"><h3>Add your books from photos</h3>
+    <div class="drop" id="sendBox" style="cursor:default;margin-bottom:18px"></div>
+    <label class="drop" for="photos"><h3>Or let Lib'row read them by itself</h3>
       <p>Choose as many front cover photos as you like, one photo for each book. I'll read each title and look the book up.</p><span class="btn">Choose photos</span>
       <input id="photos" type="file" accept="image/*" multiple></label>
     <p id="photoState" role="status" aria-live="polite" style="font-weight:700;margin:10px 2px 0"></p>
@@ -3254,7 +3320,7 @@ function renderScan() {
     <div class="drafts" id="cardList">${drafts.map((d, i) => !onlyAsk || needsLook(d) ? cardHTML(d, i) : "").join("")}</div>`;
   renderGuide();
   if (y !== window.scrollY) window.scrollTo(0, y);
-  loadCards(); countCards(); showReaderBox();
+  loadCards(); countCards(); showReaderBox(); drawBox(); if (!boxRun) loadBox().catch(() => {});
   $("addBlank").onclick = () => { onlyAsk = false; drafts.unshift(newDraft()); renderScan(); const t = $("d0title"); if (t) t.focus(); };
   $("photos").onchange = e => { const f = [...e.target.files]; e.target.value = ""; onlyAsk = false; if (f.length) addPhotos(f); };
   $("cardList").onclick = cardClick;
