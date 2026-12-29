@@ -2427,7 +2427,8 @@ function shrink(file, max = 900) {
 }
 async function uploadCover(blob) {
   const path = `${crypto.randomUUID()}.jpg`;
-  const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  const bytes = blob instanceof ArrayBuffer ? blob : await blobBytes(blob), send = () => db.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: false }).catch(error => ({ error }));
+  let { error } = await send(); if (error && !error.statusCode) { await napFor(1500); error = (await send()).error; if (error && /409|exist/i.test(error.statusCode + error.message)) error = null; /* the first try did arrive */ }
   if (error) throw error;
   return db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
@@ -2856,7 +2857,157 @@ async function fillFirst(d) {
   startGuess(d);
 }
 
+/* --- deciding by itself, without asking ---
+   Takes the best book from the list. When the cover says more than that book's title ("Whatever After" + "Fairest of All"), it's another book of the series: the words on the cover win then.
+   exact = this very book; otherwise only its author and kind are used. */
+const AD_LINE = /author(s|ed)? of|creator of|autor(a)? de|best ?-?sell|new york times|edition|edici|colecci|anniversary|translat|traduc|edited|read by|published|publish(ing|er)|imprint|\bpress\b|\bbooks?$|\bbook (one|two|three|\d+)|www\.|\.com\b|unabridged|award|winner|recommend|copyright|material|\bseries\b|company|library|\bprice\b|\bnovela?\b|narrativ|illus|lustrat|pictures by|scholastic|puffin|penguin|harper|random house|branches|anagrama|tusquets|salamandra|\bdestino\b|\blumen\b|cegal|years|readers?\b|\bpor el\b|\bdrama\b|now a |^[\"“'‘*-]|[\"”]$|[!.?].*[.!?]$/i;
+const SERIES_ONLY = /^(the )?(goosebumps( horror ?land)?|dork diaries|(lego )?ninjago|lego( star wars| city| friends| ninjago)?|geronimo stilton|thea stilton|diary of a wimpy kid|magic tree house|captain underpants|dog man|pok[eé]mon|minecraft|barbie|peppa pig|paw patrol|hello kitty|disney( princess)?|star wars|thomas (and|&) friends|the baby-?sitters club|nancy drew|the hardy boys|sweet valley( high| twins)?|animorphs|warriors|rainbow magic|beast quest|horrid henry|my weird school|the boxcar children|percy jackson( and the olympians)?|harry potter|the land of stories|wings of fire|the 39 clues|i survived|who was|amelia bedelia|junie b\.? jones|clifford|arthur|berenstain bears|the berenstain bears|dr\.? seuss|winx club|w\.?i\.?t\.?c\.?h\.?|precious hearts romances|tinkle|naruto|one piece)$/i;
+function decideBook(lines, list) {
+  const plain = t => String(t || "").replace(/[®™©]/g, ""); list = (list || []).map(b => ({ ...b, title: plain(b.title), author_name: (b.author_name || []).map(plain) }));
+  const cw = coverWords(lines), top = cw.length ? Math.max(...cw.map(c => c.size)) : 0, useful = w => w.length > 2 && !SMALL_WORDS.has(w) && !COVER_NOISE.test(w), folk = b => (b.author_name || []).flatMap(wordsIn).filter(w => w.length > 2);
+  const inn = (w, ws) => ws.some(x => alike(w, x)) || (w.length > 3 && ws.join("").includes(w));
+  /* readable lines that say something the title and the author don't */
+  const rest = (words, min) => lines.filter(l => l.conf > .8 && l.size >= top * min && !AD_LINE.test(l.text)).map(l => ({ l, ws: wordsIn(l.text).filter(useful) })).filter(({ ws }) => ws.length && ws.join("").length >= 4 && ws.filter(w => !inn(w, words) && !words.some(x => x.length > 3 && w.includes(x))).length > ws.length / 2).map(x => x.l);
+  const can = (list || []).map(b => ({ b, m: b.m && b.m.hit ? b.m : scoreBook(b, cw) })).filter(({ b, m }) => {
+    const t = wordsIn(b.title).filter(useful), who = folk(b); if (!m.hit || !t.length || !m.hit.length) return false;
+    if (!(m.at > 0) || t.every(w => inn(w, who)) || (who.length && who.every(w => wordsIn(b.title).includes(w)))) return false; /* named after its author, or only mentioned in "author of ..." */
+    return m.cover >= .75 && (m.by ? m.score >= .72 && (m.at >= top * .15) : m.score >= .72 && m.strong >= 9 && m.told >= .8 && m.cover >= .95 && !who.length);
+  }).map(x => ({ ...x, more: rest([...wordsIn(x.m.name || x.b.title), ...wordsIn(x.b.title), ...wordsIn(x.b.subtitle), ...folk(x.b)], .3) })).sort((a, z) => (a.more.length > 0) - (z.more.length > 0) || z.m.score - a.m.score);
+  const nice = s => tidyTitle(s.replace(/(\p{Ll}{2})(\p{Lu}\p{Ll})/gu, "$1 $2").replace(/\s*-\s*$/, "").trim()), join = ls => ls.slice(0, 3).map(l => l.text).join(" ");
+  const c = can[0], kin = (x, y) => folk(x).some(w => folk(y).some(z => alike(w, z)));
+  if (c) {
+    /* is it the name of a series? Then other books by this writer have it in their titles too, or it's a brand like LEGO */
+    const own = wordsIn(c.b.title).filter(useful), others = (list || []).filter(b => b !== c.b && kin(b, c.b) && wordsIn(b.title).filter(useful).length > own.length && own.every(w => inn(w, [...wordsIn(b.title), ...wordsIn(b.subtitle), ...(b.alternative_title || []).slice(0, 5).flatMap(wordsIn)]))).length;
+    const big = c.more.filter(l => l.size >= Math.max(top * .3, c.m.at * .28)), tail = big.filter(l => !/\bby\b|photograph|\d{4,}|[|#]/i.test(l.text)), tl = tail.length ? Math.max(...tail.map(l => l.size)) : 0, tt = tail.filter(l => l.size >= tl * .6);
+    if (tt.length && others && own.length <= 6 && join(tt).replace(/[^\p{L}]/gu, "").length >= 6) return { title: `${tidyTitle(c.b.title).split(/\s*[:(]/)[0]}: ${nice(join(tt))}`, book: c.b, author: (c.b.author_name || [])[0] || "", exact: false };
+    /* a famous series name alone is not a title yet: add the words that tell the books apart */
+    if (SERIES_ONLY.test(c.b.title.trim())) { const known = [...wordsIn(c.b.title), ...wordsIn(c.m.name)], m = [...new Set([...rest([...known, ...folk(c.b)], .1), ...rest(folk(c.b), .1).filter(l => { const w = wordsIn(l.text).filter(x => x.length > 2); return w.length > 1 && w.some(x => !known.includes(x)) && !w.every(x => known.includes(x)); })])].filter(l => wordsIn(l.text).length > 1 || l.size > top * .3), z = m.length ? Math.max(...m.map(l => l.size)) : 0, add = nice(join(m.filter(l => l.size >= z * .5))); if (add) return { title: `${tidyTitle(c.b.title)}: ${add}`, book: c.b, author: /^lego/i.test((c.b.author_name || [])[0] || "") ? "" : (c.b.author_name || [])[0] || "", exact: false }; }
+    return { title: tidyTitle(c.b.title), book: c.b, exact: true, vague: big.length > 0 }; /* vague = the cover says more, so two of these can be different books */
+  }
+  /* no book fits: the big words that aren't a name */
+  const clear = lines.filter(l => !AD_LINE.test(l.text) && l.size >= top * .15), said = clear.flatMap(l => wordsIn(l.text)), glued = said.join(""), whole = n => { const ws = wordsIn(n).filter(w => w.length > 1); return ws.length > 1 && ws.every(w => said.includes(w) || (w.length > 4 && glued.includes(w))); };
+  const by = (list || []).flatMap(b => b.author_name || []).find(whole) || "", name = wordsIn(by), mine = lines.filter(l => /^\W*(by|ni|nina)\s*(?=\p{Lu})/iu.test(l.text)).flatMap(l => wordsIn(l.text));
+  const big = ls => { const t = Math.max(0, ...ls.map(l => l.size)); return ls.filter(l => l.size >= t * .45); }, free = rest([...name, ...mine], .15);
+  const t = nice(join(big(free))) || nice(titleFromCover(lines));
+  /* a misread or half-read title ("The Gruffa", "Ouphoria") is close to a real one */
+  const flat = x => wordsIn(String(x).split(/\s*[:(]/)[0]).filter(w => !/^(the|a|an|ang|mga)$/.test(w)).join(""), t0 = flat(t), slips = (x, y) => { let p = [...Array(y.length + 1).keys()]; for (let n = 1; n <= x.length; n++) { const q = [n]; for (let k = 1; k <= y.length; k++) q[k] = Math.min(p[k] + 1, q[k - 1] + 1, p[k - 1] + (x[n - 1] === y[k - 1] ? 0 : 1)); p = q; } return p[y.length]; };
+  const near = t0.length < 4 ? null : list.find(b => { const z = flat(b.title), who = (b.author_name || []).flatMap(wordsIn); if (z.length < 4 || /^summary of|study guide/i.test(b.title) || (by && who.length && !sameWriter(by, b.author_name[0]))) return false; return (z.startsWith(t0) && t0.length >= Math.max(5, z.length * .7)) || slips(z, t0) <= (by ? Math.floor(z.length / 4) : Math.floor(z.length / 7)); });
+  if (near) return { title: tidyTitle(near.title), book: near, exact: true };
+  return { title: t, author: by, book: null, exact: false, vague: wordsIn(t).filter(useful).length < 2 };
+}
+
+/* --- photos are kept as plain bytes ---
+   An iPhone can lose hold of a picture file after a while or after a refresh: reading and saving it then fails. Bytes always stay ours. */
+const blobBytes = b => b.arrayBuffer ? b.arrayBuffer().catch(() => blobBytesOld(b)) : blobBytesOld(b);
+const blobBytesOld = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error("The phone lost this photo")); r.readAsArrayBuffer(b); });
+const jpgBlob = bytes => new Blob([bytes], { type: "image/jpeg" });
+/* one look at the big photo gives both sizes: 1600 for reading, 900 for the cover */
+async function photoCopies(file) {
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("Couldn't read that photo")); img.src = url; });
+    const copy = async (from, w, h, max, q) => {
+      const s = Math.min(1, max / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s)); c.getContext("2d").drawImage(from, 0, 0, c.width, c.height);
+      const b = await new Promise(r => c.toBlob(r, "image/jpeg", q)); if (!b) throw new Error("Couldn't read that photo"); return [c, await blobBytes(b)];
+    };
+    const free = c => { c.width = c.height = 0; }; /* phones have little room for pictures */
+    const [c1, big] = await copy(img, img.naturalWidth, img.naturalHeight, 1600, .88), [c2, pic] = await copy(c1, c1.width, c1.height, 900, .82); free(c1); free(c2);
+    return { big, pic };
+  } finally { URL.revokeObjectURL(url); img.src = ""; }
+}
+function setPhoto(d, p) { if (d.preview) URL.revokeObjectURL(d.preview); d.big = p.big; d.pic = p.pic; d.blob = jpgBlob(p.pic); d.preview = URL.createObjectURL(d.blob); delete d.lost; }
+/* a small diary for fixing things: what was read and what failed. Words only, no photos, and only the owner can see it */
+const isPhone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || ""));
+function readerNote(step, info) { try { db.from("librow_reader_log").insert({ device: navigator.userAgent.slice(0, 200), step, info }).then(() => {}, () => {}); } catch (err) { /* never in the way */ } }
+/* a photo that keeps closing the page gets skipped after two tries */
+function heavyPhoto(id) { try { const [k, n] = (localStorage.getItem("librow_reading") || "").split("|"), t = k === String(id) ? Number(n) + 1 : 1; localStorage.setItem("librow_reading", id + "|" + t); return t > 2; } catch (e) { return false; } }
+const photoDone = () => { try { localStorage.removeItem("librow_reading"); } catch (e) { /* private window */ } };
+
+/* --- the same book twice? ---
+   In this pile (two photos of one book) or already on the shelf. Those are left out of Save all without a question; one tap keeps a real second copy. */
+let twins = new Map();
+/* how much of the words two covers share, 0 to 1 */
+function overlap(a, b) { const s = coverSet(a), z = coverSet(b); if (!s.size || !z.size) return 0; let n = 0; s.forEach(w => { if (z.has(w)) n++; }); if (Math.min(s.size, z.size) < 3) return n === s.size && n === z.size ? 1 : 0; return n / (s.size + z.size - n); }
+const coverSet = d => d._set && d._set.n === (d.lines || []).length ? d._set.s : (d._set = { n: (d.lines || []).length, s: new Set((d.lines || []).filter(l => l.conf > .75).flatMap(l => wordsIn(l.text)).filter(w => w.length > 2 && !SMALL_WORDS.has(w))) }).s;
+function findTwins() {
+  const out = new Map(), byTitle = new Map(), known = d => !(d.unsure && d.lookup !== "guess") && headTitle(d.data.title), put = (m, k, v) => m.has(k) ? m.get(k).push(v) : m.set(k, [v]);
+  const shelf = new Map(), list = books.concat(typeof adminBooks === "undefined" ? [] : adminBooks.filter(b => !books.some(x => x.id === b.id))).filter(b => !b.deleted_at); list.forEach(b => put(shelf, headTitle(b.title), b));
+  const order = drafts.filter(d => !["reading", "looking"].includes(d.state)).sort((a, b) => a.id - b.id), early = [];
+  const sameName = (t1, a1, t2, a2) => titleFit(t1, t2) && (!String(a1 || "").trim() || !String(a2 || "").trim() || sameWriter(a1, a2));
+  for (const d of order) {
+    const t = known(d), x = d.data; let hit = null; if (d.state === "saved") { early.push(d); if (t) put(byTitle, t, d); continue; }
+    if (t) { const b = !d.vague && (shelf.get(t) || []).find(b => sameName(b.title, b.author, x.title, x.author)); if (b) hit = { on: "shelf", title: b.title }; }
+    if (!hit && t) { const o = (byTitle.get(t) || []).find(o => ((d.vague || o.vague) ? overlap(d, o) >= .6 : 1) && ((d.key && o.key === d.key) || sameName(o.data.title, o.data.author, x.title, x.author))); if (o) hit = { on: "pile", title: o.data.title }; }
+    const s = coverSet(d);
+    if (!hit && s.size >= 3 && (!t || (d.lookup === "guess" && !d.vague))) {
+      const b = list.find(b => { const w = wordsIn(b.title).filter(w => w.length > 2 && !SMALL_WORDS.has(w)), n = wordsIn(b.author).filter(w => w.length > 2).pop(); return w.length && (w.length > 1 || w[0].length > 5) && w.every(y => s.has(y)) && (n ? s.has(n) : w.length > 1); }); if (b) hit = { on: "shelf", title: b.title };
+    }
+    if (!hit && [...s].join("").length >= 6) { const o = early.find(o => !(t && known(o) && o.lookup === "found" && d.lookup === "found") && (o.lookup === "best" && d.lookup === "best" && headTitle(o.data.title) !== t ? overlap(d, o) >= .95 : overlap(d, o) >= .75)); if (o) hit = { on: "pile", title: known(o) ? o.data.title : "" }; }
+    if (hit && !d.dupOk) out.set(d.id, hit); early.push(d); if (t) put(byTitle, t, d);
+  }
+  return twins = out;
+}
+const isTwin = d => d.state === "ready" && twins.has(d.id) && !d.dupOk && !d.fill;
+/* start over: an empty table for the next pile. Saved books stay on the shelf */
+function startOver() {
+  const old = drafts; drafts = []; onlyAsk = false; twins = new Map(); photoDone(); old.forEach(d => { clearTimeout(cardLater.get(d.id)); cardLater.delete(d.id); }); cardBox("readwrite", s => s.clear()).catch(() => {}); stopReader(); renderScan();
+  const n = old.filter(d => d.state !== "saved").length;
+  if (n) undoToast(`Cleared ${n} unsaved card${n === 1 ? "" : "s"}. Your shelf is untouched.`, async () => { drafts.push(...old); old.forEach(keepCard); renderScan(); runReader(); runLookups(); runFills(); }); else toast("All clear. Ready for the next pile.");
+}
+
+/* --- download the reader ahead of time, and prove that it works on this device --- */
+const READER_FILES = [["find-text.onnx", 9880512], ["read-text.onnx", 12140735], ["ort-wasm-simd-threaded.wasm", 11905541], ["letters.json", 900]], READER_BOX = "librow-title-reader-2";
+const readerUrl = f => new URL("lib/" + f, document.baseURI).href;
+let readerGet = ""; /* "", "busy", "ready", "bad" */ let readerSay = "", readerPct = 0;
+async function readerHere() { try { const box = await caches.open(READER_BOX); for (const [f] of READER_FILES) if (!await box.match(readerUrl(f))) return false; return true; } catch (e) { return false; } }
+async function readerCheck() { /* reads two words it should know */
+  const c = document.createElement("canvas"); c.width = 480; c.height = 320; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 480, 320); g.fillStyle = "#111"; g.font = "bold 72px Arial, sans-serif"; g.textAlign = "center"; g.fillText("GOOD", 240, 130); g.fillText("BOOKS", 240, 230);
+  let slow; const lines = await Promise.race([readWords(g.getImageData(0, 0, 480, 320)), new Promise((_, no) => { slow = setTimeout(() => no(new Error("The title reader got stuck")), 120000); })]).finally(() => clearTimeout(slow));
+  readerCount++; readerRest = setTimeout(() => stopReader(), 60000);
+  const said = lines.map(l => l.text).join(" "); if (!/good/i.test(said) || !/book/i.test(said)) throw new Error("It read: " + (said || "nothing"));
+}
+async function downloadReader() {
+  if (readerGet === "busy") return; readerGet = "busy"; readerPct = 0; readerSay = "Downloading..."; drawReaderBox(); const t = Date.now();
+  try {
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) { /* just a wish */ }
+    const all = READER_FILES.reduce((s, f) => s + f[1], 0); let box = null, done = 0; try { box = await caches.open(READER_BOX); } catch (e) { throw new Error("This browser can't keep downloads. A private window can't, for example."); }
+    for (const [f, size] of READER_FILES) {
+      const u = readerUrl(f), old = await box.match(u); if (old) { done += size; continue; }
+      const r = await fetch(u); if (!r.ok) throw new Error("The download stopped. Please try again."); const parts = []; let got = 0;
+      if (r.body && r.body.getReader) { const rd = r.body.getReader(); for (;;) { const { done: end, value } = await rd.read(); if (end) break; parts.push(value); got += value.length; const pct = Math.min(99, Math.floor((done + got) / all * 100)); if (pct !== readerPct) { readerPct = pct; drawReaderBox(); } } } else { const b = await r.arrayBuffer(); parts.push(b); got = b.byteLength; }
+      if (size > 1000 && got !== size) throw new Error("The download stopped halfway. Please try again.");
+      await box.put(u, new Response(new Blob(parts), { headers: { "content-type": f.endsWith(".wasm") ? "application/wasm" : "application/octet-stream" } })); done += size;
+    }
+    readerPct = 100; readerSay = "Downloaded. Testing it..."; drawReaderBox();
+    if (!reading) await readerCheck();
+    readerGet = "ready"; readerNote("download", { ok: true, ms: Date.now() - t });
+  } catch (err) { stopReader(); readerGet = "bad"; readerSay = /load failed|failed to fetch|network/i.test(err.message) ? "The internet dropped out. Please try again." : err.message; readerNote("download", { error: err.message, ms: Date.now() - t }); }
+  drawReaderBox();
+}
+const deviceName = () => /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : /Android/.test(navigator.userAgent) ? "phone" : "computer";
+function drawReaderBox() {
+  const el = $("readerBox"); if (!el) return;
+  el.innerHTML = readerGet === "ready" ? `<b style="color:var(--main)">✓ The title reader is on this ${deviceName()} and ready.</b>`
+    : readerGet === "busy" ? `<b>${esc(readerSay)}${readerPct < 100 ? ` ${readerPct}%` : ""}</b><div style="height:8px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden"><div style="height:100%;width:${readerPct}%;background:var(--main)"></div></div><small class="pnote">Keep this page open until it's done.</small>`
+    : `${readerGet === "bad" ? `<p style="margin:0 0 8px"><b>That didn't work.</b> ${esc(readerSay)}</p>` : ""}<button type="button" class="btn light small" id="readerGet">${readerGet === "bad" ? "Try again" : "Download the title reader now"}</button> <small class="pnote">About 34 MB, so Wi-Fi is best. You only need this once on this ${deviceName()}.</small>`;
+  const b = $("readerGet"); if (b) b.onclick = downloadReader;
+}
+async function showReaderBox() { if (!readerGet && await readerHere()) readerGet = "ready"; drawReaderBox(); }
+
 /* --- the reader itself, in the background so the page stays quick --- */
+let readerRest = null, readerCount = 0;
+function stopReader(why) { clearTimeout(readerRest); if (readerJob) readerJob.terminate(); readerJob = null; readerCount = 0; readerWait.forEach(w => w[1](new Error(why || "Stopped"))); readerWait.clear(); }
+/* the reader gets a fresh start now and then, because a phone doesn't get its memory back otherwise */
+async function readSafely(d) {
+  for (let n = 1; ; n++) {
+    const t = Date.now(); let slow;
+    try {
+      const img = await photoPixels(d.big || d.pic || d.blob), limit = new Promise((_, no) => { slow = setTimeout(() => no(new Error("The title reader got stuck")), readerCount ? 60000 : 180000); });
+      const lines = await Promise.race([readWords(img), limit]); readerCount++; if (isPhone && readerCount >= 8) stopReader(); else readerRest = setTimeout(() => stopReader(), 60000);
+      return lines;
+    } catch (err) { stopReader(); readerNote("read", { error: String(err && err.message || err), ms: Date.now() - t, try: n }); if (n >= 2 || !drafts.includes(d)) throw err; await napFor(800); } finally { clearTimeout(slow); }
+  }
+}
 let readerJob = null, readerN = 0; const readerWait = new Map();
 function readWords(img) {
   if (!readerJob) {
@@ -2864,19 +3015,20 @@ function readWords(img) {
     readerJob.onmessage = e => { const w = readerWait.get(e.data.id); readerWait.delete(e.data.id); if (w) e.data.error ? w[1](new Error(e.data.error)) : w[0](e.data.lines); };
     readerJob.onerror = () => { readerWait.forEach(w => w[1](new Error("The title reader couldn't start"))); readerWait.clear(); readerJob = null; };
   }
-  const at = f => new URL("lib/" + f, document.baseURI).href;
-  return new Promise((ok, no) => { const id = ++readerN; readerWait.set(id, [ok, no]); readerJob.postMessage({ id, img, paths: { ort: at("ort.wasm.min.js"), wasm: at(""), det: at("find-text.onnx"), rec: at("read-text.onnx"), letters: at("letters.json") } }, [img.data.buffer]); });
+  clearTimeout(readerRest); const at = f => new URL("lib/" + f, document.baseURI).href;
+  return new Promise((ok, no) => { const id = ++readerN; readerWait.set(id, [ok, no]); readerJob.postMessage({ id, img, paths: { ort: at("ort.wasm.min.js"), wasm: at(""), det: at("find-text.onnx"), rec: at("read-text.onnx"), letters: at("letters.json"), engine: at("ort-wasm-simd-threaded.wasm") } }, [img.data.buffer]); });
 }
 async function photoPixels(file) {
+  if (file instanceof ArrayBuffer) file = jpgBlob(file); if (!file) throw new Error("The phone lost this photo");
   const m = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(m.width, m.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(m.width * s)); c.height = Math.max(1, Math.round(m.height * s));
-  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(m, 0, 0, c.width, c.height); m.close(); return g.getImageData(0, 0, c.width, c.height);
+  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(m, 0, 0, c.width, c.height); m.close(); const out = g.getImageData(0, 0, c.width, c.height); c.width = c.height = 0; return out;
 }
 /* every photo is one book, and stays with its own card from start to finish */
 let cardN = Date.now();
 const newDraft = more => ({ id: ++cardN, blob: null, preview: "", state: "ready", open: true, data: { price: guidePrice({}).price }, ...more });
 async function addPhotos(files) {
   const add = [];
-  for (const f of files) { let blob; try { blob = await shrink(f); } catch (err) { toast(`Couldn't open ${f.name || "a photo"}`); continue; } add.push(newDraft({ file: f, blob, preview: URL.createObjectURL(blob), state: "reading", open: false })); const e = $("photoState"); if (e) e.textContent = `Opening photo ${add.length} of ${files.length}...`; }
+  for (const f of files) { const d = newDraft({ state: "reading", open: false }); try { setPhoto(d, await photoCopies(f)); } catch (err) { toast(`Couldn't open ${f.name || "a photo"}`); readerNote("open", { error: err.message, type: f.type, size: f.size }); continue; } add.push(d); const e = $("photoState"); if (e) e.textContent = `Opening photo ${add.length} of ${files.length}...`; }
   drafts.unshift(...add); add.forEach(keepCard); if (onScan()) renderScan(); runReader();
 }
 let reading = false, looking = false;
@@ -2884,9 +3036,11 @@ async function runReader() {
   if (reading) return; reading = true; let d;
   try {
     while ((d = drafts.find(x => x.state === "reading"))) {
-      try { d.lines = await readWords(await photoPixels(d.file || d.blob)); d.state = "looking"; }
-      catch (err) { d.state = "ready"; d.lookup = "failed"; d.unsure = true; }
-      delete d.file; drawCard(d); runLookups();
+      const t = Date.now();
+      try { if (heavyPhoto(d.id)) throw new Error("This photo was too much for the phone"); d.lines = await readSafely(d); d.ms = Date.now() - t; if (d.state === "reading") d.state = "looking"; delete d.big; }
+      catch (err) { d.state = "ready"; d.lookup = "failed"; d.why = "read"; d.unsure = true; if (!d.pic && !d.blob) d.lost = 1; }
+      photoDone();
+      drawCard(d); runLookups();
     }
   } finally { reading = false; }
 }
@@ -2894,25 +3048,31 @@ async function runLookups() {
   if (looking) return; looking = true; let d;
   try {
     while ((d = drafts.find(x => x.state === "looking"))) {
-      let got = null; try { got = await findByCover(d.lines || [], askList); } catch (err) { /* offline or busy: she can try again */ }
+      let got = null; try { got = await findByCover(d.lines || [], askList); } catch (err) { /* offline or busy */ d.asks = (d.asks || 0) + 1; readerNote("look", { error: String(err && err.message || err), try: d.asks }); if (d.asks < 4 && drafts.includes(d)) { await napFor(4000 * d.asks); continue; } }
       if (got && !got.sure) { /* a second list, for books the first one doesn't have */
         const have = new Set(got.list.map(b => bareTitle(b.title) + wordsIn((b.author_name || [])[0]).pop())), more = (await appleGuess(d.lines || []).catch(() => [])).filter(b => !have.has(bareTitle(b.title) + wordsIn(b.author_name[0]).pop()));
         const best = got.list[0] && got.list[0].m ? got.list[0].m.score : 0; got.list = [...more.filter(b => b.m.score > best), ...got.list.slice(0, more.length ? 4 : 6), ...more.filter(b => b.m.score <= best)];
       }
       if (d.state !== "looking") continue;
-      d.state = "ready"; d.match = got ? got.list.map(slimBook) : [];
-      if (!got) { d.lookup = "failed"; d.unsure = true; }
+      d.state = "ready"; d.asks = 0; d.match = got ? got.list.map(slimBook) : [];
+      readerNote("card", { lines: (d.lines || []).slice(0, 25).map(l => [l.text, Math.round(l.size * 1000), Math.round(l.conf * 100)]), result: !got ? "failed" : got.sure ? "found" : got.list.length ? "choices" : "nothing", books: d.match.slice(0, 3).map(b => b.title), ms: d.ms });
+      if (!got) { d.lookup = "failed"; d.why = "look"; d.unsure = true; }
       else if (got.sure) { d.lookup = "found"; d.open = false; d.key = got.list[0].key; d.subjects = d.match[0].subject; d.fill = 1; fillDraft(d, fromList(got.list[0])); }
-      else if (got.list.length) { d.lookup = "maybe"; d.unsure = true; d.open = false; }
-      else { const t = tidyTitle(titleFromCover(d.lines || [])); d.lookup = t ? "guess" : "none"; d.unsure = !!t; d.open = !t; if (t) d.data.title = t; startGuess(d); }
+      else {
+        const c = decideBook(d.lines || [], got.list); d.vague = !!c.vague; d.unsure = false; d.open = !c.title; d.lookup = !c.title ? "none" : c.exact ? "best" : "guess"; d.key = "";
+        if (c.exact) { d.key = c.book.key || ""; d.subjects = slimBook(c.book).subject; fillDraft(d, fromList(c.book)); d.fill = 1; }
+        else if (c.title) { if (!d.data.title) d.data.title = c.title; if (!d.data.author) d.data.author = c.author || ""; if (c.book && !(d.data.categories || []).length) d.data.categories = guessCats(c.book.subject || []); d.fill = 1; }
+        startGuess(d);
+      }
       drawCard(d); runFills();
     }
   } finally { looking = false; }
 }
 /* --- redraw one card, but never while she is typing in it --- */
 const onScan = () => isAdmin && route.last === "business" && ownerTab === "scan" && !!$("cardList");
-function drawCard(d) {
+function drawCard(d, only) {
   keepCard(d); if (!onScan()) return;
+  if (!only) { const was = twins; findTwins(); drafts.forEach(x => { if (x !== d && was.has(x.id) !== twins.has(x.id)) drawCard(x, 1); }); }
   const el = $("cardList").querySelector(`.draft[data-id="${d.id}"]`); if (el) {
     const a = document.activeElement; if (a && el.contains(a) && /INPUT|TEXTAREA/.test(a.tagName) && a.type !== "file") { setTimeout(() => drawCard(d), 900); return; }
     const box = document.createElement("div"); box.innerHTML = cardHTML(d, drafts.indexOf(d)); el.replaceWith(box.firstElementChild);
@@ -2920,13 +3080,14 @@ function drawCard(d) {
   countCards();
 }
 function countCards() {
+  findTwins();
   const n = drafts.filter(canSaveDraft).length, busy = drafts.filter(d => ["reading", "looking"].includes(d.state) || (d.fill && d.state === "ready")).length, ask = drafts.filter(needsLook).length, s = $("saveAll"), t = $("photoState");
   if (s && !savingAll) { s.disabled = !n; s.textContent = `Save all ready books (${n})`; }
-  if (t) t.textContent = busy ? `Working on it: ${busy} photo${busy === 1 ? "" : "s"} to go. You can start checking the ones below.` : "";
+  if (t) t.textContent = busy ? `Working on it: ${busy} photo${busy === 1 ? "" : "s"} to go. ` : "";
   const l = $("onlyAsk"); if (l) { l.style.display = ask || onlyAsk ? "" : "none"; l.textContent = onlyAsk ? "Show all books" : `Show only the ${ask} to check`; l.setAttribute("aria-pressed", onlyAsk); }
 }
 let onlyAsk = false, savingAll = false;
-const needsLook = d => d.state === "dupe" || d.state === "error" || (d.state === "ready" && (d.unsure || !String(d.data.title || "").trim()));
+const needsLook = d => d.state === "error" || (d.state === "ready" && (d.unsure || !String(d.data.title || "").trim()));
 
 /* --- a few letters of the title bring up suggestions --- */
 let suggT, suggN = 0;
@@ -2982,14 +3143,20 @@ const cardBox = (mode, fn) => (cardDb ||= new Promise((ok, no) => { const o = in
 const cardLater = new Map();
 function keepCard(d) { /* waits a moment, so typing doesn't write on every letter */
   if (!d.id) return; clearTimeout(cardLater.get(d.id));
-  cardLater.set(d.id, setTimeout(() => { cardLater.delete(d.id); const on = drafts.includes(d) && d.state !== "saved"; const { file, preview, sugg, more, ...keep } = d; cardBox("readwrite", s => on ? s.put({ ...keep, state: d.state === "dupe" ? "ready" : d.state }) : s.delete(d.id)).catch(() => {}); }, 400));
+  cardLater.set(d.id, setTimeout(() => { cardLater.delete(d.id); const on = drafts.includes(d) && d.state !== "saved"; const { blob, preview, sugg, more, _set, ...keep } = d; cardBox("readwrite", s => on ? s.put({ ...keep, state: d.state === "dupe" ? "ready" : d.state }) : s.delete(d.id)).catch(() => {}); }, 400));
 }
 let cardsLoaded = false;
 async function loadCards() {
   if (cardsLoaded) return; cardsLoaded = true;
   let old = []; try { old = await cardBox("readonly", s => s.getAll()) || []; } catch (e) { return; /* private window: cards just don't survive a refresh */ }
   old = old.filter(o => !drafts.some(d => d.id === o.id)); if (!old.length) return;
-  drafts.push(...old.sort((a, z) => a.id - z.id).map(d => ({ ...d, preview: d.blob ? URL.createObjectURL(d.blob) : "" })));
+  for (const d of old) { /* older cards still hold a picture file: rescue it when the phone allows */
+    if (!d.pic && d.blob) try { d.pic = await blobBytes(d.blob); if (!d.pic.byteLength) throw 0; } catch (err) { d.pic = null; d.lost = 1; if (["reading", "looking"].includes(d.state) && !d.lines) { d.state = "ready"; d.lookup = "failed"; d.unsure = true; } readerNote("lost", {}); }
+    d.blob = d.pic ? jpgBlob(d.pic) : null; d.preview = d.blob ? URL.createObjectURL(d.blob) : "";
+  }
+  if (!cardsLoaded) return;
+  old.forEach(d => { if (d.state === "ready" && d.unsure && ["maybe", "guess"].includes(d.lookup) && (d.lines || []).length) { d.state = "looking"; d.lookup = ""; d.unsure = false; d.open = false; } }); /* questions from before it decided by itself */
+  drafts.push(...old.filter(o => !drafts.some(d => d.id === o.id)).sort((a, z) => a.id - z.id)); drafts.forEach(keepCard);
   drafts.forEach(d => { if (d.state === "ready" && d.lookup === "found" && !d.unsure && (!d.filled || !d.data.format)) d.fill = 1; }); /* cards from before the rest was filled in too */
   if (onScan()) renderScan(); runReader(); runLookups(); runFills();
 }
@@ -3001,22 +3168,23 @@ function cardSay(d) {
   if (d.state === "looking") return ["work", "Looking for the book..."];
   if (d.state === "saved") return ["ok", "Saved to your shelf ✓"];
   if (d.state === "error") return ["bad", "Problem: " + esc(d.error || "")];
-  if (d.state === "dupe") return ["bad", `You already have ${d.dupN === 1 ? "a book" : d.dupN + " books"} called "${esc(d.data.title || "")}" on the shelf. Is this another copy?`];
-  if (d.lookup === "failed") return ["bad", `Couldn't look this one up. <button type="button" class="linkb" data-act="again">Try again</button>`];
+  if (d.state === "dupe" || isTwin(d)) { const t = twins.get(d.id) || { on: "shelf", title: d.data.title }, n = t.title ? `"${esc(tidyTitle(t.title))}"` : "the photo above"; return ["wait", t.on === "shelf" ? `Skipped: ${n} is already on your shelf.` : `Skipped: a second photo of ${n}.`]; }
+  if (d.lookup === "failed") return ["bad", d.lost ? "Your phone lost this photo, sorry! Tap \"Change details\" and add the photo again." : `${d.why === "read" ? "Couldn't read this photo." : "The free book list didn't answer."} <button type="button" class="linkb" data-act="again">Try again</button>`];
   if (d.unsure && d.lookup === "maybe") return ["ask", "Not sure about this one. Tap the right book."];
   if (d.unsure && d.lookup === "guess") return ["ask", "Not in the free book list. I copied the biggest words from the cover, so please check the title."];
-  if (!d.fill && d.data.title && sameBooks(d.data.title, d.data.author)) return ["bad", "Already on your shelf. I'll ask before saving another copy."];
   if (d.fill) return ["work", (d.lookup === "found" ? "Found it. " : "") + "Filling in the rest..."];
-  if (d.lookup === "found") return ["ok", "Found it. Does it match the photo?"];
+  if (d.lookup === "found") return ["ok", "Found it. Ready to save."];
+  if (d.lookup === "best") return ["ok", "This is my best match. Ready to save."];
+  if (d.lookup === "guess" && d.data.title && !d.open) return ["ok", "Not in the free lists, so the title is copied from the cover. Ready to save."];
   if (d.data.title && !d.open) return ["ok", "Ready to save."];
   return ["wait", d.lookup === "none" ? "I couldn't read this cover. Type a few letters of its title." : "Type a few letters of the title, then tap the right book."];
 }
 function cardHTML(d, i) {
   const x = d.data, [cls, say] = cardSay(d), b = (a, t, l = 1) => `<button type="button" class="btn${l ? " light" : ""} small" data-act="${a}">${t}</button>`, busy = ["reading", "looking"].includes(d.state);
-  const maybe = d.state === "ready" && d.unsure && d.lookup === "maybe" && !d.open, slim = busy || d.state === "saved" || (!d.open && d.state !== "dupe");
+  const maybe = d.state === "ready" && d.unsure && d.lookup === "maybe" && !d.open, slim = busy || d.state === "saved" || !d.open;
   const facts = [x.format ? x.format + (x.format_guess && d.state !== "saved" ? " (my guess)" : "") : "", x.thickness ? x.thickness + (x.pages ? ` (about ${x.pages} pages)` : "") : "", x.condition ? x.condition + " condition" : "", ...(x.categories || []).map(c => d.state !== "saved" && !CATS.includes(c) ? c + " (new category)" : c), x.age_group ? (/\d/.test(x.age_group) ? "Ages " : "") + x.age_group : "", x.edition].filter(Boolean);
   const mid = maybe ? bookButtons((d.match || []).slice(0, 6), "match") : !slim ? draftFields(d, i) : `${x.title ? `<p class="ctitle"><b>${esc(x.title)}</b>${x.author ? ` <span>by ${esc(x.author)}</span>` : ""}</p>` : ""}${busy ? "" : `<p class="cfacts">${facts.map(f => esc(f) + " · ").join("")}<b>${money(x.price)}</b> a week</p>${x.illustrator ? `<p class="cfacts">Pictures by ${esc(x.illustrator)}</p>` : ""}${x.summary && d.state !== "saved" ? `<p class="cfacts csum">${esc(x.summary)}</p>` : ""}`}`;
-  const btns = maybe ? b("none", "None of these") : d.state === "dupe" ? b("dupok", "Yes, save as another copy", 0) + b("save", "I fixed the title, check again") : d.unsure && d.lookup === "guess" ? b("right", "The title is right", 0) + (slim ? b("open", "Fix the title") : "") : slim ? b("open", "Change details") : b("save", "Save to shelf", 0) + (x.title ? b("close", "Fold up") : "");
+  const btns = isTwin(d) || d.state === "dupe" ? b("twinok", "Keep it, it's another copy") + (slim || d.state === "dupe" ? b("open", "Change details") : "") : maybe ? b("none", "None of these") : d.state === "dupe" ? b("dupok", "Yes, save as another copy", 0) + b("save", "I fixed the title, check again") : d.unsure && d.lookup === "guess" ? b("right", "The title is right", 0) + (slim ? b("open", "Fix the title") : "") : slim ? (d.lookup === "best" && (d.match || []).length > 1 && !d.fill && d.state !== "saved" ? b("other", "Not this book") : "") + b("open", "Change details") : b("save", "Save to shelf", 0) + (x.title ? b("close", "Fold up") : "");
   const swap = slim && !busy && !maybe && !d.fill && d.state !== "saved" && x.format_guess ? `<div class="cats catpick" style="margin-top:6px" role="group" aria-label="Cover type">${["Paperback", "Hardcover", "Board book"].map(v => `<button type="button" class="chip small" data-tap="format" data-v="${v}" aria-pressed="${x.format === v}">${v}</button>`).join("")}</div>` : "";
   return `<div class="draft${slim ? " slim" : ""}" data-i="${i}" data-id="${d.id}">${cardPic(d)}<div><div class="st ${cls}">${say}</div>${mid}${swap}
     ${d.state === "saved" ? "" : `<div class="rowbtns">${busy ? "" : btns}${b("drop", "Remove")}${slim ? "" : `<label class="btn light small" style="position:relative">${d.preview ? "Change photo" : "Add cover photo"}<input type="file" accept="image/*" data-newpic style="position:absolute;opacity:0;width:1px"></label>`}</div>`}</div></div>`;
@@ -3026,9 +3194,11 @@ async function cardClick(e) {
   const b = e.target.closest("[data-act]"); if (!b) return; const d = drafts[b.closest(".draft").dataset.i], a = b.dataset.act; if (!d) return;
   if (a === "drop") { const i = drafts.indexOf(d); drafts.splice(i, 1); keepCard(d); renderScan(); undoToast("Removed", async () => { drafts.splice(i, 0, d); keepCard(d); renderScan(); runReader(); runLookups(); }); return; }
   if (a === "open" || a === "close") d.open = a === "open";
+  if (a === "twinok") { d.dupOk = true; if (d.state === "dupe") d.state = "ready"; countCards(); }
   if (a === "right") { d.unsure = false; d.open = false; d.lookup = ""; d.fill = 1; setTimeout(runFills); }
+  if (a === "other") { d.lookup = "maybe"; d.unsure = true; d.open = false; }
   if (a === "none") { d.unsure = false; d.open = true; d.lookup = ""; if (!d.data.title) { d.data.title = tidyTitle(titleFromCover(d.lines || [])); } drawCard(d); const t = $(`d${drafts.indexOf(d)}title`); if (t) { t.focus({ preventScroll: true }); t.select(); } return; }
-  if (a === "again") { drafts.filter(x => x.lookup === "failed" && x.state === "ready").forEach(x => { x.state = x.lines ? "looking" : "reading"; x.lookup = ""; x.unsure = false; x.open = false; drawCard(x); }); runReader(); runLookups(); return; }
+  if (a === "again") { drafts.filter(x => x.lookup === "failed" && x.state === "ready").forEach(x => { if (x.lost) return; photoDone(); x.state = x.lines ? "looking" : "reading"; x.lookup = ""; x.unsure = false; x.open = false; drawCard(x); }); runReader(); runLookups(); return; }
   if (a === "save" || a === "dupok") { b.disabled = true; if (a === "dupok") d.dupOk = true; d.unsure = false; b.textContent = d.filled ? "Saving..." : "Filling in the rest..."; await saveDraft(d); drawCard(d); loadBooks(); return; }
   drawCard(d);
 }
@@ -3068,53 +3238,56 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("toggle", e => { if (e.target.matches && e.target.matches("[data-more]")) { const [d] = draftOf(e.target); if (d) d.more = e.target.open; } }, true);
 function renderScan() {
+  findTwins();
   const y = window.scrollY, left = drafts.filter(d => d.state !== "saved").length;
   $("tabBody").innerHTML = `
     <label class="drop" for="photos"><h3>Add your books from photos</h3>
       <p>Choose as many front cover photos as you like, one photo for each book. I'll read each title and look the book up.</p><span class="btn">Choose photos</span>
       <input id="photos" type="file" accept="image/*" multiple></label>
     <p id="photoState" role="status" aria-live="polite" style="font-weight:700;margin:10px 2px 0"></p>
+    <div id="readerBox" role="status" aria-live="polite" style="margin:12px 2px"></div>
     <p style="color:var(--soft);font-size:14px;margin:6px 2px 0">The words are read on your own phone or computer, for free. The first time takes a little longer, because the reader has to load (about 34 MB). The rest comes from two free book lists, <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a> and <a href="https://books.apple.com" target="_blank" rel="noopener">Apple Books</a>. Ages are a guess from the kind of book and its length. Under 100 pages counts as thin and over 300 as thick.</p>
     <div class="rowbtns"><button class="btn light" id="addBlank">+ Add a book without a photo</button></div>
     <div id="guideBox" style="margin-bottom:14px"></div>
-    ${drafts.length ? `<div class="rowbtns"><button class="btn" id="saveAll">Save all ready books</button><button class="btn light" id="onlyAsk"></button><button class="btn light" id="clearDone">Clear saved</button></div>` : ""}
+    ${drafts.length ? `<div class="rowbtns"><button class="btn" id="saveAll">Save all ready books</button><button class="btn light" id="onlyAsk"></button><button class="btn light" id="clearDone">Clear finished</button><button class="btn light" id="startOver">Start over</button></div>` : ""}
     ${left > 1 ? bulkHTML(left) : ""}
     <div class="drafts" id="cardList">${drafts.map((d, i) => !onlyAsk || needsLook(d) ? cardHTML(d, i) : "").join("")}</div>`;
   renderGuide();
   if (y !== window.scrollY) window.scrollTo(0, y);
-  loadCards(); countCards();
+  loadCards(); countCards(); showReaderBox();
   $("addBlank").onclick = () => { onlyAsk = false; drafts.unshift(newDraft()); renderScan(); const t = $("d0title"); if (t) t.focus(); };
   $("photos").onchange = e => { const f = [...e.target.files]; e.target.value = ""; onlyAsk = false; if (f.length) addPhotos(f); };
   $("cardList").onclick = cardClick;
-  $("cardList").onchange = async e => { if (!e.target.matches("[data-newpic]") || !e.target.files[0]) return; const d = drafts[e.target.closest(".draft").dataset.i]; try { d.blob = await shrink(e.target.files[0]); d.preview = URL.createObjectURL(d.blob); drawCard(d); } catch (err) { toast(err.message); } };
+  $("cardList").onchange = async e => { if (!e.target.matches("[data-newpic]") || !e.target.files[0]) return; const d = drafts[e.target.closest(".draft").dataset.i]; try { setPhoto(d, await photoCopies(e.target.files[0])); if (d.lookup === "failed" || !String(d.data.title || "").trim()) { d.state = "reading"; d.lookup = ""; d.lines = null; d.unsure = false; d.open = false; } else delete d.big; drawCard(d); runReader(); } catch (err) { toast(err.message); } };
   const oa = $("onlyAsk"); if (oa) oa.onclick = () => { onlyAsk = !onlyAsk; renderScan(); };
   const sa = $("saveAll"); if (sa) sa.onclick = async () => {
     if (savingAll) return; savingAll = true; const list = drafts.filter(canSaveDraft); let n = 0;
     try { for (const d of list) { const s = $("saveAll"); if (s) { s.disabled = true; s.textContent = `Saving ${++n} of ${list.length}...`; } if (drafts.includes(d) && canSaveDraft(d)) { await saveDraft(d); drawCard(d); } } } finally { savingAll = false; }
     if (onScan()) renderScan(); await loadBooks();
-    const ask = drafts.filter(needsLook).length; toast(`${list.filter(d => d.state === "saved").length} saved${ask ? `. ${ask} still need${ask === 1 ? "s" : ""} a quick look` : ""}`);
+    const ask = drafts.filter(needsLook).length; const skip = drafts.filter(d => isTwin(d) || d.state === "dupe").length; toast(`${list.filter(d => d.state === "saved").length} saved${skip ? `. ${skip} duplicate${skip === 1 ? "" : "s"} skipped` : ""}${ask ? `. ${ask} still need${ask === 1 ? "s" : ""} a quick look` : ""}`);
   };
-  const cd = $("clearDone"); if (cd) cd.onclick = () => { drafts = drafts.filter(d => d.state !== "saved"); renderScan(); };
+  const so = $("startOver"); if (so) so.onclick = () => { if (savingAll) return toast("Still saving. Try again in a moment."); if (armed(so, "Clear all cards? Tap again")) startOver(); };
+  const cd = $("clearDone"); if (cd) cd.onclick = () => { drafts.filter(d => isTwin(d) || d.state === "dupe").forEach(d => cardBox("readwrite", s => s.delete(d.id)).catch(() => {})); drafts = drafts.filter(d => d.state !== "saved" && d.state !== "dupe" && !isTwin(d)); renderScan(); };
 }
 /* a card can be saved once it has a title */
-const canSaveDraft = d => ["ready", "error"].includes(d.state) && !d.unsure && !d.fill && !!String(d.data.title || "").trim();
+const canSaveDraft = d => !isTwin(d) && ["ready", "error"].includes(d.state) && !d.unsure && !d.fill && !!String(d.data.title || "").trim();
 function sameBooks(title, author, skipId) {
-  const t = norm(title).trim(), a = norm(author).trim();
-  const same = b => norm(b.title).trim() === t && (!a || !norm(b.author).trim() || norm(b.author).trim() === a);
+  const a = norm(author).trim();
+  const same = b => titleFit(b.title, title) > 0 && (!a || !norm(b.author).trim() || norm(b.author).trim() === a || sameWriter(b.author, author));
   return books.filter(b => b.id !== skipId && !b.deleted_at && same(b)).length || drafts.filter(d => d.state === "saved" && same(d.data)).length;
 }
 async function saveDraft(d) {
   const x = d.data;
   if (!String(x.title || "").trim()) { d.state = "error"; d.error = "Add a title before saving."; return; }
   await fillFirst(d); if (d.id && !drafts.includes(d)) return;
-  if (!d.dupOk) { const n = sameBooks(x.title, x.author); if (n) { d.state = "dupe"; d.dupN = n; return; } }
+  if (!d.dupOk && !d.vague) { const n = sameBooks(x.title, x.author); if (n) { d.state = "dupe"; d.dupN = n; return; } }
   try {
-    const cover_url = d.blob ? await uploadCover(d.blob) : null;
+    const cover_url = d.pic || d.blob ? await uploadCover(d.pic || d.blob) : null;
     const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, format_guess: !!(x.format && x.format_guess), thickness: x.thickness || null, condition: x.condition || null, store_price: x.store_price === "" || x.store_price == null ? null : Math.max(0, Number(x.store_price) || 0), edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: x.price === "" || x.price == null ? guidePrice(x).price : Number(x.price), cover_url, pages: Number(x.pages) || null };
     const { error } = await db.from("librow_books").insert(row);
     if (error) throw error;
     d.state = "saved"; joinCats(row.categories);
-  } catch (err) { d.state = "error"; d.error = err.message; }
+  } catch (err) { d.state = "error"; d.error = /load failed|failed to fetch|network/i.test(err.message) ? "The internet hiccuped while saving. Please try again." : err.message; readerNote("save", { error: err.message }); }
 }
 
 // category picker (draft cards + edit dialog): toggles a category on that book's details

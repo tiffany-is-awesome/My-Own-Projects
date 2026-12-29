@@ -14,9 +14,13 @@ async function getFile(u) {
 
 function start(paths) {
   if (!ready) ready = (async () => {
+    /* the engine asks to be allowed 4 GB at most, and some iPhones say no to that. It needs far less */
+    const Mem = WebAssembly.Memory;
+    WebAssembly.Memory = function (o) { if (!o || !o.shared || !(o.maximum > 16384)) return new Mem(o); let e; for (const m of [16384, 12288, 8192]) try { return new Mem({ ...o, maximum: m }); } catch (x) { e = x; } throw e; };
+    WebAssembly.Memory.prototype = Mem.prototype;
     importScripts(paths.ort);
-    ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = paths.wasm;
-    const load = async u => ort.InferenceSession.create(new Uint8Array(await (await getFile(u)).arrayBuffer()), { executionProviders: ["wasm"] });
+    ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = paths.wasm; if (paths.engine) ort.env.wasm.wasmBinary = await (await getFile(paths.engine)).arrayBuffer();
+    const load = async u => ort.InferenceSession.create(new Uint8Array(await (await getFile(u)).arrayBuffer()), { executionProviders: ["wasm"], enableCpuMemArena: false, enableMemPattern: false });
     letters = await (await getFile(paths.letters)).json(); det = await load(paths.det); rec = await load(paths.rec);
   })().catch(e => { ready = null; throw e; });
   return ready;
