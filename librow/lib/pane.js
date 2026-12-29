@@ -285,6 +285,56 @@ document.addEventListener("click", async e => {
   const again = d === window.__editDraft ? $("edForm") : $("cardList") && $("cardList").querySelector(`.draft[data-id="${d.id}"]`), s2 = again && again.querySelector("[data-fillsay]"); if (s2) s2.textContent = msg; b.disabled = false;
 });
 
+/* --- hardcover or softcover? ---
+   Every edition in Open Library has its own little cover picture, and many say what kind of book it is.
+   The edition whose picture looks most like her photo decides; without a clear look-alike, the most common kind does. No AI: plain comparing of colors. */
+const coverKind = f => { f = String(f || "").toLowerCase(); return /board/.test(f) ? "Board book" : /hard|library binding|cloth|tapa dura|gebunden/.test(f) ? "Hardcover" : /paper|soft|mass market|perfect|broch/.test(f) ? "Paperback" : ""; };
+const LOOK_W = 20, LOOK_H = 30;
+function lookOf(g, img, x, y, w, h) { /* a tiny version of the picture, evened out so light and shadow matter less */
+  g.imageSmoothingQuality = "high"; g.drawImage(img, x, y, w, h, 0, 0, LOOK_W, LOOK_H); const p = g.getImageData(0, 0, LOOK_W, LOOK_H).data, n = LOOK_W * LOOK_H, o = new Float32Array(n * 3);
+  for (let c = 0; c < 3; c++) { let m = 0, v = 0; for (let i = 0; i < n; i++) m += p[i * 4 + c]; m /= n; for (let i = 0; i < n; i++) { const d = p[i * 4 + c] - m; o[i * 3 + c] = d; v += d * d; } v = Math.sqrt(v) || 1; for (let i = 0; i < n; i++) o[i * 3 + c] /= v; }
+  return o;
+}
+const alikeness = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s / 3; };
+async function lookAlikes(blob, eds) {
+  const list = eds.map(e => ({ c: (e.covers || []).find(n => n > 0), k: coverKind(e.physical_format), en: /eng/.test(JSON.stringify(e.languages || "")), y: Number((String(e.publish_date || "").match(/\d{4}/) || [0])[0]) })).filter(e => e.c && e.k).sort((a, b) => b.en - a.en || b.y - a.y).slice(0, 24);
+  if (!list.length) return [];
+  const sheet = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c.getContext("2d", { willReadFrequently: true }); }, g = sheet(LOOK_W, LOOK_H);
+  const m = await createImageBitmap(blob), s = 400 / Math.max(m.width, m.height), W = Math.max(1, Math.round(m.width * s)), H = Math.max(1, Math.round(m.height * s)), ph = sheet(W, H); ph.drawImage(m, 0, 0, W, H); m.close();
+  const cuts = []; /* the book can be a bit bigger, smaller or off the middle of the photo */
+  for (const z of [.62, .7, .78, .86, .94, 1]) for (const ar of [.62, .68, .76, .88, 1.02, 1.25]) {
+    const h = H * z; let w = h * ar; if (w > W * 1.08) continue; w = Math.min(w, W);
+    for (const dx of [-.06, 0, .06]) for (const dy of [-.05, 0, .05]) { const x = (W - w) / 2 + dx * W, y = (H - h) / 2 + dy * H; if (x >= -2 && y >= -2 && x + w <= W + 2 && y + h <= H + 2) cuts.push(lookOf(g, ph.canvas, Math.max(0, x), Math.max(0, y), w, h)); }
+  }
+  if (!cuts.length) return [];
+  return (await Promise.all(list.map(async e => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+    try { const b = await createImageBitmap(await (await fetch(`https://covers.openlibrary.org/b/id/${Number(e.c)}-S.jpg`, { signal: ctl.signal })).blob()); return b.width < 20 ? null : { b, k: e.k }; } catch (err) { return null; } finally { clearTimeout(t); }
+  }))).filter(Boolean).map(o => { const l = lookOf(g, o.b, 0, 0, o.b.width, o.b.height); return { k: o.k, s: Math.max(...cuts.map(c => alikeness(c, l))) }; });
+}
+async function guessCover(d, eds, board) {
+  const said = (d.lines || []).filter(l => l.conf > .8).map(l => l.text).join(" ");
+  if (/\bpaperbacks?\b|mass market|softcover/i.test(said)) return "Paperback"; if (/\bboard book\b/i.test(said)) return "Board book";
+  const kinds = eds.map(e => coverKind(e.physical_format)).filter(Boolean), n = k => kinds.filter(x => x === k).length, all = { "Paperback": n("Paperback") * 1.5 + 1, "Hardcover": n("Hardcover"), "Board book": n("Board book") + (board ? 2 : 0) }, top = o => Object.keys(o).sort((a, b) => o[b] - o[a])[0];
+  if (d.blob && kinds.length) try {
+    const near = await lookAlikes(d.blob, eds), best = Math.max(0, ...near.map(x => x.s));
+    if (best >= .6) { const sum = all["Paperback"] + all["Hardcover"] + all["Board book"], o = {}; Object.keys(all).forEach(k => o[k] = .4 * all[k] / sum); near.forEach(x => o[x.k] += Math.exp((x.s - best) * 40)); return top(o); }
+  } catch (err) { /* no picture to compare: use the most common kind */ }
+  return top(all);
+}
+/* boxes only show when her price guide uses them, or when they already hold something */
+const guideUses = on => priceRules().some(r => r.on === on);
+const showBox = (d, k) => String(d.data[k] ?? "").trim() !== "" || guideUses(k === "store_price" ? "store" : k);
+/* a card nobody could look up still gets a sensible start */
+function startGuess(d) { if (!String(d.data.format || "").trim()) { d.data.format = "Paperback"; d.data.format_guess = true; (d.auto ||= {}).format = "Paperback"; } if (guideUses("condition") && !d.data.condition) d.data.condition = "Good"; reprice(d); }
+/* saving a title she typed: look the rest up first */
+async function fillFirst(d) {
+  if (d.fill) { d.fill = 2; runFills(); for (let n = 0; d.fill && n < 200; n++) await napFor(200); d.fill = 0; }
+  else if (!d.filled && !d.tried) { d.tried = 1; try { const r = await fillOne(d); if (r && r.asked) d.filled = 1; } catch (err) { /* saved as it is */ } }
+  startGuess(d);
+}
+
 function draftOf(){}
 
 window.BD=bookDetails;window.SET=[{"title": "The Dragon's Apprentice", "author": "James Riley", "key": "", "lines": []}, {"title": "Sapiens", "author": "Yuval Noah Harari", "key": "", "lines": []}, {"title": "Wonder", "author": "R. J. Palacio", "key": "", "lines": []}, {"title": "Union Atlantic", "author": "Adam Haslett", "key": "", "lines": []}, {"title": "If I Were The Easter Bunny", "author": "Louise Gardner", "key": "", "lines": []}, {"title": "Charlotte's Web", "author": "E. B. White", "key": "", "lines": []}, {"title": "Dog Man", "author": "Dav Pilkey", "key": "", "lines": []}];window.AG=appleGuess;
+window.LA=lookAlikes;window.GC=guessCover;window.CK=coverKind;
