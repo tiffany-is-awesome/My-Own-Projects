@@ -1255,7 +1255,7 @@ const sameKey = b => [norm(b.title).trim(), norm(b.author || "").trim(), norm(b.
 // "Hardcover, Large color pages, Copy 2" — whatever tells this copy apart from its twins
 function fmtLabel(b) {
   if (!b) return "";
-  const parts = [b.format, b.edition].map(x => String(x || "").trim()).filter(Boolean);
+  const parts = [b.format_guess && !isAdmin ? "" : b.format, b.edition].map(x => String(x || "").trim()).filter(Boolean);
   if (b.deleted_at) return [...parts, "deleted"].join(", ");
   const twins = allBooks().filter(x => !x.deleted_at && sameKey(x) === sameKey(b)).sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)) || String(x.id).localeCompare(String(y.id)));
   if (twins.length > 1) parts.push("Copy " + (twins.findIndex(x => x.id === b.id) + 1));
@@ -1440,7 +1440,7 @@ function renderBookPage(id) {
   const b = books.find(x => x.id === id);
   if (!b) { $("bookRoot").innerHTML = loaded ? `<div class="empty"><h2>We couldn't find that book</h2><p>It may have left the shelf.</p><a class="btn" href="#books">Browse books</a></div>` : `<p class="sub">Loading...</p>`; return; }
   const inBag = bag.includes(b.id);
-  const rows = [["Author", b.author], ["Illustrator", b.illustrator], ["Ages", b.age_group], ["Cover", b.format], ["Edition", b.edition]].filter(r => r[1]);
+  const rows = [["Author", b.author], ["Illustrator", b.illustrator], ["Ages", b.age_group], ["Cover", b.format_guess ? (isAdmin ? b.format + " (my guess)" : "") : b.format], ["Edition", b.edition]].filter(r => r[1]);
   const twins = books.filter(x => x.id !== b.id && x.status !== "hidden" && norm(x.title).trim() === norm(b.title).trim() && norm(x.author || "").trim() === norm(b.author || "").trim());
   const cs = catsOf(b);
   const similar = books.filter(x => x.id !== b.id && x.status === "available" && norm(x.title) !== norm(b.title) && (catsOf(x).some(c => cs.includes(c)) || (b.author && x.author === b.author)))
@@ -2755,7 +2755,7 @@ async function bookDetails(book, lines) {
   let key = book.key, eds = [], work = {}, found = null;
   try {
     if (!/^\/works\/OL\d+W$/.test(key || "")) { const r = await askList(`title:(${bareTitle(title)})${author ? ` AND author:(${wordsIn(author).filter(w => w.length > 2).pop() || wordsIn(author).join(" ")})` : ""}`, 10); got.asked++; found = pickSame((r.docs || []).sort((a, b) => (b.edition_count || 0) - (a.edition_count || 0)), title, author, b => b.title, b => (b.author_name || []).join(", ")); key = found && found.key; }
-    if (/^\/works\/OL\d+W$/.test(key || "")) { eds = (await bookFetch(`https://openlibrary.org${key}/editions.json?limit=60`)).entries || []; got.asked++; work = await bookFetch(`https://openlibrary.org${key}.json`); }
+    if (/^\/works\/OL\d+W$/.test(key || "")) { eds = (await bookFetch(`https://openlibrary.org${key}/editions.json?limit=150`)).entries || []; got.asked++; work = await bookFetch(`https://openlibrary.org${key}.json`); }
   } catch (e) { /* use what did arrive */ }
   const ap = await apple, subs = [...(found && found.subject || book.subjects || []), ...(work.subjects || []), ...((ap && ap.genres) || []).filter(g => g !== "Books")].map(String), all = [...new Set(subs)];
   const nums = eds.map(e => Number(e.number_of_pages) || 0).filter(n => n > 5).sort((a, b) => a - b), pages = Number(book.pages) || Number(found && found.number_of_pages_median) || nums[nums.length >> 1] || 0;
@@ -2763,7 +2763,7 @@ async function bookDetails(book, lines) {
   let summary = "", from = "";
   const ol = work.description ? [[work.description, "Open Library"]] : [], dry = /\[\d+\]|\b(is|was) (an?|the) [^.]*\b(novel|book)\b/i.test(plainText(work.description)), apl = ap ? [[ap.description, "Apple Books"]] : []; /* encyclopedia style goes last */
   for (const [t, n] of [...(dry ? [...apl, ...ol] : [...ol, ...apl]), ...eds.filter(e => e.description).map(e => [e.description, "Open Library"])]) { const s = shortStory(t); if (s && isEnglish(s)) { summary = s; from = n; break; } }
-  return { ...got, title: ap && !book.title ? ap.trackName : title, author: author || (ap && ap.artistName) || (found && (found.author_name || []).join(", ")) || "", pages, categories: bookCats(all, pages, reads.who), age_group: reads.ages, illustrator: whoDrew(lines, reads.who === "kid" ? eds : [], ap && ap.description), edition: coverEdition(lines), format: forms.length && forms.every(f => /board/i.test(f)) ? "Board book" : "", summary, from };
+  return { ...got, eds, board: all.some(s => /board book/i.test(s)), title: ap && !book.title ? ap.trackName : title, author: author || (ap && ap.artistName) || (found && (found.author_name || []).join(", ")) || "", pages, categories: bookCats(all, pages, reads.who), age_group: reads.ages, illustrator: whoDrew(lines, reads.who === "kid" ? eds : [], ap && ap.description), edition: coverEdition(lines), format: forms.length && forms.every(f => /board/i.test(f)) ? "Board book" : "", summary, from };
 }
 /* when Open Library isn't sure, Apple Books may still know the book. These only become choices to tap */
 async function appleGuess(lines) {
@@ -2778,10 +2778,11 @@ let filling = false;
 async function fillOne(d) {
   const x = d.data, r = await bookDetails({ key: d.key, title: x.title, author: x.author, pages: x.pages, subjects: d.subjects }, d.lines);
   const put = (k, v) => { if (v && !String(x[k] ?? "").trim()) { x[k] = v; (d.auto ||= {})[k] = v; } };
-  put("author", r.author); put("pages", r.pages); put("thickness", guessThick(Number(x.pages) || 0)); put("format", r.format);
+  put("author", r.author); put("pages", r.pages); put("thickness", guessThick(Number(x.pages) || 0));
+  if (!String(x.format || "").trim() || x.format_guess) { const f = await guessCover(d, r.eds, r.board); if (!String(x.format || "").trim() || x.format_guess) { x.format = f; x.format_guess = true; (d.auto ||= {}).format = f; } }
   put("illustrator", r.illustrator); put("age_group", r.age_group); put("edition", r.edition); put("summary", r.summary);
   if (r.categories.length && (!(x.categories || []).length || (d.auto && JSON.stringify(x.categories) === JSON.stringify(d.auto.categories)))) { x.categories = r.categories; (d.auto ||= {}).categories = r.categories; }
-  d.from = r.from; reprice(d); return r;
+  d.from = r.from; startGuess(d); return r;
 }
 async function runFills() {
   if (filling) return; filling = true; let d;
@@ -2799,11 +2800,61 @@ document.addEventListener("click", async e => {
   if (!String(d.data.title || "").trim()) return toast("Type the title first");
   const say = root.querySelector("[data-fillsay]"); b.disabled = true; if (say) say.textContent = "Looking it up...";
   const boxes = ["author", "illustrator", "age_group", "edition", "summary", "thickness", "format"], full = () => boxes.filter(k => String(d.data[k] ?? "").trim()).length + (d.data.categories || []).length, before = full();
+  if (!d.blob && /^https:/.test(d.data.cover_url || "")) try { d.blob = await (await fetch(d.data.cover_url, { signal: AbortSignal.timeout(8000) })).blob(); } catch (err) { /* works without the photo too */ }
   let r = null; try { r = await fillOne(d); } catch (err) { /* told below */ }
   d.more = true; const n = full() - before, msg = !r || !r.asked ? "Couldn't reach the free book lists. Please try again in a bit." : n ? "Filled in what I found. Please give it a quick look." : "The free book lists don't know more about this one.";
   if (d === window.__editDraft) { if (!document.contains(b)) return; d.redraw(); } else { if (document.activeElement) document.activeElement.blur(); drawCard(d); }
   const again = d === window.__editDraft ? $("edForm") : $("cardList") && $("cardList").querySelector(`.draft[data-id="${d.id}"]`), s2 = again && again.querySelector("[data-fillsay]"); if (s2) s2.textContent = msg; b.disabled = false;
 });
+
+/* --- hardcover or softcover? ---
+   Every edition in Open Library has its own little cover picture, and many say what kind of book it is.
+   The edition whose picture looks most like her photo decides; without a clear look-alike, the most common kind does. No AI: plain comparing of colors. */
+const coverKind = f => { f = String(f || "").toLowerCase(); return /board/.test(f) ? "Board book" : /hard|library binding|cloth|tapa dura|gebunden/.test(f) ? "Hardcover" : /paper|soft|mass market|perfect|broch/.test(f) ? "Paperback" : ""; };
+const LOOK_W = 20, LOOK_H = 30;
+function lookOf(g, img, x, y, w, h) { /* a tiny version of the picture, evened out so light and shadow matter less */
+  g.imageSmoothingQuality = "high"; g.drawImage(img, x, y, w, h, 0, 0, LOOK_W, LOOK_H); const p = g.getImageData(0, 0, LOOK_W, LOOK_H).data, n = LOOK_W * LOOK_H, o = new Float32Array(n * 3);
+  for (let c = 0; c < 3; c++) { let m = 0, v = 0; for (let i = 0; i < n; i++) m += p[i * 4 + c]; m /= n; for (let i = 0; i < n; i++) { const d = p[i * 4 + c] - m; o[i * 3 + c] = d; v += d * d; } v = Math.sqrt(v) || 1; for (let i = 0; i < n; i++) o[i * 3 + c] /= v; }
+  return o;
+}
+const alikeness = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s / 3; };
+async function lookAlikes(blob, eds) {
+  const list = eds.map(e => ({ c: (e.covers || []).find(n => n > 0), k: coverKind(e.physical_format), en: /eng/.test(JSON.stringify(e.languages || "")), y: Number((String(e.publish_date || "").match(/\d{4}/) || [0])[0]) })).filter(e => e.c && e.k).sort((a, b) => b.en - a.en || b.y - a.y).slice(0, 24);
+  if (!list.length) return [];
+  const sheet = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c.getContext("2d", { willReadFrequently: true }); }, g = sheet(LOOK_W, LOOK_H);
+  const m = await createImageBitmap(blob), s = 400 / Math.max(m.width, m.height), W = Math.max(1, Math.round(m.width * s)), H = Math.max(1, Math.round(m.height * s)), ph = sheet(W, H); ph.drawImage(m, 0, 0, W, H); m.close();
+  const cuts = []; /* the book can be a bit bigger, smaller or off the middle of the photo */
+  for (const z of [.62, .7, .78, .86, .94, 1]) for (const ar of [.62, .68, .76, .88, 1.02, 1.25]) {
+    const h = H * z; let w = h * ar; if (w > W * 1.08) continue; w = Math.min(w, W);
+    for (const dx of [-.06, 0, .06]) for (const dy of [-.05, 0, .05]) { const x = (W - w) / 2 + dx * W, y = (H - h) / 2 + dy * H; if (x >= -2 && y >= -2 && x + w <= W + 2 && y + h <= H + 2) cuts.push(lookOf(g, ph.canvas, Math.max(0, x), Math.max(0, y), w, h)); }
+  }
+  if (!cuts.length) return [];
+  return (await Promise.all(list.map(async e => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+    try { const b = await createImageBitmap(await (await fetch(`https://covers.openlibrary.org/b/id/${Number(e.c)}-S.jpg`, { signal: ctl.signal })).blob()); return b.width < 20 ? null : { b, k: e.k }; } catch (err) { return null; } finally { clearTimeout(t); }
+  }))).filter(Boolean).map(o => { const l = lookOf(g, o.b, 0, 0, o.b.width, o.b.height); return { k: o.k, s: Math.max(...cuts.map(c => alikeness(c, l))) }; });
+}
+async function guessCover(d, eds, board) {
+  const said = (d.lines || []).filter(l => l.conf > .8).map(l => l.text).join(" ");
+  if (/\bpaperbacks?\b|mass market|softcover/i.test(said)) return "Paperback"; if (/\bboard book\b/i.test(said)) return "Board book";
+  const kinds = eds.map(e => coverKind(e.physical_format)).filter(Boolean), n = k => kinds.filter(x => x === k).length, all = { "Paperback": n("Paperback") * 1.5 + 1, "Hardcover": n("Hardcover"), "Board book": n("Board book") + (board ? 2 : 0) }, top = o => Object.keys(o).sort((a, b) => o[b] - o[a])[0];
+  if (d.blob && kinds.length) try {
+    const near = await lookAlikes(d.blob, eds), best = Math.max(0, ...near.map(x => x.s));
+    if (best >= .6) { const sum = all["Paperback"] + all["Hardcover"] + all["Board book"], o = {}; Object.keys(all).forEach(k => o[k] = .4 * all[k] / sum); near.forEach(x => o[x.k] += Math.exp((x.s - best) * 40)); return top(o); }
+  } catch (err) { /* no picture to compare: use the most common kind */ }
+  return top(all);
+}
+/* boxes only show when her price guide uses them, or when they already hold something */
+const guideUses = on => priceRules().some(r => r.on === on);
+const showBox = (d, k) => String(d.data[k] ?? "").trim() !== "" || guideUses(k === "store_price" ? "store" : k);
+/* a card nobody could look up still gets a sensible start */
+function startGuess(d) { if (!String(d.data.format || "").trim()) { d.data.format = "Paperback"; d.data.format_guess = true; (d.auto ||= {}).format = "Paperback"; } if (guideUses("condition") && !d.data.condition) d.data.condition = "Good"; reprice(d); }
+/* saving a title she typed: look the rest up first */
+async function fillFirst(d) {
+  if (d.fill) { d.fill = 2; runFills(); for (let n = 0; d.fill && n < 200; n++) await napFor(200); d.fill = 0; }
+  else if (!d.filled && !d.tried) { d.tried = 1; try { const r = await fillOne(d); if (r && r.asked) d.filled = 1; } catch (err) { /* saved as it is */ } }
+  startGuess(d);
+}
 
 /* --- the reader itself, in the background so the page stays quick --- */
 let readerJob = null, readerN = 0; const readerWait = new Map();
@@ -2853,7 +2904,7 @@ async function runLookups() {
       if (!got) { d.lookup = "failed"; d.unsure = true; }
       else if (got.sure) { d.lookup = "found"; d.open = false; d.key = got.list[0].key; d.subjects = d.match[0].subject; d.fill = 1; fillDraft(d, fromList(got.list[0])); }
       else if (got.list.length) { d.lookup = "maybe"; d.unsure = true; d.open = false; }
-      else { const t = tidyTitle(titleFromCover(d.lines || [])); d.lookup = t ? "guess" : "none"; d.unsure = !!t; d.open = true; if (t) d.data.title = t; }
+      else { const t = tidyTitle(titleFromCover(d.lines || [])); d.lookup = t ? "guess" : "none"; d.unsure = !!t; d.open = !t; if (t) d.data.title = t; startGuess(d); }
       drawCard(d); runFills();
     }
   } finally { looking = false; }
@@ -2893,7 +2944,7 @@ async function suggest(el) {
 /* little covers make it quick to spot the right one */
 const bookButtons = (list, from) => list.map((b, n) => `<button type="button" class="suggb" data-use="${n}" data-from="${from}">${b.cover_i > 0 || b.pic ? `<img src="${b.cover_i > 0 ? `https://covers.openlibrary.org/b/id/${Number(b.cover_i)}-S.jpg` : esc(b.pic)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span class="suggt"><b>${esc(tidyTitle(b.title))}</b> <span>${esc((b.author_name || []).slice(0, 2).join(", "))}</span></span></button>`).join("");
 function useBook(d, b) {
-  ["title", "author", "pages"].forEach(k => d.data[k] = ""); d.key = b.key || ""; d.subjects = b.subject || []; if (d.auto) Object.keys(d.auto).forEach(k => { if (JSON.stringify(d.data[k]) === JSON.stringify(d.auto[k])) d.data[k] = k === "categories" ? [] : ""; });
+  d.filled = 0; if (d.data.format_guess) { d.data.format = ""; d.data.format_guess = false; } ["title", "author", "pages"].forEach(k => d.data[k] = ""); d.key = b.key || ""; d.subjects = b.subject || []; if (d.auto) Object.keys(d.auto).forEach(k => { if (JSON.stringify(d.data[k]) === JSON.stringify(d.auto[k])) d.data[k] = k === "categories" ? [] : ""; });
   fillDraft(d, fromList(b)); d.lookup = "found"; d.unsure = false; if (d !== window.__editDraft) { d.fill = 1; setTimeout(runFills); } else setTimeout(() => { const f = $("edForm") && $("edForm").querySelector("[data-fillin]"); if (f) f.click(); });
   if (d === window.__editDraft) d.redraw(); else { d.open = false; if (document.activeElement) document.activeElement.blur(); drawCard(d); }
 }
@@ -2909,18 +2960,18 @@ document.addEventListener("click", e => {
   const m = e.target.closest("[data-bulk]"); if (!m) return;
   const k = m.dataset.bulk, v = m.dataset.v, was = [];
   drafts.filter(d => d.state !== "saved").forEach(d => {
-    const cur = d.data[k]; if (k === "categories" ? (cur || []).includes(v) : String(cur ?? "").trim()) return;
-    was.push([d, cur]); d.data[k] = k === "categories" ? [...(cur || []), v] : v; reprice(d); keepCard(d);
+    const cur = d.data[k]; const g = k === "format" && !!d.data.format_guess; if (k === "categories" ? (cur || []).includes(v) : String(cur ?? "").trim() && !g) return;
+    was.push([d, cur, g]); if (k === "format") d.data.format_guess = false; d.data[k] = k === "categories" ? [...(cur || []), v] : v; reprice(d); keepCard(d);
   });
   renderScan();
   if (!was.length) return toast("Every book below already has that filled in");
-  undoToast(`${m.textContent.trim()} set on ${was.length} book${was.length === 1 ? "" : "s"}`, async () => { was.forEach(([d, cur]) => { d.data[k] = cur; reprice(d); keepCard(d); }); renderScan(); });
+  undoToast(`${m.textContent.trim()} set on ${was.length} book${was.length === 1 ? "" : "s"}`, async () => { was.forEach(([d, cur, g]) => { d.data[k] = cur; if (k === "format") d.data.format_guess = g; reprice(d); keepCard(d); }); renderScan(); });
 });
 function bulkHTML(n) {
   const row = (k, l, all) => `<div class="f">${l}</div><div class="cats catpick" role="group" aria-label="${l}">${all.map(([v, t]) => `<button type="button" class="chip small" data-bulk="${k}" data-v="${esc(v)}">${esc(t)}</button>`).join("")}</div>`, same = a => a.map(x => [x, x]);
   return `<details class="panel" data-bulkbox ${bulkOpen ? "open" : ""} style="margin-top:14px;padding:16px 20px"><summary style="cursor:pointer"><b>Tap once for all ${n} books below</b></summary>
-    <p class="pnote" style="margin-top:8px">This only fills in what's still empty, so your other taps stay. Handy tip: add one pile at a time, like all the worn paperbacks.</p>
-    ${row("condition", "Condition", same(CONDS))}${row("format", "Cover type", same(FORMATS))}${row("thickness", "Thickness", same(THICKS))}${storeSteps().length ? row("store_price", "Price in a store", storeSteps()) : ""}${row("categories", "Add a category", same(CATS))}</details>`;
+    <p class="pnote" style="margin-top:8px">This only changes what's empty or my guess, so your own taps stay. Handy tip: add one pile at a time, like all the worn paperbacks.</p>
+    ${guideUses("condition") ? row("condition", "Condition", same(CONDS)) : ""}${row("format", "Cover type", same(FORMATS))}${row("thickness", "Thickness", same(THICKS))}${storeSteps().length ? row("store_price", "Price in a store", storeSteps()) : ""}${row("categories", "Add a category", same(CATS))}</details>`;
 }
 let bulkOpen = false;
 document.addEventListener("toggle", e => { if (e.target.matches && e.target.matches("[data-bulkbox]")) bulkOpen = e.target.open; }, true);
@@ -2939,7 +2990,7 @@ async function loadCards() {
   let old = []; try { old = await cardBox("readonly", s => s.getAll()) || []; } catch (e) { return; /* private window: cards just don't survive a refresh */ }
   old = old.filter(o => !drafts.some(d => d.id === o.id)); if (!old.length) return;
   drafts.push(...old.sort((a, z) => a.id - z.id).map(d => ({ ...d, preview: d.blob ? URL.createObjectURL(d.blob) : "" })));
-  drafts.forEach(d => { if (d.state === "ready" && d.lookup === "found" && !d.unsure && !d.filled) d.fill = 1; }); /* cards from before the rest was filled in too */
+  drafts.forEach(d => { if (d.state === "ready" && d.lookup === "found" && !d.unsure && (!d.filled || !d.data.format)) d.fill = 1; }); /* cards from before the rest was filled in too */
   if (onScan()) renderScan(); runReader(); runLookups(); runFills();
 }
 
@@ -2955,7 +3006,7 @@ function cardSay(d) {
   if (d.unsure && d.lookup === "maybe") return ["ask", "Not sure about this one. Tap the right book."];
   if (d.unsure && d.lookup === "guess") return ["ask", "Not in the free book list. I copied the biggest words from the cover, so please check the title."];
   if (!d.fill && d.data.title && sameBooks(d.data.title, d.data.author)) return ["bad", "Already on your shelf. I'll ask before saving another copy."];
-  if (d.fill && d.lookup === "found") return ["work", "Found it. Filling in the rest..."];
+  if (d.fill) return ["work", (d.lookup === "found" ? "Found it. " : "") + "Filling in the rest..."];
   if (d.lookup === "found") return ["ok", "Found it. Does it match the photo?"];
   if (d.data.title && !d.open) return ["ok", "Ready to save."];
   return ["wait", d.lookup === "none" ? "I couldn't read this cover. Type a few letters of its title." : "Type a few letters of the title, then tap the right book."];
@@ -2963,10 +3014,11 @@ function cardSay(d) {
 function cardHTML(d, i) {
   const x = d.data, [cls, say] = cardSay(d), b = (a, t, l = 1) => `<button type="button" class="btn${l ? " light" : ""} small" data-act="${a}">${t}</button>`, busy = ["reading", "looking"].includes(d.state);
   const maybe = d.state === "ready" && d.unsure && d.lookup === "maybe" && !d.open, slim = busy || d.state === "saved" || (!d.open && d.state !== "dupe");
-  const facts = [x.format, x.thickness ? x.thickness + (x.pages ? ` (about ${x.pages} pages)` : "") : "", x.condition ? x.condition + " condition" : "", ...(x.categories || []).map(c => d.state !== "saved" && !CATS.includes(c) ? c + " (new category)" : c), x.age_group ? (/\d/.test(x.age_group) ? "Ages " : "") + x.age_group : "", x.edition].filter(Boolean);
+  const facts = [x.format ? x.format + (x.format_guess && d.state !== "saved" ? " (my guess)" : "") : "", x.thickness ? x.thickness + (x.pages ? ` (about ${x.pages} pages)` : "") : "", x.condition ? x.condition + " condition" : "", ...(x.categories || []).map(c => d.state !== "saved" && !CATS.includes(c) ? c + " (new category)" : c), x.age_group ? (/\d/.test(x.age_group) ? "Ages " : "") + x.age_group : "", x.edition].filter(Boolean);
   const mid = maybe ? bookButtons((d.match || []).slice(0, 6), "match") : !slim ? draftFields(d, i) : `${x.title ? `<p class="ctitle"><b>${esc(x.title)}</b>${x.author ? ` <span>by ${esc(x.author)}</span>` : ""}</p>` : ""}${busy ? "" : `<p class="cfacts">${facts.map(f => esc(f) + " · ").join("")}<b>${money(x.price)}</b> a week</p>${x.illustrator ? `<p class="cfacts">Pictures by ${esc(x.illustrator)}</p>` : ""}${x.summary && d.state !== "saved" ? `<p class="cfacts csum">${esc(x.summary)}</p>` : ""}`}`;
-  const btns = maybe ? b("none", "None of these") : d.state === "dupe" ? b("dupok", "Yes, save as another copy", 0) + b("save", "I fixed the title, check again") : d.unsure && d.lookup === "guess" ? b("right", "The title is right", 0) : slim ? b("open", "Change details") : b("save", "Save to shelf", 0) + (x.title ? b("close", "Fold up") : "");
-  return `<div class="draft${slim ? " slim" : ""}" data-i="${i}" data-id="${d.id}">${cardPic(d)}<div><div class="st ${cls}">${say}</div>${mid}
+  const btns = maybe ? b("none", "None of these") : d.state === "dupe" ? b("dupok", "Yes, save as another copy", 0) + b("save", "I fixed the title, check again") : d.unsure && d.lookup === "guess" ? b("right", "The title is right", 0) + (slim ? b("open", "Fix the title") : "") : slim ? b("open", "Change details") : b("save", "Save to shelf", 0) + (x.title ? b("close", "Fold up") : "");
+  const swap = slim && !busy && !maybe && !d.fill && d.state !== "saved" && x.format_guess ? `<div class="cats catpick" style="margin-top:6px" role="group" aria-label="Cover type">${["Paperback", "Hardcover", "Board book"].map(v => `<button type="button" class="chip small" data-tap="format" data-v="${v}" aria-pressed="${x.format === v}">${v}</button>`).join("")}</div>` : "";
+  return `<div class="draft${slim ? " slim" : ""}" data-i="${i}" data-id="${d.id}">${cardPic(d)}<div><div class="st ${cls}">${say}</div>${mid}${swap}
     ${d.state === "saved" ? "" : `<div class="rowbtns">${busy ? "" : btns}${b("drop", "Remove")}${slim ? "" : `<label class="btn light small" style="position:relative">${d.preview ? "Change photo" : "Add cover photo"}<input type="file" accept="image/*" data-newpic style="position:absolute;opacity:0;width:1px"></label>`}</div>`}</div></div>`;
 }
 /* one listener for all the cards, however many there are */
@@ -2974,16 +3026,17 @@ async function cardClick(e) {
   const b = e.target.closest("[data-act]"); if (!b) return; const d = drafts[b.closest(".draft").dataset.i], a = b.dataset.act; if (!d) return;
   if (a === "drop") { const i = drafts.indexOf(d); drafts.splice(i, 1); keepCard(d); renderScan(); undoToast("Removed", async () => { drafts.splice(i, 0, d); keepCard(d); renderScan(); runReader(); runLookups(); }); return; }
   if (a === "open" || a === "close") d.open = a === "open";
-  if (a === "right") { d.unsure = false; d.open = false; d.lookup = ""; }
+  if (a === "right") { d.unsure = false; d.open = false; d.lookup = ""; d.fill = 1; setTimeout(runFills); }
   if (a === "none") { d.unsure = false; d.open = true; d.lookup = ""; if (!d.data.title) { d.data.title = tidyTitle(titleFromCover(d.lines || [])); } drawCard(d); const t = $(`d${drafts.indexOf(d)}title`); if (t) { t.focus({ preventScroll: true }); t.select(); } return; }
   if (a === "again") { drafts.filter(x => x.lookup === "failed" && x.state === "ready").forEach(x => { x.state = x.lines ? "looking" : "reading"; x.lookup = ""; x.unsure = false; x.open = false; drawCard(x); }); runReader(); runLookups(); return; }
-  if (a === "save" || a === "dupok") { b.disabled = true; if (a === "dupok") d.dupOk = true; d.unsure = false; if (d.fill) { b.textContent = "Filling in the rest..."; d.fill = 2; runFills(); for (let n = 0; d.fill && n < 200; n++) await napFor(200); d.fill = 0; } if (!drafts.includes(d)) return; await saveDraft(d); drawCard(d); loadBooks(); return; }
+  if (a === "save" || a === "dupok") { b.disabled = true; if (a === "dupok") d.dupOk = true; d.unsure = false; b.textContent = d.filled ? "Saving..." : "Filling in the rest..."; await saveDraft(d); drawCard(d); loadBooks(); return; }
   drawCard(d);
 }
 /* --- Add books tab --- */
 function tapRow(d, k, label, all) {
-  const cur = String(d.data[k] ?? ""), list = [...all]; if (cur && k !== "store_price" && !list.some(o => o[0] === cur)) list.push([cur, cur]);
-  return `<div class="f">${label}</div><div class="cats catpick" role="group" aria-label="${label}">${list.map(([v, t]) => `<button type="button" class="chip small" data-tap="${k}" data-v="${esc(v)}" aria-pressed="${cur === v}">${esc(t)}</button>`).join("")}</div>`;
+  const cur = String(d.data[k] ?? ""), list = [...all]; if (d !== window.__editDraft && !showBox(d, k) && ["condition", "store_price"].includes(k)) return "";
+  if (cur && k !== "store_price" && !list.some(o => o[0] === cur)) list.push([cur, cur]);
+  return `<div class="f">${label}${k === "format" && d.data.format_guess ? ` <small class="pnote" data-guessnote style="font-weight:400">My guess. Tap another one if it's wrong.</small>` : ""}</div><div class="cats catpick" role="group" aria-label="${label}">${list.map(([v, t]) => `<button type="button" class="chip small" data-tap="${k}" data-v="${esc(v)}" aria-pressed="${cur === v}">${esc(t)}</button>`).join("")}</div>`;
 }
 /* the amounts from her own "Costs a lot to buy" rules, so a pricey book is one tap */
 const storeSteps = () => [...new Set(priceRules().filter(r => r.on === "store" && Number(r.v) > 0).map(r => Number(r.v)))].sort((a, b) => a - b).map(n => [String(n), `${settings.currency || "₱"}${n.toLocaleString()} or more`]);
@@ -2993,14 +3046,14 @@ function draftFields(d, i) {
   return `<div class="row2">${inp("title", "title", "Title", 'autocomplete="off"')}${inp("author", "author", "Author (optional)")}</div>
     <div data-sugg></div>
     <div class="rowbtns" style="margin:10px 0 0;align-items:center"><button type="button" class="btn light small" data-fillin>Fill in the empty boxes for me</button><small class="pnote" data-fillsay role="status"></small></div>
-    <p class="pnote" style="margin:10px 0 0">Tap what fits. Skip anything you're not sure about, and the price just leaves it out.</p>
+    <p class="pnote" style="margin:10px 0 0">${d.filled && (d.data.categories || []).length ? "This is all filled in for you. Change only what's wrong." : "Type the title and I'll look up the rest when you save. Nothing else is needed."}</p>
     ${tapRow(d, "format", "Cover type", same(FORMATS))}${tapRow(d, "thickness", "Thickness", same(THICKS))}${tapRow(d, "condition", "Condition", same(CONDS))}
     ${storeSteps().length ? tapRow(d, "store_price", "Price in a store", storeSteps()) : ""}
     <div class="f">Categories</div>
     <div class="cats catpick">${[...new Set([...CATS, ...(d.data.categories || [])])].map(c => `<button type="button" class="chip small" data-pick="${esc(c)}" aria-pressed="${(d.data.categories || []).includes(c)}">${esc(c)}</button>`).join("")}</div>
     <div style="max-width:340px">${inp("price", "price", "Rent per week", 'type="number" min="0" step="1"')}<small class="pnote" data-pnote>${priceNote(d)}</small></div>
     <details data-more ${d.more ? "open" : ""} style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">More details (optional)</summary>${d.from === "Apple Books" ? `<p class="pnote" style="margin:8px 0 0">The summary uses the publisher's words, from Apple Books. Change it any way you like.</p>` : ""}
-      <div class="row2">${inp("illustrator", "ill", "Illustrator")}${inp("age_group", "age", "Ages")}${inp("edition", "ed", "Edition note", 'maxlength="80" placeholder="Like: bigger, color pages"')}${inp("store_price", "store", "Exact price in a store", 'type="number" min="0" step="1"')}</div>
+      ${(all => { const has = o => String(d.data[o[0]] ?? "").trim() || !d.filled, a = all.filter(has), z = all.filter(o => !has(o)), row = l => l.length ? `<div class="row2">${l.map(o => inp(...o)).join("")}</div>` : ""; return row(a) + (z.length ? `<details style="margin-top:12px"><summary class="pnote" style="cursor:pointer">Not in the free lists, and fine to leave out: ${z.map(o => o[2].toLowerCase()).join(", ")}</summary>${row(z)}</details>` : ""); })([["illustrator", "ill", "Illustrator"], ["age_group", "age", "Ages"], ["edition", "ed", "Edition note", 'maxlength="80" placeholder="Like: bigger, color pages"'], ...(d === window.__editDraft || showBox(d, "store_price") ? [["store_price", "store", "Exact price in a store", 'type="number" min="0" step="1"']] : [])])}
       <label class="f" for="d${i}sum">Summary</label><textarea class="in" id="d${i}sum" data-k="summary" placeholder="A few words about the story, or copy the back cover">${v("summary")}</textarea></details>`;
 }
 /* one tap picks it, a second tap clears it */
@@ -3008,9 +3061,10 @@ const syncTaps = (d, root, k) => root.querySelectorAll(`[data-tap="${k}"]`).forE
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-tap]"); if (!b) return;
   const [d, root] = draftOf(b); if (!d) return;
-  const k = b.dataset.tap; d.data[k] = String(d.data[k] ?? "") === b.dataset.v ? "" : b.dataset.v;
+  const k = b.dataset.tap, sure = k === "format" && d.data.format_guess; d.data[k] = String(d.data[k] ?? "") === b.dataset.v && !sure ? "" : b.dataset.v; /* tapping the guess itself means: yes, right */
+  if (k === "format") { d.data.format_guess = false; const g = root.querySelector("[data-guessnote]"); if (g) g.remove(); }
   syncTaps(d, root, k); const f = root.querySelector(`input[data-k="${k}"]`); if (f) f.value = d.data[k];
-  reprice(d, root);
+  reprice(d, root); if (root.classList.contains("slim")) drawCard(d);
 });
 document.addEventListener("toggle", e => { if (e.target.matches && e.target.matches("[data-more]")) { const [d] = draftOf(e.target); if (d) d.more = e.target.open; } }, true);
 function renderScan() {
@@ -3052,10 +3106,11 @@ function sameBooks(title, author, skipId) {
 async function saveDraft(d) {
   const x = d.data;
   if (!String(x.title || "").trim()) { d.state = "error"; d.error = "Add a title before saving."; return; }
+  await fillFirst(d); if (d.id && !drafts.includes(d)) return;
   if (!d.dupOk) { const n = sameBooks(x.title, x.author); if (n) { d.state = "dupe"; d.dupN = n; return; } }
   try {
     const cover_url = d.blob ? await uploadCover(d.blob) : null;
-    const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, thickness: x.thickness || null, condition: x.condition || null, store_price: x.store_price === "" || x.store_price == null ? null : Math.max(0, Number(x.store_price) || 0), edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: x.price === "" || x.price == null ? guidePrice(x).price : Number(x.price), cover_url, pages: Number(x.pages) || null };
+    const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, format_guess: !!(x.format && x.format_guess), thickness: x.thickness || null, condition: x.condition || null, store_price: x.store_price === "" || x.store_price == null ? null : Math.max(0, Number(x.store_price) || 0), edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: x.price === "" || x.price == null ? guidePrice(x).price : Number(x.price), cover_url, pages: Number(x.pages) || null };
     const { error } = await db.from("librow_books").insert(row);
     if (error) throw error;
     d.state = "saved"; joinCats(row.categories);
@@ -3176,7 +3231,7 @@ function editBook(b) {
     if (!b.id && sameBooks(x.title, x.author) && !armed($("edSave"), "Already on the shelf. Tap again to add another copy")) { $("edErr").textContent = `You already have a book called "${x.title.trim()}". Tap again if this is another copy.`; return; }
     $("edSave").disabled = true;
     try {
-      const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, thickness: x.thickness || null, condition: x.condition || null, store_price: x.store_price === "" || x.store_price == null ? null : Math.max(0, Number(x.store_price) || 0), edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: Number(x.price || 0), status: $("edStatus").value, updated_at: new Date().toISOString() };
+      const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, format_guess: !!(x.format && x.format_guess), thickness: x.thickness || null, condition: x.condition || null, store_price: x.store_price === "" || x.store_price == null ? null : Math.max(0, Number(x.store_price) || 0), edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: Number(x.price || 0), status: $("edStatus").value, updated_at: new Date().toISOString() };
       if (Number(d.data.pages)) row.pages = Number(d.data.pages);
       if (b.id && row.status !== b.status) { await fetchRentals().catch(() => {}); const o = inOpenOrder(b.id); if (o) throw new Error(`This book is in order ${o.code} (${o.customer_name}), so its status changes through On loan or Rentals. Everything else can be saved: set Status back to what it was.`); }
       if (newBlob) row.cover_url = await uploadCover(newBlob);
@@ -3294,7 +3349,7 @@ async function saveCell(e) {
   if (k === "categories") v = String(v).split(",").map(c => c.trim()).filter(Boolean).map(c => CATS.find(x => norm(x) === norm(c)) || c);
   else if (v === "") v = null;
   const table = sheetKind === "books" ? "librow_books" : "librow_rentals";
-  const patch = { [k]: v }; if (sheetKind === "books") patch.updated_at = new Date().toISOString();
+  const patch = { [k]: v }; if (k === "format") patch.format_guess = false; if (sheetKind === "books") patch.updated_at = new Date().toISOString();
   el.style.background = "#fff7cc";
   const { error } = await db.from(table).update(patch).eq("id", tr.dataset.id);
   el.style.background = "";
