@@ -2437,7 +2437,7 @@ async function uploadCover(blob) {
 /* --- Price guide: the owner's own rules, plain math ---
    setting price_rules = [{ on: "cat" | "format" | "thickness" | "condition" | "store", v: "Kids", op: "price" | "add" | "less", n: 20 }]
    for "store", v is an amount: the rule fits books that cost that much or more to buy, and only the highest amount reached counts
-   the first matching "price" rule sets the price (none: the default price), then every "add" goes on top and every "less" comes off */
+   the highest matching "price" rule sets the price (none: the default price), then every "add" goes on top and every "less" comes off */
 const THICKS = ["Thin", "Medium", "Thick"], CONDS = ["Like new", "Good", "Worn"];
 const priceRules = () => (Array.isArray(settings.price_rules) ? settings.price_rules : []).filter(r => r && (r.v || r.on === "store"));
 function guidePrice(x) {
@@ -2445,7 +2445,7 @@ function guidePrice(x) {
   const fits = r => r.on === "store" ? Number(r.v) > 0 && store >= Number(r.v) : r.on === "cat" || !r.on ? (x.categories || []).some(c => norm(c) === norm(r.v)) : norm(x[r.on] || "") === norm(r.v);
   let hit = priceRules().filter(fits);
   hit = hit.filter(r => r.on !== "store" || !hit.some(o => o.on === "store" && kind(o) === kind(r) && Number(o.v) > Number(r.v)));
-  const base = hit.find(r => kind(r) === "price"), extra = hit.filter(r => kind(r) !== "price");
+  const base = hit.filter(r => kind(r) === "price").sort((a, b) => (Number(b.n) || 0) - (Number(a.n) || 0))[0], extra = hit.filter(r => kind(r) !== "price");
   const say = r => r.on === "store" ? `Costs ${money(r.v)} or more to buy` : r.on === "condition" ? `${r.v} condition` : r.v;
   const sum = extra.reduce((s, r) => s + (kind(r) === "add" ? 1 : -1) * (Number(r.n) || 0), base ? Number(base.n) || 0 : Number(settings.default_price) || 0);
   return { price: Math.max(0, Math.round(sum * 100) / 100), why: [`${base ? say(base) : "Every other book"} ${money(base ? base.n : settings.default_price)}`, ...extra.map(r => `${say(r)} ${kind(r) === "add" ? "+" : "−"}${money(r.n)}`)].join(", ") };
@@ -2485,10 +2485,10 @@ function renderGuide() {
     ${rules.map((r, i) => `<div class="pgrow" data-i="${i}"><select class="in" data-f="what" aria-label="Which books">${group("Categories", "cat", CATS, r)}${group("Cover type", "format", FORMATS, r)}${group("Thickness", "thickness", THICKS, r)}${group("Condition", "condition", CONDS, r)}<optgroup label="Store price"><option value="store:" ${r.on === "store" ? "selected" : ""}>Costs a lot to buy</option></optgroup></select>${r.on === "store" ? `<span>${esc(settings.currency || "₱")}</span><input class="in" data-f="min" type="number" min="1" step="1" value="${esc(r.v || "")}" placeholder="How much?" aria-label="Store price, this much or more"><span>or more in a store</span>` : ""}
       <select class="in" data-f="op" aria-label="Cost, add or take off"><option value="price">rents for</option><option value="add" ${r.op === "add" ? "selected" : ""}>add on top</option><option value="less" ${r.op === "less" ? "selected" : ""}>take off</option></select>
       <span>${esc(settings.currency || "₱")}</span><input class="in" data-f="n" type="number" min="0" step="1" value="${esc(r.n ?? "")}" aria-label="Amount">
-      <span class="pgend"><button type="button" class="edi" data-mv="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button type="button" class="edi" data-mv="1" ${i < rules.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button type="button" class="edi" data-rm aria-label="Remove">×</button></span></div>`).join("")}
+      <span class="pgend"><button type="button" class="edi" data-rm aria-label="Remove">×</button></span></div>`).join("")}
     <div class="pgrow"><b>Every other book</b> rents for <span>${esc(settings.currency || "₱")}</span><input class="in" id="pgDef" type="number" min="0" step="1" value="${esc(settings.default_price ?? 0)}" aria-label="Price for every other book"></div>
     <div class="rowbtns" style="margin-top:6px"><button type="button" class="btn small" id="pgAdd">+ Add a rule</button></div>
-    <p style="color:var(--soft);font-size:13px;margin:10px 0 0">If a book fits two prices, the one higher on the list wins. "Add on top" and "take off" amounts always count too, so several can apply to one book. For store prices, only the highest amount the book reaches counts. Changes save by themselves.</p></details>`;
+    <p style="color:var(--soft);font-size:13px;margin:10px 0 0">If a book fits two prices, the higher price wins. "Add on top" and "take off" amounts always count too, so several can apply to one book. For store prices, only the highest amount the book reaches counts. Changes save by themselves.</p></details>`;
   box.querySelector("details").ontoggle = e => guideOpen = e.target.open;
   const save = async (key, value) => {
     const old = settings[key]; settings[key] = value;
@@ -2501,7 +2501,6 @@ function renderGuide() {
   box.querySelectorAll(".pgrow[data-i]").forEach(row => {
     const i = Number(row.dataset.i), on = (s, f) => row.querySelectorAll(s).forEach(f);
     on("[data-f]", el => el.onchange = () => { const l = cur(), f = el.dataset.f; if (f === "what") { const j = el.value.indexOf(":"); l[i].on = el.value.slice(0, j); l[i].v = el.value.slice(j + 1); } else if (f === "min") l[i].v = el.value ? String(Math.max(1, Number(el.value) || 1)) : ""; else if (f === "n") l[i].n = Math.max(0, Number(el.value || 0)); else l[i].op = el.value; save("price_rules", l); });
-    on("[data-mv]", b => b.onclick = () => { const l = cur(), j = i + Number(b.dataset.mv); [l[i], l[j]] = [l[j], l[i]]; save("price_rules", l); });
     on("[data-rm]", b => b.onclick = () => { const l = cur(); l.splice(i, 1); save("price_rules", l); });
   });
   $("pgDef").onchange = e => save("default_price", Math.max(0, Number(e.target.value || 0)));
