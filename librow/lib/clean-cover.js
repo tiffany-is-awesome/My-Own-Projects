@@ -1,5 +1,5 @@
 /* Lib'row cover cleaner. Runs on her own phone or computer: finds the book in a photo, cuts away the table,
-   straightens it (same proportions, nothing stretched), softens glare and evens out the light. Plain picture maths, no AI.
+   straightens it (same proportions, nothing stretched), softens glare and evens out the light. Colours stay close to the photo: dull ones get a small lift, never an unrealistic one. Plain picture maths, no AI.
    In: { id, bytes }. Out: { id, bytes, quad } or { id, none: "why" }. When it isn't sure, it says none and the photo stays as it was.
    The same steps live in covers-2026-12-30/ in the project files. Uses OpenCV (Apache 2.0). */
 /* global cv */
@@ -93,24 +93,54 @@ function find(src) { /* src: RGB */
     for (let f = 0; f < 70; f++) for (let g = Math.max(0, f - 26); g < Math.min(70, f + 27); g++) { const v = val(at(a, pa, f * .006), at(b, pb, g * .006)); mx = Math.max(mx, v); all.push([v, f, g]); }
     if (mx <= c0 + 22) continue;
     const good = all.filter(x => x[0] >= .82 * mx), t = Math.min(...good.map(x => x[1] + x[2])), pick = good.filter(x => x[1] + x[2] < t + 6).reduce((x, y) => y[0] > x[0] ? y : x);
+    /* glow on a table is smooth; letters or artwork in the strip mean it belongs to the book, so then it isn't sure */
+    let busy = 0, all2 = 0; for (let u = 0; u < 60; u++) for (let v = 0; v < 12; v++) { const t = .04 + .92 * u / 59, z = .06 + .8 * v / 11, l = at(at(a, pa, pick[1] * .006 * z), at(b, pb, pick[2] * .006 * z), t), x = Math.round(l[0]), y = Math.round(l[1]); if (x < 5 || y < 5 || x > W - 6 || y > H - 6) continue; const g = (y * W + x) * 3; let d = 0; for (const o of [4, 4 * W]) d = Math.max(d, Math.hypot(lab1[g + o * 3] - lab1[g - o * 3], lab1[g + o * 3 + 1] - lab1[g - o * 3 + 1], lab1[g + o * 3 + 2] - lab1[g - o * 3 + 2])); all2++; if (d > 32) busy++; }
+    if (busy > .2 * all2) best.cut = true;
     Q[i] = at(a, pa, pick[1] * .006); Q[(i + 1) % 4] = at(b, pb, pick[2] * .006);
   }
-  best.edge = Math.min(...[0, 1, 2, 3].map(i => val(Q[i], Q[(i + 1) % 4]))); best.Q = Q.map(p => [p[0] / s, p[1] / s]); return best;
+  best.edgeOf = R => { const P = R.map(p => [p[0] * s, p[1] * s]); return Math.min(...[0, 1, 2, 3].map(i => val(P[i], P[(i + 1) % 4]))); }; best.Q = Q.map(p => [p[0] / s, p[1] / s]); return best;
+}
+function whole(src, q) { /* moves each side out to the outer edge of the cover, so no strip of it is lost */
+  const s = Math.min(1, 1000 / Math.max(src.rows, src.cols)), S = new cv.Mat(); cv.resize(src, S, new cv.Size(0, 0), s, s, cv.INTER_AREA); cv.GaussianBlur(S, S, new cv.Size(0, 0), 1.3); cv.cvtColor(S, S, cv.COLOR_RGB2Lab);
+  const H = S.rows, W = S.cols, L = S.data; q = q.map(p => [p[0] * s, p[1] * s]); const cx = q.reduce((t, p) => t + p[0], 0) / 4, cy = q.reduce((t, p) => t + p[1], 0) / 4, n = 64, m = 62, z0 = -22;
+  const T = Array.from({ length: n }, (_, i) => .03 + .94 * i / (n - 1) - .5);
+  const lines = q.map((a, i) => {
+    const b = q[(i + 1) % 4], len = D2(a, b), d = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]; let N = [d[1], -d[0]]; if ((cx - a[0]) * N[0] + (cy - a[1]) * N[1] > 0) N = [-N[0], -N[1]];
+    const e = new Float32Array(n * m);
+    for (let r = 0; r < n; r++) for (let c = 0; c < m; c++) {
+      const at = z => { const t = (T[r] + .5) * len, x = a[0] + d[0] * t + N[0] * z, y = a[1] + d[1] * t + N[1] * z; return [(clip(Math.round(y), 0, H - 1) * W + clip(Math.round(x), 0, W - 1)) * 3, x >= 0 && y >= 0 && x <= W - 1 && y <= H - 1]; };
+      const [o, ok] = at(z0 + c + 3), [j] = at(z0 + c - 3); e[r * m + c] = ok ? Math.min(40, Math.hypot(L[o] - L[j], L[o + 1] - L[j + 1], L[o + 2] - L[j + 2])) : 0;
+    }
+    const all = []; let mx = 0;
+    for (let tilt = -18; tilt <= 18; tilt += 1.5) for (let c = 0; c < m; c++) {
+      const v = []; let sum = 0; for (let r = 0; r < n; r++) { const k = Math.round(c + T[r] * tilt); if (k >= 0 && k < m) { v.push(e[r * m + k]); sum += e[r * m + k]; } } if (v.length < n * .9) continue;
+      const sc = sum / v.length * .5 + pct(v, 50) * .5; mx = Math.max(mx, sc); all.push([sc, z0 + c, tilt]);
+    }
+    if (mx < 9) return [a, b];
+    const far = Math.max(...all.filter(x => x[0] >= .72 * mx).map(x => x[1])), [, z, tilt] = all.filter(x => Math.abs(x[1] - far) <= 4).reduce((x, y) => y[0] > x[0] ? y : x), off = [];
+    for (let r = 0; r < n; r++) { const k = Math.round(z + T[r] * tilt - z0); let g = -1, v = 12; for (let c = Math.max(0, k - 4); c < Math.min(m, k + 9); c++) if (e[r * m + c] > v) { v = e[r * m + c]; g = c; } if (g >= 0) off.push(g - k); }
+    const zz = z + (off.length > 20 ? clip(pct(off, 80), 0, 6) : 0); if (zz > 13 || zz < -6 || Math.abs(tilt) > 14) return [a, b];
+    return [[a[0] + N[0] * (zz - tilt / 2), a[1] + N[1] * (zz - tilt / 2)], [b[0] + N[0] * (zz + tilt / 2), b[1] + N[1] * (zz + tilt / 2)]];
+  });
+  S.delete();
+  return lines.map(([r, r2], i) => { const [p, p2] = lines[(i + 3) % 4], d = [p2[0] - p[0], p2[1] - p[1]], e = [r2[0] - r[0], r2[1] - r[1]], x = r[0] - p[0], y = r[1] - p[1], t = (x * -e[1] + e[0] * y) / (d[0] * -e[1] + e[0] * d[1]); return [(p[0] + d[0] * t) / s, (p[1] + d[1] * t) / s]; });
 }
 function warp(src, q) {
   const cx = q.reduce((s, p) => s + p[0], 0) / 4, cy = q.reduce((s, p) => s + p[1], 0) / 4, w = (D2(q[0], q[1]) + D2(q[2], q[3])) / 2, h = (D2(q[1], q[2]) + D2(q[3], q[0])) / 2, f = Math.min(1.35, 900 / Math.max(w, h)), W = Math.round(w * f), H = Math.round(h * f);
-  const a = cv.matFromArray(4, 1, cv.CV_32FC2, q.flatMap(p => [cx + (p[0] - cx) * .992, cy + (p[1] - cy) * .992])), b = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, W, 0, W, H, 0, H]), M = cv.getPerspectiveTransform(a, b), o = new cv.Mat();
+  const a = cv.matFromArray(4, 1, cv.CV_32FC2, q.flatMap(p => [cx + (p[0] - cx) * .998, cy + (p[1] - cy) * .998])), b = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, W, 0, W, H, 0, H]), M = cv.getPerspectiveTransform(a, b), o = new cv.Mat();
   cv.warpPerspective(src, o, M, new cv.Size(W, H), cv.INTER_CUBIC, cv.BORDER_REPLICATE, new cv.Scalar()); [a, b, M].forEach(m => m.delete()); return o;
 }
 function enhance(im) { /* im: RGB, 8 bit. Gives RGBA pixels. */
   const H = im.rows, W = im.cols, N = H * W, x = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) x[i] = im.data[i] / 255;
+  const cap = new Float32Array(N); for (let i = 0; i < N; i++) { const j = i * 3; cap[i] = Math.max(x[j], x[j + 1], x[j + 2]) - Math.min(x[j], x[j + 1], x[j + 2]); } /* how colourful the photo is */
+  const viv = 1.04 + .18 * clip((.34 - cap.reduce((a, b) => a + b, 0) / N) / .22, 0, 1); /* dull photos may get up to a fifth more colour, bright ones hardly any */
   const s = 160 / Math.max(H, W), sm = new cv.Mat(), size = new cv.Size(W, H); cv.resize(im, sm, new cv.Size(0, 0), s, s, cv.INTER_AREA);
   const h = sm.rows, w = sm.cols, m = new cv.Mat(h, w, cv.CV_32F); for (let i = 0; i < h * w; i++) m.data32F[i] = Math.min(sm.data[i * 3], sm.data[i * 3 + 1], sm.data[i * 3 + 2]) / 255; sm.delete();
   const r = Math.max(5, .11 * Math.min(h, w) | 0) | 1, k = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(r, r)), big = new cv.Mat();
   cv.GaussianBlur(m, m, new cv.Size(0, 0), 1); cv.erode(m, m, k); cv.GaussianBlur(m, m, new cv.Size(0, 0), r * .55); k.delete();
   const base = pct(m.data32F, 25); for (let i = 0; i < h * w; i++) m.data32F[i] = clip(m.data32F[i] - base, 0, .75) * .8;
   cv.resize(m, big, size, 0, 0, cv.INTER_CUBIC); const top = new cv.Mat(H, W, cv.CV_32F);
-  for (let i = 0; i < N; i++) { const g = clip(big.data32F[i], 0, .7); let t = 0; for (let c = i * 3; c < i * 3 + 3; c++) { x[c] = clip((x[c] - g) / (1 - g), 0, 1); if (x[c] > t) t = x[c]; } top.data32F[i] = t; }
+  for (let i = 0; i < N; i++) { const g = clip(big.data32F[i], 0, .7); let t = 0; cap[i] /= Math.sqrt(1 - g); for (let c = i * 3; c < i * 3 + 3; c++) { x[c] = clip((x[c] - g) / (1 - g), 0, 1); if (x[c] > t) t = x[c]; } top.data32F[i] = t; }
   const lit = new cv.Mat(); cv.resize(top, lit, new cv.Size(0, 0), s, s, cv.INTER_AREA); cv.GaussianBlur(lit, lit, new cv.Size(0, 0), 32); top.delete(); let mean = 0; for (const v of lit.data32F) mean += v; mean /= lit.data32F.length;
   for (let i = 0; i < lit.data32F.length; i++) lit.data32F[i] = clip(Math.pow(mean / Math.max(lit.data32F[i], .08), .45), .75, 1.35);
   cv.resize(lit, big, size, 0, 0, cv.INTER_CUBIC); const p = [0, 0, 0];
@@ -118,11 +148,15 @@ function enhance(im) { /* im: RGB, 8 bit. Gives RGBA pixels. */
   [m, big, lit].forEach(q => q.delete()); for (let c = 0; c < 3; c++) p[c] = Math.pow(p[c] / N, 1 / 6); const pm = Math.max(...p), wb = p.map(v => clip(Math.pow(pm / v, .6), 1, 1.22));
   const Y = new Float32Array(N); for (let i = 0; i < N; i++) { const j = i * 3, c = clip((Math.min(x[j], x[j + 1], x[j + 2]) - .72) / .2, 0, 1); for (let q = 0; q < 3; q++) x[j + q] *= wb[q] * (1 - c) + c; Y[i] = x[j] * .299 + x[j + 1] * .587 + x[j + 2] * .114; }
   const so = Float32Array.from(Y).sort(), at = q => { const i = (N - 1) * q / 100, f = Math.floor(i); return so[f] + (so[Math.min(f + 1, N - 1)] - so[f]) * (i - f); };
-  const lo = Math.min(at(.7), .10) * .8, hi = Math.max(at(98.5), .55), md = clip((at(50) - lo) / (hi - lo), 0, 1), gm = md < .42 ? clip(Math.log(Math.max(.42, md)) / Math.log(Math.max(md, .02)), .68, 1) : 1;
-  const o = new cv.Mat(H, W, cv.CV_32FC3), O = o.data32F;
-  for (let i = 0; i < N; i++) { const j = i * 3, y = Math.max((Y[i] - lo) / (hi - lo), 0), y2 = Math.pow(clip(y > .9 ? .9 + .1 * Math.tanh((y - .9) / .1) : y, 0, 1), gm), f = y2 / Math.max(y, .02) / (hi - lo); const a = Math.max(x[j] - lo, 0) * f, b = Math.max(x[j + 1] - lo, 0) * f, c = Math.max(x[j + 2] - lo, 0) * f, t = a * .299 + b * .587 + c * .114; O[j] = clip(t + (a - t) * 1.08, 0, 1); O[j + 1] = clip(t + (b - t) * 1.08, 0, 1); O[j + 2] = clip(t + (c - t) * 1.08, 0, 1); }
-  const bl = new cv.Mat(); cv.GaussianBlur(o, bl, new cv.Size(0, 0), 1.3); const out = new Uint8ClampedArray(N * 4);
-  for (let i = 0; i < N; i++) { for (let c = 0; c < 3; c++) { const v = o.data32F[i * 3 + c]; out[i * 4 + c] = (v + (v - bl.data32F[i * 3 + c]) * .45) * 255; } out[i * 4 + 3] = 255; }
+  const lo = Math.min(at(.7), .05) * .5, hi = Math.max(at(98.5), .82), md = clip((at(50) - lo) / (hi - lo), 0, 1), gm = md < .42 ? clip(Math.log(Math.max(.42, md)) / Math.log(Math.max(md, .02)), .85, 1) : 1;
+  const o = new cv.Mat(H, W, cv.CV_32FC3), O = o.data32F, y1 = new cv.Mat(H, W, cv.CV_32F);
+  for (let i = 0; i < N; i++) {
+    const j = i * 3, y = Math.max((Y[i] - lo) / (hi - lo), 0), t = Math.pow(clip(y > .9 ? .9 + .1 * Math.tanh((y - .9) / .1) : y, 0, 1), gm), f = t / Math.max(Y[i], .02), a = x[j] * f, b = x[j + 1] * f, c = x[j + 2] * f, k = Math.min(viv, viv * cap[i] / Math.max(Math.max(a, b, c) - Math.min(a, b, c), 1e-4));
+    O[j] = clip(t + (a - t) * k, 0, 1); O[j + 1] = clip(t + (b - t) * k, 0, 1); O[j + 2] = clip(t + (c - t) * k, 0, 1); y1.data32F[i] = O[j] * .299 + O[j + 1] * .587 + O[j + 2] * .114;
+  }
+  const bl = new cv.Mat(); cv.GaussianBlur(y1, bl, new cv.Size(0, 0), 1.3); const out = new Uint8ClampedArray(N * 4); /* sharpen light and dark only, never the colours */
+  for (let i = 0; i < N; i++) { const d = (y1.data32F[i] - bl.data32F[i]) * .35; for (let c = 0; c < 3; c++) out[i * 4 + c] = (O[i * 3 + c] + d) * 255; out[i * 4 + 3] = 255; }
+  y1.delete();
   o.delete(); bl.delete(); return new ImageData(out, W, H);
 }
 async function clean(bytes) {
@@ -130,7 +164,7 @@ async function clean(bytes) {
   const c = new OffscreenCanvas(W, H), g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(pic, 0, 0, W, H); pic.close();
   const rgba = cv.matFromImageData(g.getImageData(0, 0, W, H)), src = new cv.Mat(); cv.cvtColor(rgba, src, cv.COLOR_RGBA2RGB); rgba.delete(); c.width = c.height = 1;
   try {
-    const f = find(src); if (!f || f.sc < .85 || f.edge < 14 || f.ang > .22) return { none: f ? `unsure ${f.sc.toFixed(2)} ${f.edge.toFixed(0)}` : "no book", quad: f && f.Q };
+    const f = find(src); if (f) { f.Q = whole(src, f.Q); f.edge = f.edgeOf(f.Q); } if (!f || f.sc < .85 || f.edge < 14 || f.ang > .22 || f.cut) return { none: f ? `unsure ${f.sc.toFixed(2)} ${f.edge.toFixed(0)}` : "no book", quad: f && f.Q };
     const cut = warp(src, f.Q), px = enhance(cut); cut.delete(); const o = new OffscreenCanvas(px.width, px.height); o.getContext("2d").putImageData(px, 0, 0);
     const out = await (await o.convertToBlob({ type: "image/jpeg", quality: .86 })).arrayBuffer(); o.width = o.height = 1; return { bytes: out, quad: f.Q, sc: f.sc, edge: f.edge };
   } finally { src.delete(); }
