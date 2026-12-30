@@ -1678,6 +1678,18 @@ function joinDoneHTML(proof) {
       ${proof ? `<p>✓ ${w("done_got")} ${esc(proof)} ${w("done_got2")}</p>` : ""}<p>${w("mp_done")}</p>
       ${isAdmin ? "" : `<div class="rowbtns" style="justify-content:center"><a class="btn" href="#books">Browse books</a><a class="btn light" href="#account">My account</a></div>`}</div>`;
 }
+/*JOINSCROLL*/
+let joinAt = "";
+function showJoinPay() {
+  const el = document.querySelector("#cartRoot .joinpay"), at = me ? "pay" : "guest"; if (!el || isAdmin || joinAt === at) return;
+  joinAt = at;
+  /* only when it isn't already in view (side by side on a computer) */
+  setTimeout(() => {
+    const e = document.querySelector("#cartRoot .joinpay"); if (!e || e.getBoundingClientRect().top < innerHeight * .45) return;
+    const bar = document.querySelector("header.top"), stuck = bar && /sticky|fixed/.test(getComputedStyle(bar).position) ? bar.offsetHeight : 0;
+    scrollTo({ top: e.getBoundingClientRect().top + scrollY - stuck - 14, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, 450);
+}
 function renderJoin() {
   abEditing = isAdmin && !abPreview;
   if (isAdmin && $("payBox") && !$("cartRoot").contains($("payBox"))) $("payBox").remove();
@@ -1687,7 +1699,7 @@ function renderJoin() {
   if (!isAdmin && mySub && mySub.status === "requested") { root.innerHTML = joinDoneHTML(mySub.pay_proof ? payName(mySub.payment_method) : ""); return; }
   const head = `<h1>${w("mp_title")}</h1>`;
   if (!me) {
-    root.innerHTML = `${head}<div class="cartgrid joingrid">${subCardHTML()}<div class="panel"><h2 style="font-size:28px">Almost there!</h2><p class="sub">Sign in or make a free account first, then you can pay and join.</p>
+    root.innerHTML = `${head}<div class="cartgrid joingrid">${subCardHTML()}<div class="panel joinpay"><h2 style="font-size:28px">Almost there!</h2><p class="sub">Sign in or make a free account first, then you can pay and join.</p>
       <div class="rowbtns"><button class="btn" id="cUp">Create account</button><button class="btn light" id="cIn">Sign in</button></div></div></div>`;
     $("cUp").onclick = () => authModal("signup", "Make a free account, then join the membership.");
     $("cIn").onclick = () => authModal("signin");
@@ -1696,7 +1708,7 @@ function renderJoin() {
   const amt = () => money(Number(settings.sub_price) || 0), who = isAdmin ? "Maya (a sample customer)" : [profile?.name, profile?.phone || me.email].filter(Boolean).join(" · ");
   root.innerHTML = `${isAdmin ? payTabsHTML() + payBarHTML("the membership", !subOn()) : ""}${head}
     <div class="cartgrid joingrid">${subCardHTML()}
-      <${E ? "div" : "form"} class="panel" id="joinForm">
+      <${E ? "div" : "form"} class="panel joinpay" id="joinForm">
         ${E || String(t.mp_msg).trim() ? `<p class="shopnote">${ed(t.mp_msg, { p: "mp_msg", line: false, ph: "A message for customers (leave empty to hide it)" })}</p>` : ""}
         <h2 style="font-size:22px">${w("mp_details")}</h2>
         <p class="sub" style="font-size:14px;margin:4px 0 0">Joining as ${esc(who)}.</p>
@@ -2587,6 +2599,7 @@ async function route() {
   updateInboxBadge(); showBackNotice(); loadMyRentals().then(showReminder);
   const key = page + (bookId || "") + (page === "cart" ? payView : "");
   if (route.lastKey !== key) scrollTo(0, 0);
+  if (page === "cart" && payView === "join") showJoinPay(); else joinAt = "";
   route.prev = route.last; route.last = page; route.lastKey = key;
   document.title = page === "book" ? (books.find(b => b.id === bookId)?.title || "Book") + " · Lib'row" : "Lib'row · Borrow a book for a week";
 }
