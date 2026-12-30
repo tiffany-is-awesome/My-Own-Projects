@@ -21,3 +21,5 @@ so the "confirm your email" and sign-in links come back to Lib'Row.
 Put the image in this folder (for example `logo.png`) and set `LOGO_URL = "logo.png"` near the top of the script.
 
 A paid order (screenshot sent or payment confirmed) stays reserved until the owner taps Mark as lent; only unpaid orders expire by themselves. Anyone else who wants a reserved or lent book joins its waiting list, also by itself when two people check out the same book.
+
+- 2026-12-30: patches/home-edit.py, run after payment-page.py, membership-pay.py and shelf-fit.py. The owner edits the home page in place; words hm_* in about_page.

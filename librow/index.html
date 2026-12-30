@@ -1101,6 +1101,17 @@ footer::before{background:#e9c27a}
 .shelfwrap .fo,.shelfwrap .plant{flex:none}
 @container (max-width:545px){.shelfwrap .lamp{display:none}}
 </style>
+<style id="homeEditCss">/*HOMEEDIT*/
+.homebar .edbar{margin:16px 0}
+.herofacts span .hf,.herofacts .hf span{display:inline}.herofacts .hf::before,.herofacts .hf span::before{content:none}.herofacts .hf .ed:empty::before{content:attr(data-ph);width:auto;height:auto;background:none}
+.hero h1 em,.hero h1 .ed{white-space:pre-wrap}
+[data-page="home"] h1 .ed,[data-page="home"] h2 .ed{display:inline}
+.hero p.sub,.steps p{white-space:pre-line}
+.hero .ed:hover,.hero .ed:focus,.memteaser .ed:hover,.memteaser .ed:focus{background:rgba(255,255,255,.12)}
+.hero .btn:not(.light) .ed:hover,.hero .btn:not(.light) .ed:focus,.memteaser .btn .ed:hover,.memteaser .btn .ed:focus{background:rgba(255,255,255,.35)}
+[data-page="home"] .more .btn .ed:hover,[data-page="home"] .more .btn .ed:focus{background:rgba(255,255,255,.18)}
+[data-page="home"] .btn .ed{min-width:1.5em}
+</style>
 </head>
 <body>
 
@@ -1127,14 +1138,15 @@ footer::before{background:#e9c27a}
 <main>
 <div id="closedNote" class="closednote hidden" role="status"></div>
   <section data-page="home">
+    <div class="wrap homebar" id="homeBar"></div>
     <div class="hero">
       <div class="wrap">
         <div class="herotext">
           <div class="biglogo"><span class="mark" id="heroMark">L</span><span>Lib'row</span></div>
-          <p class="eyebrow">A neighborhood lending library</p>
-          <h1>Good books, <em>borrowed</em> for a week.</h1>
-          <p class="sub">Pick a few from the shelf, take them home, and bring them back in seven days.</p>
-          <div class="herobtns"><a class="btn" href="#books">Browse the shelf</a><a class="btn light" href="#howAnchor" id="howBtn">How it works</a></div>
+          <p class="eyebrow" data-hide><span data-hm="hm_tag">A neighborhood lending library</span></p>
+          <h1 id="heroTitle">Good books, <em>borrowed</em> for a week.</h1>
+          <p class="sub" data-hide><span data-hm="hm_sub">Pick a few from the shelf, take them home, and bring them back in seven days.</span></p>
+          <div class="herobtns"><a class="btn" href="#books" data-hide><span data-hm="hm_btn1">Browse the shelf</span></a><a class="btn light" href="#howAnchor" id="howBtn" data-hide><span data-hm="hm_btn2">How it works</span></a></div>
           <p class="herofacts" id="heroFacts"></p>
         </div>
         <div class="heroart" id="heroArt" aria-hidden="true"></div>
@@ -1143,21 +1155,21 @@ footer::before{background:#e9c27a}
     </div>
     <div class="wrap" id="arrivalsAnchor">
       <div id="arrivals">
-        <div class="sec-head"><div><span class="hand" data-ic="new">Just arrived</span><h2>New arrivals</h2></div><div class="rowbtns" style="margin:0"><button class="btn light small" id="arrPrev" aria-label="Previous">&larr;</button><button class="btn light small" id="arrNext" aria-label="Next">&rarr;</button></div></div>
+        <div class="sec-head"><div><span class="hand" data-ic="new" data-hide><span data-hm="hm_new_tag">Just arrived</span></span><h2><span data-hm="hm_new">New arrivals</span></h2></div><div class="rowbtns" style="margin:0"><button class="btn light small" id="arrPrev" aria-label="Previous">&larr;</button><button class="btn light small" id="arrNext" aria-label="Next">&rarr;</button></div></div>
         <p class="sub" id="arrSub"></p>
         <div class="strip" id="arrStrip"></div>
       </div>
       <div id="soonBox"></div>
       <div id="picks"></div>
       <div id="readerShelves"></div>
-      <div class="sec-head" id="howAnchor"><div><span class="hand">How it works</span><h2>Borrowing is easy</h2></div></div>
-      <div class="steps" style="margin-top:16px">
+      <div class="sec-head" id="howAnchor"><div><span class="hand" data-hide><span data-hm="hm_how_tag">How it works</span></span><h2><span data-hm="hm_how">Borrowing is easy</span></h2></div></div>
+      <div class="steps" id="homeSteps" style="margin-top:16px">
         <div><b>No. 1</b><h3>Pick your books</h3><p>Browse the shelf, add a few to your basket and pay online.</p></div>
         <div><b>No. 2</b><h3>Pick them up</h3><p>Grab them at our pickup spot on the day you choose.</p></div>
         <div><b>No. 3</b><h3>Bring them back</h3><p>Return them within 7 days. That's it!</p></div>
       </div>
       <div id="homeMember"></div>
-      <p class="more" style="margin:34px 0 60px"><a class="btn" href="#books">Browse all books</a></p>
+      <p class="more" style="margin:34px 0 60px"><a class="btn" href="#books" data-hide><span data-hm="hm_more">Browse all books</span></a></p>
     </div>
   </section>
 
@@ -1356,11 +1368,12 @@ function coverHTML(b, badge = true) {
 
 /* ====== Shop ====== */
 async function loadSettings() {
-  const { data } = await db.from("librow_settings").select("key,value");
+  const { data, error } = await db.from("librow_settings").select("key,value");
+  if (!error) homeReady = true;
   (data || []).forEach(r => settings[r.key] = r.value);
   if (Array.isArray(settings.categories) && settings.categories.length) CATS = settings.categories.slice();
   showClosedNote();
-  renderHomeMember(); if ($("memLink")) $("memLink").classList.toggle("hidden", !subOn() || isAdmin);
+  fillHome(); if ($("memLink")) $("memLink").classList.toggle("hidden", !subOn() || isAdmin);
   renderFoot();
 }
 let loaded = false;
@@ -1377,8 +1390,7 @@ function renderHeroArt() {
   const vis = books.filter(b => !offShop(b));
   const avail = vis.filter(b => b.status === "available" && !upcoming(b));
   const minP = vis.length ? Math.min(...vis.map(b => Number(b.price) || 0)) : 0;
-  const hf = $("heroFacts");
-  if (hf) hf.innerHTML = vis.length ? [`<span>${vis.length} book${vis.length === 1 ? "" : "s"} on the shelf</span>`, avail.length ? `<span>${avail.length} ready to borrow</span>` : "", minP ? `<span>From ${money(minP)} a week</span>` : ""].join("") : "";
+  heroNums = { all: vis.length, free: avail.length, min: minP };
   const seen = new Set(), uniq = [];
   [...vis].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).forEach(b => { const k = norm(b.title); if (!seen.has(k)) { seen.add(k); uniq.push(b); } });
   const face = uniq.find(b => b.cover_url) || uniq[0];
@@ -1393,14 +1405,15 @@ function renderHeroArt() {
   $("heroArt").innerHTML = `<div class="shelfwrap"><span class="lamp"></span><svg class="plant" viewBox="0 0 58 96" aria-hidden="true"><path d="M29 60C27 40 18 30 6 28c4 12 12 22 23 26z" fill="#7fa46f"/><path d="M29 60c2-22 10-34 24-38-3 14-11 26-24 32z" fill="#6a935c"/><path d="M29 62c-1-20 0-38 2-52 5 12 4 30-2 46z" fill="#8bb27a"/><path d="M12 62h34l-5 32H17z" fill="#d98b6f"/><rect x="9" y="58" width="40" height="8" rx="2" fill="#c97a5e"/></svg>${rest.slice(0, cut).map(spine).join("")}<span class="fo" style="--c:${face ? HC[(hash(face.title) + 3) % HC.length] : "#4f8a8b"}"><span class="fr"></span></span>${rest.slice(cut).map((b, i) => spine(b, i + cut)).join("")}</div><div class="shelfboard"></div>`;
   renderPicks(vis);
   renderReaders(vis);
+  fillHome();
 }
 const PICK = "★ Recommended";
 const isPick = b => !!(b && b.picked_at);
 function renderPicks(vis) {
   const el = $("picks"); if (!el) return;
   const list = vis.filter(isPick).sort((a, b) => new Date(b.picked_at) - new Date(a.picked_at));
-  if (!list.length) { el.innerHTML = isAdmin ? `<div class="sec-head"><div><span class="hand" data-ic="pick">Our picks</span><h2>Recommended books</h2></div></div><p class="pickhint">Only you can see this. Open any book and tap "★ Recommend this book" to put it here with a short note.</p>` : ""; return; }
-  el.innerHTML = `<div class="sec-head"><div><span class="hand" data-ic="pick">Our picks</span><h2>Recommended books</h2></div>${list.length > 3 ? `<button class="btn light small" id="picksAll">See all ${list.length}</button>` : ""}</div>
+  if (!list.length) { el.innerHTML = isAdmin ? `<div class="sec-head"><div><span class="hand" data-ic="pick" data-hide>${homeWord("hm_pick_tag")}</span><h2>${homeWord("hm_pick")}</h2></div></div><p class="pickhint">Only you can see this. Open any book and tap "★ Recommend this book" to put it here with a short note.</p>` : ""; return; }
+  el.innerHTML = `<div class="sec-head"><div><span class="hand" data-ic="pick" data-hide>${homeWord("hm_pick_tag")}</span><h2>${homeWord("hm_pick")}</h2></div>${list.length > 3 ? `<button class="btn light small" id="picksAll">See all ${list.length}</button>` : ""}</div>
     <div class="picks">${list.map(b => `<div class="pickcard"><button class="book" data-id="${b.id}" aria-label="${esc(b.title)}">${coverHTML(b)}</button><div>
       <h3 data-open="${b.id}">${esc(b.title)}</h3><div class="by">${esc(b.author || "Unknown author")}</div>
       ${b.pick_note ? `<blockquote>“${esc(b.pick_note)}”</blockquote>` : ""}
@@ -1416,11 +1429,11 @@ function renderReaders(vis) {
   const top = Object.keys(count).sort((x, y) => count[y] - count[x] || order(x) - order(y)).slice(0, 4);
   if (count.Nonfiction && !top.includes("Nonfiction")) top.push("Nonfiction");
   const tiles = top.map((cat, i) => ({ cat, i, n: count[cat], free: vis.filter(b => b.status === "available" && catsOf(b).includes(cat)).length }));
-  el.innerHTML = tiles.length >= 2 ? `<div class="sec-head"><div><span class="hand" data-ic="shelf">For every reader</span><h2>Find your shelf</h2></div></div><div class="readers">${tiles.map(t => `<button class="reader r${t.i}" data-rcat="${esc(t.cat)}"><span class="mini" aria-hidden="true"><i style="height:${60 + t.i * 7}%"></i><i style="height:${88 - t.i * 5}%"></i><i style="height:${70 + t.i * 4}%"></i></span><small>${t.n} book${t.n === 1 ? "" : "s"}</small><b>${esc(t.cat)}</b><em>${t.free ? `${t.free} ready to borrow` : "All borrowed right now"}</em></button>`).join("")}</div>` : "";
+  el.innerHTML = tiles.length >= 2 ? `<div class="sec-head"><div><span class="hand" data-ic="shelf" data-hide>${homeWord("hm_find_tag")}</span><h2>${homeWord("hm_find")}</h2></div></div><div class="readers">${tiles.map(t => `<button class="reader r${t.i}" data-rcat="${esc(t.cat)}"><span class="mini" aria-hidden="true"><i style="height:${60 + t.i * 7}%"></i><i style="height:${88 - t.i * 5}%"></i><i style="height:${70 + t.i * 4}%"></i></span><small>${t.n} book${t.n === 1 ? "" : "s"}</small><b>${esc(t.cat)}</b><em>${t.free ? `${t.free} ready to borrow` : "All borrowed right now"}</em></button>`).join("")}</div>` : "";
   el.querySelectorAll("[data-rcat]").forEach(c => c.onclick = () => { genre = c.dataset.rcat; query = ""; $("q").value = ""; onlyAvail = false; $("availOnly").checked = false; renderGenres(); renderGrid(); location.hash = "#books"; window.scrollTo(0, 0); });
 }
 $("scrollCue").onclick = e => { e.preventDefault(); $("arrivalsAnchor").scrollIntoView({ behavior: "smooth" }); };
-$("howBtn").onclick = e => { e.preventDefault(); $("howAnchor").scrollIntoView({ behavior: "smooth" }); };
+$("howBtn").onclick = e => { e.preventDefault(); if (abEditing) return; $("howAnchor").scrollIntoView({ behavior: "smooth" }); };
 function renderGenres() {
   const used = new Set(books.filter(b => !offShop(b)).flatMap(catsOf));
   const gs = ["All", ...(books.some(b => !offShop(b) && isPick(b)) ? [PICK] : []), ...CATS.filter(c => used.has(c)), ...[...used].filter(c => !CATS.includes(c)).sort()];
@@ -1478,11 +1491,12 @@ const card = b => `
     </div>`;
 function renderArrivals() {
   const list = books.filter(b => !offShop(b) && isNew(b)).sort((a, b) => new Date(arrived(b)) - new Date(arrived(a)));
-  $("arrSub").textContent = list.length ? `Fresh on the shelf in the last ${settings.new_weeks || 4} weeks.` : "New books are on their way. Check back soon!";
+  arrCount = list.length;
   $("arrStrip").innerHTML = list.map(card).join("");
   $("arrPrev").parentElement.classList.toggle("hidden", list.length < 5);
   const soon = books.filter(b => !offShop(b) && upcoming(b)).sort((a, b) => new Date(a.release_at) - new Date(b.release_at)).slice(0, 24);
-  $("soonBox").innerHTML = soon.length ? `<div class="sec-head"><div><span class="hand">Mark your calendar</span><h2>Coming soon</h2></div></div><p class="sub">These aren't out yet. Add one to your wishlist so you don't forget.</p><div class="strip">${soon.map(card).join("")}</div>` : "";
+  $("soonBox").innerHTML = soon.length ? `<div class="sec-head"><div><span class="hand" data-hide>${homeWord("hm_soon_tag")}</span><h2>${homeWord("hm_soon")}</h2></div></div><p class="sub" data-hide>${homeWord("hm_soon_sub")}</p><div class="strip">${soon.map(card).join("")}</div>` : "";
+  fillHome();
 }
 function onCardClick(e) {
   const a = e.target.closest("[data-add]"); if (a) { addToBag(a.dataset.add); return; }
@@ -2167,6 +2181,13 @@ const AP_DEF = () => ({
   priv_title: "Your privacy",
   priv_text: "When you make an account, I keep your name, phone number and email, plus what you borrow and pay. I use them only to run Lib'row: confirming pickups, reminding you about due dates and keeping simple records. I never sell or share them. Passwords go through a secure sign-in service, so nobody can see them, not even me. Under the Data Privacy Act of 2012 you can ask me anytime to see, correct or delete your information. Just send me a message.",
   foot_tag: "neighborhood book rentals", foot_link: "About & FAQ",
+  hm_tag: "A neighborhood lending library", hm_h1: "Good books,", hm_h2: "borrowed", hm_h3: "for a week.", hm_sub: "Pick a few from the shelf, take them home, and bring them back in seven days.",
+  hm_btn1: "Browse the shelf", hm_btn2: "How it works", hm_f_all: "books on the shelf", hm_f_free: "ready to borrow", hm_f_from: "From", hm_f_week: "a week",
+  hm_new_tag: "Just arrived", hm_new: "New arrivals", hm_new_a: "Fresh on the shelf in the last", hm_new_b: "weeks.", hm_new_none: "New books are on their way. Check back soon!",
+  hm_soon_tag: "Mark your calendar", hm_soon: "Coming soon", hm_soon_sub: "These aren't out yet. Add one to your wishlist so you don't forget.",
+  hm_pick_tag: "Our picks", hm_pick: "Recommended books", hm_find_tag: "For every reader", hm_find: "Find your shelf",
+  hm_how_tag: "How it works", hm_how: "Borrowing is easy", hm_steps: [{ t: "Pick your books", p: "Browse the shelf, add a few to your basket and pay online." }, { t: "Pick them up", p: "Grab them at our pickup spot on the day you choose." }, { t: "Bring them back", p: "Return them within 7 days. That's it!" }],
+  hm_mem_tag: "Read more, pay less", hm_mem_btn: "See the membership", hm_more: "Browse all books",
   co_title: "Basket", co_msg: "", co_total: "Total for", co_more: "+ Add more books", co_details: "Your details", co_name: "Your name", co_contact: "Phone or email", co_contact_ph: "So we can confirm your pickup", co_date: "Pickup day", co_notes: "Notes (optional)", co_notes_ph: "Best time to pick up, questions...", co_pay: "Payment method",
   co_btn: "Confirm order", co_free: "Nothing is charged now.", co_agree: "By reserving, you agree to bring the books back on time and in good shape.",
   pf_send: "Send", pf_to: "to:", pf_steps: ["Take a screenshot of the payment", "Add the screenshot here"], pf_btn: "Add payment screenshot", pf_priv: "Only Lib'row's owner can see it.",
@@ -2209,7 +2230,7 @@ function wireEditable(root) {
     el.addEventListener("keydown", e => { if (e.key === "Enter" && el.dataset.line) { e.preventDefault(); el.blur(); } });
     el.addEventListener("input", () => {
       if (el.dataset.cond != null) return;
-      const v = el.innerText.replace(/\u00a0/g, " ").replace(/\n+$/, "");
+      const v = (el.dataset.line ? el.textContent : el.innerText).replace(/\u00a0/g, " ").replace(/\n+$/, "");
       if (el.dataset.p) { apSet(el.dataset.p, v); abQueue("about_page"); } else { settings[el.dataset.k] = v.trim(); abQueue(el.dataset.k); }
       if (el.dataset.k === "pickup_info") { const f = $("pickupFoot"); if (f && f !== el) f.textContent = v; }
     });
@@ -2420,9 +2441,62 @@ function subCardHTML() {
     })}
   </div>`;
 }
+/* ====== Home page: the owner edits it right on the page. Words live in about_page as hm_* ====== */
+const homeEl = document.querySelector('[data-page="home"]');
+let homeReady = false, heroNums = null, arrCount = null; /* no editing before the saved words are here, or they would be overwritten */
+const homeOld = store.get("librow-home", {}); /* last seen words, so returning visitors never see them change */
+const hmWords = () => homeReady ? ap() : { ...ap(), ...homeOld };
+const homeWord = k => `<span data-hm="${k}">${esc(hmWords()[k])}</span>`;
+const homeOpen = () => !homeEl.classList.contains("hidden");
+const typingIn = el => { const f = document.activeElement; return !!f && el.contains(f) && f.matches(".ed,.edn"); };
+function asHome(fn) {
+  const was = abEditing; abEditing = isAdmin && !abPreview && homeReady && homeOpen();
+  try { fn(abEditing); } finally { if (!homeOpen()) abEditing = was; }
+}
+const fillHome = force => asHome(E => {
+  const t = hmWords(), blank = v => !String(v ?? "").trim(), w = (k, ph) => ed(t[k], { p: k, ph });
+  const put = (el, html) => { if (!el || (!force && typingIn(el))) return; el.innerHTML = html; if (E) wireEditable(el); };
+  const bar = !isAdmin || !homeReady || !homeOpen() ? "" : E ? "edit" : "view";
+  if ($("homeBar").dataset.on !== bar || !$("homeBar").innerHTML) {
+    $("homeBar").dataset.on = bar;
+    $("homeBar").innerHTML = !bar ? "" : E ? `<div class="edbar"><span><b>Editing mode.</b> Click any text to change it. Numbers of books count themselves. Your changes save on their own.</span><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
+      : `<div class="edbar"><span>This is what your customers see.</span><button class="btn small" id="edPrev">Back to editing</button></div>`;
+    if (bar) $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; fillHome(true); renderFoot(); };
+  }
+  if (E && abPending.size) abState("Saving…");
+  /* headline: the middle part is the gold one */
+  const gap = v => blank(v) || /^[.,!?;:]/.test(v) ? "" : " ";
+  put($("heroTitle"), `${w("hm_h1", "Headline")}${E ? " " : gap(t.hm_h2)}<em>${w("hm_h2", "gold words")}</em>${E ? " " : gap(t.hm_h3)}${w("hm_h3", "end of headline")}`);
+  homeEl.querySelectorAll("[data-hm]").forEach(el => put(el, ed(t[el.dataset.hm], { p: el.dataset.hm, line: !["hm_sub", "hm_soon_sub"].includes(el.dataset.hm) })));
+  homeEl.querySelectorAll("[data-hide]").forEach(el => el.classList.toggle("hidden", !E && [...el.querySelectorAll("[data-hm]")].every(x => blank(t[x.dataset.hm]))));
+  homeEl.querySelectorAll("a.btn[data-hide]").forEach(el => { /* a link can't be typed in */
+    if (E && el.hasAttribute("href")) { el.dataset.href = el.getAttribute("href"); el.removeAttribute("href"); }
+    else if (!E && el.dataset.href) el.setAttribute("href", el.dataset.href);
+  });
+  if (heroNums) {
+    const n = heroNums, all = n.all === 1 && t.hm_f_all === AP_DEF().hm_f_all ? "book on the shelf" : null;
+    put($("heroFacts"), n.all ? [`<span><span class="hf">${n.all} ${all && !E ? all : w("hm_f_all")}</span></span>`, n.free ? `<span><span class="hf">${n.free} ${w("hm_f_free")}</span></span>` : "", n.min ? `<span><span class="hf">${w("hm_f_from")} ${money(n.min)} ${w("hm_f_week")}</span></span>` : ""].join("") : "");
+  }
+  if (arrCount != null) put($("arrSub"), arrCount ? `${w("hm_new_a")} ${edNum("new_weeks", settings.new_weeks || 4)} ${w("hm_new_b")}` : w("hm_new_none"));
+  const steps = E ? t.hm_steps : t.hm_steps.filter(x => !blank(x.t) || !blank(x.p));
+  put($("homeSteps"), steps.map((x, i) => `<div class="step"><b>No. ${i + 1}</b>${tools("hm_steps", i, steps.length)}${ed(x.t, { p: `hm_steps.${i}.t`, tag: "h3", ph: "Step title" })}${ed(x.p, { p: `hm_steps.${i}.p`, tag: "p", line: false, ph: "What happens in this step" })}</div>`).join("") + (E ? `<button class="edadd" id="hmAdd">+ Add a step</button>` : ""));
+  $("homeSteps").classList.toggle("editing", E);
+  if (!E && !steps.length) $("howBtn").classList.add("hidden");
+  $("howAnchor").classList.toggle("hidden", !E && !steps.length);
+  if (E) {
+    const redraw = () => fillHome(true); wireLines($("homeSteps"), redraw);
+    if ($("hmAdd")) $("hmAdd").onclick = () => { apEdit(o => o.hm_steps = [...o.hm_steps, { t: "", p: "" }], redraw); const l = $("homeSteps").querySelectorAll("h3"); l[l.length - 1].focus(); };
+  }
+  if (force || !typingIn($("homeMember"))) renderHomeMember();
+  if (homeReady) store.set("librow-home", Object.fromEntries(Object.entries(t).filter(([k]) => k.startsWith("hm_"))));
+});
 function renderHomeMember() {
   const el = $("homeMember"); if (!el) return;
-  el.innerHTML = subOn() ? `<div class="memteaser"><div><span class="hand">Read more, pay less</span><h2>${esc(settings.sub_name || "Membership")}</h2><p class="sub">${money(settings.sub_price || 0)} ${esc(perTxt())}${subLines()[0] ? " · " + esc(subLines()[0]) : ""}</p></div><a class="btn light" href="#membership">See the membership</a></div>` : "";
+  asHome(E => {
+    const t = hmWords(), tag = String(t.hm_mem_tag).trim();
+    el.innerHTML = subOn() ? `<div class="memteaser"><div>${E || tag ? `<span class="hand">${ed(t.hm_mem_tag, { p: "hm_mem_tag" })}</span>` : ""}<h2>${ed(settings.sub_name || "Membership", { k: "sub_name", ph: "Membership name" })}</h2><p class="sub">${E ? `${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price) || 0)}` : money(settings.sub_price || 0)} ${esc(perTxt())}${subLines()[0] ? " · " + esc(subLines()[0]) : ""}</p></div>${E ? `<span class="btn light">${ed(t.hm_mem_btn, { p: "hm_mem_btn" })}</span>` : `<a class="btn light" href="#membership">${esc(String(t.hm_mem_btn).trim() || "See the membership")}</a>`}</div>` : "";
+    if (E) wireEditable(el);
+  });
 }
 function renderMembership() {
   const root = $("memberRoot");
@@ -2594,10 +2668,12 @@ async function route() {
   if (page !== "about") $("aboutRoot").innerHTML = "";
   if (page !== "membership") $("memberRoot").innerHTML = "";
   if (page !== "cart") $("cartRoot").innerHTML = "";
+  if (page !== "home") { $("homeBar").innerHTML = ""; $("homeBar").dataset.on = ""; }
   if (page === "membership") renderMembership();
   abEditing = false;
   if (page === "cart") renderPay(); else cartNote = "";
   if (page === "about") renderAbout();
+  if (page === "home") fillHome(true);
   renderFoot();
   $("fbFab").classList.toggle("hidden", isAdmin);
   if (page === "business") { renderOwner(); startBizLive(); } else { stopLive(); stopBizLive(); }
