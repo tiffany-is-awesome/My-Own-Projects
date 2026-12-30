@@ -1080,6 +1080,11 @@ footer::before{background:#e9c27a}
 .sendrow .pv{width:56px;height:72px;border-radius:6px;background:#efe6d8 center/contain no-repeat}
 .sendrow .daypick{margin:0}.sendrow .no{border:0;background:none;font-size:22px;line-height:1;color:var(--soft);padding:10px;cursor:pointer}
 .plrow{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}.plrow:last-child{border-bottom:0}.plrow label{flex:1;min-width:0;border:0}
+/* spreadsheet: long text shows in full */
+.sheet textarea{display:block;width:100%;min-width:280px;border:0;background:transparent;padding:9px 8px;min-height:38px;font:inherit;font-size:14px;line-height:1.4;resize:none;overflow:hidden}
+.sheet textarea:focus{background:#fff8e0;outline:2px solid var(--mustard)}
+.sheet .delrec{border:0;background:none;color:#a8462f;font:inherit;font-weight:700;padding:9px 12px;min-height:38px;cursor:pointer;white-space:nowrap}
+.sheet .delrec:hover{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -3709,6 +3714,8 @@ async function renderSheet(flashId) {
     };
     $("sheetHead").onclick = e => { const th = e.target.closest("[data-sort]"); if (!th) return; const k = th.dataset.sort; sheetSort = { k, dir: sheetSort.k === k ? -sheetSort.dir : 1 }; drawSheet(); };
     $("sheetBody").addEventListener("change", saveCell);
+    $("sheetBody").addEventListener("input", e => { if (e.target.tagName === "TEXTAREA") growNote(e.target); });
+    $("sheetBody").addEventListener("click", e => { const d = e.target.closest("[data-delrec]"); if (d) deleteRecord(d.dataset.delrec, () => renderSheet()); });
     stopLive();
     liveCh = db.channel("librow-sheet")
       .on("postgres_changes", { event: "*", schema: "public", table: "librow_books" }, p => refreshSheet(p.new?.id))
@@ -3734,17 +3741,21 @@ function visibleRows() {
   return sheetRows.filter(r => !q || norm(cols.map(c => r[c[0]]).join(" ")).includes(q))
     .sort((a, b) => { const x = a[k] ?? "", y = b[k] ?? ""; return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * dir; });
 }
+const growNote = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
 function drawSheet(flashId) {
   const cols = sheetKind === "books" ? BOOK_COLS : RENT_COLS;
   const opts = sheetKind === "books" ? { status: ["available", "reserved", "rented", "hidden"], thickness: ["", ...THICKS], condition: ["", ...CONDS] } : { status: ["requested", "picked_up", "returned", "cancelled"] };
-  $("sheetHead").innerHTML = `<tr>${cols.map(c => `<th data-sort="${c[0]}">${esc(c[1])}${sheetSort.k === c[0] ? (sheetSort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`;
+  $("sheetHead").innerHTML = `<tr>${cols.map(c => `<th data-sort="${c[0]}">${esc(c[1])}${sheetSort.k === c[0] ? (sheetSort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}${sheetKind === "rentals" ? "<th style=\"cursor:default\"></th>" : ""}</tr>`;
   const rows = visibleRows();
   $("sheetBody").innerHTML = rows.map(r => `<tr data-id="${r.id}" class="${r.id === flashId ? "flash" : ""}">${cols.map(([k, , ro]) => {
     if (ro || r.deleted_at) return `<td class="ro">${esc(cellText(k, r[k]))}</td>`;
     if (opts[k]) return `<td><select data-k="${k}" aria-label="${k}">${opts[k].map(o => `<option ${String(r[k] ?? "") === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></td>`;
     const type = ["price", "total", "store_price"].includes(k) ? `type="number" step="0.25" min="0"` : k === "pickup_date" ? `type="date"` : "";
-    return `<td${k === "categories" ? ' style="min-width:240px"' : ""}><input data-k="${k}" ${type} value="${esc(Array.isArray(r[k]) ? r[k].join(", ") : r[k] ?? "")}" aria-label="${k}"></td>`;
-  }).join("")}</tr>`).join("");
+    if (k === "notes") return `<td><textarea data-k="notes" rows="1" aria-label="notes">${esc(r[k] ?? "")}</textarea></td>`;
+    const chars = type ? 0 : Math.min(60, String(Array.isArray(r[k]) ? r[k].join(", ") : r[k] ?? "").length);
+    return `<td${k === "categories" ? ' style="min-width:240px"' : ""}><input data-k="${k}" ${type} value="${esc(Array.isArray(r[k]) ? r[k].join(", ") : r[k] ?? "")}" aria-label="${k}"${chars > 8 ? ` style="min-width:calc(${chars}ch + 24px)"` : ""}></td>`;
+  }).join("")}${sheetKind === "rentals" ? `<td><button type="button" class="delrec" data-delrec="${r.id}" aria-label="Delete order ${esc(r.code)}">Delete</button></td>` : ""}</tr>`).join("");
+  $("sheetBody").querySelectorAll("textarea").forEach(growNote);
   $("sheetCount").textContent = `${rows.length} row${rows.length === 1 ? "" : "s"}`;
 }
 async function saveCell(e) {
@@ -3852,6 +3863,40 @@ async function renderLoans() {
   });
 }
 
+/* --- delete a rental record for good (test orders, mistakes) --- */
+function deleteRecord(id, done) {
+  const r = rentals.find(x => x.id === id); if (!r) return toast("That record is already gone");
+  const its = r.librow_rental_items || [], open = ["requested", "picked_up"].includes(r.status), s = its.length === 1 ? "" : "s";
+  document.body.style.overflow = "hidden";
+  $("layer").innerHTML = `<div class="scrim"><div class="modal authbox" role="dialog" aria-modal="true" aria-label="Delete this record"><button class="x" aria-label="Close">&times;</button>
+    <h2 style="padding-right:44px">Delete this record?</h2>
+    <p class="sub"><b>${esc(r.customer_name)}</b> · order ${esc(r.code)} · ${money(r.total)}</p>
+    <ul>${its.map(i => `<li>${esc(itemLabel(i))}</li>`).join("")}</ul>
+    <p>It disappears from Rentals, Sales and the customer's account.${open && its.length ? ` The book${s} go${s ? "" : "es"} back on the shelf.` : ""} <b>This can't be undone.</b></p>
+    ${open ? `<p class="sub">If this is a real order, close this and use Cancel instead, so you keep the history.</p>` : ""}
+    <p class="err" id="delErr"></p>
+    <div class="rowbtns"><button class="btn" id="delYes">Delete for good</button><button class="btn light" id="delNo">Keep it</button></div></div></div>`;
+  $("delNo").onclick = closeLayer; $("delNo").focus();
+  $("delYes").onclick = async () => {
+    $("delYes").disabled = true;
+    const fail = m => { if ($("delErr")) { $("delErr").textContent = m; $("delYes").disabled = false; } else toast(m); };
+    try {
+      await fetchRentals(); // the newest state, in case it changed on another device
+      const now = rentals.find(x => x.id === id);
+      const free = now && ["requested", "picked_up"].includes(now.status) ? (now.librow_rental_items || []).filter(i => i.book_id && !i.lost && !openElsewhere(i.book_id, id)).map(i => i.book_id) : [];
+      if (now) {
+        const { data, error } = await db.from("librow_rentals").delete().eq("id", id).select("id");
+        if (error) throw error;
+        if (!data || !data.length) throw new Error("It wasn't deleted. Please sign in again and retry.");
+      }
+      let bad = null;
+      if (free.length) ({ error: bad } = await db.from("librow_books").update({ status: "available", updated_at: new Date().toISOString() }).in("id", free).in("status", ["reserved", "rented"]));
+      closeLayer(); toast(bad ? "Deleted, but a book is still marked as out. Fix it in Bookshelf." : "Record deleted");
+      loadBooks(); done();
+    } catch (e) { fail(e.message || "Couldn't delete it. Please try again."); }
+  };
+}
+
 /* --- Rentals tab --- */
 let rentFilter = "open";
 async function fetchRentals() {
@@ -3928,10 +3973,12 @@ async function renderRentals() {
         ${r.status === "picked_up" && r.picked_up_at && Date.now() - new Date(r.picked_up_at) < 864e5 ? `<button class="btn light small" data-a="unpickup" data-id="${r.id}">Undo pickup</button>` : ""}
         ${r.status === "cancelled" && !r.cancel_reason && r.cancelled_at && Date.now() - new Date(r.cancelled_at) < 3 * 864e5 ? `<button class="btn light small" data-a="uncancel" data-id="${r.id}">Undo cancel</button>` : ""}
         ${["requested", "picked_up"].includes(r.status) ? `<button class="btn light small" data-msg="${r.id}">Copy ${r.status === "requested" ? "pickup" : isLate(r) ? "late" : "reminder"} message</button>` : ""}
+        <button class="btn light small" data-delrec="${r.id}">Delete record</button>
       </div></div>`).join("") : `<div class="empty"><h2>Nothing here</h2><p>New rental requests show up here.</p></div>`}`;
   renderTodo();
   $("tabBody").querySelector(".bar").onclick = e => { const c = e.target.closest("[data-f]"); if (c) { rentFilter = c.dataset.f; renderRentals(); } };
   $("walkBtn").onclick = walkinModal;
+  $("tabBody").querySelectorAll("[data-delrec]").forEach(b => b.onclick = () => deleteRecord(b.dataset.delrec, renderRentals));
   $("tabBody").querySelectorAll("[data-proof]").forEach(b => b.onclick = () => showProof(rentals.find(x => x.id === b.dataset.proof)));
   const save = async (r, upd, msg) => { const { error } = await db.from("librow_rentals").update(upd).eq("id", r.id); if (error) { toast(error.message); return false; } if (msg) toast(msg); return true; };
   const note = (r, t) => [r.fee_note, t].filter(Boolean).join("; ");
