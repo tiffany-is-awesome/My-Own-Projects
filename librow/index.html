@@ -1081,6 +1081,15 @@ footer::before{background:#e9c27a}
 .sendrow .daypick{margin:0}.sendrow .no{border:0;background:none;font-size:22px;line-height:1;color:var(--soft);padding:10px;cursor:pointer}
 .plrow{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}.plrow:last-child{border-bottom:0}.plrow label{flex:1;min-width:0;border:0}
 </style>
+<style id="payPageCss">/*PAYPAGE*/
+#cartRoot .fakein{color:#8b7d71;min-height:46px;height:auto;display:flex;align-items:center;cursor:default}#cartRoot .fakein.tall{min-height:84px;align-items:flex-start}
+#cartRoot #payBox{box-shadow:none;margin:6px 0 0;padding:14px 16px}#cartRoot #payBox h3{font-size:18px!important}
+#cartRoot .payrow{grid-template-columns:minmax(0,1fr) auto}#cartRoot .payrow .seg{grid-column:1/-1;order:3;justify-self:start}
+#cartRoot .btn .ed:hover,#cartRoot .btn .ed:focus{background:rgba(255,255,255,.18);color:inherit}
+#cartRoot .proofbox .edtools{position:static;display:inline-flex;margin-left:6px;vertical-align:middle}
+#cartRoot .shopnote{white-space:pre-line;margin:0 0 14px;padding:10px 12px;border-radius:8px;background:#fbf3e4;border:1px solid #ecd7ad}
+.nextscreen{text-align:center;margin:34px 0 0}
+</style>
 </head>
 <body>
 
@@ -1095,6 +1104,7 @@ footer::before{background:#e9c27a}
       <a href="#membership" data-nav="membership" id="memLink">Membership</a>
       <a href="#about" data-nav="about">About</a>
       <a href="#cart" data-nav="cart" id="cartLink">Basket <span class="count hidden" id="bagCount">0</span></a>
+      <a href="#payment" data-nav="payment" class="hidden" id="payLink">Payment page</a>
       <a href="#business" data-nav="business" class="hidden" id="bizLink">Business</a>
       <a href="#account" data-nav="account" id="acctLink" class="hidden">My account</a>
       <a href="#signin" id="signinLink" class="signin-link">Sign in</a>
@@ -1349,7 +1359,7 @@ async function loadBooks() {
   books = data || []; loaded = true;
   bag = bag.filter(id => books.some(b => b.id === id && canBorrow(b))); saveBag();
   renderGenres(); renderGrid(); renderArrivals(); renderHeroArt(); loadRatings(); showBackNotice();
-  if (route.last === "cart") renderCart();
+  if (route.last === "cart" && !(isAdmin && $("cartRoot").contains(document.activeElement))) renderCart();
   if (route.last === "book") renderBookPage(location.hash.slice(6));
 }
 function renderHeroArt() {
@@ -1550,15 +1560,25 @@ function renderBookPage(id) {
 let payProof = null; /* { blob, url, path } */
 const RECEIPTS = "librow-receipts", needsProof = id => (payModes().find(m => m.id === id) || {}).proof === true;
 function clearProof() { if (payProof) URL.revokeObjectURL(payProof.url); payProof = null; }
+const modeOn = m => (m.state || "on") === "on" && !!m.name;
+let cartToPay = 0;
 function drawProof(total) {
   const box = $("proofBox"); if (!box) return;
-  const id = (document.querySelector('input[name="pay"]:checked') || {}).value, m = payModes().find(x => x.id === id) || {}, on = needsProof(id) && total > 0;
-  box.classList.toggle("hidden", !on); $("chargeNote").textContent = on ? "By reserving, you agree to bring the books back on time and in good shape." : "Nothing is charged now. By reserving, you agree to bring the books back on time and in good shape.";
+  const E = abEditing, t = ap(), w = k => ed(t[k], { p: k }), live = payModes().filter(modeOn);
+  const id = E ? (live.find(m => m.proof === true) || {}).id : (document.querySelector('input[name="pay"]:checked') || {}).value, m = payModes().find(x => x.id === id) || {}, on = needsProof(id) && total > 0;
+  box.classList.toggle("hidden", !on); $("chargeFree").classList.toggle("hidden", E ? live.every(m => m.proof === true) : on);
   if (!on) { box.innerHTML = ""; return; }
   const num = (String(m.note || "").match(/\+?\d[\d ()-]{7,}\d/) || [""])[0].replace(/[^\d+]/g, "");
-  box.innerHTML = `<ol><li>Send <b>${money(total)}</b> with ${esc(m.name)}${m.note ? ` to:<br><span class="num">${esc(m.note)}${num ? ` <button type="button" class="btn light small" id="numCopy">Copy number</button>` : ""}</span>` : ""}</li><li>Take a screenshot of the payment</li><li>Add the screenshot here</li></ol>
-    <div class="shot">${payProof ? `<img src="${payProof.url}" alt="Your payment screenshot">` : ""}<div><input type="file" id="proofFile" accept="image/*"><label class="btn ${payProof ? "light " : ""}small" for="proofFile">${payProof ? "Change screenshot" : "Add payment screenshot"}</label>${payProof ? `<div style="font-size:14px;margin-top:6px">✓ Screenshot added</div>` : ""}</div></div>
-    <p class="sub" style="font-size:13px;margin:10px 0 0">Only Lib'row's owner can see it.</p>`;
+  const steps = t.pf_steps.map((x, i) => E || x.trim() ? `<li>${ed(x, { p: `pf_steps.${i}`, line: false, ph: "What to do next" })}${tools("pf_steps", i, t.pf_steps.length)}</li>` : "").join("");
+  box.innerHTML = `<ol><li>${w("pf_send")} <b>${money(total)}</b> with ${esc(m.name)}${m.note ? ` ${w("pf_to")}<br><span class="num">${esc(m.note)}${num && !E ? ` <button type="button" class="btn light small" id="numCopy">Copy number</button>` : ""}</span>` : ""}</li>${steps}</ol>
+    ${E ? `<button type="button" class="edadd" id="pfAdd">+ Add a step</button>
+    <div class="shot"><span class="btn small">${w("pf_btn")}</span></div>` : `<div class="shot">${payProof ? `<img src="${payProof.url}" alt="Your payment screenshot">` : ""}<div><input type="file" id="proofFile" accept="image/*"><label class="btn ${payProof ? "light " : ""}small" for="proofFile">${payProof ? "Change screenshot" : esc(t.pf_btn.trim() || "Add payment screenshot")}</label>${payProof ? `<div style="font-size:14px;margin-top:6px">✓ Screenshot added</div>` : ""}</div></div>`}
+    <p class="sub" style="font-size:13px;margin:10px 0 0">${w("pf_priv")}</p>`;
+  if (E) {
+    const redraw = () => drawProof(total); wireEditable(box); wireLines(box, redraw);
+    $("pfAdd").onclick = () => { apEdit(o => o.pf_steps = [...o.pf_steps, ""], redraw); const l = box.querySelectorAll("li .ed"); l[l.length - 1].focus(); };
+    return;
+  }
   const c = $("numCopy"); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(num); toast("Number copied"); } catch (e) { toast(num); } };
   $("proofFile").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -1577,24 +1597,43 @@ async function sendProof() {
   return payProof.path = path;
 }
 const fmtDay = d => d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+function doneHTML(o, doneCode) {
+  const t = ap(), w = k => ed(t[k], { p: k });
+  return `<div class="done panel" style="max-width:560px;margin:20px auto">
+      <div class="check">✓</div><h1>${w("done_title")}</h1><p>${w("done_code")}</p><div class="code">${esc(doneCode)}</div>
+      ${o.books ? `<p><b>${esc(o.books.join(", "))}</b></p>` : ""}
+      ${o.pickup ? `<p>Pickup: <b>${esc(fmtDay(new Date(o.pickup + "T12:00")))}</b> · Return by <b>${esc(fmtDay(new Date(new Date(o.pickup + "T12:00").getTime() + RENTAL_DAYS * 864e5)))}</b></p>` : ""}
+      ${o.proof ? `<p>✓ ${w("done_got")} ${esc(o.proof)} ${w("done_got2")}</p>` : ""}
+      <p>${w("done_show")} ${w("done_msg")} ${esc(o.contact || "you")} ${w("done_msg2")}</p>
+      ${settings.pickup_info || abEditing ? `<p class="sub" style="font-size:14px">${ed(settings.pickup_info || "", { k: "pickup_info", line: false, ph: "How pickup works (also shown at the bottom of every page)" })}</p>` : ""}
+      ${isAdmin ? "" : `<div class="panel orderalerts" id="orderAlerts" style="margin:18px 0;box-shadow:none;background:#fbf3e4;border:1px solid #ecd7ad"></div>
+      <div class="rowbtns" style="justify-content:center"><a class="btn" href="#books">Keep browsing</a><a class="btn light" href="#account">See it in My account</a></div>`}</div>`;
+}
+/* the owner sees the same page with two sample books: #payment */
+function sampleItems() {
+  const l = books.filter(b => !b.deleted_at && b.status !== "hidden" && Number(b.price) > 0).slice(0, 2);
+  return l.length ? l : [{ id: "sample", title: "A sample book", author: "Someone nice", price: Number(settings.default_price) || 25 }];
+}
+const payBarHTML = () => abEditing ? `<div class="edbar"><span><b>Editing mode.</b> This is the page customers see when they pay, with sample books. Click any text to change it. Your changes save on their own.</span><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
+  : `<div class="edbar"><span>This is what your customers see, with sample books. Nothing gets ordered here.</span><button class="btn small" id="edPrev">Back to editing</button></div>`;
+function wirePayPage(root) {
+  $("edPrev").onclick = () => { abFlush(); clearProof(); abPreview = !abPreview; renderCart(); renderFoot(); };
+  if (abPending.size) abState("Saving…");
+  if (!abEditing) return;
+  wireEditable(root); wirePayEditor(); wireFees(root, () => renderCart()); wireLines(root, () => renderCart());
+}
 function renderCart(doneCode) {
-  const items = bag.map(id => books.find(b => b.id === id)).filter(Boolean);
+  abEditing = isAdmin && !abPreview;
+  if (isAdmin && $("payBox") && !$("cartRoot").contains($("payBox"))) $("payBox").remove();
+  const E = abEditing, t = ap(), w = (k, ph) => ed(t[k], { p: k, ph }), lab = (id, k) => E ? `<div class="f">${w(k)}</div>` : `<label class="f" for="${id}">${esc(t[k])}</label>`;
+  const items = isAdmin ? sampleItems() : bag.map(id => books.find(b => b.id === id)).filter(Boolean);
   const total = items.reduce((s, b) => s + Number(b.price), 0);
   const today = new Date(); const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const max = new Date(); max.setDate(max.getDate() + 30);
   const root = $("cartRoot");
   const saved = store.get("librow-me", {});
   if (doneCode) {
-    const o = store.get("librow-last", {});
-    root.innerHTML = `<div class="done panel" style="max-width:560px;margin:20px auto">
-      <div class="check">✓</div><h1>Reserved!</h1><p>Your pickup code is</p><div class="code">${esc(doneCode)}</div>
-      ${o.books ? `<p><b>${esc(o.books.join(", "))}</b></p>` : ""}
-      ${o.pickup ? `<p>Pickup: <b>${esc(fmtDay(new Date(o.pickup + "T12:00")))}</b> · Return by <b>${esc(fmtDay(new Date(new Date(o.pickup + "T12:00").getTime() + RENTAL_DAYS * 864e5)))}</b></p>` : ""}
-      ${o.proof ? `<p>✓ We got your ${esc(o.proof)} screenshot.</p>` : ""}
-      <p>Show this code when you pick up. We'll message ${esc(o.contact || "you")} to confirm.</p>
-      ${settings.pickup_info ? `<p class="sub" style="font-size:14px">${esc(settings.pickup_info)}</p>` : ""}
-      <div class="panel orderalerts" id="orderAlerts" style="margin:18px 0;box-shadow:none;background:#fbf3e4;border:1px solid #ecd7ad"></div>
-      <div class="rowbtns" style="justify-content:center"><a class="btn" href="#books">Keep browsing</a><a class="btn light" href="#account">See it in My account</a></div></div>`;
+    root.innerHTML = doneHTML(store.get("librow-last", {}), doneCode);
     renderAlerts("customer", $("orderAlerts"));
     return;
   }
@@ -1618,35 +1657,36 @@ function renderCart(doneCode) {
   const modes = payModes().filter(m => (m.state || "on") !== "off" && m.name), onModes = modes.filter(m => (m.state || "on") === "on");
   const pay = saved.payment && onModes.some(m => m.id === saved.payment) ? saved.payment : (onModes[0] || {}).id;
   const memFree = isMember() && settings.sub_free_rentals !== false && settings.sub_free_rentals !== "false";
-  root.innerHTML = `<h1>Basket <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>
+  root.innerHTML = `${isAdmin ? payBarHTML() : ""}<h1>${w("co_title")} <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>
     <div class="cartgrid">
       <div class="panel">
-        ${items.map(b => `<div class="line"><div class="mini">${coverHTML(b, false)}</div><div class="t">${esc(b.title)}<small>${esc(b.author || "")}${fmtLabel(b) ? " · " + esc(fmtLabel(b)) : ""}</small></div><b>${money(b.price)}</b><button class="rm" data-rm="${b.id}" aria-label="Remove ${esc(b.title)}">Remove</button></div>`).join("")}
-        <div class="total" style="margin:14px 0 4px"><span>Total for ${RENTAL_DAYS} days</span><span>${memFree ? `<s style="color:var(--soft);font-weight:400;margin-right:8px">${money(total)}</s>${money(0)}` : money(total)}</span></div>
+        ${items.map(b => `<div class="line"><div class="mini">${coverHTML(b, false)}</div><div class="t">${esc(b.title)}<small>${esc(b.author || "")}${fmtLabel(b) ? " · " + esc(fmtLabel(b)) : ""}</small></div><b>${money(b.price)}</b>${isAdmin ? "" : `<button class="rm" data-rm="${b.id}" aria-label="Remove ${esc(b.title)}">Remove</button>`}</div>`).join("")}
+        <div class="total" style="margin:14px 0 4px"><span>${w("co_total")} ${RENTAL_DAYS} days</span><span>${memFree ? `<s style="color:var(--soft);font-weight:400;margin-right:8px">${money(total)}</s>${money(0)}` : money(total)}</span></div>
         ${memFree ? `<p class="sub" style="font-size:14px;margin:0 0 6px">Free with your membership${Number(settings.sub_max_books) > 0 ? ` (up to ${Number(settings.sub_max_books)} books at a time)` : ""}.</p>` : isAdmin || !subOn() ? "" : `<p class="sub" style="font-size:14px;margin:0 0 6px">Borrow often? <a href="#membership">See the membership</a>.</p>`}
         ${Number(settings.deposit_amount) > 0 ? `<p class="sub" style="font-size:14px;margin:0 0 6px">Plus a refundable ${money(settings.deposit_amount)} deposit, paid at pickup and given back when you return the books.</p>` : ""}
         <p class="sub" style="font-size:14px;margin:0" id="returnBy"></p>
-        <p style="margin:14px 0 0"><a href="#books">+ Add more books</a></p>
+        <p style="margin:14px 0 0">${E ? w("co_more") : `<a href="#books">${esc(t.co_more)}</a>`}</p>
       </div>
-      <form class="panel" id="orderForm" novalidate>
-        <h2 style="font-size:22px">Your details</h2>
-        <p class="sub" style="font-size:14px;margin:4px 0 0">Reserving as ${esc(profile?.name || me.email)}.</p>
-        <label class="f" for="oName">Your name</label><input class="in" id="oName" required maxlength="100" autocomplete="name" value="${esc(profile?.name || saved.name || "")}">
-        <label class="f" for="oContact">Phone or email</label><input class="in" id="oContact" required maxlength="150" autocomplete="tel" inputmode="email" value="${esc(profile?.phone || saved.contact || me.email || "")}" placeholder="So we can confirm your pickup">
-        <label class="f" for="oDate">Pickup day</label><input class="in" id="oDate" type="date" min="${iso(today)}" max="${iso(max)}" value="${iso(nextOpenDay(today))}">
+      <${E ? "div" : "form"} class="panel" id="orderForm" novalidate>
+        ${E || String(t.co_msg).trim() ? `<p class="shopnote">${ed(t.co_msg, { p: "co_msg", line: false, ph: "A message for customers (leave empty to hide it)" })}</p>` : ""}
+        <h2 style="font-size:22px">${w("co_details")}</h2>
+        <p class="sub" style="font-size:14px;margin:4px 0 0">Reserving as ${esc(isAdmin ? "Maya (a sample customer)" : profile?.name || me.email)}.</p>
+        ${lab("oName", "co_name")}${E ? `<div class="in fakein">Their name</div>` : `<input class="in" id="oName" required maxlength="100" autocomplete="name" value="${esc(isAdmin ? "Maya" : profile?.name || saved.name || "")}">`}
+        ${lab("oContact", "co_contact")}${E ? `<div class="in fakein">${w("co_contact_ph", "Hint inside the box")}</div>` : `<input class="in" id="oContact" required maxlength="150" autocomplete="tel" inputmode="email" value="${esc(isAdmin ? "" : profile?.phone || saved.contact || me.email || "")}" placeholder="${esc(t.co_contact_ph)}">`}
+        ${lab("oDate", "co_date")}<input class="in" id="oDate" type="date" min="${iso(today)}" max="${iso(max)}" value="${iso(nextOpenDay(today))}">
         <div class="quickdays" id="quickDays">${(() => { const out = []; const d = new Date(); d.setHours(12, 0, 0, 0); for (let i = 0; i < 40 && out.length < 3; i++) { if (!isClosedDay(d)) { const n = Math.round((d - new Date().setHours(12, 0, 0, 0)) / 864e5); out.push(`<button type="button" class="chip small" data-day="${iso(d)}">${n === 0 ? "Today" : n === 1 ? "Tomorrow" : esc(d.toLocaleDateString(undefined, { weekday: "long" }))}</button>`); } d.setDate(d.getDate() + 1); } return out.join(""); })()}</div>
         <p class="closedwarn hidden" id="closedWarn"></p>
-        <label class="f" for="oNotes">Notes (optional)</label><textarea class="in" id="oNotes" maxlength="500" placeholder="Best time to pick up, questions..."></textarea>
-        <fieldset class="pay"><legend class="f">Payment method</legend>
+        ${lab("oNotes", "co_notes")}${E ? `<div class="in fakein tall">${w("co_notes_ph", "Hint inside the box")}</div>` : `<textarea class="in" id="oNotes" maxlength="500" placeholder="${esc(t.co_notes_ph)}"></textarea>`}
+        ${E ? `<div class="f">${w("co_pay")}</div>${payEditorHTML()}` : `<fieldset class="pay"><legend class="f">${esc(t.co_pay)}</legend>
           ${modes.map(m => { const on = (m.state || "on") === "on"; return `<label class="payopt${on ? "" : " off"}"><input type="radio" name="pay" value="${esc(m.id)}" ${on ? "" : "disabled"} ${m.id === pay ? "checked" : ""}><span>${esc(m.name)}</span><small>${on ? esc(m.note || "") : "Coming soon"}</small></label>`; }).join("")}
-        </fieldset>
+        </fieldset>`}
         <div class="proofbox hidden" id="proofBox"></div>
-        ${feesHTML()}
+        ${E ? feesEditHTML() : feesHTML()}
         <div class="err" id="oErr" role="alert"></div>
-        <button class="btn" style="width:100%;margin-top:14px" id="placeBtn" type="submit">Confirm order · ${items.length} book${items.length === 1 ? "" : "s"} · ${money(total)}</button>
-        <p class="sub" id="chargeNote" style="font-size:13px;text-align:center;margin:8px 0 0">Nothing is charged now. By reserving, you agree to bring the books back on time and in good shape.</p>
-      </form>
-    </div>`;
+        <${E ? "span" : "button"} class="btn" style="width:100%;margin-top:14px" id="placeBtn" type="submit">${E ? w("co_btn") : esc(t.co_btn.trim() || "Confirm order")} · ${items.length} book${items.length === 1 ? "" : "s"} · ${money(total)}</${E ? "span" : "button"}>
+        <p class="sub" id="chargeNote" style="font-size:13px;text-align:center;margin:8px 0 0"><span id="chargeFree">${w("co_free")} </span>${w("co_agree")}</p>
+      </${E ? "div" : "form"}>
+    </div>${isAdmin ? `<h2 class="nextscreen">After they confirm, they see this</h2>${doneHTML({ books: items.map(bookLabel), pickup: iso(nextOpenDay(today)), contact: "0917 555 1234", proof: (onModes.find(m => m.proof === true) || {}).name }, "SAMPLE")}` : ""}`;
   const syncDays = () => {
     const v = $("oDate").value; document.querySelectorAll("[data-day]").forEach(c => c.setAttribute("aria-pressed", c.dataset.day === v));
     const d = v ? new Date(v + "T12:00") : new Date(); $("returnBy").textContent = `Pick up ${fmtDay(d)}, bring back by ${fmtDay(nextOpenDay(d.getTime() + RENTAL_DAYS * 864e5))}.`;
@@ -1654,11 +1694,13 @@ function renderCart(doneCode) {
   };
   $("quickDays").onclick = e => { const c = e.target.closest("[data-day]"); if (c) { $("oDate").value = c.dataset.day; syncDays(); } };
   $("oDate").onchange = syncDays; syncDays();
-  const toPay = memFree ? 0 : total;
+  const toPay = memFree ? 0 : total; cartToPay = toPay;
+  if (isAdmin) wirePayPage(root);
   root.querySelectorAll('input[name="pay"]').forEach(i => i.onchange = () => drawProof(toPay)); drawProof(toPay);
+  if (E) return;
   root.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { bag = bag.filter(x => x !== b.dataset.rm); saveBag(); renderCart(); });
   $("orderForm").onsubmit = async e => {
-    e.preventDefault();
+    e.preventDefault(); if (isAdmin) return toast("This is only your view of the page, so nothing was ordered.");
     const err = $("oErr"); err.textContent = "";
     for (const [id, msg] of [["oName", "Please enter your name."], ["oContact", "Please enter a phone number or email so we can confirm."]]) {
       if (!$(id).value.trim()) { err.textContent = msg; $(id).focus(); return; }
@@ -1998,7 +2040,11 @@ const AP_DEF = () => ({
   hello_title: "Say hello", hello_text: "Questions or ideas? I'd love to hear from you.", hello_fb: "Send feedback",
   priv_title: "Your privacy",
   priv_text: "When you make an account, I keep your name, phone number and email, plus what you borrow and pay. I use them only to run Lib'row: confirming pickups, reminding you about due dates and keeping simple records. I never sell or share them. Passwords go through a secure sign-in service, so nobody can see them, not even me. Under the Data Privacy Act of 2012 you can ask me anytime to see, correct or delete your information. Just send me a message.",
-  foot_tag: "neighborhood book rentals", foot_link: "About & FAQ"
+  foot_tag: "neighborhood book rentals", foot_link: "About & FAQ",
+  co_title: "Basket", co_msg: "", co_total: "Total for", co_more: "+ Add more books", co_details: "Your details", co_name: "Your name", co_contact: "Phone or email", co_contact_ph: "So we can confirm your pickup", co_date: "Pickup day", co_notes: "Notes (optional)", co_notes_ph: "Best time to pick up, questions...", co_pay: "Payment method",
+  co_btn: "Confirm order", co_free: "Nothing is charged now.", co_agree: "By reserving, you agree to bring the books back on time and in good shape.",
+  pf_send: "Send", pf_to: "to:", pf_steps: ["Take a screenshot of the payment", "Add the screenshot here"], pf_btn: "Add payment screenshot", pf_priv: "Only Lib'row's owner can see it.",
+  done_title: "Reserved!", done_code: "Your pickup code is", done_got: "We got your", done_got2: "screenshot.", done_show: "Show this code when you pick up.", done_msg: "We'll message", done_msg2: "to confirm."
 });
 const ap = () => { const s = settings.about_page && typeof settings.about_page === "object" ? settings.about_page : {}; return { ...AP_DEF(), ...s }; };
 let abPreview = false, abEditing = false;
@@ -2400,7 +2446,7 @@ async function route() {
   $("acctLink").classList.toggle("hidden", !me || isAdmin);
   if ($("footAcct")) $("footAcct").classList.toggle("hidden", isAdmin);
   $("memLink").classList.toggle("hidden", !subOn() || isAdmin);
-  $("cartLink").classList.toggle("hidden", isAdmin);
+  $("cartLink").classList.toggle("hidden", isAdmin); $("payLink").classList.toggle("hidden", !isAdmin);
   document.body.classList.toggle("is-owner", isAdmin);
   if (/error_description=|error_code=/.test(location.hash)) {
     const q = new URLSearchParams(location.hash.slice(1).replace(/^[^=&]*#/, ""));
@@ -2414,18 +2460,20 @@ async function route() {
     if (me) { location.replace(isAdmin ? "#business" : "#account"); return; }
     history.replaceState(null, "", route.last && route.last !== "book" ? "#" + route.last : location.pathname); authModal("signin"); page = route.last || "home";
   }
-  if ((page === "account" || page === "cart") && isAdmin) { location.replace("#business"); return; }
+  const payEd = page === "payment" && isAdmin; if (page === "payment") page = "cart";
+  if ((page === "account" || page === "cart") && isAdmin && !payEd) { location.replace("#business"); return; }
   if (!PAGES.includes(page) || (page === "business" && !isAdmin)) page = "home";
   document.querySelectorAll("[data-page]").forEach(s => s.classList.toggle("hidden", s.dataset.page !== page));
-  const navKey = page === "book" ? "books" : page;
+  const navKey = page === "book" ? "books" : payEd ? "payment" : page;
   document.querySelectorAll("[data-nav]").forEach(a => a.dataset.nav === navKey ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   if (page === "book") renderBookPage(bookId);
-  if (page === "cart") renderCart();
   if (page === "account") renderAccount();
   if (page !== "about") $("aboutRoot").innerHTML = "";
   if (page !== "membership") $("memberRoot").innerHTML = "";
+  if (page !== "cart") $("cartRoot").innerHTML = "";
   if (page === "membership") renderMembership();
   abEditing = false;
+  if (page === "cart") renderCart();
   if (page === "about") renderAbout();
   renderFoot();
   $("fbFab").classList.toggle("hidden", isAdmin);
@@ -4474,6 +4522,7 @@ const payName = id => (payModes().find(m => m.id === id) || PAY_DEF.find(m => m.
 let payTimer = null;
 function savePayModes(list, now) {
   settings.pay_modes = list; clearTimeout(payTimer);
+  if (isAdmin && route.last === "cart") drawProof(cartToPay);
   const st = $("payState"); if (st) { st.textContent = "Saving…"; st.classList.add("busy"); }
   payTimer = setTimeout(async () => {
     const { error } = await db.from("librow_settings").upsert([{ key: "pay_modes", value: settings.pay_modes }]);
@@ -4485,7 +4534,7 @@ function savePayModes(list, now) {
 function payEditorHTML() {
   const list = payModes();
   return `<div class="panel" style="max-width:760px" id="payBox"><div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between"><h3 style="font-size:24px;margin:0">Payment options</h3><span class="edstate" id="payState">All changes saved</span></div>
-    <p class="sub">What customers can pick at checkout. Changes save on their own.</p>
+    <p class="sub">What customers can pick at checkout. Changes save on their own.${!abEditing ? ` <a href="#payment">Edit the whole payment page</a>` : ""}</p>
     <div class="paylist">${list.map((m, i) => `<div class="payrow" data-i="${i}">
       <div class="payfields"><input class="in" data-f="name" maxlength="60" value="${esc(m.name)}" placeholder="Name, like GCash" aria-label="Payment name">
       <input class="in" data-f="note" maxlength="120" value="${esc(m.note || "")}" placeholder="Short note, like: Send to 0917 555 1234" aria-label="Note for customers">
