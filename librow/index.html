@@ -1067,6 +1067,19 @@ footer::before{background:#e9c27a}
 .tthumb{object-fit:contain;object-position:center;background:none}
 .draft img{object-fit:contain;object-position:top}
 .whenbox{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:18px;background:#fff}.whenbox h3{margin:0 0 4px}.whenbox .rowbtns{margin:10px 0 0;align-items:center}
+/* a release day on each book */
+.daypick{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px;font-size:15px;text-align:left}
+.daypick label{display:inline-flex;gap:8px;align-items:center;font-weight:600;white-space:nowrap}
+.daypick input,.drop .daypick input{position:static;opacity:1;pointer-events:auto;display:inline-block;margin:0}.daypick input[type=checkbox],.drop .daypick input[type=checkbox]{width:20px;height:20px;flex:none}
+.daypick input[type=date],.plrow input[type=date]{width:auto;min-width:0;max-width:165px;padding:6px 10px;font-size:16px;margin:0}
+.drop .daypick input[type=date]{width:auto;height:auto}
+@media(max-width:480px){.daypick input[type=date],.plrow input[type=date],.drop .daypick input[type=date]{max-width:142px;padding:6px 8px;font-size:16px}.draft .daypick{gap:6px 8px}.sendrow .daypick label:first-child{flex-direction:column;align-items:flex-start;gap:4px}}
+.daypick [data-now]:empty{display:none}#sendBox .btn{margin:4px}
+.sendlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;margin:14px 0;text-align:left}
+.sendrow{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff}
+.sendrow .pv{width:56px;height:72px;border-radius:6px;background:#efe6d8 center/contain no-repeat}
+.sendrow .daypick{margin:0}.sendrow .no{border:0;background:none;font-size:22px;line-height:1;color:var(--soft);padding:10px;cursor:pointer}
+.plrow{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}.plrow:last-child{border-bottom:0}.plrow label{flex:1;min-width:0;border:0}
 </style>
 </head>
 <body>
@@ -2513,17 +2526,51 @@ async function uploadClean(bytes, url) {
 }
 async function uploadPhoto(blob) { const bytes = blob instanceof ArrayBuffer ? blob : await blobBytes(blob), url = await uploadCover(bytes); return await uploadClean(bytes, url) || url; }
 
-/* --- a release day for new books --- */
+/* --- a release day for new books: one to start with, and each book can have its own --- */
 let newDay = "", newTease = true;
-const newDayOn = () => newDay && new Date(newDay + "T00:00") > new Date();
+const later = v => !!v && new Date(v + "T00:00") > new Date();
+const newDayOn = () => later(newDay);
+/* o is a card or a photo to send. No day of its own yet: it follows the box on top */
+const dayOf = o => o.day === undefined ? (newDayOn() ? newDay : "") : later(o.day) ? o.day : "", teaseOf = o => o.tease ?? newTease;
+const dayWords = v => fmtDay(new Date(v + "T12:00"));
 function drawWhen() {
-  const el = $("whenBox"); if (!el) return; const on = newDayOn(); if (!on) newDay = "";
-  el.innerHTML = `<h3>When do these books come out?</h3><p class="sub" style="margin:0">${on ? `The books you add now come out <b>${esc(fmtDay(new Date(newDay + "T12:00")))}</b>, ${newTease ? "and show as Coming soon until then" : "and stay secret until then"}.` : "Right away. Or pick a day, and they come out by themselves at midnight."}</p>
-    <div class="rowbtns"><input class="in" type="date" id="newDay" aria-label="Release day for new books" min="${tomorrowValue()}" value="${esc(newDay)}" style="width:auto;flex:1;min-width:170px">${on ? `<button type="button" class="btn light small" id="newDayNo">Right away</button>` : ""}</div>
-    ${on ? `<label class="check"><input type="checkbox" id="newTease" ${newTease ? "checked" : ""}> Show them as Coming soon before that day</label>` : ""}`;
-  $("newDay").onchange = e => { newDay = e.target.value; if (newDay && !newDayOn()) toast("Pick a day after today."); drawWhen(); };
-  if (on) { $("newDayNo").onclick = () => { newDay = ""; drawWhen(); }; $("newTease").onchange = e => { newTease = e.target.checked; drawWhen(); }; }
+  const el = $("whenBox"); if (!el) return;
+  if (!$("newDay")) {
+    el.innerHTML = `<h3>When do these books come out?</h3><p class="sub" style="margin:0" id="newDaySay"></p>
+    <div class="rowbtns"><input class="in" type="date" id="newDay" aria-label="Release day for new books" min="${tomorrowValue()}" style="width:auto;flex:1;min-width:170px"><button type="button" class="btn light small" id="newDayNo">Right away</button></div>
+    <label class="check" id="newTeaseRow"><input type="checkbox" id="newTease"> Show them as Coming soon before that day</label>`;
+    onDay($("newDay"), v => { newDay = v; drawWhen(); });
+    $("newDayNo").onclick = () => { newDay = ""; $("newDay").value = ""; drawWhen(); };
+    $("newTease").onchange = e => { newTease = e.target.checked; drawWhen(); };
+  }
+  const on = newDayOn(); if (!on) newDay = "";
+  $("newDaySay").textContent = `${on ? `The books you add now come out ${dayWords(newDay)}, ${newTease ? "and show as Coming soon until then" : "and stay secret until then"}.` : "Right away. Or pick a day, and they come out by themselves at midnight."} Want different days? Each book below gets its own.`;
+  $("newDayNo").classList.toggle("hidden", !on); $("newTeaseRow").classList.toggle("hidden", !on); $("newTease").checked = newTease;
+  if (document.activeElement !== $("newDay")) $("newDay").value = newDay;
+  document.querySelectorAll(".daypick").forEach(paintDay);
 }
+/* typing a date passes through years like 0002, so half-typed days wait until she leaves the box */
+function onDay(inp, set) {
+  inp.onchange = () => { if (!inp.value || later(inp.value)) set(inp.value); };
+  inp.onblur = () => { if (inp.value && !later(inp.value)) { toast("Pick a day after today."); inp.value = ""; set(""); } };
+}
+/* the small "Comes out" line on a card or a photo */
+const dayPick = () => `<div class="daypick"><label>Comes out <input class="in" type="date" data-day min="${tomorrowValue()}"></label><span data-now></span><label data-teaserow><input type="checkbox" data-tease> Coming soon</label></div>`;
+const dayOwner = el => { const c = el.closest(".draft[data-id]"), s = el.closest("[data-send]"); return c ? drafts.find(d => String(d.id) === c.dataset.id) : s ? sendList.find(x => String(x.id) === s.dataset.send) : null; };
+function paintDay(el) {
+  const o = dayOwner(el); if (!o) return; const v = dayOf(o), inp = el.querySelector("[data-day]");
+  if (document.activeElement !== inp) inp.value = v;
+  el.querySelector("[data-now]").textContent = v ? "" : "Right away"; el.querySelector("[data-teaserow]").classList.toggle("hidden", !v); el.querySelector("[data-tease]").checked = teaseOf(o);
+}
+document.addEventListener("change", e => {
+  const el = e.target.closest && e.target.closest(".daypick"), o = el && dayOwner(el); if (!o) return;
+  if (e.target.matches("[data-tease]")) o.tease = e.target.checked; else if (!e.target.value || later(e.target.value)) o.day = e.target.value; else return;
+  paintDay(el); if (el.closest(".draft")) keepCard(o);
+});
+document.addEventListener("focusout", e => {
+  if (!e.target.matches || !e.target.matches(".daypick [data-day]")) return; const el = e.target.closest(".daypick"), o = dayOwner(el); if (!o || !e.target.value || later(e.target.value)) return;
+  toast("Pick a day after today."); o.day = ""; e.target.value = ""; paintDay(el); if (el.closest(".draft")) keepCard(o);
+});
 async function uploadCover(blob, name) {
   const path = name || `${crypto.randomUUID()}.jpg`;
   const bytes = blob instanceof ArrayBuffer ? blob : await blobBytes(blob), send = () => db.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: false }).catch(error => ({ error }));
@@ -3096,7 +3143,18 @@ async function showReaderBox() { if (!readerGet && await readerHere()) readerGet
 
 /* --- "Send photos to Claude": the whole pile at once, and no counting ---
    Every photo leaves a small fingerprint, so picking the same photo again just skips it. Claude opens the photos later and fills the shelf. */
-let boxRows = null, boxRun = null;
+let boxRows = null, boxRun = null, sendList = [], sendN = 0;
+function pickPhotos(files) { sendList.push(...files.map(f => ({ id: ++sendN, f, pv: "" }))); boxSay = ""; drawBox(); sendPreviews(); }
+let previewing = false;
+async function sendPreviews() { /* tiny pictures, one at a time, so a phone doesn't run out of memory */
+  if (previewing) return; previewing = true;
+  try { for (let x; (x = !boxRun && sendList.find(x => !x.pv && !x.nopv)); ) {
+    const url = URL.createObjectURL(x.f), img = new Image();
+    try { await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; }); const k = 150 / Math.max(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k)); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); x.pv = c.toDataURL("image/jpeg", .7); c.width = c.height = 0; } catch (err) { x.nopv = 1; }
+    finally { URL.revokeObjectURL(url); img.src = ""; }
+    const el = document.querySelector(`[data-send="${x.id}"] .pv`); if (el && x.pv) el.style.backgroundImage = `url(${x.pv})`;
+  } } finally { previewing = false; }
+}
 /* 16 x 16 comparisons of light and dark: the same photo always gives (nearly) the same 64 letters */
 async function photoPrint(bytes) {
   const url = URL.createObjectURL(jpgBlob(bytes)), img = new Image();
@@ -3113,40 +3171,43 @@ async function loadBox() {
   let all = []; for (let from = 0; ; from += 1000) { let q = db.from("librow_photo_box").select("hash,status").order("id"); if (q.range) q = q.range(from, from + 999); const { data, error } = await q; if (error) throw error; all = all.concat(data || []); if (!q.range || (data || []).length < 1000) break; }
   boxRows = all; drawBox();
 }
-async function sendPhotos(files) {
-  if (boxRun) return; const r = boxRun = { all: files.length, at: 0, sent: 0, old: 0, bad: 0, stop: false, say: "" }; drawBox(); let lock = null;
+async function sendPhotos() {
+  if (boxRun || !sendList.length) return; const items = [...sendList], r = boxRun = { all: items.length, at: 0, sent: 0, old: 0, bad: 0, stop: false, say: "" }; drawBox(); let lock = null;
   try { lock = await navigator.wakeLock.request("screen"); } catch (e) { /* the screen may dim, that's all */ }
   try {
     for (let n = 0; ; n++) try { await loadBox(); break; } catch (err) { if (n >= 3) throw err; await napFor(1500 * (n + 1)); }
     let misses = 0;
-    for (const f of files) {
-      if (r.stop) break;
+    for (const x of items) {
+      if (r.stop) break; const f = x.f;
       try {
         const { pic } = await photoCopies(f), hash = await photoPrint(pic);
         if (boxRows.some(b => samePrint(b.hash, hash))) r.old++;
         else {
           for (let n = 0; ; n++) try {
-            const url = await uploadCover(pic), row = { path: url.split("/").pop(), hash, status: "new" }; if (newDayOn()) row.note = `release ${newDay} ${newTease ? "soon" : "secret"}`;
+            const url = await uploadCover(pic), row = { path: url.split("/").pop(), hash, status: "new" }, day = dayOf(x); if (day) row.note = `release ${day} ${teaseOf(x) ? "soon" : "secret"}`;
             await uploadClean(pic, url); const { error } = await db.from("librow_photo_box").insert(row); if (error && error.code !== "23505") throw error; break;
           } catch (err) { if (n >= 3 || r.stop) { err.net = 1; throw err; } r.say = "The internet is slow. Trying again..."; drawBox(); await napFor(2000 * (n + 1)); }
           boxRows.push({ hash, status: "new" }); r.sent++;
         }
-        misses = 0; r.say = "";
+        misses = 0; r.say = ""; sendList = sendList.filter(y => y !== x);
       } catch (err) { r.bad++; readerNote("send", { error: String(err && err.message || err), type: f.type, size: f.size }); if (err.net && ++misses >= 3) { r.say = "The internet dropped out."; break; } }
       r.at++; drawBox();
     }
   } catch (err) { r.say = "Couldn't reach Lib'row. Check the internet."; readerNote("send", { error: String(err && err.message || err) }); }
   if (lock) lock.release().catch(() => {});
   const left = r.all - r.sent - r.old, bits = [`${r.sent} new photo${r.sent === 1 ? "" : "s"} sent`]; if (r.old) bits.push(`${r.old} skipped, because you sent ${r.old === 1 ? "it" : "them"} before`);
-  boxRun = null; boxSay = `${bits.join(". ")}.${left ? ` ${left} didn't go through. ${r.say} Just pick the same photos again: the ones that arrived get skipped.` : " All done! Now tell Claude in the chat."}`; drawBox();
+  boxRun = null; boxSay = `${bits.join(". ")}.${left ? ` ${left} didn't go through. ${r.say} ${left === 1 ? "It's" : "They're"} still here with ${left === 1 ? "its day" : "their days"}, so just tap Send again.` : " All done! Now tell Claude in the chat."}`; drawBox(); sendPreviews();
 }
 let boxSay = "";
 function drawBox() {
-  const el = $("sendBox"); if (!el) return; const r = boxRun, c = s => (boxRows || []).filter(b => b.status === s).length, all = (boxRows || []).length, pct = r ? Math.round(r.at / r.all * 100) : 0;
+  const el = $("sendBox"); if (!el) return; const typing = document.activeElement; if (typing && el.contains(typing) && typing.matches("[data-day]")) { typing.addEventListener("blur", () => setTimeout(drawBox), { once: true }); return; }
+  const r = boxRun, n = sendList.length, c = s => (boxRows || []).filter(b => b.status === s).length, all = (boxRows || []).length, pct = r ? Math.round(r.at / r.all * 100) : 0;
   const count = all ? `<p style="margin:10px 0 0"><b>${all} sent so far.</b> ${c("added")} on your shelf${c("skipped") ? `, ${c("skipped")} duplicate${c("skipped") === 1 ? "" : "s"} left out` : ""}, ${c("new") + c("ask")} waiting for Claude.</p>` : "";
   el.innerHTML = r ? `<h3>Sending your photos</h3><p role="status"><b>${r.at} of ${r.all}</b> done${r.old ? `, ${r.old} sent before` : ""}. ${esc(r.say)}</p><div style="height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0"><div style="height:100%;width:${pct}%;background:var(--main)"></div></div><p>Keep this page open. If it stops, pick the same photos again and it carries on.</p><button type="button" class="btn light small" id="sendStop">Stop</button>`
-    : `<h3>Send photos to Claude</h3><p>Pick your whole pile, one book in each photo. Photos you sent before are skipped, so you never have to keep track. The table and most of the glare are cleaned away for you.</p>${boxSay ? `<p role="status"><b>${esc(boxSay)}</b></p>` : ""}<label class="btn" for="sendPics">Choose photos to send</label><input id="sendPics" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px">${count}`;
-  const p = $("sendPics"), s = $("sendStop"); if (p) p.onchange = e => { const f = [...e.target.files]; e.target.value = ""; boxSay = ""; if (f.length) sendPhotos(f); }; if (s) s.onclick = () => { r.stop = true; s.disabled = true; s.textContent = "Stopping..."; };
+    : `<h3>Send photos to Claude</h3><p>Pick your whole pile, one book in each photo. Photos you sent before are skipped, so you never have to keep track. The table and most of the glare are cleaned away for you.</p>${boxSay ? `<p role="status"><b>${esc(boxSay)}</b></p>` : ""}${n ? `<p style="margin:12px 0 0"><b>${n} photo${n === 1 ? "" : "s"} ready.</b> Give any book its own day, or just send ${n === 1 ? "it" : "them all"}.</p><div class="sendlist">${sendList.map(x => `<div class="sendrow" data-send="${x.id}"><div class="pv"${x.pv ? ` style="background-image:url(${x.pv})"` : ""}></div>${dayPick()}<button type="button" class="no" data-nosend aria-label="Don't send this photo">&times;</button></div>`).join("")}</div><button type="button" class="btn" id="sendGo">Send ${n} photo${n === 1 ? "" : "s"} to Claude</button> ` : ""}<label class="btn${n ? " light" : ""}" for="sendPics">${n ? "Add more photos" : "Choose photos to send"}</label><input id="sendPics" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px">${count}`;
+  const p = $("sendPics"), s = $("sendStop"); if (p) p.onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) pickPhotos(f); };
+  el.querySelectorAll(".daypick").forEach(paintDay); if ($("sendGo")) $("sendGo").onclick = sendPhotos;
+  el.querySelectorAll("[data-nosend]").forEach(b => b.onclick = () => { const id = b.closest("[data-send]").dataset.send; sendList = sendList.filter(x => String(x.id) !== id); drawBox(); }); if (s) s.onclick = () => { r.stop = true; s.disabled = true; s.textContent = "Stopping..."; };
 }
 
 /* --- the reader itself, in the background so the page stays quick --- */
@@ -3239,7 +3300,7 @@ function drawCard(d, only) {
   if (!only) { const was = twins; findTwins(); drafts.forEach(x => { if (x !== d && was.has(x.id) !== twins.has(x.id)) drawCard(x, 1); }); }
   const el = $("cardList").querySelector(`.draft[data-id="${d.id}"]`); if (el) {
     const a = document.activeElement; if (a && el.contains(a) && /INPUT|TEXTAREA/.test(a.tagName) && a.type !== "file") { setTimeout(() => drawCard(d), 900); return; }
-    const box = document.createElement("div"); box.innerHTML = cardHTML(d, drafts.indexOf(d)); el.replaceWith(box.firstElementChild);
+    const box = document.createElement("div"); box.innerHTML = cardHTML(d, drafts.indexOf(d)); const now = box.firstElementChild; el.replaceWith(now); now.querySelectorAll(".daypick").forEach(paintDay);
   }
   countCards();
 }
@@ -3330,7 +3391,7 @@ const cardPic = d => d.preview ? `<img src="${d.preview}" alt="Your photo">` : c
 function cardSay(d) {
   if (d.state === "reading") return ["work", "Reading the cover..."];
   if (d.state === "looking") return ["work", "Looking for the book..."];
-  if (d.state === "saved") return ["ok", "Saved to your shelf ✓"];
+  if (d.state === "saved") return ["ok", "Saved to your shelf ✓" + (d.out ? ` Comes out ${esc(dayWords(d.out))}.` : "")];
   if (d.state === "error") return ["bad", "Problem: " + esc(d.error || "")];
   if (d.state === "dupe" || isTwin(d)) { const t = twins.get(d.id) || { on: "shelf", title: d.data.title }, n = t.title ? `"${esc(tidyTitle(t.title))}"` : "the photo above"; return ["wait", t.on === "shelf" ? `Skipped: ${n} is already on your shelf.` : `Skipped: a second photo of ${n}.`]; }
   if (d.lookup === "failed") return ["bad", d.lost ? "Your phone lost this photo, sorry! Tap \"Change details\" and add the photo again." : `${d.why === "read" ? "Couldn't read this photo." : "The free book list didn't answer."} <button type="button" class="linkb" data-act="again">Try again</button>`];
@@ -3350,7 +3411,7 @@ function cardHTML(d, i) {
   const mid = maybe ? bookButtons((d.match || []).slice(0, 6), "match") : !slim ? draftFields(d, i) : `${x.title ? `<p class="ctitle"><b>${esc(x.title)}</b>${x.author ? ` <span>by ${esc(x.author)}</span>` : ""}</p>` : ""}${busy ? "" : `<p class="cfacts">${facts.map(f => esc(f) + " · ").join("")}<b>${money(x.price)}</b> a week</p>${x.illustrator ? `<p class="cfacts">Pictures by ${esc(x.illustrator)}</p>` : ""}${x.summary && d.state !== "saved" ? `<p class="cfacts csum">${esc(x.summary)}</p>` : ""}`}`;
   const btns = isTwin(d) || d.state === "dupe" ? b("twinok", "Keep it, it's another copy") + (slim || d.state === "dupe" ? b("open", "Change details") : "") : maybe ? b("none", "None of these") : d.state === "dupe" ? b("dupok", "Yes, save as another copy", 0) + b("save", "I fixed the title, check again") : d.unsure && d.lookup === "guess" ? b("right", "The title is right", 0) + (slim ? b("open", "Fix the title") : "") : slim ? (d.lookup === "best" && (d.match || []).length > 1 && !d.fill && d.state !== "saved" ? b("other", "Not this book") : "") + b("open", "Change details") : b("save", "Save to shelf", 0) + (x.title ? b("close", "Fold up") : "");
   const swap = slim && !busy && !maybe && !d.fill && d.state !== "saved" && x.format_guess ? `<div class="cats catpick" style="margin-top:6px" role="group" aria-label="Cover type">${["Paperback", "Hardcover", "Board book"].map(v => `<button type="button" class="chip small" data-tap="format" data-v="${v}" aria-pressed="${x.format === v}">${v}</button>`).join("")}</div>` : "";
-  return `<div class="draft${slim ? " slim" : ""}" data-i="${i}" data-id="${d.id}">${cardPic(d)}<div><div class="st ${cls}">${say}</div>${mid}${swap}
+  return `<div class="draft${slim ? " slim" : ""}" data-i="${i}" data-id="${d.id}">${cardPic(d)}<div><div class="st ${cls}">${say}</div>${mid}${swap}${d.state === "saved" || d.state === "dupe" || isTwin(d) ? "" : dayPick()}
     ${d.state === "saved" ? "" : `<div class="rowbtns">${busy ? "" : btns}${b("drop", "Remove")}${slim ? "" : `<label class="btn light small" style="position:relative">${d.preview ? "Change photo" : "Add cover photo"}<input type="file" accept="image/*" data-newpic style="position:absolute;opacity:0;width:1px"></label>`}</div>`}</div></div>`;
 }
 /* one listener for all the cards, however many there are */
@@ -3450,10 +3511,10 @@ async function saveDraft(d) {
   try {
     const cover_url = d.pic || d.blob ? await uploadPhoto(d.pic || d.blob) : null;
     const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, format_guess: !!(x.format && x.format_guess), thickness: x.thickness || null, condition: x.condition || null, store_price: x.store_price === "" || x.store_price == null ? null : Math.max(0, Number(x.store_price) || 0), edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: x.price === "" || x.price == null ? guidePrice(x).price : Number(x.price), cover_url, pages: Number(x.pages) || null };
-    if (newDayOn()) { row.release_at = new Date(newDay + "T00:00").toISOString(); row.release_tease = newTease; }
+    const day = dayOf(d); if (day) { row.release_at = new Date(day + "T00:00").toISOString(); row.release_tease = teaseOf(d); }
     const { error } = await db.from("librow_books").insert(row);
     if (error) throw error;
-    d.state = "saved"; joinCats(row.categories);
+    d.state = "saved"; d.out = day; joinCats(row.categories);
   } catch (err) { d.state = "error"; d.error = /load failed|failed to fetch|network/i.test(err.message) ? "The internet hiccuped while saving. Please try again." : err.message; readerNote("save", { error: err.message }); }
 }
 
@@ -3991,38 +4052,42 @@ async function renderRentals() {
     after();
   });
 }
-/* --- Schedule releases: one day for as many books as she likes --- */
+/* --- Schedule releases: a day on each book, or one day for all the ticked ones --- */
 function releaseModal() {
   document.body.style.overflow = "hidden";
-  const all = adminBooks.filter(b => !b.deleted_at && b.status === "available"), chosen = new Set(), planned = all.filter(upcoming).sort((a, b) => new Date(a.release_at) - new Date(b.release_at));
+  const all = adminBooks.filter(b => !b.deleted_at && b.status === "available"), chosen = new Set(), own = new Map(), planned = all.filter(upcoming).sort((a, b) => new Date(a.release_at) - new Date(b.release_at));
   $("layer").innerHTML = `<div class="scrim"><div class="modal authbox" role="dialog" aria-modal="true" aria-label="Schedule releases" style="max-width:560px"><button class="x" aria-label="Close">&times;</button>
-    <h2>Schedule releases</h2><p class="sub">Pick the books and a day. They come out by themselves at midnight, and count as new from then.</p>
+    <h2>Schedule releases</h2><p class="sub">Give each book its own day in the list. Or tick a few and pick one day for all of them. They come out by themselves at midnight, and count as new from then.</p>
     ${planned.length ? `<p style="margin:10px 0 0"><button type="button" class="linkbtn" id="rlPlan">Tick the ${planned.length} already scheduled</button></p>` : ""}
     <form id="rlForm" novalidate>
-      <label class="f" for="rlDay">Release day</label><input class="in" id="rlDay" type="date" min="${tomorrowValue()}">
+      <label class="f" for="rlDay">One day for the ticked books</label><input class="in" id="rlDay" type="date" min="${tomorrowValue()}">
       <label class="check"><input type="checkbox" id="rlTease" checked> Show them as Coming soon before that day</label>
       <label class="f" for="rlQ">Books</label><input class="in" id="rlQ" type="search" placeholder="Search a title, author or category">
       <div class="rowbtns" style="margin:8px 0 0"><button type="button" class="btn light small" id="rlAll">Tick all shown</button><button type="button" class="btn light small" id="rlNone">Clear ticks</button></div>
-      <div class="picklist" id="rlList"></div>
+      <div class="picklist" id="rlList" style="max-height:46vh"></div>
       <div class="err" id="rlErr" role="alert"></div>
       <button class="btn" style="width:100%;margin-top:12px" id="rlGo" type="submit">Pick at least one book</button>
       <button class="btn light" style="width:100%;margin-top:8px" id="rlNow" type="button">Release the ticked books now</button>
     </form></div></div>`;
   const rows = () => { const q = norm($("rlQ").value).trim(); return all.filter(b => !q || norm([b.title, b.author, fmtLabel(b), catsOf(b).join(" ")].join(" ")).includes(q)).sort((a, b) => a.title.localeCompare(b.title)); };
-  const sum = () => { const n = chosen.size, day = $("rlDay").value, any = all.some(b => chosen.has(b.id) && upcoming(b)); $("rlGo").textContent = !n ? "Pick at least one book" : `Release ${n} book${n === 1 ? "" : "s"}${day ? " on " + fmtDay(new Date(day + "T12:00")) : ""}`; $("rlNow").classList.toggle("hidden", !any); };
-  const draw = () => { const l = rows(); $("rlAll").textContent = `Tick all ${l.length} shown`; $("rlList").innerHTML = l.length ? l.map(b => `<label><input type="checkbox" value="${esc(b.id)}" ${chosen.has(b.id) ? "checked" : ""}> <span>${esc(bookLabel(b))}<small>${esc(b.author || "")}</small></span>${upcoming(b) ? `<b>${esc(outDay(b))}</b>` : ""}</label>`).join("") : `<p class="sub" style="margin:8px 0">No books match.</p>`; sum(); };
+  const byDay = b => upcoming(b) ? dayValue(b.release_at) : "", batch = () => [...chosen].filter(id => !own.has(id));
+  const sum = () => { const n = chosen.size, day = $("rlDay").value, any = all.some(b => chosen.has(b.id) && upcoming(b)), t = own.size + (later(day) ? batch().length : 0), now = [...own.values()].filter(v => !v).length; $("rlGo").textContent = own.size ? `Save the day${t === 1 ? "" : "s"} for ${t} book${t === 1 ? "" : "s"}${now ? ` (${now} come${now === 1 ? "s" : ""} out now)` : ""}` : !n ? "Pick at least one book" : `Release ${n} book${n === 1 ? "" : "s"}${later(day) ? " on " + dayWords(day) : ""}`; $("rlNow").classList.toggle("hidden", !any); $("rlErr").textContent = ""; };
+  const draw = () => { const l = rows(); $("rlAll").textContent = `Tick all ${l.length} shown`; $("rlList").innerHTML = l.length ? l.map(b => `<div class="plrow"><label><input type="checkbox" value="${esc(b.id)}" ${chosen.has(b.id) ? "checked" : ""}> <span>${esc(bookLabel(b))}<small>${esc(b.author || "")}</small></span></label><input class="in" type="date" data-own="${esc(b.id)}" aria-label="Release day for ${esc(b.title)}" min="${tomorrowValue()}" value="${own.has(b.id) ? own.get(b.id) : byDay(b)}"></div>`).join("") : `<p class="sub" style="margin:8px 0">No books match.</p>`; sum(); };
+  const setOwn = (id, v) => { v === byDay(all.find(b => b.id === id)) ? own.delete(id) : own.set(id, v); sum(); };
   $("rlQ").oninput = draw; $("rlDay").onchange = sum;
   $("rlAll").onclick = () => { rows().forEach(b => chosen.add(b.id)); draw(); };
   $("rlNone").onclick = () => { chosen.clear(); draw(); };
   if ($("rlPlan")) $("rlPlan").onclick = () => { planned.forEach(b => chosen.add(b.id)); $("rlDay").value = dayValue(planned[0].release_at); $("rlTease").checked = planned[0].release_tease !== false; draw(); };
-  $("rlList").onchange = e => { const c = e.target; if (c.type !== "checkbox") return; c.checked ? chosen.add(c.value) : chosen.delete(c.value); sum(); };
+  $("rlList").addEventListener("focusout", e => { const c = e.target; if (!c.dataset.own || !c.value || later(c.value)) return; toast("Pick a day after today."); c.value = byDay(all.find(b => b.id === c.dataset.own)); setOwn(c.dataset.own, c.value); });
+  $("rlList").onchange = e => { const c = e.target; if (c.dataset.own) { if (!c.value || later(c.value)) setOwn(c.dataset.own, c.value); return; } if (c.type !== "checkbox") return; c.checked ? chosen.add(c.value) : chosen.delete(c.value); sum(); };
   draw();
-  const save = async (ids, upd, msg) => {
+  const save = async (sets, msg) => { /* sets: [[book ids, what changes], ...] */
+    const ids = sets.flatMap(s => s[0]);
     const before = all.filter(b => ids.includes(b.id)).map(b => ({ id: b.id, release_at: b.release_at || null, release_tease: b.release_tease !== false }));
     const put = async (list, u) => { for (let i = 0; i < list.length; i += 100) { const { error } = await db.from("librow_books").update(u).in("id", list.slice(i, i + 100)); if (error) throw error; } };
     const again = async () => { await loadBooks(); if (route.last === "business" && ownerTab === "books") renderShelf(); };
     const btns = [$("rlGo"), $("rlNow")]; btns.forEach(b => b.disabled = true);
-    try { await put(ids, upd); } catch (x) { $("rlErr").textContent = "Not saved: " + x.message; btns.forEach(b => b.disabled = false); return; }
+    try { for (const [list, u] of sets) await put(list, u); } catch (x) { $("rlErr").textContent = "Not everything was saved: " + x.message; btns.forEach(b => b.disabled = false); return; }
     closeLayer(); again();
     undoToast(msg, async () => {
       const groups = {}; before.forEach(b => (groups[b.release_at + "|" + b.release_tease] ||= []).push(b));
@@ -4030,13 +4095,16 @@ function releaseModal() {
       again();
     });
   };
-  $("rlNow").onclick = () => { const ids = all.filter(b => chosen.has(b.id) && upcoming(b)).map(b => b.id); if (ids.length && armed($("rlNow"), `Tap again to release ${ids.length} now`)) save(ids, { release_at: new Date().toISOString() }, `Out now: ${ids.length} book${ids.length === 1 ? "" : "s"}`); };
+  $("rlNow").onclick = () => { const ids = all.filter(b => chosen.has(b.id) && upcoming(b)).map(b => b.id); if (ids.length && armed($("rlNow"), `Tap again to release ${ids.length} now`)) save([[ids, { release_at: new Date().toISOString() }]], `Out now: ${ids.length} book${ids.length === 1 ? "" : "s"}`); };
   $("rlForm").onsubmit = e => {
     e.preventDefault(); const day = $("rlDay").value, err = $("rlErr"); err.textContent = "";
-    if (!chosen.size) { err.textContent = "Pick at least one book."; return; }
-    if (!day) { err.textContent = "Pick the release day."; $("rlDay").focus(); return; }
-    if (new Date(day + "T00:00") <= new Date()) { err.textContent = "Pick a day after today."; return; }
-    save([...chosen], { release_at: new Date(day + "T00:00").toISOString(), release_tease: $("rlTease").checked }, `${chosen.size} book${chosen.size === 1 ? "" : "s"} will come out ${fmtDay(new Date(day + "T12:00"))}`);
+    if (!chosen.size && !own.size) { err.textContent = "Pick at least one book."; return; }
+    const rest = batch(), sets = new Map(), add = (id, d) => { const b = all.find(b => b.id === id), soon = upcoming(b) && own.has(id) ? b.release_tease !== false : $("rlTease").checked, k = d + "|" + soon; if (!sets.has(k)) sets.set(k, [[], d ? { release_at: new Date(d + "T00:00").toISOString(), release_tease: soon } : { release_at: new Date().toISOString() }]); sets.get(k)[0].push(id); };
+    if (rest.length && !day) { err.textContent = own.size ? `${rest.length} ticked book${rest.length === 1 ? " has" : "s have"} no day yet. Pick one above, or on the book.` : "Pick the release day."; $("rlDay").focus(); return; }
+    if (rest.length && !later(day)) { err.textContent = "Pick a day after today."; return; }
+    own.forEach((d, id) => add(id, d)); rest.forEach(id => add(id, day));
+    const n = own.size + rest.length;
+    save([...sets.values()], own.size ? `Release day${n === 1 ? "" : "s"} saved for ${n} book${n === 1 ? "" : "s"}` : `${n} book${n === 1 ? "" : "s"} will come out ${dayWords(day)}`);
   };
 }
 
