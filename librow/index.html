@@ -1095,6 +1095,7 @@ footer::before{background:#e9c27a}
 #cartRoot .shopnote{white-space:pre-line;margin:0 0 14px;padding:10px 12px;border-radius:8px;background:#fbf3e4;border:1px solid #ecd7ad}
 .nextscreen{text-align:center;margin:34px 0 0}
 </style>
+<style id="memPayCss">/*MEMPAY*/.paytabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}#cartRoot .joingrid{align-items:start}</style>
 </head>
 <body>
 
@@ -1146,8 +1147,8 @@ footer::before{background:#e9c27a}
       <div id="readerShelves"></div>
       <div class="sec-head" id="howAnchor"><div><span class="hand">How it works</span><h2>Borrowing is easy</h2></div></div>
       <div class="steps" style="margin-top:16px">
-        <div><b>No. 1</b><h3>Pick your books</h3><p>Browse the shelf and add a few to your basket.</p></div>
-        <div><b>No. 2</b><h3>Pick them up</h3><p>Grab them at our door on the day you choose.</p></div>
+        <div><b>No. 1</b><h3>Pick your books</h3><p>Browse the shelf, add a few to your basket and pay online.</p></div>
+        <div><b>No. 2</b><h3>Pick them up</h3><p>Grab them at our pickup spot on the day you choose.</p></div>
         <div><b>No. 3</b><h3>Bring them back</h3><p>Return them within 7 days. That's it!</p></div>
       </div>
       <div id="homeMember"></div>
@@ -1364,7 +1365,7 @@ async function loadBooks() {
   books = data || []; loaded = true;
   bag = bag.filter(id => books.some(b => b.id === id && canBorrow(b))); saveBag();
   renderGenres(); renderGrid(); renderArrivals(); renderHeroArt(); loadRatings(); showBackNotice();
-  if (route.last === "cart" && !(isAdmin && $("cartRoot").contains(document.activeElement))) renderCart();
+  if (route.last === "cart" && !(isAdmin && $("cartRoot").contains(document.activeElement))) renderPay();
   if (route.last === "book") renderBookPage(location.hash.slice(6));
 }
 function renderHeroArt() {
@@ -1647,13 +1648,88 @@ function sampleItems() {
   const l = books.filter(b => !b.deleted_at && b.status !== "hidden" && Number(b.price) > 0).slice(0, 2);
   return l.length ? l : [{ id: "sample", title: "A sample book", author: "Someone nice", price: Number(settings.default_price) || 25 }];
 }
-const payBarHTML = () => abEditing ? `<div class="edbar"><span><b>Editing mode.</b> This is the page customers see when they pay, with sample books. Click any text to change it. Your changes save on their own.</span><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
-  : `<div class="edbar"><span>This is what your customers see, with sample books. Nothing gets ordered here.</span><button class="btn small" id="edPrev">Back to editing</button></div>`;
-function wirePayPage(root) {
-  $("edPrev").onclick = () => { abFlush(); clearProof(); abPreview = !abPreview; renderCart(); renderFoot(); };
+const payBarHTML = (what = "books", off = false) => abEditing ? `<div class="edbar"><span><b>Editing mode.</b> This is the page customers see when they pay for ${what}${what === "books" ? " (these two are samples)" : ""}.${off ? " <b>Your membership is hidden from customers right now.</b>" : ""} Click any text to change it. Your changes save on their own.</span><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
+  : `<div class="edbar"><span>This is what your customers see. Nothing gets ordered here.</span><button class="btn small" id="edPrev">Back to editing</button></div>`;
+function wirePayTop() {
+  $("edPrev").onclick = () => { abFlush(); clearProof(); abPreview = !abPreview; renderPay(); renderFoot(); };
   if (abPending.size) abState("Saving…");
+}
+function wirePayPage(root) {
+  wirePayTop();
   if (!abEditing) return;
   wireEditable(root); wirePayEditor(); wireFees(root, () => renderCart()); wireLines(root, () => renderCart());
+}
+function payPickHTML(k) {
+  const t = ap(); if (abEditing) return `<div class="f">${ed(t[k], { p: k })}</div>${payEditorHTML()}`;
+  const modes = payModes().filter(m => (m.state || "on") !== "off" && m.name), onModes = modes.filter(modeOn), saved = store.get("librow-me", {});
+  const pay = saved.payment && onModes.some(m => m.id === saved.payment) ? saved.payment : (onModes[0] || {}).id;
+  return `<fieldset class="pay"><legend class="f">${esc(t[k])}</legend>
+          ${modes.map(m => { const on = modeOn(m); return `<label class="payopt${on ? "" : " off"}"><input type="radio" name="pay" value="${esc(m.id)}" ${on ? "" : "disabled"} ${m.id === pay ? "checked" : ""}><span>${esc(m.name)}</span><small>${on ? esc(m.note || "") : "Coming soon"}</small></label>`; }).join("")}
+        </fieldset>`;
+}
+/* ====== Paying for the membership: #join. The owner edits it there too ====== */
+let payView = "cart";
+const renderPay = () => payView === "join" ? renderJoin() : renderCart();
+const payTabsHTML = () => `<div class="paytabs" role="group" aria-label="Which payment page">${[["cart", "payment", "Book orders"], ["join", "join", "Membership"]].map(([v, h, l]) => `<button type="button" class="chip" data-payview="${h}" aria-pressed="${payView === v}">${l}</button>`).join("")}</div>`;
+$("cartRoot").addEventListener("click", e => { const b = e.target.closest("[data-payview]"); if (b) location.hash = "#" + b.dataset.payview; });
+function joinDoneHTML(proof) {
+  const t = ap(), w = k => ed(t[k], { p: k, line: k !== "mp_done" });
+  return `<div class="done panel" style="max-width:560px;margin:20px auto"><div class="check">✓</div><h1>${w("mp_done_title")}</h1>
+      ${proof ? `<p>✓ ${w("done_got")} ${esc(proof)} ${w("done_got2")}</p>` : ""}<p>${w("mp_done")}</p>
+      ${isAdmin ? "" : `<div class="rowbtns" style="justify-content:center"><a class="btn" href="#books">Browse books</a><a class="btn light" href="#account">My account</a></div>`}</div>`;
+}
+function renderJoin() {
+  abEditing = isAdmin && !abPreview;
+  if (isAdmin && $("payBox") && !$("cartRoot").contains($("payBox"))) $("payBox").remove();
+  const root = $("cartRoot"), E = abEditing, t = ap(), w = k => ed(t[k], { p: k }), price = Number(settings.sub_price) || 0;
+  if (!isAdmin && !subOn() && !mySub) { root.innerHTML = `<div class="empty"><h2>Memberships aren't open right now</h2><p>Check back soon!</p><a class="btn" href="#books">Browse books</a></div>`; return; }
+  if (!isAdmin && isMember()) { root.innerHTML = `<div class="empty"><h2>You're already a member</h2><p>${mySub.ends_at ? `It runs until ${esc(fmtDay(new Date(mySub.ends_at)))}.` : ""}</p><a class="btn" href="#books">Pick your books</a></div>`; return; }
+  if (!isAdmin && mySub && mySub.status === "requested") { root.innerHTML = joinDoneHTML(mySub.pay_proof ? payName(mySub.payment_method) : ""); return; }
+  const head = `<h1>${w("mp_title")}</h1>`;
+  if (!me) {
+    root.innerHTML = `${head}<div class="cartgrid joingrid">${subCardHTML()}<div class="panel"><h2 style="font-size:28px">Almost there!</h2><p class="sub">Sign in or make a free account first, then you can pay and join.</p>
+      <div class="rowbtns"><button class="btn" id="cUp">Create account</button><button class="btn light" id="cIn">Sign in</button></div></div></div>`;
+    $("cUp").onclick = () => authModal("signup", "Make a free account, then join the membership.");
+    $("cIn").onclick = () => authModal("signin");
+    return;
+  }
+  const amt = () => money(Number(settings.sub_price) || 0), who = isAdmin ? "Maya (a sample customer)" : [profile?.name, profile?.phone || me.email].filter(Boolean).join(" · ");
+  root.innerHTML = `${isAdmin ? payTabsHTML() + payBarHTML("the membership", !subOn()) : ""}${head}
+    <div class="cartgrid joingrid">${subCardHTML()}
+      <${E ? "div" : "form"} class="panel" id="joinForm">
+        ${E || String(t.mp_msg).trim() ? `<p class="shopnote">${ed(t.mp_msg, { p: "mp_msg", line: false, ph: "A message for customers (leave empty to hide it)" })}</p>` : ""}
+        <h2 style="font-size:22px">${w("mp_details")}</h2>
+        <p class="sub" style="font-size:14px;margin:4px 0 0">Joining as ${esc(who)}.</p>
+        <div class="total" style="margin:14px 0 4px"><span>${w("mp_total")}</span><span><span data-joinamt>${amt()}</span> <small style="font-weight:400;font-size:14px">${esc(perTxt())}</small></span></div>
+        ${payPickHTML("mp_pay")}
+        <div class="proofbox hidden" id="proofBox"></div>
+        <div class="err" id="oErr" role="alert"></div>
+        <${E ? "span" : "button"} class="btn" style="width:100%;margin-top:14px" id="joinBtn">${E ? w("mp_btn") : esc(t.mp_btn.trim() || "Join now")} · <span data-joinamt>${amt()}</span></${E ? "span" : "button"}>
+        <p class="sub" style="font-size:13px;text-align:center;margin:8px 0 0"><span id="chargeFree">${w("co_free")} </span>${w("mp_agree")}</p>
+      </${E ? "div" : "form"}>
+    </div>${isAdmin ? `<h2 class="nextscreen">After they pay, they see this</h2>${joinDoneHTML((payModes().filter(modeOn).find(m => m.proof === true) || {}).name)}` : ""}`;
+  cartToPay = price;
+  if (isAdmin) wirePayTop();
+  if (E) {
+    wireEditable(root); wirePayEditor(); wireSubCard(root, renderJoin); wireSecs(root, renderJoin); drawProof(price);
+    root.querySelectorAll('[data-k="sub_price"]').forEach(el => el.addEventListener("input", () => { root.querySelectorAll("[data-joinamt]").forEach(x => x.textContent = amt()); cartToPay = Number(settings.sub_price) || 0; drawProof(cartToPay); }));
+    return;
+  }
+  root.querySelectorAll('input[name="pay"]').forEach(i => i.onchange = () => drawProof(price)); drawProof(price);
+  $("joinForm").onsubmit = async e => {
+    e.preventDefault(); if (isAdmin) return toast("This is only your view of the page, so nobody joined.");
+    const err = $("oErr"), btn = $("joinBtn"); err.textContent = "";
+    const payment = (root.querySelector('input[name="pay"]:checked') || {}).value || "", proof = needsProof(payment) && price > 0;
+    if (proof && !payProof) { err.textContent = `Please add a screenshot of your ${payName(payment)} payment first.`; $("proofBox").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+    const stop = m => { err.textContent = m; btn.disabled = false; btn.textContent = "Try again"; };
+    btn.disabled = true; btn.textContent = proof ? "Sending your screenshot..." : "Joining...";
+    let path = null;
+    if (proof) { try { path = await sendProof(); } catch (x) { return stop("Your screenshot didn't go through. Please check your internet and try again. You don't need to pay again."); } }
+    btn.textContent = "Joining...";
+    const { error } = await db.rpc("librow_subscribe", { p_payment: payment, p_proof: path });
+    if (error) return stop((error.message || "Something went wrong. Please try again.") + (proof ? " If you already paid, don't pay again. Send us a message and we'll sort it out." : ""));
+    store.set("librow-me", { payment }); clearProof(); await loadMySub(); renderPay(); scrollTo(0, 0);
+  };
 }
 function renderCart(doneCode) {
   abEditing = isAdmin && !abPreview;
@@ -1687,10 +1763,9 @@ function renderCart(doneCode) {
     $("cIn").onclick = () => authModal("signin");
     return;
   }
-  const modes = payModes().filter(m => (m.state || "on") !== "off" && m.name), onModes = modes.filter(m => (m.state || "on") === "on");
-  const pay = saved.payment && onModes.some(m => m.id === saved.payment) ? saved.payment : (onModes[0] || {}).id;
+  const onModes = payModes().filter(modeOn);
   const memFree = isMember() && settings.sub_free_rentals !== false && settings.sub_free_rentals !== "false";
-  root.innerHTML = `${isAdmin ? payBarHTML() : ""}<h1>${w("co_title")} <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>${cartNote}
+  root.innerHTML = `${isAdmin ? payTabsHTML() + payBarHTML() : ""}<h1>${w("co_title")} <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>${cartNote}
     <div class="cartgrid">
       <div class="panel">
         ${items.map(b => `<div class="line"><div class="mini">${coverHTML(b, false)}</div><div class="t">${esc(b.title)}<small>${esc(b.author || "")}${fmtLabel(b) ? " · " + esc(fmtLabel(b)) : ""}</small></div><b>${money(b.price)}</b>${isAdmin ? "" : `<button class="rm" data-rm="${b.id}" aria-label="Remove ${esc(b.title)}">Remove</button>`}</div>`).join("")}
@@ -1710,9 +1785,7 @@ function renderCart(doneCode) {
         <div class="quickdays" id="quickDays">${(() => { const out = []; const d = new Date(); d.setHours(12, 0, 0, 0); for (let i = 0; i < 40 && out.length < 3; i++) { if (!isClosedDay(d)) { const n = Math.round((d - new Date().setHours(12, 0, 0, 0)) / 864e5); out.push(`<button type="button" class="chip small" data-day="${iso(d)}">${n === 0 ? "Today" : n === 1 ? "Tomorrow" : esc(d.toLocaleDateString(undefined, { weekday: "long" }))}</button>`); } d.setDate(d.getDate() + 1); } return out.join(""); })()}</div>
         <p class="closedwarn hidden" id="closedWarn"></p>
         ${lab("oNotes", "co_notes")}${E ? `<div class="in fakein tall">${w("co_notes_ph", "Hint inside the box")}</div>` : `<textarea class="in" id="oNotes" maxlength="500" placeholder="${esc(t.co_notes_ph)}"></textarea>`}
-        ${E ? `<div class="f">${w("co_pay")}</div>${payEditorHTML()}` : `<fieldset class="pay"><legend class="f">${esc(t.co_pay)}</legend>
-          ${modes.map(m => { const on = (m.state || "on") === "on"; return `<label class="payopt${on ? "" : " off"}"><input type="radio" name="pay" value="${esc(m.id)}" ${on ? "" : "disabled"} ${m.id === pay ? "checked" : ""}><span>${esc(m.name)}</span><small>${on ? esc(m.note || "") : "Coming soon"}</small></label>`; }).join("")}
-        </fieldset>`}
+        ${payPickHTML("co_pay")}
         <div class="proofbox hidden" id="proofBox"></div>
         ${E ? feesEditHTML() : feesHTML()}
         <div class="err" id="oErr" role="alert"></div>
@@ -2067,7 +2140,7 @@ function faqPairs() {
 const extendOn = () => settings.allow_extend !== false && settings.allow_extend !== "false";
 const AP_DEF = () => ({
   tag: "about us", title: "About Lib'row",
-  steps: [{ t: "Pick your books", p: "Add a few to your basket and reserve them." }, { t: "Pick them up", p: "Come to our door on the day you chose. Pay when you pick up." }, { t: "Bring them back", p: `Return them within ${RENTAL_DAYS} days${extendOn() ? ", or extend once from My account" : ""}.` }],
+  steps: [{ t: "Pick your books", p: "Add a few to your basket and pay online to reserve them." }, { t: "Pick them up", p: "Come to our pickup spot on the day you chose." }, { t: "Bring them back", p: `Return them within ${RENTAL_DAYS} days${extendOn() ? ", or extend once from My account" : ""}.` }],
   faq_title: "Questions", faq: faqPairs(),
   pick_title: "Pickup & returns", where_lbl: "Where:", when_lbl: "When:", pick_note: `No delivery. Books are borrowed for ${RENTAL_DAYS} days.`,
   fees_title: "Good to know", late_before: "Late returns: ", late_after: " per day per order after the due date.", fees_extra: [],
@@ -2080,7 +2153,9 @@ const AP_DEF = () => ({
   co_title: "Basket", co_msg: "", co_total: "Total for", co_more: "+ Add more books", co_details: "Your details", co_name: "Your name", co_contact: "Phone or email", co_contact_ph: "So we can confirm your pickup", co_date: "Pickup day", co_notes: "Notes (optional)", co_notes_ph: "Best time to pick up, questions...", co_pay: "Payment method",
   co_btn: "Confirm order", co_free: "Nothing is charged now.", co_agree: "By reserving, you agree to bring the books back on time and in good shape.",
   pf_send: "Send", pf_to: "to:", pf_steps: ["Take a screenshot of the payment", "Add the screenshot here"], pf_btn: "Add payment screenshot", pf_priv: "Only Lib'row's owner can see it.",
-  done_title: "Reserved!", done_code: "Your pickup code is", done_got: "We got your", done_got2: "screenshot.", done_show: "Show this code when you pick up.", done_msg: "We'll message", done_msg2: "to confirm."
+  done_title: "Reserved!", done_code: "Your pickup code is", done_got: "We got your", done_got2: "screenshot.", done_show: "Show this code when you pick up.", done_msg: "We'll message", done_msg2: "to confirm.",
+  mp_title: "Join the membership", mp_msg: "", mp_details: "Pay for your membership", mp_total: "Total", mp_pay: "Payment method", mp_btn: "Join now", mp_agree: "Your membership starts once I've checked your payment.",
+  mp_done_title: "Thank you!", mp_done: "Your membership starts as soon as I've checked your payment. You'll see it in My account."
 });
 const ap = () => { const s = settings.about_page && typeof settings.about_page === "object" ? settings.about_page : {}; return { ...AP_DEF(), ...s }; };
 let abPreview = false, abEditing = false;
@@ -2226,7 +2301,7 @@ function renderAbout() {
         pick: ["Pickup box", `<div class="panel pickbox"><h3 style="font-size:24px">${ed(a.pick_title, { p: "pick_title", ph: "Box title" })}</h3>
         ${settings.pickup_spot || E ? `<p><b>${ed(a.where_lbl, { p: "where_lbl" })}</b> ${ed(settings.pickup_spot || "", { k: "pickup_spot", ph: "Like: Blue gate, near the corner store" })}</p>` : ""}
         ${settings.pickup_hours || E ? `<p><b>${ed(a.when_lbl, { p: "when_lbl" })}</b> ${ed(settings.pickup_hours || "", { k: "pickup_hours", ph: "Like: Weekdays 4 to 7 PM" })}</p>` : ""}
-        ${ed(settings.pickup_info || (E ? "" : "Pick up and return at our door."), { k: "pickup_info", tag: "p", cls: "sub", line: false, ph: "How pickup and returns work" })}
+        ${ed(settings.pickup_info || (E ? "" : "Pick up and return at our pickup spot."), { k: "pickup_info", tag: "p", cls: "sub", line: false, ph: "How pickup and returns work" })}
         ${ed(a.pick_note, { p: "pick_note", tag: "p", cls: "sub small14", line: false, ph: "A small note" })}</div>`],
         fees: ["Fees box", E ? feesEditHTML() : feesHTML()],
         mem: ["Membership box", mem || E ? `<div class="panel${mem ? "" : " faded"}">${mem ? "" : `<p class="edhint" style="margin:0 0 6px">Hidden from customers. Turn it on in Business → Members.</p>`}<h3 style="font-size:22px">${ed(settings.sub_name || "Membership", { k: "sub_name", ph: "Membership name" })}</h3><p class="sub">${E ? `<span class="money">${esc(settings.currency || "₱")}${edNum("sub_price", Number(settings.sub_price || 0))}</span>` : money(settings.sub_price || 0)} ${esc(perTxt())}</p>${E ? `<span class="btn light small">${ed(a.mem_btn, { p: "mem_btn" })}</span> <a class="edhint" href="#membership" style="margin-left:8px">Edit the membership page →</a>` : `<a class="btn light small" href="#membership">${esc(a.mem_btn)}</a>`}</div>` : ""],
@@ -2339,22 +2414,12 @@ function renderMembership() {
   if (!subOn()) { root.innerHTML = `<div class="empty"><h2>Memberships aren't open right now</h2><p>Check back soon!</p><a class="btn" href="#books">Browse books</a></div>`; return; }
   let action;
   if (isAdmin) action = `<p class="sub">This is what your customers see. Change the price and conditions in <a href="#business" id="toMembers">Business → Members</a>.</p>`;
-  else if (!me) action = `<div class="rowbtns"><button class="btn" id="mJoinUp">Create an account to join</button><button class="btn light" id="mJoinIn">Sign in</button></div>`;
   else if (isMember()) action = `<p><span class="pill available">You're a member${mySub.ends_at ? " until " + esc(fmtDay(new Date(mySub.ends_at))) : ""}</span></p><div class="rowbtns"><a class="btn" href="#books">Pick your books</a></div>`;
-  else if (mySub && mySub.status === "requested") action = `<p><span class="pill requested">Request sent. Pay at pickup and I'll switch it on.</span></p><div class="rowbtns"><button class="btn light small" id="mCancel">Cancel my request</button></div>`;
-  else action = `<div class="rowbtns"><button class="btn" id="mJoin">Join for ${money(settings.sub_price || 0)}</button></div><p class="sub" style="font-size:14px">No payment online yet. You pay at pickup, then your membership starts.</p>`;
+  else if (mySub && mySub.status === "requested") action = mySub.pay_proof ? `<p><span class="pill requested">Payment sent</span></p><p class="sub" style="font-size:14px">${esc(ap().mp_done)}</p>` : `<p><span class="pill requested">Request sent</span></p><p class="sub" style="font-size:14px">Your membership starts once your payment is confirmed.</p><div class="rowbtns"><button class="btn light small" id="mCancel">Cancel my request</button></div>`;
+  else action = `<div class="rowbtns"><a class="btn" href="#join">Join for ${money(settings.sub_price || 0)}</a></div>`;
   root.innerHTML = `<div class="mempage">${subCardHTML()}<div class="memside">${secsHTML("mside", { join: ["Join button", action], fees: ["Fees box", feesHTML()] })}</div></div>`;
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on("toMembers", () => { ownerTab = "members"; });
-  on("mJoinUp", () => authModal("signup", "Make a free account, then join the membership."));
-  on("mJoinIn", () => authModal("signin"));
-  on("mJoin", async e => {
-    const b = e.currentTarget; if (!armed(b, `Confirm: join for ${money(settings.sub_price || 0)} ${perTxt()}`)) return;
-    b.disabled = true;
-    const { error } = await db.rpc("librow_subscribe");
-    if (error) { toast(error.message); b.disabled = false; return; }
-    await loadMySub(); toast("Request sent! Pay at pickup and your membership starts."); renderMembership();
-  });
   on("mCancel", async e => {
     const b = e.currentTarget; if (!armed(b, "Tap again to cancel")) return;
     const { error } = await db.rpc("librow_cancel_my_subscription");
@@ -2362,33 +2427,36 @@ function renderMembership() {
     await loadMySub(); toast("Request cancelled"); renderMembership();
   });
 }
+function wireSubCard(root, redraw) {
+  const condSave = () => { settings.sub_conditions = [...root.querySelectorAll("[data-cond]")].map(x => x.innerText.replace(/\u00a0/g, " ").trim()).join("\n"); abQueue("sub_conditions"); };
+  root.querySelectorAll("[data-cond]").forEach(el => el.addEventListener("input", condSave));
+  root.querySelectorAll(".edsel").forEach(el => el.onchange = () => { settings[el.dataset.k] = el.value; abQueue(el.dataset.k, true); });
+  $("addCond").onclick = () => { settings.sub_conditions = String(settings.sub_conditions || "").replace(/\n+$/, "") + "\n"; abQueue("sub_conditions", true); redraw(); const l = root.querySelectorAll("[data-cond]"); l[l.length - 1].focus(); };
+  root.querySelectorAll("[data-cmv]").forEach(b => b.onclick = () => {
+    const [i, d] = b.dataset.cmv.split(":").map(Number), arr = String(settings.sub_conditions || "").split("\n");
+    [arr[i], arr[i + d]] = [arr[i + d], arr[i]]; settings.sub_conditions = arr.join("\n"); abQueue("sub_conditions", true);
+    keepSpot(root, b, redraw, [`[data-cmv="${i + d}:${d}"]`, `[data-cmv="${i + d}:${-d}"]`], "li");
+  });
+  root.querySelectorAll("[data-crm]").forEach(b => b.onclick = () => { if (!armed(b, "Remove?")) return; const arr = String(settings.sub_conditions || "").split("\n"); arr.splice(Number(b.dataset.crm), 1); settings.sub_conditions = arr.join("\n"); abQueue("sub_conditions", true); redraw(); });
+}
 function renderMembershipOwner(root) {
   const E = abEditing;
   root.innerHTML = `${E ? `<div class="edbar"><span><b>Editing mode.</b> Click any text to change it, or use the arrows to move things. Your changes save on their own.</span><label class="check" style="margin:0"><input type="checkbox" id="memOn" ${subOn() ? "checked" : ""}> Show it to customers</label><span class="edstate" id="edState">All changes saved</span><button class="btn light small" id="edPrev">See it as a customer</button></div>`
     : `<div class="edbar"><span>This is what your customers see.</span><button class="btn small" id="edPrev">Back to editing</button></div>`}
-    <div class="mempage">${subCardHTML()}<div class="memside">${E && !subOn() ? `<p class="sub"><b>Hidden right now.</b> Customers can't see or join it until you tick "Show it to customers".</p>` : ""}${E ? `<p class="sub">Members and payments are in <a href="#business" id="toMembers">Business → Members</a>.</p>` : ""}${secsHTML("mside", { join: ["Join button", `<div class="rowbtns"><span class="btn">Join for ${money(settings.sub_price || 0)}</span></div>`], fees: ["Fees box", E ? feesEditHTML() : feesHTML()] })}</div></div>`;
+    <div class="mempage">${subCardHTML()}<div class="memside">${E && !subOn() ? `<p class="sub"><b>Hidden right now.</b> Customers can't see or join it until you tick "Show it to customers".</p>` : ""}${E ? `<p class="sub">Members and payments are in <a href="#business" id="toMembers">Business → Members</a>.</p>` : ""}${secsHTML("mside", { join: ["Join button", `<div class="rowbtns"><span class="btn">Join for ${money(settings.sub_price || 0)}</span></div>${E ? `<p style="margin:10px 0 0"><a class="edhint" href="#join">Edit the page where they pay for it →</a></p>` : ""}`], fees: ["Fees box", E ? feesEditHTML() : feesHTML()] })}</div></div>`;
   $("edPrev").onclick = () => { abFlush(); abPreview = !abPreview; renderMembership(); renderFoot(); };
   if ($("toMembers")) $("toMembers").onclick = () => { ownerTab = "members"; };
   if (abPending.size) abState("Saving…");
   if (!E) return;
   wireEditable(root);
-  const condSave = () => { settings.sub_conditions = [...root.querySelectorAll("[data-cond]")].map(x => x.innerText.replace(/\u00a0/g, " ").trim()).join("\n"); abQueue("sub_conditions"); };
-  root.querySelectorAll("[data-cond]").forEach(el => el.addEventListener("input", condSave));
-  root.querySelectorAll(".edsel").forEach(el => el.onchange = () => { settings[el.dataset.k] = el.value; abQueue(el.dataset.k, true); });
+  wireSubCard(root, renderMembership);
   $("memOn").onchange = e => { settings.sub_enabled = e.target.checked; abQueue("sub_enabled", true); renderMembership(); renderHomeMember(); };
-  $("addCond").onclick = () => { settings.sub_conditions = String(settings.sub_conditions || "").replace(/\n+$/, "") + "\n"; abQueue("sub_conditions", true); renderMembership(); const l = root.querySelectorAll("[data-cond]"); l[l.length - 1].focus(); };
-  root.querySelectorAll("[data-cmv]").forEach(b => b.onclick = () => {
-    const [i, d] = b.dataset.cmv.split(":").map(Number), arr = String(settings.sub_conditions || "").split("\n");
-    [arr[i], arr[i + d]] = [arr[i + d], arr[i]]; settings.sub_conditions = arr.join("\n"); abQueue("sub_conditions", true);
-    keepSpot(root, b, renderMembership, [`[data-cmv="${i + d}:${d}"]`, `[data-cmv="${i + d}:${-d}"]`], "li");
-  });
   wireFees(root, renderMembership); wireLines(root, renderMembership); wireSecs(root, renderMembership);
-  root.querySelectorAll("[data-crm]").forEach(b => b.onclick = () => { if (!armed(b, "Remove?")) return; const arr = String(settings.sub_conditions || "").split("\n"); arr.splice(Number(b.dataset.crm), 1); settings.sub_conditions = arr.join("\n"); abQueue("sub_conditions", true); renderMembership(); });
 }
 function memAccountHTML() {
   if (!subOn() && !mySub) return "";
   if (isMember()) return `<div class="panel memmini"><b>${esc(settings.sub_name || "Membership")}</b><p class="sub" style="margin:4px 0 0">Active${mySub.ends_at ? " until " + esc(fmtDay(new Date(mySub.ends_at))) : ""}. <a href="#membership">Details</a></p></div>`;
-  if (mySub && mySub.status === "requested") return `<div class="panel memmini"><b>${esc(settings.sub_name || "Membership")}</b><p class="sub" style="margin:4px 0 0">Waiting for payment at pickup. <a href="#membership">Details</a></p></div>`;
+  if (mySub && mySub.status === "requested") return `<div class="panel memmini"><b>${esc(settings.sub_name || "Membership")}</b><p class="sub" style="margin:4px 0 0">${mySub.pay_proof ? "We got your payment and are checking it." : "Waiting for your payment."} <a href="#membership">Details</a></p></div>`;
   return `<div class="panel memmini"><b>${esc(settings.sub_name || "Membership")}</b><p class="sub" style="margin:4px 0 0">${money(settings.sub_price || 0)} ${esc(perTxt())}. <a href="#membership">See what's included</a></p></div>`;
 }
 
@@ -2423,10 +2491,10 @@ async function renderMembers() {
   const grp = (t, arr, f) => arr.length ? `<h3 class="loanhead">${t} <span>${arr.length}</span></h3><div class="panel loans">${arr.map(f).join("")}</div>` : "";
   body.innerHTML = `<div class="stats" style="margin:0 0 18px">
       <div class="stat"><b>${act.length}</b><span>Active members</span></div>
-      <div class="stat"><b>${req.length}</b><span>Waiting to pay</span></div>
+      <div class="stat"><b>${req.length}</b><span>Waiting to start</span></div>
       <div class="stat"><b>${money(act.reduce((s, x) => s + Number(x.price || 0), 0))}</b><span>From members ${esc(perTxt())}</span></div></div>
     ${!subs.length ? `<p class="sub">No members yet. When a customer joins, they show up here.</p>` : ""}
-    ${grp("Waiting to pay", req, x => row(x, `<button class="btn small" data-sa="activate" data-id="${x.id}">Paid, start it</button><button class="btn light small" data-sa="decline" data-id="${x.id}">Decline</button>`, ""))}
+    ${grp("Waiting to start", req, x => row(x, `${x.pay_proof ? `<button class="btn small" data-subproof="${x.id}">See screenshot</button>` : ""}<button class="btn small" data-sa="activate" data-id="${x.id}">Paid, start it</button><button class="btn light small" data-sa="decline" data-id="${x.id}">Decline</button>`, x.pay_proof ? `<span class="pill late">Check the screenshot</span>` : `<span class="pill requested">Not paid yet</span>`))}
     ${memberTable(act, over, past)}
     ${payList.length ? `<h3 class="loanhead">Membership payments <span>${money(payList.reduce((s, p) => s + Number(p.amount || 0), 0))}</span></h3><div class="panel memtable"><table><thead><tr><th>Date</th><th>Member</th><th>What</th><th>Covers until</th><th style="text-align:right">Amount</th></tr></thead><tbody>${payList.slice(0, 50).map(p => `<tr><td>${esc(fmtDay(new Date(p.paid_at)))}</td><td><b>${esc(p.customer_name || "Member")}</b></td><td>${p.kind === "start" ? "New membership" : "Renewal"}</td><td>${p.period_end ? esc(fmtDay(new Date(p.period_end))) : "—"}</td><td style="text-align:right"><b>${money(p.amount)}</b></td></tr>`).join("")}</tbody></table></div>` : ""}
     <form class="panel" id="planForm" style="max-width:640px;margin-top:22px">
@@ -2452,10 +2520,11 @@ async function renderMembers() {
     if (error) return toast(error.message);
     rows.forEach(x => settings[x.key] = x.value); toast("Plan saved"); renderHomeMember(); route();
   };
+  body.querySelectorAll("[data-subproof]").forEach(b => b.onclick = () => { const x = subs.find(y => y.id === b.dataset.subproof); if (x) showProof({ ...x, total: x.price }); });
   body.querySelectorAll("[data-sa]").forEach(b => b.onclick = async () => {
     const x = subs.find(y => y.id === b.dataset.id); if (!x) return;
     const a = b.dataset.sa, days = (PERIODS[settings.sub_period] || PERIODS.month)[1];
-    if (!armed(b, { activate: "Confirm: paid, start", renew: "Confirm: paid, renew", end: "Confirm: end it", decline: "Confirm: decline" }[a])) return;
+    if (!armed(b, { activate: "Confirm: paid, start", renew: "Confirm: paid, renew", end: "Confirm: end it", decline: x.pay_proof ? `Confirm: decline, give back ${money(x.price)}` : "Confirm: decline" }[a])) return;
     const now = new Date(); let upd;
     if (a === "activate") upd = { status: "active", starts_at: now.toISOString(), ends_at: new Date(now.getTime() + days * 864e5).toISOString() };
     if (a === "renew") { const from = subActive(x) ? new Date(x.ends_at) : now; upd = { status: "active", ends_at: new Date(from.getTime() + days * 864e5).toISOString() }; }
@@ -2496,11 +2565,12 @@ async function route() {
     if (me) { location.replace(isAdmin ? "#business" : "#account"); return; }
     history.replaceState(null, "", route.last && route.last !== "book" ? "#" + route.last : location.pathname); authModal("signin"); page = route.last || "home";
   }
-  const payEd = page === "payment" && isAdmin; if (page === "payment") page = "cart";
+  const payEd = (page === "payment" || page === "join") && isAdmin, pv = page === "join" ? "join" : "cart"; if (page === "payment" || page === "join") page = "cart";
+  if (page === "cart") { if (pv !== payView) clearProof(); payView = pv; }
   if ((page === "account" || page === "cart") && isAdmin && !payEd) { location.replace("#business"); return; }
   if (!PAGES.includes(page) || (page === "business" && !isAdmin)) page = "home";
   document.querySelectorAll("[data-page]").forEach(s => s.classList.toggle("hidden", s.dataset.page !== page));
-  const navKey = page === "book" ? "books" : payEd ? "payment" : page;
+  const navKey = page === "book" ? "books" : payEd ? "payment" : page === "cart" && payView === "join" ? "membership" : page;
   document.querySelectorAll("[data-nav]").forEach(a => a.dataset.nav === navKey ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   if (page === "book") renderBookPage(bookId);
   if (page === "account") renderAccount();
@@ -2509,13 +2579,13 @@ async function route() {
   if (page !== "cart") $("cartRoot").innerHTML = "";
   if (page === "membership") renderMembership();
   abEditing = false;
-  if (page === "cart") renderCart(); else cartNote = "";
+  if (page === "cart") renderPay(); else cartNote = "";
   if (page === "about") renderAbout();
   renderFoot();
   $("fbFab").classList.toggle("hidden", isAdmin);
   if (page === "business") { renderOwner(); startBizLive(); } else { stopLive(); stopBizLive(); }
   updateInboxBadge(); showBackNotice(); loadMyRentals().then(showReminder);
-  const key = page + (bookId || "");
+  const key = page + (bookId || "") + (page === "cart" ? payView : "");
   if (route.lastKey !== key) scrollTo(0, 0);
   route.prev = route.last; route.last = page; route.lastKey = key;
   document.title = page === "book" ? (books.find(b => b.id === bookId)?.title || "Book") + " · Lib'row" : "Lib'row · Borrow a book for a week";
@@ -3993,7 +4063,7 @@ async function showProof(r) {
   if (error || !data) return toast("Couldn't open the screenshot. Please try again.");
   document.body.style.overflow = "hidden";
   $("layer").innerHTML = `<div class="scrim"><div class="modal authbox" role="dialog" aria-modal="true" aria-label="Payment screenshot"><button class="x" aria-label="Close">&times;</button>
-    <h2>${esc(payName(r.payment_method))} payment</h2><p class="sub">${esc(r.customer_name)} · order ${esc(r.code)} · should be <b>${money(r.total)}</b></p>
+    <h2>${esc(payName(r.payment_method))} payment</h2><p class="sub">${esc(r.customer_name || "Customer")} · ${r.code ? `order ${esc(r.code)}` : "membership"} · should be <b>${money(r.total)}</b></p>
     <img src="${esc(data.signedUrl)}" alt="Payment screenshot from ${esc(r.customer_name)}" style="display:block;max-width:100%;max-height:60vh;margin:12px auto;border-radius:12px;border:1px solid var(--line)">
     <p class="sub" style="font-size:14px">Check that the money is really in your ${esc(payName(r.payment_method))} too, since a picture can be old or edited.</p></div></div>`;
 }
@@ -4129,7 +4199,7 @@ async function renderRentals() {
     const r = rentals.find(x => x.id === b.dataset.msg); const titles = outItems(r).map(itemLabel).join(", ");
     const first = String(r.customer_name).split(" ")[0];
     const txt = r.status === "requested"
-      ? `Hi ${first}! Your Lib'row books (${titles}) are ready for pickup${r.pickup_date ? " on " + fmtDay(new Date(r.pickup_date + "T12:00")) : ""}. Your code is ${r.code}. Total: ${money(r.total)}.${Number(r.deposit) ? ` Please also bring a ${money(r.deposit)} deposit, which you get back when you return the books.` : ""} ${settings.pickup_info || ""}`.trim()
+      ? `Hi ${first}! Your Lib'row books (${titles}) are ready for pickup${r.pickup_date ? " on " + fmtDay(new Date(r.pickup_date + "T12:00")) : ""}. Your code is ${r.code}.${r.pay_proof || prepaid(r) || !Number(r.total) ? "" : ` Total: ${money(r.total)}.`}${Number(r.deposit) ? ` Please also bring a ${money(r.deposit)} deposit, which you get back when you return the books.` : ""} ${settings.pickup_info || ""}`.trim()
       : isLate(r) ? `Hi ${first}! Just a friendly note from Lib'row: ${titles} was due back on ${fmtDay(new Date(r.due_at))}.${lateFee(r) ? ` The late fee so far is ${money(lateFee(r))} (${money(settings.late_fee_per_day)} a day).` : ""} Please bring it back as soon as you can. Thank you!`
       : `Hi ${first}! A friendly reminder from Lib'row: ${titles} is due back on ${fmtDay(new Date(r.due_at))}. Hope you're enjoying it!`;
     try { await navigator.clipboard.writeText(txt); toast("Message copied. Paste it into your chat or text."); }
@@ -4415,7 +4485,7 @@ function myReminder() {
   if (wait) { /*CLOSEDFLOW*/ const last = new Date(wait.pickup_date ? wait.pickup_date + "T12:00" : wait.created_at); for (let n = 0, i = 0; n < unclaimed && i < 120; i++) { last.setDate(last.getDate() + 1); if (!isClosedDay(last)) n++; } return { k: "wait" + wait.id, t: `Your books are waiting for you (order <b>${esc(wait.code)}</b>). Please pick them up by ${esc(fmtDay(last))}, or the reservation is cancelled so others can borrow them.`, a: ["#account", "See my order"] }; }
   const gone = myRentals.find(r => r.status === "cancelled" && /^Not picked/.test(r.cancel_reason || "") && r.cancelled_at && now - new Date(r.cancelled_at) < 3 * day);
   if (gone) return { k: "gone" + gone.id, t: `Your reservation <b>${esc(gone.code)}</b> was cancelled because it wasn't picked up in time. The books are back on the shelf if you still want them.`, a: ["#books", "Browse books"] };
-  if (typeof mySub !== "undefined" && subActive(mySub) && mySub.ends_at && new Date(mySub.ends_at) - now < 3 * day) return { k: "mem" + mySub.id + mySub.ends_at, t: `Your membership ends on ${esc(fmtDay(new Date(mySub.ends_at)))}. Renew it when you pay at your next pickup.`, a: ["#membership", "My membership"] };
+  if (typeof mySub !== "undefined" && subActive(mySub) && mySub.ends_at && new Date(mySub.ends_at) - now < 3 * day) return { k: "mem" + mySub.id + mySub.ends_at, t: `Your membership ends on ${esc(fmtDay(new Date(mySub.ends_at)))}. You can join again on the Membership page once it ends.`, a: ["#membership", "My membership"] };
   return null;
 }
 function showReminder() {
@@ -4431,7 +4501,7 @@ function showReminder() {
 const ROUTINE_DEF = [
   { id: "r1", time: "8:00 AM", text: "Open Business and look at new orders and the Needs you list" },
   { id: "r2", time: "9:00 AM", text: "Message customers whose books are due back today" },
-  { id: "r3", time: "", text: "Put reserved books by the door with their pickup codes" },
+  { id: "r3", time: "", text: "Get reserved books ready for the pickup spot, with their pickup codes" },
   { id: "r4", time: "", text: "At each pickup or return, tap Mark as lent or Returned, then Confirm paid" },
   { id: "r5", time: "", text: "Check returned books for damage, then put them back on the shelf" },
   { id: "r6", time: "", text: "Add any new books with Add books" },
@@ -4524,7 +4594,7 @@ async function renderTodo() {
   if (dmgs.length) items.push(["open", "warn", `${dmgs.length} damage report${dmgs.length === 1 ? "" : "s"} from customers`, names(dmgs) + " · tap Got it once you've seen it"]);
   if (owing.length) items.push(["owes", "", `${owing.length} order${owing.length === 1 ? "" : "s"} with money to collect`, names(owing) + " · " + money(owing.reduce((t, r) => t + Number(r.owed || 0), 0))]);
   if (deps.length) items.push(["owes", "", `${deps.length} deposit${deps.length === 1 ? "" : "s"} to give back`, names(deps)]);
-  if (memReq.length) items.push(["members", "", `${memReq.length} membership request${memReq.length === 1 ? "" : "s"}`, names(memReq) + " · tap Paid when they pay"]);
+  if (memReq.length) items.push(["members", "", `${memReq.length} membership request${memReq.length === 1 ? "" : "s"}`, names(memReq) + (memReq.some(x => x.pay_proof) ? " · check the screenshot, then tap Paid" : " · tap Paid when they pay")]);
   if (memEnd.length) items.push(["members", "", `${memEnd.length} membership${memEnd.length === 1 ? "" : "s"} ending soon`, names(memEnd)]);
   if ((fb || []).length) items.push(["inbox", "", `${fb.length} new message${fb.length === 1 ? "" : "s"}`, "In your Inbox"]);
   const done = [];
@@ -4595,9 +4665,9 @@ function wireCatEditor() {
   const r = $("catReset"); if (r) r.onclick = () => armed(r, "Tap again to reset") && (saveCats(CATS_DEF.slice()), redraw());
 }
 /* ====== Payment options (owner edits them in Business > Settings) ====== */
-const PAY_DEF = [{ id: "cash", name: "Cash at pickup", note: "Pay when you pick up", state: "on" }, { id: "gcash", name: "GCash", note: "", state: "soon" }, { id: "maya", name: "Maya", note: "", state: "soon" }, { id: "card", name: "Credit or debit card", note: "", state: "soon" }, { id: "bank", name: "Bank transfer", note: "", state: "soon" }];
+const PAY_DEF = [{ id: "cash", name: "Cash", note: "Pay in person", state: "on" }, { id: "gcash", name: "GCash", note: "", state: "soon" }, { id: "maya", name: "Maya", note: "", state: "soon" }, { id: "card", name: "Credit or debit card", note: "", state: "soon" }, { id: "bank", name: "Bank transfer", note: "", state: "soon" }];
 const payModes = () => Array.isArray(settings.pay_modes) && settings.pay_modes.length ? settings.pay_modes : PAY_DEF;
-const payName = id => (payModes().find(m => m.id === id) || PAY_DEF.find(m => m.id === id) || { name: id || "Cash at pickup" }).name;
+const payName = id => (payModes().find(m => m.id === id) || PAY_DEF.find(m => m.id === id) || { name: id || "Cash" }).name;
 let payTimer = null;
 function savePayModes(list, now) {
   settings.pay_modes = list; clearTimeout(payTimer);
