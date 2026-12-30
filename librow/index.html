@@ -1338,7 +1338,7 @@ if (LOGO_URL) { $("logoMark").outerHTML = `<img src="${esc(LOGO_URL)}" alt="">`;
 
 function coverHTML(b, badge = true) {
   const st = b.status;
-  const badgeHTML = badge && upcoming(b) && st !== "hidden" ? `<span class="ribbon">${b.release_tease === false ? "SECRET" : "SOON"}</span>` : !badge || st === "available" ? "" : st === "hidden" ? `<span class="ribbon hidden-r">HIDDEN</span>` : `<span class="ribbon">BORROWED</span>`;
+  const badgeHTML = badge && upcoming(b) && st !== "hidden" ? `<span class="ribbon">${b.release_tease === false ? "SECRET" : "SOON"}</span>` : !badge || st === "available" ? "" : st === "hidden" ? `<span class="ribbon hidden-r">HIDDEN</span>` : `<span class="ribbon">${st === "reserved" ? "RESERVED" : "BORROWED"}</span>`;
   const inner = b.cover_url
     ? `<img src="${esc(b.cover_url)}" alt="" loading="lazy" onload="this.parentNode.style.setProperty('--r',this.naturalWidth/this.naturalHeight)">`
     : `<div class="gen" style="background:${COLORS[hash(b.title) % COLORS.length]}"><strong>${esc(b.title)}</strong><small>${esc(b.author || "")}</small></div>`;
@@ -1398,7 +1398,7 @@ function renderPicks(vis) {
     <div class="picks">${list.map(b => `<div class="pickcard"><button class="book" data-id="${b.id}" aria-label="${esc(b.title)}">${coverHTML(b)}</button><div>
       <h3 data-open="${b.id}">${esc(b.title)}</h3><div class="by">${esc(b.author || "Unknown author")}</div>
       ${b.pick_note ? `<blockquote>“${esc(b.pick_note)}”</blockquote>` : ""}
-      <div class="bkfoot"><span class="price">${money(b.price)}<small>/week</small></span>${canBorrow(b) ? `<button class="qa${bag.includes(b.id) ? " in" : ""}" data-add="${b.id}">${bag.includes(b.id) ? "In basket ✓" : heldForMe(b) ? "Held for you" : "Add"}</button>` : `<span class="out">${upcoming(b) ? "Out " + esc(outDay(b)) : b.status === "available" ? "On hold" : "Borrowed"}</span>`}</div>
+      <div class="bkfoot"><span class="price">${money(b.price)}<small>/week</small></span>${canBorrow(b) ? `<button class="qa${bag.includes(b.id) ? " in" : ""}" data-add="${b.id}">${bag.includes(b.id) ? "In basket ✓" : heldForMe(b) ? "Held for you" : "Add"}</button>` : outHTML(b)}</div>
     </div></div>`).join("")}</div>`;
   el.querySelector(".picks").addEventListener("click", e => { const o = e.target.closest("[data-open]"); if (o) return openBook(o.dataset.open); onCardClick(e); });
   const pa = $("picksAll"); if (pa) pa.onclick = () => { genre = PICK; query = ""; $("q").value = ""; onlyAvail = false; $("availOnly").checked = false; renderGenres(); renderGrid(); location.hash = "#books"; window.scrollTo(0, 0); };
@@ -1454,6 +1454,13 @@ function renderGrid(keepCount) {
   $("moreWrap").innerHTML = list.length > shown ? `<button class="btn light" id="moreBtn">Show more (${list.length - shown} left)</button>` : "";
   const mb = $("moreBtn"); if (mb) mb.onclick = () => { shown += 48; renderGrid(true); };
 }
+/*RESERVEPAID*/
+const takenWord = b => b.status === "available" ? "On hold" : b.status === "reserved" ? "Reserved" : "Borrowed";
+/* what a card shows when the book can't go in the basket: a way onto its waiting list */
+const outHTML = b => upcoming(b) ? `<span class="out">Out ${esc(outDay(b))}</span>`
+  : isAdmin ? `<span class="out">${takenWord(b)}</span>`
+  : isMine(b) ? `<span class="out">${b.status === "reserved" ? "Reserved for you" : "You have it"}</span>`
+  : hasSaved(b.id, "notify") ? `<button class="qa in" data-wait="${b.id}">On the list ✓</button>` : `<button class="qa" data-wait="${b.id}">Join waiting list</button>`;
 const card = b => `
     <div class="bk">
       <button class="book" data-id="${b.id}" aria-label="${esc(b.title)}">
@@ -1461,7 +1468,7 @@ const card = b => `
         <h3>${esc(b.title)}</h3>
         <div class="by">${esc(b.author || "Unknown author")}${fmtLabel(b) ? ` <span class="fmt">· ${esc(fmtLabel(b))}</span>` : ""}</div>${ratings[b.id] ? `<div class="stars-s" aria-label="Rated ${ratings[b.id].avg.toFixed(1)} out of 5">★ ${ratings[b.id].avg.toFixed(1)} <small>(${ratings[b.id].n})</small></div>` : ""}
       </button>
-      <div class="bkfoot"><span class="price">${money(b.price)}<small>/week</small></span>${canBorrow(b) ? `<button class="qa${bag.includes(b.id) ? " in" : ""}" data-add="${b.id}">${bag.includes(b.id) ? "In basket ✓" : heldForMe(b) ? "Held for you" : "Add"}</button>` : `<span class="out">${upcoming(b) ? "Out " + esc(outDay(b)) : b.status === "available" ? "On hold" : "Borrowed"}</span>`}</div>
+      <div class="bkfoot"><span class="price">${money(b.price)}<small>/week</small></span>${canBorrow(b) ? `<button class="qa${bag.includes(b.id) ? " in" : ""}" data-add="${b.id}">${bag.includes(b.id) ? "In basket ✓" : heldForMe(b) ? "Held for you" : "Add"}</button>` : outHTML(b)}</div>
     </div>`;
 function renderArrivals() {
   const list = books.filter(b => !offShop(b) && isNew(b)).sort((a, b) => new Date(arrived(b)) - new Date(arrived(a)));
@@ -1473,8 +1480,10 @@ function renderArrivals() {
 }
 function onCardClick(e) {
   const a = e.target.closest("[data-add]"); if (a) { addToBag(a.dataset.add); return; }
+  const w = e.target.closest("[data-wait]"); if (w) { if (hasSaved(w.dataset.wait, "notify")) return openBook(w.dataset.wait); w.disabled = true; toggleSaved(w.dataset.wait, "notify", redrawWaits).finally(() => { w.disabled = false; }); return; }
   const b = e.target.closest(".book[data-id]"); if (b) openBook(b.dataset.id);
 }
+const redrawWaits = () => document.querySelectorAll("[data-wait]").forEach(x => { const on = hasSaved(x.dataset.wait, "notify"); x.textContent = on ? "On the list ✓" : "Join waiting list"; x.classList.toggle("in", on); });
 ["arrStrip", "grid", "soonBox"].forEach(id => $(id).addEventListener("click", onCardClick));
 $("arrPrev").onclick = () => $("arrStrip").scrollBy({ left: -$("arrStrip").clientWidth * .8, behavior: "smooth" });
 $("arrNext").onclick = () => $("arrStrip").scrollBy({ left: $("arrStrip").clientWidth * .8, behavior: "smooth" });
@@ -1512,7 +1521,7 @@ function renderBookPage(id) {
         <dl class="meta">${rows.filter(r => r[0] !== "Author").map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl>
         ${isPick(b) ? `<div class="pickquote"><b>★ Recommended</b>${b.pick_note ? `<p>“${esc(b.pick_note)}”</p>` : ""}</div>` : ""}
         <p class="sum">${esc(b.summary || "No summary yet.")}</p>
-        ${twins.length ? `<p class="twins">Also on the shelf: ${twins.map(x => `<a href="#book-${x.id}">${esc(fmtLabel(x) || "another copy")}</a> <small>(${canBorrow(x) ? money(x.price) : upcoming(x) ? "out " + esc(outDay(x)) : x.status === "available" ? "on hold" : "borrowed"})</small>`).join(" · ")}</p>` : ""}
+        ${twins.length ? `<p class="twins">Also on the shelf: ${twins.map(x => `<a href="#book-${x.id}">${esc(fmtLabel(x) || "another copy")}</a> <small>(${canBorrow(x) ? money(x.price) : upcoming(x) ? "out " + esc(outDay(x)) : x.status === "available" ? "on hold" : x.status === "reserved" ? "reserved" : "borrowed"})</small>`).join(" · ")}</p>` : ""}
         ${isAdmin ? `<div class="card ownerbox"><div class="bigprice">${money(b.price)} <small class="sub" style="font-size:15px;font-weight:700">for ${RENTAL_DAYS} days</small></div>
                <p class="sub" style="font-size:15px;margin:4px 0 12px">Status: <b>${{ available: "On the shelf", reserved: "Reserved", rented: "Lent out", hidden: "Hidden" }[b.status] || esc(b.status)}</b>.${upcoming(b) ? ` Comes out <b>${esc(outDay(b))}</b>${b.release_tease === false ? ", secret until then" : ", shown as Coming soon"}.` : ""} Only you see this box.</p>
                <div class="rowbtns"><button class="btn" id="ownEdit">Edit this book</button><a class="btn light" href="#business" id="ownLoans">See what's on loan</a></div>
@@ -1527,9 +1536,13 @@ function renderBookPage(id) {
           ? `${heldForMe(b) ? `<div class="heldme">🎉 It's your turn! This book is held for you until <b>${esc(fmtDay(new Date(b.hold_until)))}</b>.</div>` : ""}<div class="card"><div class="bigprice">${money(b.price)} <small class="sub" style="font-size:15px;font-weight:700">for ${RENTAL_DAYS} days</small></div>
                <p class="sub" style="font-size:15px;margin:4px 0 12px">Pick it up today, bring it back by ${ret.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}.</p>
                ${feesHTML()}<div class="rowbtns" style="margin-top:14px"><button class="btn" id="addBtn">${inBag ? "In your basket ✓" : "Add to basket"}</button>${inBag ? `<a class="btn light" href="#cart">Go to basket</a>` : ""}</div></div>`
+        : isMine(b)
+          ? `<div class="borrowedbox"><b>${b.status === "reserved" ? "Reserved for you" : "You have this one"}</b>${b.status === "reserved" ? "It's waiting for you to pick it up." : "Enjoy it!"} See it in <a href="#account">My account</a>.</div>`
+        : b.status === "reserved"
+          ? `<div class="borrowedbox"><b>Reserved</b>Someone already reserved this one.${hasSaved(b.id, "notify") ? "" : " Join the waiting list and we'll hold it for you when it's your turn."}</div>`
           : `<div class="borrowedbox"><b>Being borrowed right now</b>Someone is reading this one. It'll be back on the shelf within a week or so.</div>`}
         <div class="rowbtns bookacts${isAdmin ? " hidden" : ""}">
-          ${!canBorrow(b) && !upcoming(b) ? `<button class="btn ${hasSaved(b.id, "notify") ? "light" : ""} small" id="notifyBtn">${hasSaved(b.id, "notify") ? "Leave the waiting list" : "🔔 Join the waiting list"}</button><span class="sub" id="wlInfo" style="font-size:14px"></span>` : ""}
+          ${!canBorrow(b) && !upcoming(b) && !isMine(b) ? `<button class="btn ${hasSaved(b.id, "notify") ? "light" : ""} small" id="notifyBtn">${hasSaved(b.id, "notify") ? "Leave the waiting list" : "🔔 Join the waiting list"}</button><span class="sub" id="wlInfo" style="font-size:14px"></span>` : ""}
           <button class="btn light small heartbtn${hasSaved(b.id, "wish") ? " on" : ""}" id="wishBtn" aria-pressed="${hasSaved(b.id, "wish")}">${hasSaved(b.id, "wish") ? "♥ On your wishlist" : "♡ Add to wishlist"}</button>
         </div>
       </div>
@@ -1601,6 +1614,21 @@ async function sendProof() {
   if (error) throw error;
   return payProof.path = path;
 }
+/* books someone else got first: put this customer on their waiting lists and say so above the basket */
+let cartNote = "";
+$("cartRoot").addEventListener("click", e => { if (e.target.closest("[data-msgus]")) $("fbFab").click(); });
+async function waitForTaken(ids, paid) {
+  const { data } = await db.from("librow_books").select("*").in("id", ids);
+  const taken = (data || []).filter(b => !canBorrow(b) && !upcoming(b) && b.status !== "hidden"); if (!taken.length) return false;
+  const fresh = taken.filter(b => !hasSaved(b.id, "notify"));
+  const { error } = fresh.length ? await db.from("librow_saved").insert(fresh.map(b => ({ user_id: me.id, book_id: b.id, kind: "notify" }))) : {};
+  if (error) return false;
+  await loadSaved();
+  const one = taken.length === 1;
+  cartNote = `<div class="heldme" role="alert"><b>${esc(taken.map(bookLabel).join(", "))}</b> ${one ? "was" : "were"} just reserved by someone else, so we put you on the waiting list. We'll hold ${one ? "it" : "each one"} for you when it's your turn. Your order wasn't placed yet.${paid ? " If you already paid, don't pay again. <button type=\"button\" class=\"linkbtn\" data-msgus>Send us a message</button> and we'll sort it out." : ""}</div>`;
+  await loadBooks(); renderCart(); scrollTo(0, 0);
+  return true;
+}
 const fmtDay = d => d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 function doneHTML(o, doneCode) {
   const t = ap(), w = k => ed(t[k], { p: k });
@@ -1643,7 +1671,7 @@ function renderCart(doneCode) {
     return;
   }
   if (!items.length) {
-    root.innerHTML = `<h1>Basket</h1><div class="empty"><div class="openbook basket" aria-hidden="true"><svg class='bk' viewBox='0 0 240 180'><path d='M48 92 C48 6 192 6 192 92' fill='none' stroke='#8d5d31' stroke-width='12' stroke-linecap='round'/><path d='M48 92 C48 6 192 6 192 92' fill='none' stroke='#b07a45' stroke-width='7' stroke-linecap='round'/><g transform='rotate(-10 75.0 122)'><rect x='62' y='36' width='26' height='86' rx='3' fill='#a3413a'/><rect x='84' y='36' width='4' height='86' rx='2' fill='#000' opacity='.18'/><rect x='62' y='44' width='26' height='2' fill='#e7c98f'/><rect x='62' y='48' width='26' height='1.2' fill='#e7c98f'/><rect x='68.5' y='58' width='13.0' height='25.8' rx='1.5' fill='#e7c98f' opacity='.85'/></g><g transform='rotate(0 105.0 122)'><rect x='90' y='24' width='30' height='98' rx='3' fill='#1f5f66'/><rect x='116' y='24' width='4' height='98' rx='2' fill='#000' opacity='.18'/><rect x='90' y='32' width='30' height='2' fill='#e7c98f'/><rect x='90' y='36' width='30' height='1.2' fill='#e7c98f'/><rect x='97.5' y='46' width='15.0' height='29.4' rx='1.5' fill='#e7c98f' opacity='.85'/></g><g transform='rotate(0 134.0 122)'><rect x='122' y='34' width='24' height='88' rx='3' fill='#e0a33a'/><rect x='142' y='34' width='4' height='88' rx='2' fill='#000' opacity='.18'/><rect x='122' y='42' width='24' height='2' fill='#e7c98f'/><rect x='122' y='46' width='24' height='1.2' fill='#e7c98f'/><rect x='128.0' y='56' width='12.0' height='26.4' rx='1.5' fill='#e7c98f' opacity='.85'/></g><g transform='rotate(8 162.0 122)'><rect x='148' y='30' width='28' height='92' rx='3' fill='#2b4570'/><rect x='172' y='30' width='4' height='92' rx='2' fill='#000' opacity='.18'/><rect x='148' y='38' width='28' height='2' fill='#e7c98f'/><rect x='148' y='42' width='28' height='1.2' fill='#e7c98f'/><rect x='155.0' y='52' width='14.0' height='27.599999999999998' rx='1.5' fill='#e7c98f' opacity='.85'/></g><path d='M30 98 H210 L194 168 Q192 176 184 176 H56 Q48 176 46 168 Z' fill='#b07a45'/><path d='M35.3 108 H204.7' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M38.1 120 H201.9' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M40.8 132 H199.2' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M43.6 144 H196.4' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M46.3 156 H193.7' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M49.1 168 H190.9' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M48 100 L53.8 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M62 100 L66.6 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M76 100 L79.5 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M90 100 L92.4 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M104 100 L105.3 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M118 100 L118.2 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M132 100 L131.0 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M146 100 L143.9 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M160 100 L156.8 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M174 100 L169.7 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M188 100 L182.6 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><rect x='24' y='88' width='192' height='16' rx='8' fill='#8d5d31'/><rect x='28' y='91' width='184' height='4' rx='2' fill='#c9935a' opacity='.7'/></svg><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span></div><h2>Your basket is empty</h2><p>Find something good to read.</p><a class="btn" href="#books">Browse books</a></div>`;
+    root.innerHTML = `<h1>Basket</h1>${cartNote}<div class="empty"><div class="openbook basket" aria-hidden="true"><svg class='bk' viewBox='0 0 240 180'><path d='M48 92 C48 6 192 6 192 92' fill='none' stroke='#8d5d31' stroke-width='12' stroke-linecap='round'/><path d='M48 92 C48 6 192 6 192 92' fill='none' stroke='#b07a45' stroke-width='7' stroke-linecap='round'/><g transform='rotate(-10 75.0 122)'><rect x='62' y='36' width='26' height='86' rx='3' fill='#a3413a'/><rect x='84' y='36' width='4' height='86' rx='2' fill='#000' opacity='.18'/><rect x='62' y='44' width='26' height='2' fill='#e7c98f'/><rect x='62' y='48' width='26' height='1.2' fill='#e7c98f'/><rect x='68.5' y='58' width='13.0' height='25.8' rx='1.5' fill='#e7c98f' opacity='.85'/></g><g transform='rotate(0 105.0 122)'><rect x='90' y='24' width='30' height='98' rx='3' fill='#1f5f66'/><rect x='116' y='24' width='4' height='98' rx='2' fill='#000' opacity='.18'/><rect x='90' y='32' width='30' height='2' fill='#e7c98f'/><rect x='90' y='36' width='30' height='1.2' fill='#e7c98f'/><rect x='97.5' y='46' width='15.0' height='29.4' rx='1.5' fill='#e7c98f' opacity='.85'/></g><g transform='rotate(0 134.0 122)'><rect x='122' y='34' width='24' height='88' rx='3' fill='#e0a33a'/><rect x='142' y='34' width='4' height='88' rx='2' fill='#000' opacity='.18'/><rect x='122' y='42' width='24' height='2' fill='#e7c98f'/><rect x='122' y='46' width='24' height='1.2' fill='#e7c98f'/><rect x='128.0' y='56' width='12.0' height='26.4' rx='1.5' fill='#e7c98f' opacity='.85'/></g><g transform='rotate(8 162.0 122)'><rect x='148' y='30' width='28' height='92' rx='3' fill='#2b4570'/><rect x='172' y='30' width='4' height='92' rx='2' fill='#000' opacity='.18'/><rect x='148' y='38' width='28' height='2' fill='#e7c98f'/><rect x='148' y='42' width='28' height='1.2' fill='#e7c98f'/><rect x='155.0' y='52' width='14.0' height='27.599999999999998' rx='1.5' fill='#e7c98f' opacity='.85'/></g><path d='M30 98 H210 L194 168 Q192 176 184 176 H56 Q48 176 46 168 Z' fill='#b07a45'/><path d='M35.3 108 H204.7' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M38.1 120 H201.9' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M40.8 132 H199.2' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M43.6 144 H196.4' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M46.3 156 H193.7' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M49.1 168 H190.9' stroke='#8d5d31' stroke-width='2.5' opacity='.85'/><path d='M48 100 L53.8 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M62 100 L66.6 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M76 100 L79.5 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M90 100 L92.4 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M104 100 L105.3 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M118 100 L118.2 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M132 100 L131.0 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M146 100 L143.9 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M160 100 L156.8 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M174 100 L169.7 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><path d='M188 100 L182.6 174' stroke='#c9935a' stroke-width='3' opacity='.55'/><rect x='24' y='88' width='192' height='16' rx='8' fill='#8d5d31'/><rect x='28' y='91' width='184' height='4' rx='2' fill='#c9935a' opacity='.7'/></svg><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span><span class="sp"><svg viewBox='0 0 20 20'><path d='M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z' fill='currentColor'/></svg></span></div><h2>Your basket is empty</h2><p>Find something good to read.</p><a class="btn" href="#books">Browse books</a></div>`;
     return;
   }
   if (!me) {
@@ -1662,7 +1690,7 @@ function renderCart(doneCode) {
   const modes = payModes().filter(m => (m.state || "on") !== "off" && m.name), onModes = modes.filter(m => (m.state || "on") === "on");
   const pay = saved.payment && onModes.some(m => m.id === saved.payment) ? saved.payment : (onModes[0] || {}).id;
   const memFree = isMember() && settings.sub_free_rentals !== false && settings.sub_free_rentals !== "false";
-  root.innerHTML = `${isAdmin ? payBarHTML() : ""}<h1>${w("co_title")} <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>
+  root.innerHTML = `${isAdmin ? payBarHTML() : ""}<h1>${w("co_title")} <span class="sub" style="font-size:18px;font-family:'Manrope',sans-serif">${items.length} book${items.length === 1 ? "" : "s"}</span></h1>${cartNote}
     <div class="cartgrid">
       <div class="panel">
         ${items.map(b => `<div class="line"><div class="mini">${coverHTML(b, false)}</div><div class="t">${esc(b.title)}<small>${esc(b.author || "")}${fmtLabel(b) ? " · " + esc(fmtLabel(b)) : ""}</small></div><b>${money(b.price)}</b>${isAdmin ? "" : `<button class="rm" data-rm="${b.id}" aria-label="Remove ${esc(b.title)}">Remove</button>`}</div>`).join("")}
@@ -1721,11 +1749,12 @@ function renderCart(doneCode) {
     }
     const args = { p_name: $("oName").value, p_contact: $("oContact").value, p_pickup: $("oDate").value || null, p_notes: $("oNotes").value, p_book_ids: bag, p_payment: payment, p_proof: proofPath };
     const { data, error } = await db.rpc("librow_place_order", args);
+    if (error && /just (borrowed|rented|reserved) by|held for the next/.test(error.message) && await waitForTaken([...bag], proof)) return;
     if (error) { err.textContent = /rented by someone/.test(error.message) ? error.message + ". We've updated your basket." : (error.message || "Something went wrong. Please try again."); if (proof) err.textContent += " If you already paid, don't pay again. Send us a message and we'll sort it out."; place.disabled = false; place.textContent = "Try again"; loadBooks(); return; }
     store.set("librow-me", { payment });
     const orders = store.get("librow-orders", []); orders.unshift({ code: data, contact: args.p_contact.trim(), at: Date.now() }); store.set("librow-orders", orders.slice(0, 10));
     store.set("librow-last", { books: items.map(bookLabel), pickup: args.p_pickup, contact: args.p_contact.trim(), proof: proof ? payName(payment) : "" });
-    clearProof(); bag = []; saveBag(); await loadBooks(); renderCart(data); scrollTo(0, 0);
+    clearProof(); bag = []; saveBag(); cartNote = ""; await loadSaved(); await loadBooks(); renderCart(data); scrollTo(0, 0);
   };
 }
 
@@ -1926,19 +1955,21 @@ async function renderAccount() {
 }
 
 /* ====== Wishlist, notify me, reviews, requests, feedback, about ====== */
-let saved = [], myBorrowed = new Set(), ratings = {};
+let saved = [], myBorrowed = new Set(), myOpen = {}, ratings = {};
+const isMine = b => !!myOpen[b.id] && myOpen[b.id] === b.status;
 const holdLive = b => b && b.hold_for && b.hold_until && new Date(b.hold_until) > new Date();
 const heldForMe = b => holdLive(b) && me && b.hold_for === me.id;
 const heldForOther = b => holdLive(b) && !(me && b.hold_for === me.id);
 const canBorrow = b => b.status === "available" && !upcoming(b) && !heldForOther(b);
 const hasSaved = (id, kind) => saved.some(x => x.book_id === id && x.kind === kind);
 async function loadSaved() {
-  saved = []; myBorrowed = new Set(); if (!me) return;
+  saved = []; myBorrowed = new Set(); myOpen = {}; if (!me) return;
   const [a, b] = await Promise.all([
     db.from("librow_saved").select("book_id,kind").eq("user_id", me.id),
     db.from("librow_rentals").select("status, librow_rental_items(book_id)").eq("user_id", me.id),
   ]);
   saved = a.data || [];
+  (b.data || []).filter(r => ["requested", "picked_up"].includes(r.status)).forEach(r => (r.librow_rental_items || []).forEach(i => { if (i.book_id) myOpen[i.book_id] = r.status === "requested" ? "reserved" : "rented"; }));
   (b.data || []).filter(r => ["picked_up", "returned"].includes(r.status)).forEach(r => (r.librow_rental_items || []).forEach(i => i.book_id && myBorrowed.add(i.book_id)));
 }
 async function toggleSaved(bookId, kind, after) {
@@ -2478,7 +2509,7 @@ async function route() {
   if (page !== "cart") $("cartRoot").innerHTML = "";
   if (page === "membership") renderMembership();
   abEditing = false;
-  if (page === "cart") renderCart();
+  if (page === "cart") renderCart(); else cartNote = "";
   if (page === "about") renderAbout();
   renderFoot();
   $("fbFab").classList.toggle("hidden", isAdmin);
@@ -2494,7 +2525,7 @@ addEventListener("hashchange", route);
 async function checkAdmin() {
   const { data: { session } } = await db.auth.getSession();
   me = session?.user || null;
-  if (!me) { isAdmin = false; retrackOnline(); profile = null; mySub = null; saved = []; myBorrowed = new Set(); return; }
+  if (!me) { isAdmin = false; retrackOnline(); profile = null; mySub = null; saved = []; myBorrowed = new Set(); myOpen = {}; return; }
   const [{ data }] = await Promise.all([db.rpc("librow_is_admin"), loadProfile(), loadMySub(), loadSaved()]);
   isAdmin = !!data; retrackOnline();
 }
@@ -3845,8 +3876,8 @@ async function renderLoans() {
   rows.sort((x, y) => order[x.group] - order[y.group] || (x.days ?? 99) - (y.days ?? 99) || x.b.title.localeCompare(y.b.title));
   const when = x => x.group === "late" ? `<span class="pill late">${-x.days} day${x.days === -1 ? "" : "s"} late${lateFee(x.r) ? " · " + money(lateFee(x.r)) : ""}</span>`
     : x.group === "out" ? `<span class="pill rented">${x.days === 0 ? "Due today" : x.days === 1 ? "Due tomorrow" : "Due " + fmt(x.due)}</span>`
-    : x.group === "pickup" ? `<span class="pill reserved">Waiting for pickup</span>` : `<span class="pill rented">Lent in person</span>`;
-  const groups = [["late", "Late"], ["out", "Out with readers"], ["pickup", "Reserved, not picked up yet"], ["person", "Lent in person"]];
+    : x.group === "pickup" ? (prepaid(x.r) ? `<span class="pill available">Reserved · paid</span>` : proofNew(x.r) ? `<span class="pill late">Reserved · check the screenshot</span>` : `<span class="pill reserved">Reserved${x.r && !x.r.member ? " · not paid yet" : ""}</span>`) : `<span class="pill rented">Lent in person</span>`;
+  const groups = [["late", "Late"], ["out", "Out with readers"], ["pickup", "Reserved, not lent yet"], ["person", "Lent in person"]];
   const counts = Object.fromEntries(groups.map(g => [g[0], rows.filter(x => x.group === g[0]).length]));
   $("tabBody").innerHTML = rows.length ? `
     <p class="sub" style="margin-top:0">${rows.length} book${rows.length === 1 ? "" : "s"} away from the shelf right now.</p>
@@ -3858,7 +3889,7 @@ async function renderLoans() {
           <div class="t">${esc(x.b.title)}${fmtLabel(x.b) ? ` <span class="tagline">${esc(fmtLabel(x.b))}</span>` : ""}<small>${x.r ? `${esc(x.r.customer_name)} · ${esc(x.r.customer_contact)} · code ${esc(x.r.code)}${x.r.extended ? " · extended" : ""}${dmgNew(x.r) ? ` · <b style="color:var(--main)">damage reported</b>` : ""}` : "No order attached"}${waitN[x.b.id] ? ` · <b style="color:var(--main)">🔔 ${waitN[x.b.id]} waiting for it</b>` : ""}</small></div>
           <div>${when(x)}</div>
           <div class="rowbtns" style="margin:0;justify-content:flex-end">
-            ${x.group === "pickup" ? `<button class="btn small" data-picked="${x.r ? x.r.id : ""}" data-book="${x.b.id}">Picked up</button>` : `<button class="btn small" data-ret="${x.b.id}" data-r="${x.r ? x.r.id : ""}">Returned</button>`}
+            ${x.group === "pickup" ? `<button class="btn small" data-picked="${x.r ? x.r.id : ""}" data-book="${x.b.id}">Mark as lent</button>` : `<button class="btn small" data-ret="${x.b.id}" data-r="${x.r ? x.r.id : ""}">Returned</button>`}
           </div>
         </div>`).join("")}</div>`).join("")}`
     : `<div class="empty"><h2>Every book is home</h2><p>Nothing is lent out right now.</p></div>`;
@@ -3890,7 +3921,7 @@ async function renderLoans() {
     after();
   });
   $("tabBody").querySelectorAll("[data-picked]").forEach(btn => btn.onclick = async () => {
-    if (!armed(btn, "Confirm picked up")) return;
+    if (!armed(btn, "Confirm lent")) return;
     btn.disabled = true;
     const rid = btn.dataset.picked, t = new Date(), due = new Date(t.getTime() + RENTAL_DAYS * 864e5);
     let ids = [btn.dataset.book], before = null;
@@ -3902,7 +3933,7 @@ async function renderLoans() {
     await db.from("librow_books").update({ status: "rented", updated_at: t.toISOString() }).in("id", ids);
     const after = () => { loadBooks(); renderLoans(); renderToday(); };
     const rr0 = rentals.find(x => x.id === rid) || {}, owe = rid ? Math.max(0, Number(before && before.owed || 0) + Number(rr0.total || 0)) : 0;
-    undoToast(owe ? `Picked up, due back ${fmtDay(due)}. Confirm the ${money(owe)} payment in Rentals.` : "Marked as picked up. Due back " + fmtDay(due), async () => {
+    undoToast(owe ? `Lent, due back ${fmtDay(due)}. Confirm the ${money(owe)} payment in Rentals.` : "Marked as lent. Due back " + fmtDay(due), async () => {
       if (before) await db.from("librow_rentals").update(before).eq("id", rid);
       await db.from("librow_books").update({ status: "reserved", updated_at: new Date().toISOString() }).in("id", ids).eq("status", "rented");
       after();
@@ -4011,7 +4042,7 @@ async function renderRentals() {
         ${dmgNew(r) ? `<button class="btn small" data-a="dmgseen" data-id="${r.id}">Got it</button>` : ""}
         ${r.pay_proof ? `<button class="btn ${proofNew(r) ? "" : "light "}small" data-proof="${r.id}">See screenshot</button>` : ""}${proofNew(r) ? `<button class="btn small" data-a="gotpay" data-id="${r.id}">${esc(payName(r.payment_method))} received</button>` : ""}
         ${giveBack(r) ? `<button class="btn small" data-a="gaveback" data-id="${r.id}">I gave back ${money(giveBack(r))}</button>` : ""}
-        ${r.status === "requested" ? `<button class="btn small" data-a="pickup" data-id="${r.id}">Picked up</button>${items(r).length > 1 ? `<button class="btn light small" data-form="some" data-id="${r.id}">Took only some</button>` : ""}<button class="btn light small" data-a="cancel" data-id="${r.id}">Cancel</button>` : ""}
+        ${r.status === "requested" ? `<button class="btn small" data-a="pickup" data-id="${r.id}">Mark as lent</button>${items(r).length > 1 ? `<button class="btn light small" data-form="some" data-id="${r.id}">Took only some</button>` : ""}<button class="btn light small" data-a="cancel" data-id="${r.id}">Cancel</button>` : ""}
         ${r.status === "picked_up" ? `<button class="btn small" data-a="return" data-id="${r.id}">Mark returned</button><button class="btn light small" data-a="extend" data-id="${r.id}">Extend ${RENTAL_DAYS} days</button><button class="btn light small" data-form="lost" data-id="${r.id}">Book lost</button>` : ""}
         ${owes(r) ? `<button class="btn small" data-a="paid" data-id="${r.id}">Confirm paid ${money(r.owed)}</button>` : ""}
         ${depOut(r) ? `<button class="btn small" data-a="depback" data-id="${r.id}">Deposit given back</button>${owes(r) ? `<button class="btn light small" data-a="depkeep" data-id="${r.id}">Keep deposit for what they owe</button>` : ""}` : ""}
@@ -4056,7 +4087,7 @@ async function renderRentals() {
         if (!picked.length) return toast("Tick at least one book, or cancel the order instead");
         if (!armed(btn, `Confirm ${picked.length} of ${items(r).length} books`)) return;
         const { error } = await db.rpc("librow_partial_pickup", { p_id: r.id, p_keep: picked }); if (error) return toast(error.message);
-        toast("Picked up. The other books are back on the shelf."); loadBooks(); return renderRentals();
+        toast("Lent. The other books are back on the shelf."); loadBooks(); return renderRentals();
       }
       if (kind === "lost") {
         const bookId = picked[0]; if (!bookId) return;
@@ -4113,11 +4144,11 @@ async function renderRentals() {
     const extra = a === "extend" ? (r.member ? 0 : outItems(r).reduce((s, i) => s + Number(i.price || 0), 0)) : 0;
     const keep = a === "depkeep" ? Math.min(Number(r.deposit || 0), Number(r.owed || 0)) : 0;
     if (a === "uncancel" && mine.some(id => st(id) && st(id) !== "available")) return toast("Can't undo: one of the books was borrowed again, hidden or deleted");
-    const ask = { pickup: Number(r.deposit) ? `Confirm · collect ${money(r.deposit)} deposit` : "Confirm picked up", cancel: "Confirm cancel", return: fee ? `Confirm · late fee ${money(fee)}` : Number(r.deposit) ? `Confirm · give back ${money(r.deposit)}` : "Confirm returned", extend: extra ? `Confirm · ${money(extra)} more` : "Confirm, free", paid: `Tap again: got ${money(r.owed)}`, pickuplater: `Confirm · owes ${money(r.total)}`, unpaid: `Tap again: still owes ${money(r.last_paid)}`, depback: "Confirm given back", depkeep: `Confirm keep ${money(keep)}`, dmgseen: "", gotpay: `Tap again: got ${money(r.total)}`, gaveback: `Tap again: gave back ${money(giveBack(r))}`, unreturn: "Tap again to undo return", unpickup: "Tap again to undo pickup", uncancel: "Tap again to undo cancel" }[a];
+    const ask = { pickup: Number(r.deposit) ? `Confirm · collect ${money(r.deposit)} deposit` : "Confirm lent", cancel: "Confirm cancel", return: fee ? `Confirm · late fee ${money(fee)}` : Number(r.deposit) ? `Confirm · give back ${money(r.deposit)}` : "Confirm returned", extend: extra ? `Confirm · ${money(extra)} more` : "Confirm, free", paid: `Tap again: got ${money(r.owed)}`, pickuplater: `Confirm · owes ${money(r.total)}`, unpaid: `Tap again: still owes ${money(r.last_paid)}`, depback: "Confirm given back", depkeep: `Confirm keep ${money(keep)}`, dmgseen: "", gotpay: `Tap again: got ${money(r.total)}`, gaveback: `Tap again: gave back ${money(giveBack(r))}`, unreturn: "Tap again to undo return", unpickup: "Tap again to undo pickup", uncancel: "Tap again to undo cancel" }[a];
     if (ask && !armed(b, ask)) return;
     b.disabled = true;
     const now = new Date(); let upd, from = null, to = null, msg = "Updated";
-    if (a === "pickup") { const due = new Date(now); due.setDate(due.getDate() + RENTAL_DAYS); upd = { status: "picked_up", picked_up_at: now.toISOString(), due_at: due.toISOString(), owed: Number(r.owed || 0) + Number(r.total || 0) }; from = "reserved"; to = "rented"; msg = upd.owed > 0 ? `Picked up, due back ${fmtDay(due)}. Tap Confirm paid when they pay ${money(upd.owed)}.` : "Picked up. Due back " + fmtDay(due); }
+    if (a === "pickup") { const due = new Date(now); due.setDate(due.getDate() + RENTAL_DAYS); upd = { status: "picked_up", picked_up_at: now.toISOString(), due_at: due.toISOString(), owed: Number(r.owed || 0) + Number(r.total || 0) }; from = "reserved"; to = "rented"; msg = upd.owed > 0 ? `Lent, due back ${fmtDay(due)}. Tap Confirm paid when they pay ${money(upd.owed)}.` : "Marked as lent. Due back " + fmtDay(due); }
     if (a === "return") { upd = { status: "returned", returned_at: now.toISOString() }; if (fee) { upd.fees = Number(r.fees || 0) + fee; upd.owed = Number(r.owed || 0) + fee; upd.late_charged = Number(r.late_charged || 0) + fee; upd.fee_note = note(r, `Late ${daysLate(r)} day(s)`); } from = "rented"; to = "available"; msg = fee ? `Back on the shelf. Collect the ${money(fee)} late fee, then tap Paid.` : "Back on the shelf"; }
     if (a === "cancel") { upd = { status: "cancelled", cancelled_at: now.toISOString() }; from = "reserved"; to = "available"; msg = "Cancelled. The books are back on the shelf."; }
     if (a === "extend") { const due = new Date(new Date(r.due_at).getTime() + RENTAL_DAYS * 864e5); upd = { due_at: due.toISOString(), extended: true, total: Number(r.total || 0) + extra, owed: Number(r.owed || 0) + extra }; msg = "Extended. Due back " + fmtDay(due); }
@@ -4125,7 +4156,7 @@ async function renderRentals() {
     if (a === "gotpay") { upd = { owed: Number(r.owed || 0) - Number(r.total || 0), last_paid: Number(r.total || 0), paid_at: now.toISOString() }; msg = `Paid ${money(r.total)}. It counts in Sales once they pick up.`; }
     if (a === "gaveback") { upd = { owed: Number(r.owed || 0) + giveBack(r) }; msg = `Done. You gave back ${money(giveBack(r))}.`; }
     if (a === "unpaid") { upd = { owed: Number(r.owed || 0) + Number(r.last_paid || 0), last_paid: 0, paid_at: null }; msg = upd.owed > 0 ? `Undone. They still owe ${money(upd.owed)}.` : "Undone. It's marked as not paid."; }
-    if (a === "pickuplater") { const due = new Date(now); due.setDate(due.getDate() + RENTAL_DAYS); upd = { status: "picked_up", picked_up_at: now.toISOString(), due_at: due.toISOString(), owed: Number(r.owed || 0) + Number(r.total || 0) }; from = "reserved"; to = "rented"; msg = `Picked up. They still owe ${money(upd.owed)}; tap Paid when they pay.`; }
+    if (a === "pickuplater") { const due = new Date(now); due.setDate(due.getDate() + RENTAL_DAYS); upd = { status: "picked_up", picked_up_at: now.toISOString(), due_at: due.toISOString(), owed: Number(r.owed || 0) + Number(r.total || 0) }; from = "reserved"; to = "rented"; msg = `Lent. They still owe ${money(upd.owed)}; tap Paid when they pay.`; }
     if (a === "depback") { upd = { deposit_back: true }; msg = "Deposit settled"; }
     if (a === "depkeep") { upd = { owed: Number(r.owed || 0) - keep, deposit_back: true, fee_note: note(r, `Paid ${money(keep)} from deposit`) }; const rest = Number(r.deposit || 0) - keep; msg = rest > 0 ? `Done. Give back the other ${money(rest)}.` : "Done. The deposit covered it."; }
     if (a === "dmgseen") { upd = { damage_seen: true }; msg = "Marked as seen. Add a fee if you need to."; }
@@ -4370,7 +4401,7 @@ async function housekeeping() { try { await db.rpc("librow_housekeeping"); } cat
 let myRentals = [];
 async function loadMyRentals() {
   myRentals = []; if (!me || isAdmin) return;
-  const { data } = await db.from("librow_rentals").select("id,code,status,due_at,pickup_date,created_at,cancel_reason,cancelled_at").eq("user_id", me.id).order("created_at", { ascending: false });
+  const { data } = await db.from("librow_rentals").select("id,code,status,due_at,pickup_date,created_at,cancel_reason,cancelled_at,owed,pay_proof").eq("user_id", me.id).order("created_at", { ascending: false });
   myRentals = data || [];
 }
 function myReminder() {
@@ -4380,6 +4411,7 @@ function myReminder() {
   const due = myRentals.find(r => r.status === "picked_up" && r.due_at && new Date(r.due_at) - now < 2 * day);
   if (due) { const dd = new Date(due.due_at), today = new Date().toDateString() === dd.toDateString(); return { k: "due" + due.id, t: `Reminder: your books from order <b>${esc(due.code)}</b> are due back ${today ? "today" : "on " + esc(fmtDay(dd))}.${settings.allow_extend !== false && settings.allow_extend !== "false" ? " Need more time? You can extend once." : ""}`, a: ["#account", "See my books"] }; }
   const wait = myRentals.find(r => r.status === "requested");
+  if (wait && (wait.pay_proof || Number(wait.owed) < 0)) return { k: "wait" + wait.id, t: `Your books are reserved for you (order <b>${esc(wait.code)}</b>).${wait.pickup_date ? ` Pickup: ${esc(fmtDay(new Date(wait.pickup_date + "T12:00")))}.` : ""}`, a: ["#account", "See my order"] };
   if (wait) { /*CLOSEDFLOW*/ const last = new Date(wait.pickup_date ? wait.pickup_date + "T12:00" : wait.created_at); for (let n = 0, i = 0; n < unclaimed && i < 120; i++) { last.setDate(last.getDate() + 1); if (!isClosedDay(last)) n++; } return { k: "wait" + wait.id, t: `Your books are waiting for you (order <b>${esc(wait.code)}</b>). Please pick them up by ${esc(fmtDay(last))}, or the reservation is cancelled so others can borrow them.`, a: ["#account", "See my order"] }; }
   const gone = myRentals.find(r => r.status === "cancelled" && /^Not picked/.test(r.cancel_reason || "") && r.cancelled_at && now - new Date(r.cancelled_at) < 3 * day);
   if (gone) return { k: "gone" + gone.id, t: `Your reservation <b>${esc(gone.code)}</b> was cancelled because it wasn't picked up in time. The books are back on the shelf if you still want them.`, a: ["#books", "Browse books"] };
@@ -4400,7 +4432,7 @@ const ROUTINE_DEF = [
   { id: "r1", time: "8:00 AM", text: "Open Business and look at new orders and the Needs you list" },
   { id: "r2", time: "9:00 AM", text: "Message customers whose books are due back today" },
   { id: "r3", time: "", text: "Put reserved books by the door with their pickup codes" },
-  { id: "r4", time: "", text: "At each pickup or return, tap Picked up or Returned, then Confirm paid" },
+  { id: "r4", time: "", text: "At each pickup or return, tap Mark as lent or Returned, then Confirm paid" },
   { id: "r5", time: "", text: "Check returned books for damage, then put them back on the shelf" },
   { id: "r6", time: "", text: "Add any new books with Add books" },
   { id: "r7", time: "8:00 PM", text: "Reply to Inbox messages and look at tomorrow's pickups" },
@@ -4728,7 +4760,7 @@ function renderSettings() {
     <label class="f" for="sNew">Show books in "New on the row" for this many weeks</label><input class="in" id="sNew" type="number" min="1" max="26" step="1" value="${esc(settings.new_weeks || 4)}">
     <label class="f" for="sPick">Pickup info shown to customers</label><textarea class="in" id="sPick">${esc(settings.pickup_info)}</textarea>
     <label class="check"><input type="checkbox" id="sExt" ${settings.allow_extend === false || settings.allow_extend === "false" ? "" : "checked"}> Let customers extend a rental once by ${RENTAL_DAYS} days (they pay for the extra week)</label>
-    <label class="f" for="sUnc">Cancel a reservation by itself if nobody picks it up within (days)</label><input class="in" id="sUnc" type="number" min="1" max="30" step="1" value="${esc(settings.unclaimed_days ?? 3)}" style="max-width:160px">
+    <label class="f" for="sUnc">Cancel a reservation by itself if nobody picks it up within (days)</label><input class="in" id="sUnc" type="number" min="1" max="30" step="1" value="${esc(settings.unclaimed_days ?? 3)}" style="max-width:160px"><p class="sub" style="font-size:14px;margin:6px 0 0">Paid orders are never cancelled this way. They stay reserved until you mark them as lent.</p>
     <label class="f" for="sHold">Hold a returned book for the next person on its waiting list for (hours)</label><input class="in" id="sHold" type="number" min="1" max="168" step="1" value="${esc(settings.hold_hours ?? 48)}" style="max-width:160px">
     <h3 style="font-size:22px;margin-top:26px">About &amp; FAQ page</h3>
     <p class="sub">You can change everything on the About page right on the page itself. <a href="#about">Open the About page</a> and click any text.</p>
