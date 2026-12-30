@@ -1059,7 +1059,15 @@ footer::before{background:#e9c27a}
 @keyframes secmoved{from{outline:3px solid var(--gold);outline-offset:6px}to{outline:3px solid transparent;outline-offset:6px}}
 @media (prefers-reduced-motion:reduce){.secmoved{animation:none}}
 </style>
-<style id="feesEditCss">/*FEESEDIT*/.policy .edn.exn{width:56px}.policy .edhint{display:inline-block}.policy li.lateex .edhint{display:block;margin-top:4px}</style>
+<style id="feesEditCss">/*FEESEDIT*/.policy .edn.exn{width:56px}.policy .edhint{display:inline-block}.policy li.lateex .edhint{display:block;margin-top:4px}/* a photo keeps its own shape and stands on the shelf line */
+.cover.haspic,.faceout .cover.haspic,.hero .faceout .cover.haspic{background:none;box-shadow:none;border-radius:0;overflow:visible;display:flex;align-items:flex-end;justify-content:center}
+.cover.haspic::after{display:none}
+.cover .pic{position:relative;flex:none;overflow:hidden;--r:.6667;width:min(100%,calc(150% * var(--r)));aspect-ratio:var(--r);border-radius:2px 6px 6px 2px;box-shadow:var(--shadow);background:#d9ccb8}
+.bookpage .cover.haspic{aspect-ratio:auto}.bookpage .cover .pic{width:100%}
+.tthumb{object-fit:contain;object-position:center;background:none}
+.draft img{object-fit:contain;object-position:top}
+.whenbox{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:18px;background:#fff}.whenbox h3{margin:0 0 4px}.whenbox .rowbtns{margin:10px 0 0;align-items:center}
+</style>
 </head>
 <body>
 
@@ -1304,11 +1312,12 @@ function coverHTML(b, badge = true) {
   const st = b.status;
   const badgeHTML = badge && upcoming(b) && st !== "hidden" ? `<span class="ribbon">${b.release_tease === false ? "SECRET" : "SOON"}</span>` : !badge || st === "available" ? "" : st === "hidden" ? `<span class="ribbon hidden-r">HIDDEN</span>` : `<span class="ribbon">BORROWED</span>`;
   const inner = b.cover_url
-    ? `<img src="${esc(b.cover_url)}" alt="" loading="lazy">`
+    ? `<img src="${esc(b.cover_url)}" alt="" loading="lazy" onload="this.parentNode.style.setProperty('--r',this.naturalWidth/this.naturalHeight)">`
     : `<div class="gen" style="background:${COLORS[hash(b.title) % COLORS.length]}"><strong>${esc(b.title)}</strong><small>${esc(b.author || "")}</small></div>`;
   const newHTML = badge && isNew(b) && st !== "hidden" ? `<span class="badge new">New</span>` : "";
   const pickHTML = badge && b.picked_at && st !== "hidden" ? `<span class="pickstar" title="Recommended" aria-label="Recommended">★</span>` : "";
-  return `<div class="cover${badge && (st === "reserved" || st === "rented") ? " borrowed" : ""}">${inner}${newHTML}${pickHTML}${badgeHTML}</div>`;
+  const all = inner + newHTML + pickHTML + badgeHTML;
+  return `<div class="cover${b.cover_url ? " haspic" : ""}${badge && (st === "reserved" || st === "rented") ? " borrowed" : ""}">${b.cover_url ? `<div class="pic">${all}</div>` : all}</div>`;
 }
 
 /* ====== Shop ====== */
@@ -2484,8 +2493,39 @@ function shrink(file, max = 900) {
     img.src = url;
   });
 }
-async function uploadCover(blob) {
-  const path = `${crypto.randomUUID()}.jpg`;
+/* --- covers clean themselves ---
+   lib/clean-cover.js cuts away the table, straightens the book, and softens glare, all on this device (plain picture maths, no AI).
+   Not sure, too slow or anything wrong: the photo is used just as it was. */
+let cleaner = null, cleanRest = 0, cleanBad = 0, cleanNo = 0; const cleanWait = new Map();
+function stopCleaner() { if (cleaner) cleaner.terminate(); cleaner = null; cleanWait.forEach(f => f(null)); cleanWait.clear(); }
+async function cleanCover(bytes) {
+  if (cleanBad >= 3 || !window.Worker || !window.OffscreenCanvas) return null;
+  clearTimeout(cleanRest); const id = ++cleanNo;
+  if (!cleaner) { cleaner = new Worker("lib/clean-cover.js"); cleaner.onmessage = e => { const f = cleanWait.get(e.data.id); cleanWait.delete(e.data.id); if (f) f(e.data); }; cleaner.onerror = () => { cleanBad++; stopCleaner(); }; }
+  const out = await new Promise(ok => { const t = setTimeout(() => { cleanBad++; stopCleaner(); }, 60000); cleanWait.set(id, r => { clearTimeout(t); ok(r); }); const copy = bytes.slice(0); cleaner.postMessage({ id, bytes: copy }, [copy]); });
+  if (!cleanWait.size) cleanRest = setTimeout(stopCleaner, 20000); /* gives the phone its memory back */
+  if (out && out.bytes) { cleanBad = 0; return out.bytes; }
+  readerNote("clean", { why: out ? out.none : "stopped" }); return null;
+}
+/* the clean cover goes up beside the untouched photo: abc.jpg and abc-clean.jpg */
+async function uploadClean(bytes, url) {
+  try { const c = await cleanCover(bytes); return c ? await uploadCover(c, url.split("/").pop().replace(".jpg", "-clean.jpg")) : null; } catch (err) { readerNote("clean", { error: String(err && err.message || err) }); return null; }
+}
+async function uploadPhoto(blob) { const bytes = blob instanceof ArrayBuffer ? blob : await blobBytes(blob), url = await uploadCover(bytes); return await uploadClean(bytes, url) || url; }
+
+/* --- a release day for new books --- */
+let newDay = "", newTease = true;
+const newDayOn = () => newDay && new Date(newDay + "T00:00") > new Date();
+function drawWhen() {
+  const el = $("whenBox"); if (!el) return; const on = newDayOn(); if (!on) newDay = "";
+  el.innerHTML = `<h3>When do these books come out?</h3><p class="sub" style="margin:0">${on ? `The books you add now come out <b>${esc(fmtDay(new Date(newDay + "T12:00")))}</b>, ${newTease ? "and show as Coming soon until then" : "and stay secret until then"}.` : "Right away. Or pick a day, and they come out by themselves at midnight."}</p>
+    <div class="rowbtns"><input class="in" type="date" id="newDay" aria-label="Release day for new books" min="${tomorrowValue()}" value="${esc(newDay)}" style="width:auto;flex:1;min-width:170px">${on ? `<button type="button" class="btn light small" id="newDayNo">Right away</button>` : ""}</div>
+    ${on ? `<label class="check"><input type="checkbox" id="newTease" ${newTease ? "checked" : ""}> Show them as Coming soon before that day</label>` : ""}`;
+  $("newDay").onchange = e => { newDay = e.target.value; if (newDay && !newDayOn()) toast("Pick a day after today."); drawWhen(); };
+  if (on) { $("newDayNo").onclick = () => { newDay = ""; drawWhen(); }; $("newTease").onchange = e => { newTease = e.target.checked; drawWhen(); }; }
+}
+async function uploadCover(blob, name) {
+  const path = name || `${crypto.randomUUID()}.jpg`;
   const bytes = blob instanceof ArrayBuffer ? blob : await blobBytes(blob), send = () => db.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: false }).catch(error => ({ error }));
   let { error } = await send(); if (error && !error.statusCode) { await napFor(1500); error = (await send()).error; if (error && /409|exist/i.test(error.statusCode + error.message)) error = null; /* the first try did arrive */ }
   if (error) throw error;
@@ -3086,7 +3126,8 @@ async function sendPhotos(files) {
         if (boxRows.some(b => samePrint(b.hash, hash))) r.old++;
         else {
           for (let n = 0; ; n++) try {
-            const url = await uploadCover(pic), { error } = await db.from("librow_photo_box").insert({ path: url.split("/").pop(), hash, status: "new" }); if (error && error.code !== "23505") throw error; break;
+            const url = await uploadCover(pic), row = { path: url.split("/").pop(), hash, status: "new" }; if (newDayOn()) row.note = `release ${newDay} ${newTease ? "soon" : "secret"}`;
+            await uploadClean(pic, url); const { error } = await db.from("librow_photo_box").insert(row); if (error && error.code !== "23505") throw error; break;
           } catch (err) { if (n >= 3 || r.stop) { err.net = 1; throw err; } r.say = "The internet is slow. Trying again..."; drawBox(); await napFor(2000 * (n + 1)); }
           boxRows.push({ hash, status: "new" }); r.sent++;
         }
@@ -3104,7 +3145,7 @@ function drawBox() {
   const el = $("sendBox"); if (!el) return; const r = boxRun, c = s => (boxRows || []).filter(b => b.status === s).length, all = (boxRows || []).length, pct = r ? Math.round(r.at / r.all * 100) : 0;
   const count = all ? `<p style="margin:10px 0 0"><b>${all} sent so far.</b> ${c("added")} on your shelf${c("skipped") ? `, ${c("skipped")} duplicate${c("skipped") === 1 ? "" : "s"} left out` : ""}, ${c("new") + c("ask")} waiting for Claude.</p>` : "";
   el.innerHTML = r ? `<h3>Sending your photos</h3><p role="status"><b>${r.at} of ${r.all}</b> done${r.old ? `, ${r.old} sent before` : ""}. ${esc(r.say)}</p><div style="height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0"><div style="height:100%;width:${pct}%;background:var(--main)"></div></div><p>Keep this page open. If it stops, pick the same photos again and it carries on.</p><button type="button" class="btn light small" id="sendStop">Stop</button>`
-    : `<h3>Send photos to Claude</h3><p>Pick your whole pile, one book in each photo. Photos you sent before are skipped, so you never have to keep track.</p>${boxSay ? `<p role="status"><b>${esc(boxSay)}</b></p>` : ""}<label class="btn" for="sendPics">Choose photos to send</label><input id="sendPics" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px">${count}`;
+    : `<h3>Send photos to Claude</h3><p>Pick your whole pile, one book in each photo. Photos you sent before are skipped, so you never have to keep track. The table and most of the glare are cleaned away for you.</p>${boxSay ? `<p role="status"><b>${esc(boxSay)}</b></p>` : ""}<label class="btn" for="sendPics">Choose photos to send</label><input id="sendPics" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px">${count}`;
   const p = $("sendPics"), s = $("sendStop"); if (p) p.onchange = e => { const f = [...e.target.files]; e.target.value = ""; boxSay = ""; if (f.length) sendPhotos(f); }; if (s) s.onclick = () => { r.stop = true; s.disabled = true; s.textContent = "Stopping..."; };
 }
 
@@ -3364,6 +3405,7 @@ function renderScan() {
   findTwins();
   const y = window.scrollY, left = drafts.filter(d => d.state !== "saved").length;
   $("tabBody").innerHTML = `
+    <div class="whenbox" id="whenBox"></div>
     <div class="drop" id="sendBox" style="cursor:default;margin-bottom:18px"></div>
     <label class="drop" for="photos"><h3>Or let Lib'row read them by itself</h3>
       <p>Choose as many front cover photos as you like, one photo for each book. I'll read each title and look the book up.</p><span class="btn">Choose photos</span>
@@ -3378,7 +3420,7 @@ function renderScan() {
     <div class="drafts" id="cardList">${drafts.map((d, i) => !onlyAsk || needsLook(d) ? cardHTML(d, i) : "").join("")}</div>`;
   renderGuide();
   if (y !== window.scrollY) window.scrollTo(0, y);
-  loadCards(); countCards(); showReaderBox(); drawBox(); if (!boxRun) loadBox().catch(() => {});
+  loadCards(); countCards(); showReaderBox(); drawWhen(); drawBox(); if (!boxRun) loadBox().catch(() => {});
   $("addBlank").onclick = () => { onlyAsk = false; drafts.unshift(newDraft()); renderScan(); const t = $("d0title"); if (t) t.focus(); };
   $("photos").onchange = e => { const f = [...e.target.files]; e.target.value = ""; onlyAsk = false; if (f.length) addPhotos(f); };
   $("cardList").onclick = cardClick;
@@ -3406,8 +3448,9 @@ async function saveDraft(d) {
   await fillFirst(d); if (d.id && !drafts.includes(d)) return;
   if (!d.dupOk && !d.vague) { const n = sameBooks(x.title, x.author); if (n) { d.state = "dupe"; d.dupN = n; return; } }
   try {
-    const cover_url = d.pic || d.blob ? await uploadCover(d.pic || d.blob) : null;
+    const cover_url = d.pic || d.blob ? await uploadPhoto(d.pic || d.blob) : null;
     const row = { title: x.title.trim(), author: x.author || null, illustrator: x.illustrator || null, categories: x.categories || [], age_group: x.age_group || null, format: x.format || null, format_guess: !!(x.format && x.format_guess), thickness: x.thickness || null, condition: x.condition || null, store_price: x.store_price === "" || x.store_price == null ? null : Math.max(0, Number(x.store_price) || 0), edition: String(x.edition || "").trim() || null, summary: x.summary || null, price: x.price === "" || x.price == null ? guidePrice(x).price : Number(x.price), cover_url, pages: Number(x.pages) || null };
+    if (newDayOn()) { row.release_at = new Date(newDay + "T00:00").toISOString(); row.release_tease = newTease; }
     const { error } = await db.from("librow_books").insert(row);
     if (error) throw error;
     d.state = "saved"; joinCats(row.categories);
@@ -3537,11 +3580,11 @@ function editBook(b) {
       const rel = $("edRel").value; if (rel) row.release_at = new Date(rel + "T00:00").toISOString(); else if (b.release_at && upcoming(b)) row.release_at = null; /* a past release day stays, so New arrivals keeps counting from it */
       if (rel || b.release_tease === false) row.release_tease = $("edTease").checked;
       if (b.id && row.status !== b.status) { await fetchRentals().catch(() => {}); const o = inOpenOrder(b.id); if (o) throw new Error(`This book is in order ${o.code} (${o.customer_name}), so its status changes through On loan or Rentals. Everything else can be saved: set Status back to what it was.`); }
-      if (newBlob) row.cover_url = await uploadCover(newBlob);
+      if (newBlob) { $("edSave").textContent = "Cleaning the cover..."; row.cover_url = await uploadPhoto(newBlob); }
       const { error } = b.id ? await db.from("librow_books").update(row).eq("id", b.id) : await db.from("librow_books").insert(row);
       if (error) throw error;
       closeLayer(); toast("Saved"); if (route.last === "business" && ownerTab === "books") renderShelf(); loadBooks();
-    } catch (err) { $("edErr").textContent = err.message; $("edSave").disabled = false; }
+    } catch (err) { $("edErr").textContent = err.message; $("edSave").disabled = false; $("edSave").textContent = "Save"; }
   };
   const del = $("edDel");
   if (del) del.onclick = () => {
