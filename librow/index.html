@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lib'row">
-<meta name="theme-color" content="#6e2f3a">
+<meta name="theme-color" content="#bb3a26">
 <title>Lib'row · Borrow a book for a week</title>
 <meta name="description" content="Lib'row is a neighborhood book rental shelf. Browse, search, and rent books for a week, then pick them up nearby.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1118,6 +1118,24 @@ footer::before{background:#e9c27a}
 .biglogo img{width:min(100%,430px);height:auto;display:block}
 @media (max-width:700px){.logo img{height:50px;margin:0}.biglogo img{width:min(100%,320px)}}
 </style>
+<style>/*LOGOLOOK*/
+/* the colors of the six books in the logo, deep enough to read white words on */
+:root{--main:#bb3a26;--main-dark:#982c1b;--j1:#4a52a0;--j2:#bb3a26;--j3:#6a4fa3;--j4:#6f6c26;--j5:#a9561a;
+  --bk1:#e6984a;--bk2:#535ca4;--bk3:#df583f;--bk4:#efbe45;--bk5:#8f7cc0;--bk6:#a9a65a;
+  --spines:linear-gradient(90deg,var(--bk1) 0 16.67%,var(--bk2) 0 33.33%,var(--bk3) 0 50%,var(--bk4) 0 66.67%,var(--bk5) 0 83.33%,var(--bk6) 0)}
+.memcard{border:1px solid var(--line);box-shadow:0 18px 40px -28px rgba(60,30,30,.45);padding-top:46px;overflow:hidden}
+.memcard::before{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:var(--spines)}
+.memcard::after{background:url("logo/books.webp") center/contain no-repeat!important;top:34px!important}
+.memlist li:nth-child(6n+1):before{color:#a9561a}.memlist li:nth-child(6n+2):before{color:#4a52a0}.memlist li:nth-child(6n+3):before{color:#bb3a26}
+.memlist li:nth-child(6n+4):before{color:#8a6500}.memlist li:nth-child(6n+5):before{color:#6a4fa3}.memlist li:nth-child(6n):before{color:#6f6c26}
+.panel.memmini{position:relative;overflow:hidden;padding-top:26px;padding-right:96px;min-height:98px}
+.panel.memmini::before{display:block!important;opacity:1;content:"";position:absolute;left:0;right:0;top:0;height:7px;background:var(--spines)}
+.panel.memmini::after{content:"";position:absolute;right:16px;top:20px;width:62px;height:68px;background:url("logo/books.webp") center/contain no-repeat}
+footer::before{height:7px;background:var(--spines)}
+.footlogo{height:64px;width:auto;vertical-align:middle}
+.authlogo{display:block;height:64px;width:auto;margin:0 auto 14px}
+@media (max-width:1180px){.memcard::after{position:static!important}}
+</style>
 </head>
 <body>
 
@@ -1227,7 +1245,7 @@ footer::before{background:#e9c27a}
 
 <footer>
   <div class="wrap">
-    <div id="footEd" class="footed"><span><span class="hand">Lib'row</span> · neighborhood book rentals</span>
+    <div id="footEd" class="footed"><span><img class="footlogo" src="logo/footer.webp" alt="Lib'row" width="300" height="142"> <span class="footdot">·</span> neighborhood book rentals</span>
     <span id="pickupFoot"></span>
     <span class="footlinks"><a href="#about">About &amp; FAQ</a> <a href="#account" id="footAcct">My account</a></span></div>
   </div>
@@ -1871,6 +1889,7 @@ function authModal(mode = "signin", note = "") {
   document.body.style.overflow = "hidden";
   const su = mode === "signup";
   $("layer").innerHTML = `<div class="scrim"><div class="modal authbox" role="dialog" aria-modal="true" aria-label="${su ? "Create an account" : "Sign in"}"><button class="x" aria-label="Close">&times;</button>
+    <img class="authlogo" src="logo/header.webp" alt="Lib'row" width="360" height="170">
     <div class="authtabs"><button data-mode="signin" aria-pressed="${!su}">Sign in</button><button data-mode="signup" aria-pressed="${su}">Create account</button></div>
     <h2>${su ? "Join Lib'row" : "Welcome back"}</h2>
     <p class="sub">${note ? esc(note) : su ? "Make a free account to borrow books and keep track of what you're reading." : "Sign in to borrow books and see your account."}</p>
@@ -2244,7 +2263,7 @@ function wireEditable(root) {
 }
 function renderFoot() {
   const a = ap(), box = $("footEd"); if (!box) return;
-  box.innerHTML = `<span><span class="hand">Lib'row</span> · ${ed(a.foot_tag, { p: "foot_tag", ph: "Short tagline" })}</span>
+  box.innerHTML = `<span><img class="footlogo" src="logo/footer.webp" alt="Lib'row" width="300" height="142"> <span class="footdot">·</span> ${ed(a.foot_tag, { p: "foot_tag", ph: "Short tagline" })}</span>
     ${ed(settings.pickup_info || "", { k: "pickup_info", ph: "Pickup info shown at the bottom of every page", line: false, cls: "footpick" }).replace(/^<span/, '<span id="pickupFoot"')}
     <span class="footlinks">${abEditing ? `<span class="footlink">${ed(a.foot_link, { p: "foot_link", ph: "Link name" })}</span>` : `<a href="#about">${esc(a.foot_link)}</a>`} <a href="#account" id="footAcct"${isAdmin ? ' class="hidden"' : ""}>My account</a></span>`;
   if (abEditing) wireEditable(box);
