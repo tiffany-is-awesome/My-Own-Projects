@@ -19,3 +19,5 @@ so the "confirm your email" and sign-in links come back to Lib'Row.
 
 ## Logo
 Put the image in this folder (for example `logo.png`) and set `LOGO_URL = "logo.png"` near the top of the script.
+
+A paid order (screenshot sent or payment confirmed) stays reserved until the owner taps Mark as lent; only unpaid orders expire by themselves. Anyone else who wants a reserved or lent book joins its waiting list, also by itself when two people check out the same book.
