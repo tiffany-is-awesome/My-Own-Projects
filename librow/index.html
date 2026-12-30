@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lib'row">
@@ -1112,13 +1113,18 @@ footer::before{background:#e9c27a}
 [data-page="home"] .more .btn .ed:hover,[data-page="home"] .more .btn .ed:focus{background:rgba(255,255,255,.18)}
 [data-page="home"] .btn .ed{min-width:1.5em}
 </style>
+<style>/*LOGOART*/
+.logo img{height:58px;width:auto;display:block;margin:4px 0}
+.biglogo img{width:min(100%,430px);height:auto;display:block}
+@media (max-width:700px){.logo img{height:50px;margin:0}.biglogo img{width:min(100%,320px)}}
+</style>
 </head>
 <body>
 
 <div id="notice" class="notice hidden" role="status"></div>
 <header class="top">
   <div class="wrap">
-    <a class="logo" href="#home"><span class="mark" id="logoMark">L</span><span>Lib'row</span></a>
+    <a class="logo" href="#home"><img src="logo/header.webp" alt="Lib'row" width="360" height="170"></a>
     <nav class="nav" aria-label="Main">
       <a href="#home" data-nav="home">Home</a>
       <a href="#books" data-nav="books">Books</a>
@@ -1142,7 +1148,7 @@ footer::before{background:#e9c27a}
     <div class="hero">
       <div class="wrap">
         <div class="herotext">
-          <div class="biglogo"><span class="mark" id="heroMark">L</span><span>Lib'row</span></div>
+          <div class="biglogo"><img src="logo/hero.webp" alt="Lib'row. Borrow more, spend less, read endlessly." width="1000" height="472"></div>
           <p class="eyebrow" data-hide><span data-hm="hm_tag">A neighborhood lending library</span></p>
           <h1 id="heroTitle">Good books, <em>borrowed</em> for a week.</h1>
           <p class="sub" data-hide><span data-hm="hm_sub">Pick a few from the shelf, take them home, and bring them back in seven days.</span></p>
@@ -1236,7 +1242,6 @@ footer::before{background:#e9c27a}
 /* ====== Settings ====== */
 const SUPABASE_URL = "https://hvhbygkgvxdpvwvclyns.supabase.co";
 const SUPABASE_KEY = "sb_publishable_t8Zf_XjZPrRZB9piISZOhQ_FXdNja7h"; // publishable key: safe to ship in a web page
-const LOGO_URL = ""; // put your logo file name here, for example "logo.png", once you have it
 const RENTAL_DAYS = 7;
 const BUCKET = "librow-covers";
 
@@ -1352,7 +1357,6 @@ function addToBag(id) {
 }
 function refreshAddButtons() { document.querySelectorAll("[data-add]").forEach(b => { const inB = bag.includes(b.dataset.add); b.textContent = inB ? "In basket ✓" : "Add"; b.classList.toggle("in", inB); }); }
 
-if (LOGO_URL) { $("logoMark").outerHTML = `<img src="${esc(LOGO_URL)}" alt="">`; $("heroMark").outerHTML = `<img src="${esc(LOGO_URL)}" alt="">`; }
 
 function coverHTML(b, badge = true) {
   const st = b.status;
