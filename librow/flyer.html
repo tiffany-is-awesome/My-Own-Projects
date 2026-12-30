@@ -117,6 +117,11 @@ body.withtabs .note{min-height:31mm;padding:3.5mm 3.5mm 3mm}
 body.withtabs .about{margin-bottom:3mm}
 body.withtabs .logo{width:30mm;height:30mm}
 body.withtabs .name{font-size:66pt}
+/* the logo already says the name */
+body.haslogo .name,body.haslogo .squiggle{display:none}
+body.haslogo .kicker{margin-bottom:4mm}
+body.haslogo .logo{width:120mm;height:57mm;margin-bottom:3mm}
+body.haslogo.withtabs .logo{width:104mm;height:49mm}
 body.withtabs .foot{display:none}
 
 /* editing marks (screen only) */
@@ -2531,7 +2536,7 @@ var qrcode = function() {
    Gold bits are the flyer's own words, saved in the setting "flyer" when the owner is signed in. */
 const SUPABASE_URL = "https://hvhbygkgvxdpvwvclyns.supabase.co";
 const SUPABASE_KEY = "sb_publishable_t8Zf_XjZPrRZB9piISZOhQ_FXdNja7h"; // publishable key: safe to ship in a web page
-const LOGO_URL = ""; // put the logo file name here (same as on the website), for example "logo.png"
+const LOGO_URL = "logo/full.webp"; // put the logo file name here (same as on the website), for example "logo.png"
 const SITE_URL = "https://tiffany-is-awesome.github.io/My-Own-Projects/librow/";
 
 const DEFAULTS = {
@@ -2684,7 +2689,7 @@ async function load() {
 (async function start() {
   $("url").textContent = SITE_URL.replace(/^https:\/\//, "");
   $("qr").innerHTML = qrSVG(SITE_URL, "Q");
-  if (LOGO_URL) { $("logo").classList.remove("empty"); $("logo").innerHTML = `<img src="${LOGO_URL}" alt="Lib'row logo">`; }
+  if (LOGO_URL) { document.body.classList.add("haslogo"); $("logo").classList.remove("empty"); $("logo").innerHTML = `<img src="${LOGO_URL}" alt="Lib'row logo">`; }
   try { const local = JSON.parse(localStorage.getItem("librow-flyer") || "null"); if (local) flyer = { texts: {}, hide: [], ...local }; } catch (e) {}
   try { const c = JSON.parse(localStorage.getItem("librow-flyer-live") || "null"); if (c && c.settings) Object.assign(S, c); } catch (e) {}
   fill();
